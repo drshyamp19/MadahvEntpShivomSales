@@ -645,10 +645,20 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		if (existingRows.length > 0) {
 			try {
 				const parsed = JSON.parse(existingRows[0].data) as Record<string, unknown>;
-				if (collection === "chatMessages" && !actorIsAdmin) {
+				if (collection === "chatMessages") {
 					const senderId = String(parsed.senderId || "");
-					if (!actorId || senderId !== actorId) {
-						return { rev: this.getRev(), deleted: false, forbidden: true };
+					const isBotMsg = parsed.isBot === true || senderId === "ERP_BOT";
+					if (isBotMsg) {
+						// System / ERP Bot messages can strictly ONLY be deleted by Owner (Shyam or Roshan)
+						const actorUpper = String(actor || "").toUpperCase();
+						const isOwner = actorIsAdmin || actorUpper.includes("SHYAM") || actorUpper.includes("ROSHAN");
+						if (!isOwner) {
+							return { rev: this.getRev(), deleted: false, forbidden: true };
+						}
+					} else if (!actorIsAdmin) {
+						if (!actorId || senderId !== actorId) {
+							return { rev: this.getRev(), deleted: false, forbidden: true };
+						}
 					}
 				}
 				const mediaIds = new Set<string>();
