@@ -26862,7 +26862,7 @@ Thank you! Your payment has been received successfully.`;
 				}
 			}
 
-			// 1. Order Booking Bot Notification
+			// 1. Order Booking Bot Notification (English)
 			function notifyOrderBookingBot(order, party, oldBalance) {
 				try {
 					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
@@ -26885,7 +26885,7 @@ Thank you! Your payment has been received successfully.`;
 							const t = Number(it.total || (q * r));
 							return `• ${it.productName || "Item"}: ${q} ${u} @ ₹${fmtINR(r)} = ₹${fmtINR(t)}`;
 						}).join("\n");
-						itemsLines += `\n(एकूण Items: ${order.items.length} | एकूण Quantity: ${totalQty} Units)`;
+						itemsLines += `\n(Total Items: ${order.items.length} | Total Quantity: ${totalQty} Units)`;
 					} else if (order.productName) {
 						itemsLines = `• ${order.productName}: ${order.orderQty || 1} Units @ ₹${fmtINR(order.rate || orderAmt)} = ₹${fmtINR(orderAmt)}`;
 					}
@@ -26894,18 +26894,18 @@ Thank you! Your payment has been received successfully.`;
 					const dateStr = fmtDate(order.date || getLocalTodayStr());
 
 					const text = [
-						`🤖 ERP BOT • System Notification`,
+						`🤖 ERP BOT • Order Booking Alert`,
 						`[📦 Order #${memoDisplayNo}] • ${partyName}`,
 						`-----------------------------------------`,
-						`🛒 ऑर्डर केलेले Items:`,
+						`🛒 Booked Items:`,
 						itemsLines || `• Products: ₹${fmtINR(orderAmt)}`,
 						`-----------------------------------------`,
-						`🔹 आधीची बाकी (Old Balance): ₹${fmtINR(oldBal)}`,
-						`➕ नवीन ऑर्डर बिल (Order Total): ₹${fmtINR(orderAmt)}`,
-						`🔴 आताची एकूण बाकी (New Balance): ₹${fmtINR(newBal)}`,
+						`🔹 Previous Balance: ₹${fmtINR(oldBal)}`,
+						`➕ Order Total: ₹${fmtINR(orderAmt)}`,
+						`🔴 New Outstanding Balance: ₹${fmtINR(newBal)}`,
 						`-----------------------------------------`,
-						`👤 ऑर्डर घेणारा: ${bookedBy}`,
-						`🏢 कंपनी: ${coName}`,
+						`👤 Booked By: ${bookedBy}`,
+						`🏢 Company: ${coName}`,
 						`🕒 ${dateStr}, ${timeStr}`
 					].join("\n");
 
@@ -26922,7 +26922,7 @@ Thank you! Your payment has been received successfully.`;
 				}
 			}
 
-			// 2. Order Dispatch Bot Notification
+			// 2. Order Dispatch Bot Notification (English)
 			function notifyOrderDispatchBot(order, party, oldBalance, totalDispatchedNow) {
 				try {
 					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
@@ -26947,7 +26947,7 @@ Thank you! Your payment has been received successfully.`;
 						const totalDisp = order.items.reduce((s, it) => s + Number(it.dispatchedQty || it.qty || 0), 0);
 						const totalOrd = order.items.reduce((s, it) => s + Number(it.qty || 0), 0);
 						const isFull = totalDisp >= totalOrd;
-						itemsLines += `\n(एकूण भरलेले: ${totalDisp} Units | ${isFull ? "Fully Dispatched ✅" : "Partial Dispatch"})`;
+						itemsLines += `\n(Dispatched: ${totalDisp} Units | ${isFull ? "Fully Dispatched ✅" : "Partial Dispatch"})`;
 					} else {
 						itemsLines = `• Dispatched Quantity: ${totalDispatchedNow || order.dispatchedQty || order.orderQty || 1} Units`;
 					}
@@ -26959,19 +26959,19 @@ Thank you! Your payment has been received successfully.`;
 						`🤖 ERP BOT • Dispatch Notification`,
 						`[🚚 Dispatch: Order #${memoDisplayNo}] • ${partyName}`,
 						`-----------------------------------------`,
-						`👤 ऑर्डर बुक करणारा (Booked By): ${bookedBy}`,
+						`👤 Order Booked By: ${bookedBy}`,
 						`📄 Tax Invoice No: ${invNo}`,
 						`📑 Delivery Challan (DC): ${dcNo}`,
 						`-----------------------------------------`,
-						`📦 गाडीत भरलेले Items (Dispatched Items):`,
+						`📦 Dispatched Items:`,
 						itemsLines,
 						`-----------------------------------------`,
-						`🔹 डिस्पॅच आधीची बाकी (Before Balance): ₹${fmtINR(oldBal)}`,
-						`➕ या बिलाची रक्कम (Invoice Amount): ₹${fmtINR(orderAmt)}`,
-						`🔴 आताची एकूण बाकी (After Balance): ₹${fmtINR(newBal)}`,
+						`🔹 Balance Before Dispatch: ₹${fmtINR(oldBal)}`,
+						`➕ Invoice Bill Amount: ₹${fmtINR(orderAmt)}`,
+						`🔴 Current Balance: ₹${fmtINR(newBal)}`,
 						`-----------------------------------------`,
-						`🚚 डिस्पॅच करणारा (Dispatched By): ${dispatchedBy}`,
-						`🏢 कंपनी: ${coName}`,
+						`🚚 Dispatched By: ${dispatchedBy}`,
+						`🏢 Company: ${coName}`,
 						`🕒 ${dateStr}, ${timeStr}`
 					].join("\n");
 
@@ -26988,7 +26988,7 @@ Thank you! Your payment has been received successfully.`;
 				}
 			}
 
-			// 3. Payment Collection Bot Notification (Cash, UPI & Cheque with Soft Professional Note)
+			// 3. Payment Collection Bot Notification (English)
 			function notifyPaymentCollectionBot(col, party, beforeBalance) {
 				try {
 					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
@@ -27010,25 +27010,25 @@ Thank you! Your payment has been received successfully.`;
 						const chqBank = col.chequeBank || "Bank";
 						const chqDate = col.chequeDate ? fmtDate(col.chequeDate) : dateStr;
 						const withPerson = (col.chequeLocation === "AT_OFFICE" || col.chequeHandedToPrashik) 
-							? "Office / Prashik Hajare (मॅनेजरकडे जमा)" 
-							: `${collectedBy} (Salesperson च्या ताब्यात)`;
+							? "Office / Prashik Hajare (Deposited at Office)" 
+							: `${collectedBy} (In Hand with Salesperson)`;
 						
 						text = [
 							`🤖 ERP BOT • Cheque Collection Alert`,
 							`[💰 Receipt #${rcpNo}] • ${partyName}`,
 							`-----------------------------------------`,
-							`🔹 सध्याची बाकी (Current Balance): ₹${fmtINR(beforeBal)}`,
-							`🟢 मिळालेला चेक (Cheque Amount): ₹${fmtINR(amt)}`,
-							`⏳ चेक क्लिअर झाल्यावर उरणारी बाकी: ₹${fmtINR(remainingBal)}`,
+							`🔹 Current Balance: ₹${fmtINR(beforeBal)}`,
+							`🟢 Cheque Amount: ₹${fmtINR(amt)}`,
+							`⏳ Expected Balance After Clearance: ₹${fmtINR(remainingBal)}`,
 							`-----------------------------------------`,
-							`📑 चेक तपशील: #${chqNo} • ${chqBank}`,
-							`📅 चेक तारीख: ${chqDate}`,
-							`📍 चेक सध्या कोणाकडे: ${withPerson}`,
+							`📑 Cheque Details: #${chqNo} • ${chqBank}`,
+							`📅 Cheque Date: ${chqDate}`,
+							`📍 Cheque In Hand With: ${withPerson}`,
 							`-----------------------------------------`,
-							`ℹ️ टीप: सदर चेक बँकेत क्लिअर (Pass) झाल्यानंतरच पार्टीच्या लेजर खात्यातील बाकी अधिकृतरीत्या कमी केली जाईल.`,
+							`ℹ️ Note: Party ledger balance will be officially updated and deducted upon bank clearance of this cheque.`,
 							`-----------------------------------------`,
-							`👤 चेक स्वीकारणारा: ${collectedBy}`,
-							`🏢 कंपनी: ${coName}`,
+							`👤 Received By: ${collectedBy}`,
+							`🏢 Company: ${coName}`,
 							`🕒 ${dateStr}, ${timeStr}`
 						].join("\n");
 					} else {
@@ -27037,14 +27037,14 @@ Thank you! Your payment has been received successfully.`;
 							`🤖 ERP BOT • Payment Notification`,
 							`[💰 Receipt #${rcpNo}] • ${partyName}`,
 							`-----------------------------------------`,
-							`🔹 पेमेंट आधीची बाकी (Before Balance): ₹${fmtINR(beforeBal)}`,
-							`🟢 जमा झालेली रक्कम (Received Amount): ₹${fmtINR(amt)}`,
-							`💳 पेमेंट मोड (Mode): ${modeDisplay}`,
+							`🔹 Previous Balance: ₹${fmtINR(beforeBal)}`,
+							`🟢 Received Amount: ₹${fmtINR(amt)}`,
+							`💳 Payment Mode: ${modeDisplay}`,
 							`-----------------------------------------`,
-							`🔴 आता उरलेली बाकी (Remaining Balance): ₹${fmtINR(remainingBal)}`,
+							`🔴 Remaining Balance: ₹${fmtINR(remainingBal)}`,
 							`-----------------------------------------`,
-							`👤 जमा घेणारा (Collected By): ${collectedBy}`,
-							`🏢 कंपनी: ${coName}`,
+							`👤 Collected By: ${collectedBy}`,
+							`🏢 Company: ${coName}`,
 							`🕒 ${dateStr}, ${timeStr}`
 						].join("\n");
 					}
@@ -27060,7 +27060,7 @@ Thank you! Your payment has been received successfully.`;
 				}
 			}
 
-			// 4. Salesperson Daily EOD Report Bot Notification
+			// 4. Salesperson Daily EOD Report Bot Notification (English)
 			function notifySalespersonDailyReportBot(staffName, selectedDate) {
 				try {
 					const targetStaff = staffName || (currentStaff ? currentStaff.name : "Salesperson");
@@ -27080,17 +27080,17 @@ Thank you! Your payment has been received successfully.`;
 					let ordListStr = "";
 					if (staffOrders.length > 0) {
 						ordListStr = staffOrders.slice(0, 8).map((o) => `• ${o.partyName || "Party"} — ₹${fmtINR(getOrderTotalAmount(o))}`).join("\n");
-						if (staffOrders.length > 8) ordListStr += `\n• ...आणखी ${staffOrders.length - 8} ऑर्डर्स`;
+						if (staffOrders.length > 8) ordListStr += `\n• ...plus ${staffOrders.length - 8} more orders`;
 					} else {
-						ordListStr = `• आज कोणतीही नवीन ऑर्डर नाही`;
+						ordListStr = `• No orders booked today`;
 					}
 
 					let colListStr = "";
 					if (staffCols.length > 0) {
 						colListStr = staffCols.slice(0, 8).map((c) => `• ${c.partyName || "Party"} — ₹${fmtINR(c.amount)} (${c.mode})`).join("\n");
-						if (staffCols.length > 8) colListStr += `\n• ...आणखी ${staffCols.length - 8} पावती`;
+						if (staffCols.length > 8) colListStr += `\n• ...plus ${staffCols.length - 8} more receipts`;
 					} else {
-						colListStr = `• आज कोणतेही कलेक्शन नाही`;
+						colListStr = `• No collections received today`;
 					}
 
 					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
@@ -27098,18 +27098,18 @@ Thank you! Your payment has been received successfully.`;
 					const text = [
 						`🤖 ERP BOT • Daily Market Closing Report`,
 						`👤 Salesperson: ${targetStaff}`,
-						`🏢 कंपनी: ${coName} • 📅 तारीख: ${fmtDate(dateStr)}`,
+						`🏢 Company: ${coName} • 📅 Date: ${fmtDate(dateStr)}`,
 						`=========================================`,
-						`🛒 आज घेतलेल्या Orders (${staffOrders.length} Bills):`,
+						`🛒 Orders Booked Today (${staffOrders.length} Bills):`,
 						ordListStr,
-						`📦 एकूण Orders Booked: ₹${fmtINR(totalOrderAmt)}`,
+						`📦 Total Orders Booked: ₹${fmtINR(totalOrderAmt)}`,
 						`-----------------------------------------`,
-						`💰 आज जमा केलेले Payment Collection (${staffCols.length} Receipts):`,
+						`💰 Collections Received Today (${staffCols.length} Receipts):`,
 						colListStr,
-						`💵 एकूण Collection: ₹${fmtINR(totalCol)}`,
+						`💵 Total Collection: ₹${fmtINR(totalCol)}`,
 						`(Cash: ₹${fmtINR(cashCol)} | Online/UPI: ₹${fmtINR(onlineCol)} | Cheque: ₹${fmtINR(chqCol)})`,
 						`-----------------------------------------`,
-						`📌 मार्केट स्टेटस: Market Completed & Day Closed ✅`,
+						`📌 Market Status: Market Completed & Day Closed ✅`,
 						`🕒 Report Submitted at: ${timeStr}`,
 						`=========================================`
 					].join("\n");
@@ -27133,7 +27133,7 @@ Thank you! Your payment has been received successfully.`;
 				showToast("📢 Daily Market Closing Report successfully posted to Team Chat!");
 			}
 
-			// 5. Cash + Cheque Combined Handover Notification
+			// 5. Cash + Cheque Combined Handover Notification (English)
 			function notifyHandoverBot(h, statusType) {
 				try {
 					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
@@ -27155,7 +27155,7 @@ Thank you! Your payment has been received successfully.`;
 					let chqLines = "";
 					if (todayChqs.length > 0) {
 						chqLines = todayChqs.map((c) => `• Chq #${c.chequeNo || "---"} — ₹${fmtINR(c.amount)} (${c.chequeBank || "Bank"} • ${c.partyName || "Party"})`).join("\n");
-						chqLines += `\n🏦 एकूण चेक रक्कम: ₹${fmtINR(totalChqAmt)}`;
+						chqLines += `\n🏦 Total Cheques Amount: ₹${fmtINR(totalChqAmt)}`;
 					} else {
 						chqLines = `• No Cheques (Cash only)`;
 					}
@@ -27166,21 +27166,21 @@ Thank you! Your payment has been received successfully.`;
 							`🤖 ERP BOT • Market Handover Confirmed`,
 							`🤝 [OFFICE HANDOVER: Verified & Accepted ✅]`,
 							`-----------------------------------------`,
-							`🧾 पावती नंबर: #${h.receiptNo || "HO-REC"}`,
-							`👤 हँडओव्हर देणारा (Salesperson): ${fromStaff}`,
-							`👤 स्वीकारणारा (Manager): ${h.acceptedBy || toStaff}`,
-							`🏢 कंपनी: ${coName}`,
+							`🧾 Receipt No: #${h.receiptNo || "HO-REC"}`,
+							`👤 Handed Over By (Salesperson): ${fromStaff}`,
+							`👤 Accepted By (Manager): ${h.acceptedBy || toStaff}`,
+							`🏢 Company: ${coName}`,
 							`=========================================`,
-							`💵 १. जमा केलेली रोख रक्कम (Cash): ₹${fmtINR(cashAmt)}`,
-							`• आता सेल्समनकडे उरलेली कॅश: ₹0 (Zero) ✅`,
+							`💵 1. Cash Handed Over: ₹${fmtINR(cashAmt)}`,
+							`• Salesperson Pocket Cash Remaining: ₹0 (Zero) ✅`,
 							`-----------------------------------------`,
-							`📑 २. जमा केलेले Checks (${todayChqs.length} Cheques):`,
+							`📑 2. Cheques Handed Over (${todayChqs.length} Cheques):`,
 							chqLines,
 							`=========================================`,
-							`🏆 एकूण Handover मूल्य: ₹${fmtINR(totalHandoverVal)}`,
-							`(Cash: ₹${fmtINR(cashAmt)} + Cheque: ₹${fmtINR(totalChqAmt)})`,
+							`🏆 Total Handover Value: ₹${fmtINR(totalHandoverVal)}`,
+							`(Cash: ₹${fmtINR(cashAmt)} + Cheques: ₹${fmtINR(totalChqAmt)})`,
 							`-----------------------------------------`,
-							`📌 स्टेटस: ✅ Safely Received & Verified in Office`,
+							`📌 Status: ✅ Safely Received & Verified in Office`,
 							`🕒 ${dateStr}, ${timeStr}`
 						].join("\n");
 					} else {
@@ -27188,15 +27188,15 @@ Thank you! Your payment has been received successfully.`;
 							`🤖 ERP BOT • Cash Handover Alert`,
 							`🤝 [HANDOVER REQUEST: Pending Manager Approval]`,
 							`-----------------------------------------`,
-							`👤 देणारा (From Salesperson): ${fromStaff}`,
-							`🎯 स्वीकारणारा (To Manager): ${toStaff}`,
-							`💵 जमा केलेली Cash रक्कम: ₹${fmtINR(cashAmt)}`,
+							`👤 Handed Over By (Salesperson): ${fromStaff}`,
+							`🎯 Handed Over To (Manager): ${toStaff}`,
+							`💵 Cash Amount: ₹${fmtINR(cashAmt)}`,
 							`-----------------------------------------`,
-							`📑 सोबत दिलेले Cheques: ${todayChqs.length} Cheques (₹${fmtINR(totalChqAmt)})`,
-							`🏆 एकूण मूल्य: ₹${fmtINR(totalHandoverVal)}`,
+							`📑 Cheques Included: ${todayChqs.length} Cheques (₹${fmtINR(totalChqAmt)})`,
+							`🏆 Total Handover Value: ₹${fmtINR(totalHandoverVal)}`,
 							`-----------------------------------------`,
-							`📌 स्टेटस: ⏳ Pending Manager Acceptance`,
-							`🏢 कंपनी: ${coName}`,
+							`📌 Status: ⏳ Pending Manager Acceptance`,
+							`🏢 Company: ${coName}`,
 							`🕒 ${dateStr}, ${timeStr}`
 						].join("\n");
 					}
@@ -27211,7 +27211,7 @@ Thank you! Your payment has been received successfully.`;
 				}
 			}
 
-			// 6. Manager Bank Cash Deposit Notification
+			// 6. Manager Bank Cash Deposit Notification (English)
 			function notifyBankDepositBot(bankDep, remainingInHand) {
 				try {
 					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
@@ -27229,17 +27229,17 @@ Thank you! Your payment has been received successfully.`;
 						`🤖 ERP BOT • Bank Cash Deposit Alert`,
 						`🏦 [CASH DEPOSITED IN BANK]`,
 						`-----------------------------------------`,
-						`🏛️ बँक खाते (Deposit Bank): ${bankName}`,
-						`📑 बँक पावती/चलान नंबर (Challan No): #${challanNo}`,
+						`🏛️ Deposit Bank: ${bankName}`,
+						`📑 Bank Challan / Slip No: #${challanNo}`,
 						`-----------------------------------------`,
-						`💵 बँकेत जमा केलेली Cash: ₹${fmtINR(amt)}`,
+						`💵 Cash Deposited: ₹${fmtINR(amt)}`,
 						`-----------------------------------------`,
-						`🔹 डिपॉझिट आधी मॅनेजरकडे असलेली कॅश: ₹${fmtINR(beforeInHand)}`,
-						`➖ बँकेत भरलेली रक्कम: ₹${fmtINR(amt)}`,
-						`💼 आता मॅनेजरकडे उरलेली ऑफिस कॅश: ₹${fmtINR(remInHand)}`,
+						`🔹 Manager Cash Before Deposit: ₹${fmtINR(beforeInHand)}`,
+						`➖ Deposited into Bank: ₹${fmtINR(amt)}`,
+						`💼 Manager Cash in Hand Remaining: ₹${fmtINR(remInHand)}`,
 						`-----------------------------------------`,
-						`👤 बँकेत भरणारा (Deposited By): ${depositedBy}`,
-						`🏢 कंपनी: ${coName}`,
+						`👤 Deposited By: ${depositedBy}`,
+						`🏢 Company: ${coName}`,
 						`🕒 ${dateStr}, ${timeStr}`
 					].join("\n");
 
@@ -27253,10 +27253,10 @@ Thank you! Your payment has been received successfully.`;
 				}
 			}
 
-			// 7. Business Expense Bot Notification (Pending -> Approved, EXCLUDES Private Salary Advance)
+			// 7. Business Expense Bot Notification (English, EXCLUDES Private Salary Advance)
 			function notifyExpenseBot(exp, isApproval) {
 				try {
-					// STRICT CONFIDENTIALITY: Salary Advance (उचल) must NEVER be posted to public group
+					// STRICT CONFIDENTIALITY: Salary Advance must NEVER be posted to public group
 					if (
 						exp.category === "Staff Salary / Advance" || 
 						exp.status === "Salary Advance" || 
@@ -27271,7 +27271,7 @@ Thank you! Your payment has been received successfully.`;
 					const amt = Number(exp.amount || 0);
 					const category = exp.category || "Expense";
 					const staff = exp.staff || (currentStaff ? currentStaff.name : "Staff");
-					const note = exp.note ? `तपशील: ${exp.note}` : "";
+					const note = exp.note ? `Details: ${exp.note}` : "";
 					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 					const dateStr = fmtDate(exp.date || getLocalTodayStr());
 
@@ -27282,14 +27282,14 @@ Thank you! Your payment has been received successfully.`;
 							`🤖 ERP BOT • Expense Approved & Reimbursed`,
 							`✅ [EXPENSE APPROVED & PAID]`,
 							`-----------------------------------------`,
-							`🏷️ खर्चाचा प्रकार (Category): ${category}`,
-							`💵 मंजूर रक्कम: ₹${fmtINR(amt)} (${exp.mode || "Cash"})`,
-							`👤 खर्च कर्मचारी: ${staff}`,
+							`🏷️ Expense Category: ${category}`,
+							`💵 Approved Amount: ₹${fmtINR(amt)} (${exp.mode || "Cash"})`,
+							`👤 Staff Member: ${staff}`,
 							note ? `📝 ${note}` : "",
 							`-----------------------------------------`,
-							`👤 मंजूर करणारा (Approved By): ${approvedBy}`,
-							`📌 स्टेटस: 🟢 ✅ Approved & Paid`,
-							`🏢 कंपनी: ${coName}`,
+							`👤 Approved By: ${approvedBy}`,
+							`📌 Status: 🟢 ✅ Approved & Paid`,
+							`🏢 Company: ${coName}`,
 							`🕒 ${dateStr}, ${timeStr}`
 						].filter(Boolean).join("\n");
 					} else {
@@ -27297,13 +27297,13 @@ Thank you! Your payment has been received successfully.`;
 							`🤖 ERP BOT • Expense Claim Submitted`,
 							`💸 [NEW EXPENSE CLAIM: Pending Approval]`,
 							`-----------------------------------------`,
-							`🏷️ खर्चाचा प्रकार (Category): ${category}`,
-							`💵 दावा केलेली रक्कम: ₹${fmtINR(amt)}`,
-							`👤 दावा करणारा कर्मचारी: ${staff}`,
+							`🏷️ Expense Category: ${category}`,
+							`💵 Claimed Amount: ₹${fmtINR(amt)}`,
+							`👤 Staff Member: ${staff}`,
 							note ? `📝 ${note}` : "",
 							`-----------------------------------------`,
-							`⏳ स्टेटस: 🟡 Pending (मंजुरी बाकी / Awaiting Approval)`,
-							`🏢 कंपनी: ${coName}`,
+							`⏳ Status: 🟡 Pending (Awaiting Approval)`,
+							`🏢 Company: ${coName}`,
 							`🕒 ${dateStr}, ${timeStr}`
 						].filter(Boolean).join("\n");
 					}
