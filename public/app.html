@@ -2020,6 +2020,28 @@
 				color: #111b21;
 				border-top-left-radius: 2px;
 			}
+			.chat-bubble.bot {
+				background: #f8fafc;
+				border: 1px solid #cbd5e1;
+				border-left: 4px solid #0f766e;
+				color: #0f172a;
+				border-top-left-radius: 2px;
+				box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+			}
+			.chat-bubble.bot .chat-sender-name {
+				color: #0f766e;
+				font-weight: 800;
+			}
+			.bot-system-badge {
+				font-size: 0.65rem;
+				background: #ccfbf1;
+				color: #115e59;
+				padding: 1px 6px;
+				border-radius: 4px;
+				font-weight: 700;
+				margin-left: 4px;
+				border: 1px solid #99f6e4;
+			}
 			.chat-sender-name {
 				font-size: 0.72rem;
 				font-weight: 700;
@@ -8324,6 +8346,14 @@
 						</button>
 						<button
 							type="button"
+							class="btn btn-teal btn-sm"
+							onclick="triggerPostDailyReportToChat()"
+							style="font-weight: 700; background: #0f766e; color: #fff;"
+						>
+							📢 Post to Team Chat
+						</button>
+						<button
+							type="button"
 							class="btn btn-whatsapp btn-sm"
 							onclick="shareDailySummaryWhatsApp()"
 							style="font-weight: 700"
@@ -11891,7 +11921,15 @@
 					else newCol.proofImg = rcProofBase64;
 				}
 
+				const compParty = (typeof getComputedParties === "function" ? getComputedParties() : (state.parties || [])).find(
+					(p) => p.id === party.id || (p.name && party.name && p.name.trim().toUpperCase() === party.name.trim().toUpperCase())
+				);
+				const beforeBal = compParty ? Number(compParty.netBalance || 0) : Number(party.openingBalance || 0);
+
 				await saveRecord("collections", newCol);
+				if (typeof notifyPaymentCollectionBot === "function") {
+					notifyPaymentCollectionBot(newCol, party, beforeBal);
+				}
 
 				closeModal("receiveChequeFromStaffModal");
 				showToast(
@@ -13836,8 +13874,16 @@
 					const dueAlert = document.getElementById("ordPartyDueAlert");
 					if (dueAlert) dueAlert.innerHTML = "";
 
+					const compParty = (typeof getComputedParties === "function" ? getComputedParties() : (state.parties || [])).find(
+						(p) => p.id === party.id || (p.name && party.name && p.name.trim().toUpperCase() === party.name.trim().toUpperCase())
+					);
+					const oldBal = compParty ? Number(compParty.netBalance || 0) : Number(party.openingBalance || 0);
+
 					await saveRecord("orders", newOrder);
 					showToast(`Order Booking Memo #${newOrder.memoNo} Saved Successfully!`);
+					if (typeof notifyOrderBookingBot === "function") {
+						notifyOrderBookingBot(newOrder, party, oldBal);
+					}
 					showOrderSuccessModal(newOrder, party);
 				} catch (err) {
 					console.error("Order submit error:", err);
@@ -18271,6 +18317,9 @@ Thank you!`;
 
 				if (!state.cashHandovers) state.cashHandovers = [];
 				await saveRecord("cashHandovers", record);
+				if (typeof notifyHandoverBot === "function") {
+					notifyHandoverBot(record, "Pending");
+				}
 				showToast(
 					`🤝 Handover request submitted: ${fmtINR(amt)} awaiting Prashik Hajare's approval!`,
 				);
@@ -18304,6 +18353,9 @@ Thank you!`;
 				h.receiptNo = h.receiptNo || ("HO-REC-" + Date.now().toString().slice(-6));
 
 				await saveRecord("cashHandovers", h);
+				if (typeof notifyHandoverBot === "function") {
+					notifyHandoverBot(h, "Accepted");
+				}
 				showToast(`✅ Accepted: Received ${fmtINR(h.amount)} cash from ${h.fromStaffName}! Receipt: #${h.receiptNo}`);
 				renderStaffCashTab();
 			}
@@ -18484,6 +18536,10 @@ Thank you!`;
 
 				if (!state.bankDeposits) state.bankDeposits = [];
 				await saveRecord("bankDeposits", record);
+				const remainingCashInHand = Math.max(0, (cs ? cs.prashikInHand : 0) - amt);
+				if (typeof notifyBankDepositBot === "function") {
+					notifyBankDepositBot(record, remainingCashInHand);
+				}
 				closeModal("bankDepositModal");
 				showToast(
 					`✅ Success: Deposited ${fmtINR(amt)} into ${accObj.shortName} (Challan #${challan})!`,
@@ -19272,7 +19328,15 @@ Thank you! Your payment has been received successfully.`;
 					ord.dcNo = `DC-${cleanInvSuffix.padStart(3, "0")}`;
 				}
 
+				const compParty = (typeof getComputedParties === "function" ? getComputedParties() : (state.parties || [])).find(
+					(p) => p.id === ord.partyId || (p.name && ord.partyName && p.name.trim().toUpperCase() === ord.partyName.trim().toUpperCase())
+				);
+				const oldBal = compParty ? Number(compParty.netBalance || 0) : 0;
+
 				await saveRecord("orders", ord);
+				if (typeof notifyOrderDispatchBot === "function") {
+					notifyOrderDispatchBot(ord, compParty, oldBal, totalDispatchedNow);
+				}
 				closeModal("dispatchModal");
 				showToast(
 					`✅ Dispatched ${totalDispatchedNow} units! Bill #${ord.gstInvoiceNo} generated on ${fmtDate(ord.dispatchDate)}.`,
@@ -19424,7 +19488,15 @@ Thank you! Your payment has been received successfully.`;
 					else newCol.proofImg = currentProofBase64;
 				}
 
+				const compParty = (typeof getComputedParties === "function" ? getComputedParties() : (state.parties || [])).find(
+					(p) => p.id === party.id || (p.name && party.name && p.name.trim().toUpperCase() === party.name.trim().toUpperCase())
+				);
+				const beforeBal = compParty ? Number(compParty.netBalance || 0) : Number(party.openingBalance || 0);
+
 				await saveRecord("collections", newCol);
+				if (typeof notifyPaymentCollectionBot === "function") {
+					notifyPaymentCollectionBot(newCol, party, beforeBal);
+				}
 				clearProofImage();
 				document.getElementById("colAmount").value = "";
 				document.getElementById("colMode").value = "Cash";
@@ -20446,6 +20518,11 @@ Thank you! Your payment has been received successfully.`;
 				const selectedDate =
 					(dateInput ? dateInput.value : "") || getLocalTodayStr();
 				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
+
+				if (typeof notifySalespersonDailyReportBot === "function") {
+					const targetStaff = (!isAdminLoggedIn && currentStaff) ? currentStaff.name : (isAdminLoggedIn ? "Admin" : "Prashik Hajare");
+					notifySalespersonDailyReportBot(targetStaff, selectedDate);
+				}
 
 				const dayOrders = (state.orders || []).filter((o) => o.date === selectedDate);
 				const totalOrdersAmt = dayOrders.reduce((s, o) => s + getOrderTotalAmount(o), 0);
@@ -22062,6 +22139,9 @@ Thank you! Your payment has been received successfully.`;
 
 				if (!state.expenses) state.expenses = [];
 				await saveRecord("expenses", expRec);
+				if (typeof notifyExpenseBot === "function") {
+					notifyExpenseBot(expRec, expRec.status === "Paid");
+				}
 				e.target.reset();
 				const dEl = document.getElementById("expDate");
 				if (dEl) dEl.value = getLocalTodayStr();
@@ -22090,6 +22170,9 @@ Thank you! Your payment has been received successfully.`;
 				ex.paidBy = isAdminLoggedIn ? "Admin (Roshan Thakre)" : (currentStaff ? currentStaff.name : "Manager");
 
 				await saveRecord("expenses", ex);
+				if (typeof notifyExpenseBot === "function") {
+					notifyExpenseBot(ex, true);
+				}
 				showToast(`✅ Reimbursed ${fmtINR(ex.amount)} to ${ex.staff}!`);
 				renderExpensesTab();
 				if (currentViewingLedgerStaffName) openStaffAdvanceLedgerModal(currentViewingLedgerStaffName);
@@ -26250,6 +26333,11 @@ Thank you! Your payment has been received successfully.`;
 				const todayStr = getLocalTodayStr();
 				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
 
+				if (typeof notifySalespersonDailyReportBot === "function") {
+					const targetStaff = (!isAdminLoggedIn && currentStaff) ? currentStaff.name : (isAdminLoggedIn ? "Admin" : "Prashik Hajare");
+					notifySalespersonDailyReportBot(targetStaff, todayStr);
+				}
+
 				const todayOrders = state.orders.filter((o) => o.date === todayStr);
 				const todayOrderAmt = todayOrders.reduce((s, o) => s + getOrderTotalAmount(o), 0);
 
@@ -26510,7 +26598,8 @@ Thank you! Your payment has been received successfully.`;
 				let lastDateStr = "";
 
 				filtered.forEach((m) => {
-					const isMe = m.senderId === curUser.id || (m.senderName && curUser.name && m.senderName.toUpperCase() === curUser.name.toUpperCase());
+					const isBot = Boolean(m.isBot || m.senderId === "ERP_BOT");
+					const isMe = !isBot && (m.senderId === curUser.id || (m.senderName && curUser.name && m.senderName.toUpperCase() === curUser.name.toUpperCase()));
 					const msgDate = new Date(m.timestamp || m.createdAt || Date.now());
 					const dateStr = msgDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 					const timeStr = msgDate.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
@@ -26526,7 +26615,9 @@ Thank you! Your payment has been received successfully.`;
 						`;
 					}
 
-					const senderRoleLabel = m.senderRole ? `<span style="font-size:0.65rem; background:#edf2f7; color:#4a5568; padding:1px 5px; border-radius:4px; font-weight:600; margin-left:4px;">${escapeHtml(m.senderRole)}</span>` : "";
+					const senderRoleLabel = isBot
+						? `<span class="bot-system-badge">System Bot</span>`
+						: (m.senderRole ? `<span style="font-size:0.65rem; background:#edf2f7; color:#4a5568; padding:1px 5px; border-radius:4px; font-weight:600; margin-left:4px;">${escapeHtml(m.senderRole)}</span>` : "");
 					const channelBadge = m.channel === "ALL" && currentChatChannel !== "ALL" 
 						? `<span style="font-size:0.62rem; background:#fef3c7; color:#92400e; padding:1px 5px; border-radius:4px; font-weight:700; margin-left:4px;">All Team</span>` 
 						: "";
@@ -26548,9 +26639,10 @@ Thank you! Your payment has been received successfully.`;
 						</button>
 					` : "";
 
+					const bubbleClass = isMe ? "me" : (isBot ? "bot" : "other");
 					html += `
 						<div class="chat-bubble-row ${isMe ? "me" : "other"}">
-							<div class="chat-bubble ${isMe ? "me" : "other"}">
+							<div class="chat-bubble ${bubbleClass}">
 								${!isMe ? `
 									<div class="chat-sender-name">
 										<span>${escapeHtml(m.senderName || "Team Member")}</span>
@@ -26688,6 +26780,522 @@ Thank you! Your payment has been received successfully.`;
 				} else {
 					if (floatBadge) floatBadge.style.display = "none";
 					if (navBadge) navBadge.style.display = "none";
+				}
+			}
+
+			// ==================== ERP BOT AUTOMATIC NOTIFICATION ENGINE ====================
+
+			// Core posting helper strictly isolated by company channel
+			async function postErpBotChatMessage({ company, text, orderRef, orderId, partyName, metadata }) {
+				try {
+					const targetCo = String(company || activeCompany || "MADHAV").toUpperCase() === "SHIVOM" ? "SHIVOM" : "MADHAV";
+					const newId = `bot_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+					const botMsg = {
+						id: newId,
+						channel: targetCo, // Strictly MADHAV or SHIVOM
+						senderId: "ERP_BOT",
+						senderName: "🤖 ERP BOT",
+						senderRole: "System Bot",
+						isBot: true,
+						text: text,
+						orderRef: orderRef || undefined,
+						orderId: orderId || undefined,
+						partyName: partyName || undefined,
+						metadata: metadata || undefined,
+						createdAt: new Date().toISOString(),
+						timestamp: Date.now(),
+					};
+
+					// Update in-memory state if viewing this company
+					if (typeof state !== "undefined" && state) {
+						if (!Array.isArray(state.chatMessages)) state.chatMessages = [];
+						state.chatMessages.push(botMsg);
+						if (typeof renderChatMessages === "function" && isChatModalOpen && (currentChatChannel === targetCo || currentChatChannel === "ALL")) {
+							renderChatMessages();
+							scrollChatToBottom();
+						}
+						if (typeof updateChatBadgeUI === "function") {
+							chatUnreadCount++;
+							updateChatBadgeUI();
+						}
+						if (typeof playChatNotificationSound === "function") {
+							playChatNotificationSound();
+						}
+						if (typeof showBrowserNotification === "function") {
+							showBrowserNotification(`🤖 ERP Bot (${targetCo})`, text.split("\n")[1] || text.slice(0, 60));
+						}
+					}
+
+					// Send to backend API for multi-device sync
+					const token = typeof getAuthToken === "function" ? getAuthToken() : "";
+					if (token) {
+						await fetch(`/api/records/chatMessages?co=${targetCo}`, {
+							method: "POST",
+							headers: {
+								"Content-Type": "application/json",
+								Authorization: `Bearer ${token}`,
+							},
+							body: JSON.stringify(botMsg),
+						});
+					}
+				} catch (err) {
+					console.error("postErpBotChatMessage error", err);
+				}
+			}
+
+			// 1. Order Booking Bot Notification
+			function notifyOrderBookingBot(order, party, oldBalance) {
+				try {
+					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
+					const coName = co === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+					const partyName = party ? party.name : (order.partyName || "Party");
+					const memoDisplayNo = order.memoNo || order.orderNo || "ORD";
+					const orderAmt = Number(order.totalAmt || 0);
+					const oldBal = Number(oldBalance || 0);
+					const newBal = oldBal + orderAmt;
+					const bookedBy = order.salespersonName || (currentStaff ? currentStaff.name : (isAdminLoggedIn ? "Shyam Pimplkar" : "Staff"));
+
+					let itemsLines = "";
+					let totalQty = 0;
+					if (Array.isArray(order.items) && order.items.length > 0) {
+						itemsLines = order.items.map((it) => {
+							const q = Number(it.qty || 1);
+							totalQty += q;
+							const r = Number(it.rate || 0);
+							const u = it.unit || "Box";
+							const t = Number(it.total || (q * r));
+							return `• ${it.productName || "Item"}: ${q} ${u} @ ₹${fmtINR(r)} = ₹${fmtINR(t)}`;
+						}).join("\n");
+						itemsLines += `\n(एकूण Items: ${order.items.length} | एकूण Quantity: ${totalQty} Units)`;
+					} else if (order.productName) {
+						itemsLines = `• ${order.productName}: ${order.orderQty || 1} Units @ ₹${fmtINR(order.rate || orderAmt)} = ₹${fmtINR(orderAmt)}`;
+					}
+
+					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+					const dateStr = fmtDate(order.date || getLocalTodayStr());
+
+					const text = [
+						`🤖 ERP BOT • System Notification`,
+						`[📦 Order #${memoDisplayNo}] • ${partyName}`,
+						`-----------------------------------------`,
+						`🛒 ऑर्डर केलेले Items:`,
+						itemsLines || `• Products: ₹${fmtINR(orderAmt)}`,
+						`-----------------------------------------`,
+						`🔹 आधीची बाकी (Old Balance): ₹${fmtINR(oldBal)}`,
+						`➕ नवीन ऑर्डर बिल (Order Total): ₹${fmtINR(orderAmt)}`,
+						`🔴 आताची एकूण बाकी (New Balance): ₹${fmtINR(newBal)}`,
+						`-----------------------------------------`,
+						`👤 ऑर्डर घेणारा: ${bookedBy}`,
+						`🏢 कंपनी: ${coName}`,
+						`🕒 ${dateStr}, ${timeStr}`
+					].join("\n");
+
+					postErpBotChatMessage({
+						company: co,
+						text: text,
+						orderRef: memoDisplayNo,
+						orderId: order.id,
+						partyName: partyName,
+						metadata: { type: "ORDER_BOOKING", orderId: order.id, amount: orderAmt }
+					});
+				} catch (e) {
+					console.error("notifyOrderBookingBot error", e);
+				}
+			}
+
+			// 2. Order Dispatch Bot Notification
+			function notifyOrderDispatchBot(order, party, oldBalance, totalDispatchedNow) {
+				try {
+					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
+					const coName = co === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+					const partyName = party ? party.name : (order.partyName || "Party");
+					const memoDisplayNo = order.memoNo || order.orderNo || "ORD";
+					const invNo = order.gstInvoiceNo || "Invoice Generated";
+					const dcNo = order.dcNo || "DC Generated";
+					const bookedBy = order.salespersonName || "Salesperson";
+					const dispatchedBy = currentStaff ? currentStaff.name : (isAdminLoggedIn ? "Shyam Pimplkar (Owner)" : "Prashik Hajare (Manager)");
+					const orderAmt = Number(order.totalAmt || 0);
+					const oldBal = Number(oldBalance || 0);
+					const newBal = oldBal + orderAmt;
+
+					let itemsLines = "";
+					if (Array.isArray(order.items) && order.items.length > 0) {
+						itemsLines = order.items.map((it) => {
+							const dispQ = Number(it.dispatchedQty || it.qty || 0);
+							const u = it.unit || "Box";
+							return `• ${it.productName || "Item"}: ${dispQ} ${u}`;
+						}).join("\n");
+						const totalDisp = order.items.reduce((s, it) => s + Number(it.dispatchedQty || it.qty || 0), 0);
+						const totalOrd = order.items.reduce((s, it) => s + Number(it.qty || 0), 0);
+						const isFull = totalDisp >= totalOrd;
+						itemsLines += `\n(एकूण भरलेले: ${totalDisp} Units | ${isFull ? "Fully Dispatched ✅" : "Partial Dispatch"})`;
+					} else {
+						itemsLines = `• Dispatched Quantity: ${totalDispatchedNow || order.dispatchedQty || order.orderQty || 1} Units`;
+					}
+
+					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+					const dateStr = fmtDate(order.dispatchDate || getLocalTodayStr());
+
+					const text = [
+						`🤖 ERP BOT • Dispatch Notification`,
+						`[🚚 Dispatch: Order #${memoDisplayNo}] • ${partyName}`,
+						`-----------------------------------------`,
+						`👤 ऑर्डर बुक करणारा (Booked By): ${bookedBy}`,
+						`📄 Tax Invoice No: ${invNo}`,
+						`📑 Delivery Challan (DC): ${dcNo}`,
+						`-----------------------------------------`,
+						`📦 गाडीत भरलेले Items (Dispatched Items):`,
+						itemsLines,
+						`-----------------------------------------`,
+						`🔹 डिस्पॅच आधीची बाकी (Before Balance): ₹${fmtINR(oldBal)}`,
+						`➕ या बिलाची रक्कम (Invoice Amount): ₹${fmtINR(orderAmt)}`,
+						`🔴 आताची एकूण बाकी (After Balance): ₹${fmtINR(newBal)}`,
+						`-----------------------------------------`,
+						`🚚 डिस्पॅच करणारा (Dispatched By): ${dispatchedBy}`,
+						`🏢 कंपनी: ${coName}`,
+						`🕒 ${dateStr}, ${timeStr}`
+					].join("\n");
+
+					postErpBotChatMessage({
+						company: co,
+						text: text,
+						orderRef: memoDisplayNo,
+						orderId: order.id,
+						partyName: partyName,
+						metadata: { type: "DISPATCH", orderId: order.id, invoiceNo: invNo, dcNo: dcNo }
+					});
+				} catch (e) {
+					console.error("notifyOrderDispatchBot error", e);
+				}
+			}
+
+			// 3. Payment Collection Bot Notification (Cash, UPI & Cheque with Soft Professional Note)
+			function notifyPaymentCollectionBot(col, party, beforeBalance) {
+				try {
+					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
+					const coName = co === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+					const partyName = party ? party.name : (col.partyName || "Party");
+					const rcpNo = col.receiptNo || "RCP";
+					const amt = Number(col.amount || 0);
+					const beforeBal = Number(beforeBalance || 0);
+					const remainingBal = beforeBal - amt;
+					const collectedBy = col.salespersonName || (currentStaff ? currentStaff.name : (isAdminLoggedIn ? "Shyam Pimplkar" : "Staff"));
+					const isCheque = col.mode === "Cheque";
+
+					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+					const dateStr = fmtDate(col.date || getLocalTodayStr());
+
+					let text = "";
+					if (isCheque) {
+						const chqNo = col.chequeNo || "Cheque";
+						const chqBank = col.chequeBank || "Bank";
+						const chqDate = col.chequeDate ? fmtDate(col.chequeDate) : dateStr;
+						const withPerson = (col.chequeLocation === "AT_OFFICE" || col.chequeHandedToPrashik) 
+							? "Office / Prashik Hajare (मॅनेजरकडे जमा)" 
+							: `${collectedBy} (Salesperson च्या ताब्यात)`;
+						
+						text = [
+							`🤖 ERP BOT • Cheque Collection Alert`,
+							`[💰 Receipt #${rcpNo}] • ${partyName}`,
+							`-----------------------------------------`,
+							`🔹 सध्याची बाकी (Current Balance): ₹${fmtINR(beforeBal)}`,
+							`🟢 मिळालेला चेक (Cheque Amount): ₹${fmtINR(amt)}`,
+							`⏳ चेक क्लिअर झाल्यावर उरणारी बाकी: ₹${fmtINR(remainingBal)}`,
+							`-----------------------------------------`,
+							`📑 चेक तपशील: #${chqNo} • ${chqBank}`,
+							`📅 चेक तारीख: ${chqDate}`,
+							`📍 चेक सध्या कोणाकडे: ${withPerson}`,
+							`-----------------------------------------`,
+							`ℹ️ टीप: सदर चेक बँकेत क्लिअर (Pass) झाल्यानंतरच पार्टीच्या लेजर खात्यातील बाकी अधिकृतरीत्या कमी केली जाईल.`,
+							`-----------------------------------------`,
+							`👤 चेक स्वीकारणारा: ${collectedBy}`,
+							`🏢 कंपनी: ${coName}`,
+							`🕒 ${dateStr}, ${timeStr}`
+						].join("\n");
+					} else {
+						const modeDisplay = col.mode === "Bank" ? `Online UPI / Bank (${col.depositAccount || "Official QR"})` : "Cash Payment";
+						text = [
+							`🤖 ERP BOT • Payment Notification`,
+							`[💰 Receipt #${rcpNo}] • ${partyName}`,
+							`-----------------------------------------`,
+							`🔹 पेमेंट आधीची बाकी (Before Balance): ₹${fmtINR(beforeBal)}`,
+							`🟢 जमा झालेली रक्कम (Received Amount): ₹${fmtINR(amt)}`,
+							`💳 पेमेंट मोड (Mode): ${modeDisplay}`,
+							`-----------------------------------------`,
+							`🔴 आता उरलेली बाकी (Remaining Balance): ₹${fmtINR(remainingBal)}`,
+							`-----------------------------------------`,
+							`👤 जमा घेणारा (Collected By): ${collectedBy}`,
+							`🏢 कंपनी: ${coName}`,
+							`🕒 ${dateStr}, ${timeStr}`
+						].join("\n");
+					}
+
+					postErpBotChatMessage({
+						company: co,
+						text: text,
+						partyName: partyName,
+						metadata: { type: "COLLECTION", receiptNo: rcpNo, amount: amt, mode: col.mode }
+					});
+				} catch (e) {
+					console.error("notifyPaymentCollectionBot error", e);
+				}
+			}
+
+			// 4. Salesperson Daily EOD Report Bot Notification
+			function notifySalespersonDailyReportBot(staffName, selectedDate) {
+				try {
+					const targetStaff = staffName || (currentStaff ? currentStaff.name : "Salesperson");
+					const dateStr = selectedDate || getLocalTodayStr();
+					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
+					const coName = co === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+
+					const staffOrders = (state.orders || []).filter((o) => o.date === dateStr && (o.salespersonName || "").toUpperCase() === targetStaff.toUpperCase());
+					const totalOrderAmt = staffOrders.reduce((s, o) => s + getOrderTotalAmount(o), 0);
+
+					const staffCols = (state.collections || []).filter((c) => c.date === dateStr && (c.salespersonName || "").toUpperCase() === targetStaff.toUpperCase());
+					const cashCol = staffCols.filter((c) => c.mode === "Cash").reduce((s, c) => s + Number(c.amount || 0), 0);
+					const onlineCol = staffCols.filter((c) => c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI").reduce((s, c) => s + Number(c.amount || 0), 0);
+					const chqCol = staffCols.filter((c) => c.mode === "Cheque").reduce((s, c) => s + Number(c.amount || 0), 0);
+					const totalCol = cashCol + onlineCol + chqCol;
+
+					let ordListStr = "";
+					if (staffOrders.length > 0) {
+						ordListStr = staffOrders.slice(0, 8).map((o) => `• ${o.partyName || "Party"} — ₹${fmtINR(getOrderTotalAmount(o))}`).join("\n");
+						if (staffOrders.length > 8) ordListStr += `\n• ...आणखी ${staffOrders.length - 8} ऑर्डर्स`;
+					} else {
+						ordListStr = `• आज कोणतीही नवीन ऑर्डर नाही`;
+					}
+
+					let colListStr = "";
+					if (staffCols.length > 0) {
+						colListStr = staffCols.slice(0, 8).map((c) => `• ${c.partyName || "Party"} — ₹${fmtINR(c.amount)} (${c.mode})`).join("\n");
+						if (staffCols.length > 8) colListStr += `\n• ...आणखी ${staffCols.length - 8} पावती`;
+					} else {
+						colListStr = `• आज कोणतेही कलेक्शन नाही`;
+					}
+
+					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+
+					const text = [
+						`🤖 ERP BOT • Daily Market Closing Report`,
+						`👤 Salesperson: ${targetStaff}`,
+						`🏢 कंपनी: ${coName} • 📅 तारीख: ${fmtDate(dateStr)}`,
+						`=========================================`,
+						`🛒 आज घेतलेल्या Orders (${staffOrders.length} Bills):`,
+						ordListStr,
+						`📦 एकूण Orders Booked: ₹${fmtINR(totalOrderAmt)}`,
+						`-----------------------------------------`,
+						`💰 आज जमा केलेले Payment Collection (${staffCols.length} Receipts):`,
+						colListStr,
+						`💵 एकूण Collection: ₹${fmtINR(totalCol)}`,
+						`(Cash: ₹${fmtINR(cashCol)} | Online/UPI: ₹${fmtINR(onlineCol)} | Cheque: ₹${fmtINR(chqCol)})`,
+						`-----------------------------------------`,
+						`📌 मार्केट स्टेटस: Market Completed & Day Closed ✅`,
+						`🕒 Report Submitted at: ${timeStr}`,
+						`=========================================`
+					].join("\n");
+
+					postErpBotChatMessage({
+						company: co,
+						text: text,
+						metadata: { type: "DAILY_REPORT", staff: targetStaff, date: dateStr, ordersAmt: totalOrderAmt, colAmt: totalCol }
+					});
+				} catch (e) {
+					console.error("notifySalespersonDailyReportBot error", e);
+				}
+			}
+
+			// Helper to trigger posting Daily Report directly to chat
+			function triggerPostDailyReportToChat() {
+				const dateInput = document.getElementById("dailySummaryDate");
+				const selDate = (dateInput ? dateInput.value : "") || getLocalTodayStr();
+				const targetStaff = (!isAdminLoggedIn && currentStaff) ? currentStaff.name : (isAdminLoggedIn ? "Admin" : "Prashik Hajare");
+				notifySalespersonDailyReportBot(targetStaff, selDate);
+				showToast("📢 Daily Market Closing Report successfully posted to Team Chat!");
+			}
+
+			// 5. Cash + Cheque Combined Handover Notification
+			function notifyHandoverBot(h, statusType) {
+				try {
+					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
+					const coName = co === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+					const fromStaff = h.fromStaffName || "Salesperson";
+					const toStaff = h.toStaffName || "Prashik Hajare (Manager)";
+					const cashAmt = Number(h.amount || 0);
+					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+					const dateStr = fmtDate(h.date || getLocalTodayStr());
+
+					const todayChqs = (state.collections || []).filter((c) => 
+						c.date === (h.date || getLocalTodayStr()) && 
+						c.mode === "Cheque" && 
+						(c.salespersonName || "").toUpperCase() === fromStaff.toUpperCase()
+					);
+					const totalChqAmt = todayChqs.reduce((s, c) => s + Number(c.amount || 0), 0);
+					const totalHandoverVal = cashAmt + totalChqAmt;
+
+					let chqLines = "";
+					if (todayChqs.length > 0) {
+						chqLines = todayChqs.map((c) => `• Chq #${c.chequeNo || "---"} — ₹${fmtINR(c.amount)} (${c.chequeBank || "Bank"} • ${c.partyName || "Party"})`).join("\n");
+						chqLines += `\n🏦 एकूण चेक रक्कम: ₹${fmtINR(totalChqAmt)}`;
+					} else {
+						chqLines = `• No Cheques (Cash only)`;
+					}
+
+					let text = "";
+					if (statusType === "Accepted") {
+						text = [
+							`🤖 ERP BOT • Market Handover Confirmed`,
+							`🤝 [OFFICE HANDOVER: Verified & Accepted ✅]`,
+							`-----------------------------------------`,
+							`🧾 पावती नंबर: #${h.receiptNo || "HO-REC"}`,
+							`👤 हँडओव्हर देणारा (Salesperson): ${fromStaff}`,
+							`👤 स्वीकारणारा (Manager): ${h.acceptedBy || toStaff}`,
+							`🏢 कंपनी: ${coName}`,
+							`=========================================`,
+							`💵 १. जमा केलेली रोख रक्कम (Cash): ₹${fmtINR(cashAmt)}`,
+							`• आता सेल्समनकडे उरलेली कॅश: ₹0 (Zero) ✅`,
+							`-----------------------------------------`,
+							`📑 २. जमा केलेले Checks (${todayChqs.length} Cheques):`,
+							chqLines,
+							`=========================================`,
+							`🏆 एकूण Handover मूल्य: ₹${fmtINR(totalHandoverVal)}`,
+							`(Cash: ₹${fmtINR(cashAmt)} + Cheque: ₹${fmtINR(totalChqAmt)})`,
+							`-----------------------------------------`,
+							`📌 स्टेटस: ✅ Safely Received & Verified in Office`,
+							`🕒 ${dateStr}, ${timeStr}`
+						].join("\n");
+					} else {
+						text = [
+							`🤖 ERP BOT • Cash Handover Alert`,
+							`🤝 [HANDOVER REQUEST: Pending Manager Approval]`,
+							`-----------------------------------------`,
+							`👤 देणारा (From Salesperson): ${fromStaff}`,
+							`🎯 स्वीकारणारा (To Manager): ${toStaff}`,
+							`💵 जमा केलेली Cash रक्कम: ₹${fmtINR(cashAmt)}`,
+							`-----------------------------------------`,
+							`📑 सोबत दिलेले Cheques: ${todayChqs.length} Cheques (₹${fmtINR(totalChqAmt)})`,
+							`🏆 एकूण मूल्य: ₹${fmtINR(totalHandoverVal)}`,
+							`-----------------------------------------`,
+							`📌 स्टेटस: ⏳ Pending Manager Acceptance`,
+							`🏢 कंपनी: ${coName}`,
+							`🕒 ${dateStr}, ${timeStr}`
+						].join("\n");
+					}
+
+					postErpBotChatMessage({
+						company: co,
+						text: text,
+						metadata: { type: "HANDOVER", fromStaff, toStaff, amount: cashAmt, status: statusType }
+					});
+				} catch (e) {
+					console.error("notifyHandoverBot error", e);
+				}
+			}
+
+			// 6. Manager Bank Cash Deposit Notification
+			function notifyBankDepositBot(bankDep, remainingInHand) {
+				try {
+					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
+					const coName = co === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+					const amt = Number(bankDep.amount || 0);
+					const bankName = bankDep.bankName || "Indian Overseas Bank (IOB)";
+					const challanNo = bankDep.challanNo || "Challan";
+					const depositedBy = bankDep.depositedBy || (currentStaff ? currentStaff.name : "Prashik Hajare (Manager)");
+					const remInHand = Number(remainingInHand || 0);
+					const beforeInHand = remInHand + amt;
+					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+					const dateStr = fmtDate(bankDep.date || getLocalTodayStr());
+
+					const text = [
+						`🤖 ERP BOT • Bank Cash Deposit Alert`,
+						`🏦 [CASH DEPOSITED IN BANK]`,
+						`-----------------------------------------`,
+						`🏛️ बँक खाते (Deposit Bank): ${bankName}`,
+						`📑 बँक पावती/चलान नंबर (Challan No): #${challanNo}`,
+						`-----------------------------------------`,
+						`💵 बँकेत जमा केलेली Cash: ₹${fmtINR(amt)}`,
+						`-----------------------------------------`,
+						`🔹 डिपॉझिट आधी मॅनेजरकडे असलेली कॅश: ₹${fmtINR(beforeInHand)}`,
+						`➖ बँकेत भरलेली रक्कम: ₹${fmtINR(amt)}`,
+						`💼 आता मॅनेजरकडे उरलेली ऑफिस कॅश: ₹${fmtINR(remInHand)}`,
+						`-----------------------------------------`,
+						`👤 बँकेत भरणारा (Deposited By): ${depositedBy}`,
+						`🏢 कंपनी: ${coName}`,
+						`🕒 ${dateStr}, ${timeStr}`
+					].join("\n");
+
+					postErpBotChatMessage({
+						company: co,
+						text: text,
+						metadata: { type: "BANK_DEPOSIT", amount: amt, bankName, challanNo }
+					});
+				} catch (e) {
+					console.error("notifyBankDepositBot error", e);
+				}
+			}
+
+			// 7. Business Expense Bot Notification (Pending -> Approved, EXCLUDES Private Salary Advance)
+			function notifyExpenseBot(exp, isApproval) {
+				try {
+					// STRICT CONFIDENTIALITY: Salary Advance (उचल) must NEVER be posted to public group
+					if (
+						exp.category === "Staff Salary / Advance" || 
+						exp.status === "Salary Advance" || 
+						(exp.note && exp.note.toLowerCase().includes("salary advance")) ||
+						(exp.note && exp.note.includes("उचल"))
+					) {
+						return; // Excluded from group chat
+					}
+
+					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
+					const coName = co === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+					const amt = Number(exp.amount || 0);
+					const category = exp.category || "Expense";
+					const staff = exp.staff || (currentStaff ? currentStaff.name : "Staff");
+					const note = exp.note ? `तपशील: ${exp.note}` : "";
+					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+					const dateStr = fmtDate(exp.date || getLocalTodayStr());
+
+					let text = "";
+					if (isApproval || exp.status === "Paid") {
+						const approvedBy = exp.paidBy || (isAdminLoggedIn ? "Shyam Pimplkar (Owner)" : (currentStaff ? currentStaff.name : "Manager"));
+						text = [
+							`🤖 ERP BOT • Expense Approved & Reimbursed`,
+							`✅ [EXPENSE APPROVED & PAID]`,
+							`-----------------------------------------`,
+							`🏷️ खर्चाचा प्रकार (Category): ${category}`,
+							`💵 मंजूर रक्कम: ₹${fmtINR(amt)} (${exp.mode || "Cash"})`,
+							`👤 खर्च कर्मचारी: ${staff}`,
+							note ? `📝 ${note}` : "",
+							`-----------------------------------------`,
+							`👤 मंजूर करणारा (Approved By): ${approvedBy}`,
+							`📌 स्टेटस: 🟢 ✅ Approved & Paid`,
+							`🏢 कंपनी: ${coName}`,
+							`🕒 ${dateStr}, ${timeStr}`
+						].filter(Boolean).join("\n");
+					} else {
+						text = [
+							`🤖 ERP BOT • Expense Claim Submitted`,
+							`💸 [NEW EXPENSE CLAIM: Pending Approval]`,
+							`-----------------------------------------`,
+							`🏷️ खर्चाचा प्रकार (Category): ${category}`,
+							`💵 दावा केलेली रक्कम: ₹${fmtINR(amt)}`,
+							`👤 दावा करणारा कर्मचारी: ${staff}`,
+							note ? `📝 ${note}` : "",
+							`-----------------------------------------`,
+							`⏳ स्टेटस: 🟡 Pending (मंजुरी बाकी / Awaiting Approval)`,
+							`🏢 कंपनी: ${coName}`,
+							`🕒 ${dateStr}, ${timeStr}`
+						].filter(Boolean).join("\n");
+					}
+
+					postErpBotChatMessage({
+						company: co,
+						text: text,
+						metadata: { type: "EXPENSE", category, amount: amt, status: exp.status }
+					});
+				} catch (e) {
+					console.error("notifyExpenseBot error", e);
 				}
 			}
 		</script>

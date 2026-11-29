@@ -476,9 +476,15 @@ export default {
 				}
 
 				if (col === "chatMessages") {
-					item.senderId = session.id;
-					item.senderName = session.name;
-					item.senderRole = session.role;
+					if (item.isBot || item.senderId === "ERP_BOT") {
+						item.senderId = "ERP_BOT";
+						item.senderName = (item.senderName as string) || "🤖 ERP BOT";
+						item.senderRole = (item.senderRole as string) || "System Bot";
+					} else {
+						item.senderId = session.id;
+						item.senderName = session.name;
+						item.senderRole = session.role;
+					}
 					if (!item.timestamp) item.timestamp = Date.now();
 					if (!item.createdAt) item.createdAt = new Date().toISOString();
 				}
