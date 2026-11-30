@@ -6924,9 +6924,9 @@
 					<div><strong>Booked By:</strong> <span id="editSalespersonName"></span></div>
 					<div><strong>Date:</strong> <span id="editMemoDate"></span></div>
 
-					<!-- Official Bill No & DC No (Editable by Owner) -->
+					<!-- Official Bill No, DC No & Billing Date (Editable by Owner) -->
 					<div id="editInvoiceFieldsGroup" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;">
-						<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+						<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
 							<div>
 								<label style="font-size:0.75rem;font-weight:700;color:#0369a1;">GST Tax Invoice Bill No:</label>
 								<input type="text" id="editGstInvoiceNo" class="form-control font-bold" style="font-size:0.85rem;color:#0369a1;" placeholder="e.g. SS/26-27/216" />
@@ -6935,8 +6935,12 @@
 								<label style="font-size:0.75rem;font-weight:700;color:#334155;">Delivery Challan (DC No):</label>
 								<input type="text" id="editDcNo" class="form-control font-bold" style="font-size:0.85rem;" placeholder="e.g. DC-216" />
 							</div>
+							<div>
+								<label style="font-size:0.75rem;font-weight:700;color:#0f766e;">Billing / Dispatch Date:</label>
+								<input type="date" id="editDispatchDate" class="form-control font-bold" style="font-size:0.85rem;color:#0f766e;" />
+							</div>
 						</div>
-						<div style="font-size:0.72rem;color:var(--muted);margin-top:4px;">💡 Owner can adjust or fix Bill Number here if any serial was skipped.</div>
+						<div style="font-size:0.72rem;color:var(--muted);margin-top:4px;">💡 Owner can adjust or fix Bill Number, DC Number and Billing Date here.</div>
 					</div>
 				</div>
 
@@ -8062,6 +8066,10 @@
 					<div class="form-group" id="dispatchSingleWrap" style="margin-bottom: 14px">
 						<label>Quantity to Dispatch Now</label>
 						<input type="number" id="dispatchQtyInput" class="form-control" min="1" />
+					</div>
+					<div class="form-group" style="margin-bottom: 14px">
+						<label style="font-size:0.8rem;font-weight:700;color:#0f766e;">Billing / Dispatch Date</label>
+						<input type="date" id="dispatchDateInput" class="form-control font-bold" style="color:#0f766e;" />
 					</div>
 					<div style="display: flex; justify-content: flex-end; gap: 8px">
 						<button
@@ -16085,15 +16093,19 @@ Thank you!`;
 				document.getElementById("editSalespersonName").textContent = ord.salespersonName;
 				document.getElementById("editMemoDate").textContent = fmtDate(ord.date);
 
-				// Populate Invoice & Challan number fields for Owner
+				// Populate Invoice, Challan & Billing Date fields for Owner
 				const invGroup = document.getElementById("editInvoiceFieldsGroup");
 				const invInput = document.getElementById("editGstInvoiceNo");
 				const dcInput = document.getElementById("editDcNo");
+				const dispDateInput = document.getElementById("editDispatchDate");
 				if (invGroup && invInput && dcInput) {
 					if (isAdminLoggedIn && (ord.gstInvoiceNo || isDispatched)) {
 						invGroup.style.display = "block";
 						invInput.value = ord.gstInvoiceNo || "";
 						dcInput.value = ord.dcNo || "";
+						if (dispDateInput) {
+							dispDateInput.value = ord.dispatchDate || ord.date || getLocalTodayStr();
+						}
 					} else {
 						invGroup.style.display = "none";
 					}
@@ -16499,11 +16511,15 @@ Thank you!`;
 				if (isAdminLoggedIn) {
 					const editInvEl = document.getElementById("editGstInvoiceNo");
 					const editDcEl = document.getElementById("editDcNo");
+					const editDispDateEl = document.getElementById("editDispatchDate");
 					if (editInvEl && editInvEl.value.trim()) {
 						ord.gstInvoiceNo = editInvEl.value.trim();
 					}
 					if (editDcEl && editDcEl.value.trim()) {
 						ord.dcNo = editDcEl.value.trim();
+					}
+					if (editDispDateEl && editDispDateEl.value) {
+						ord.dispatchDate = editDispDateEl.value;
 					}
 				}
 
@@ -19452,6 +19468,8 @@ Thank you! Your payment has been received successfully.`;
 				if (!ord) return;
 				const pending = Math.max(0, Number(ord.orderQty || 0) - Number(ord.dispatchedQty || 0));
 				document.getElementById("dispatchOrderId").value = orderId;
+				const dispDateEl = document.getElementById("dispatchDateInput");
+				if (dispDateEl) dispDateEl.value = ord.dispatchDate || getLocalTodayStr();
 				document.getElementById("dispatchModalInfo").textContent =
 					`Bill #${ord.orderNo} — ${ord.partyName} (Total Pending: ${pending} units)`;
 
@@ -19578,8 +19596,11 @@ Thank you! Your payment has been received successfully.`;
 					totalDispatchedNow = safeQty;
 				}
 
-				// Record actual Dispatch Date
-				if (!ord.dispatchDate) {
+				// Record actual Dispatch Date (from modal datepicker or fallback)
+				const chosenDispDate = document.getElementById("dispatchDateInput")?.value;
+				if (chosenDispDate) {
+					ord.dispatchDate = chosenDispDate;
+				} else if (!ord.dispatchDate) {
 					ord.dispatchDate = getLocalTodayStr();
 				}
 				// Generate Official GST Tax Invoice Bill Number upon Dispatch
