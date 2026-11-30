@@ -96,26 +96,32 @@ jobs:
           fi
 
       - name: Set up Node.js for Cloudflare Deploy
-        if: steps.sync_apk.outputs.apk_updated == 'true' && secrets.CLOUDFLARE_API_TOKEN != ''
+        if: steps.sync_apk.outputs.apk_updated == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: "npm"
 
       - name: Install dependencies for Cloudflare Deploy
-        if: steps.sync_apk.outputs.apk_updated == 'true' && secrets.CLOUDFLARE_API_TOKEN != ''
+        if: steps.sync_apk.outputs.apk_updated == 'true'
         run: npm ci
 
       - name: Deploy Madhav Enterprises Worker with Updated APK
-        if: steps.sync_apk.outputs.apk_updated == 'true' && secrets.CLOUDFLARE_API_TOKEN != ''
-        run: npm run deploy
+        if: steps.sync_apk.outputs.apk_updated == 'true'
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            npm run deploy
+          fi
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Deploy Shivom Sales Worker with Updated APK
-        if: steps.sync_apk.outputs.apk_updated == 'true' && secrets.CLOUDFLARE_API_TOKEN != ''
-        run: npx cf deploy --mode shivom
+        if: steps.sync_apk.outputs.apk_updated == 'true'
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            npx cf deploy --mode shivom
+          fi
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
