@@ -26977,6 +26977,37 @@ Thank you! Your payment has been received successfully.`;
 				}
 			}
 
+			let lastRegisteredFcmToken = "";
+			async function registerFcmTokenFromApp(token) {
+				if (!token || typeof token !== "string") return;
+				const cleanToken = token.trim();
+				if (!cleanToken) return;
+				try {
+					const co = typeof activeCompany !== "undefined" ? activeCompany : "MADHAV";
+					const res = await fetch(`/api/fcm/register?co=${encodeURIComponent(co)}`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						credentials: "include",
+						body: JSON.stringify({ token: cleanToken }),
+					});
+					if (res.ok) {
+						lastRegisteredFcmToken = cleanToken;
+					}
+				} catch (e) {
+					console.warn("FCM token registration failed:", e);
+				}
+			}
+			window.registerFcmTokenFromApp = registerFcmTokenFromApp;
+
+			document.addEventListener("DOMContentLoaded", () => {
+				setTimeout(() => {
+					if (window.AndroidApp && typeof window.AndroidApp.getFcmToken === "function") {
+						const appToken = window.AndroidApp.getFcmToken();
+						if (appToken) registerFcmTokenFromApp(appToken);
+					}
+				}, 1500);
+			});
+
 			function isRealOwnerLoggedIn() {
 				if (typeof isAdminLoggedIn !== "undefined" && isAdminLoggedIn) return true;
 				if (typeof currentStaff !== "undefined" && currentStaff) {

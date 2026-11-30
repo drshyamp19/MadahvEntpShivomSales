@@ -1049,4 +1049,18 @@ export class ErpLedgerDO extends DurableObject<Env> {
 
 		return { found: false, company, viewType, settings };
 	}
+
+	async saveFcmToken(token: string, staffName: string): Promise<void> {
+		if (!token || typeof token !== "string") return;
+		const trimmed = token.trim();
+		if (!trimmed) return;
+		const tokensMap = this.getMeta<Record<string, { staff: string; updated: number }>>("fcm_tokens", {});
+		tokensMap[trimmed] = { staff: staffName || "Unknown", updated: Date.now() };
+		this.setMeta("fcm_tokens", tokensMap);
+	}
+
+	async getFcmTokens(): Promise<string[]> {
+		const tokensMap = this.getMeta<Record<string, { staff: string; updated: number }>>("fcm_tokens", {});
+		return Object.keys(tokensMap);
+	}
 }

@@ -37,6 +37,9 @@ import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.NotificationManagerCompat;
+
+import com.google.firebase.messaging.FirebaseMessaging;
 
 import org.json.JSONObject;
 
@@ -54,6 +57,9 @@ public class MainActivity extends AppCompatActivity {
     private static final int FILE_CHOOSER_REQUEST_CODE = 1001;
     private static final int CAMERA_PERMISSION_REQUEST_CODE = 1002;
     private static final int DIRECT_CAMERA_REQUEST_CODE = 1003;
+    private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 1004;
+
+    private static MainActivity instance;
 
     private WebView webView;
     private ProgressBar progressBar;
@@ -68,6 +74,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        instance = this;
         setContentView(R.layout.activity_main);
 
         webView = findViewById(R.id.erpWebView);
@@ -90,11 +97,88 @@ public class MainActivity extends AppCompatActivity {
 
         setupWebView();
         setupBackNavigation();
+        initFcmAndCheckNotificationPermission();
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
             webView.loadUrl(ERP_URL);
+        }
+    }
+
+    public static void onFcmTokenReceived(final String token) {
+        if (instance != null && instance.webView != null) {
+            instance.runOnUiThread(() -> instance.sendFcmTokenToWebView(token));
+        }
+    }
+
+    private void sendFcmTokenToWebView(String token) {
+        if (webView != null && token != null && !token.isEmpty()) {
+            String js = "if (typeof registerFcmTokenFromApp === 'function') { registerFcmTokenFromApp('" + token + "'); }";
+            webView.evaluateJavascript(js, null);
+        }
+    }
+
+    private void initFcmAndCheckNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERMISSION_REQUEST_CODE);
+            }
+        }
+
+        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+            if (!task.isSuccessful()) {
+                android.util.Log.w("ERP_FCM", "Fetching FCM registration token failed", task.getException());
+                return;
+            }
+            String token = task.getResult();
+            android.util.Log.d("ERP_FCM", "FCM Token: " + token);
+            getSharedPreferences("ERP_PREFS", MODE_PRIVATE)
+                    .edit()
+                    .putString("fcm_token", token)
+                    .apply();
+            sendFcmTokenToWebView(token);
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        checkAndEnforceNotificationSetting();
+        String cachedToken = getSharedPreferences("ERP_PREFS", MODE_PRIVATE).getString("fcm_token", null);
+        if (cachedToken != null) {
+            sendFcmTokenToWebView(cachedToken);
+        }
+    }
+
+    private void checkAndEnforceNotificationSetting() {
+        NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
+        if (!notificationManager.areNotificationsEnabled()) {
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Notifications Required")
+                    .setMessage("Urgent ERP Order, Dispatch, and Chat notifications are mandatory. Please turn Notifications ON to continue using the app.")
+                    .setCancelable(false)
+                    .setPositiveButton("Open Settings", (dialog, which) -> {
+                        Intent intent = new Intent();
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            intent.setAction(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                            intent.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                        } else {
+                            intent.setAction("android.settings.APP_NOTIFICATION_SETTINGS");
+                            intent.putExtra("app_package", getPackageName());
+                            intent.putExtra("app_uid", getApplicationInfo().uid);
+                        }
+                        startActivity(intent);
+                    })
+                    .show();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (instance == this) {
+            instance = null;
         }
     }
 
@@ -208,6 +292,10 @@ public class MainActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 progressBar.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
+                String cachedToken = getSharedPreferences("ERP_PREFS", MODE_PRIVATE).getString("fcm_token", null);
+                if (cachedToken != null && !cachedToken.isEmpty()) {
+                    sendFcmTokenToWebView(cachedToken);
+                }
             }
 
             @Override
@@ -493,6 +581,11 @@ public class MainActivity extends AppCompatActivity {
                     Toast.makeText(MainActivity.this, "Failed to save Excel: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });
+        }
+
+        @JavascriptInterface
+        public String getFcmToken() {
+            return getSharedPreferences("ERP_PREFS", MODE_PRIVATE).getString("fcm_token", "");
         }
     }
 }

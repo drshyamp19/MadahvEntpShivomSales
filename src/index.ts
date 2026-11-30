@@ -12,6 +12,7 @@ import {
 	resolveBrandForRequest,
 } from "./brands.ts";
 import { ErpLedgerDO } from "./erp-do.ts";
+import { sendFcmPushNotification } from "./fcm.ts";
 import {
 	COLLECTION_NAMES,
 	type CollectionName,
@@ -169,7 +170,7 @@ async function requireSession(request: Request): Promise<SessionTokenPayload | n
 }
 
 export default {
-	async fetch(request: Request): Promise<Response> {
+	async fetch(request: Request, _env?: Env, ctx?: ExecutionContext): Promise<Response> {
 		const url = new URL(request.url);
 		const pathname = url.pathname;
 		const defaultBrandKey = normalizeCompanyKey(env.DEFAULT_BRAND, "MADHAV");
@@ -280,6 +281,20 @@ export default {
 					200,
 					{ "Set-Cookie": cookie },
 				);
+			}
+
+			if (pathname === "/api/fcm/register" && request.method === "POST") {
+				const session = await requireSession(request);
+				const body = (await request.json().catch(() => ({}))) as { token?: string };
+				const fcmToken = body.token?.trim();
+				if (!fcmToken) return jsonNoStore({ ok: false, error: "Missing FCM token" }, 400);
+
+				const staffName = session ? session.name : "Guest/App";
+				await Promise.allSettled([
+					getLedgerStub("MADHAV").saveFcmToken(fcmToken, staffName),
+					getLedgerStub("SHIVOM").saveFcmToken(fcmToken, staffName),
+				]);
+				return jsonNoStore({ ok: true, registered: true });
 			}
 
 			if (pathname === "/api/auth/logout" && request.method === "POST") {
@@ -524,6 +539,43 @@ export default {
 								}),
 							);
 						});
+				}
+				if (col === "chatMessages") {
+					const isBot = Boolean(item.isBot || item.senderId === "ERP_BOT");
+					const senderLabel = isBot
+						? String(item.senderName || "🤖 ERP BOT")
+						: `💬 ${String(item.senderName || session.name || "Team Member")}`;
+					const msgText = String(item.text || item.message || "New message received");
+					const preview = msgText.length > 120 ? `${msgText.slice(0, 117)}...` : msgText;
+
+					const pushPromise = (async () => {
+						try {
+							const [mTokens, sTokens] = await Promise.all([
+								getLedgerStub("MADHAV").getFcmTokens(),
+								getLedgerStub("SHIVOM").getFcmTokens(),
+							]);
+							const uniqueTokens = Array.from(new Set([...mTokens, ...sTokens]));
+							if (uniqueTokens.length > 0) {
+								await sendFcmPushNotification(uniqueTokens, {
+									title: senderLabel,
+									body: preview,
+									data: {
+										type: "chat",
+										company: co,
+										id: String(item.id || ""),
+									},
+								});
+							}
+						} catch (pushErr) {
+							console.error("Async FCM push failed:", pushErr);
+						}
+					})();
+
+					if (ctx && typeof ctx.waitUntil === "function") {
+						ctx.waitUntil(pushPromise);
+					} else {
+						await pushPromise;
+					}
 				}
 				return jsonNoStore({ ok: true, ...result });
 			}
