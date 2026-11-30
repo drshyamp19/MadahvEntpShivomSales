@@ -5813,6 +5813,44 @@
 						</div>
 					</div>
 
+										<div class="card" style="border-left: 4px solid #0284c7">
+						<div class="card-header" style="background: #f0f9ff; flex-wrap: wrap; gap: 10px">
+							<div>
+								<span class="card-title" style="color: #0369a1">🏪 Active Parties &amp; Dealers Directory</span>
+								<div style="font-size: 0.75rem; color: #475569; margin-top: 2px">
+									View, search and edit store names, owner contacts, phone numbers, area, GSTIN, credit limits &amp; addresses
+								</div>
+							</div>
+							<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+								<input
+									type="text"
+									id="masterPartySearch"
+									class="form-control"
+									style="width: 220px; font-size: 0.82rem"
+									placeholder="🔍 Search dealer / area..."
+									oninput="renderMasterPartiesTable()"
+								/>
+								<span id="masterPartyCountBadge" class="pill pill-blue" style="font-size:0.75rem;"></span>
+							</div>
+						</div>
+						<div class="table-wrap">
+							<table>
+								<thead>
+									<tr>
+										<th>Dealer / Store Name</th>
+										<th>Area / Market</th>
+										<th>Mobile</th>
+										<th>GSTIN</th>
+										<th>Opening Bal</th>
+										<th>Credit Limit</th>
+										<th>Actions</th>
+									</tr>
+								</thead>
+								<tbody id="masterPartiesBody"></tbody>
+							</table>
+						</div>
+					</div>
+
 					<div class="card" style="border-left: 4px solid #0f766e">
 						<div class="card-header" style="background: #f0fdfa; flex-wrap: wrap; gap: 10px">
 							<div>
@@ -6415,6 +6453,181 @@
 			</div>
 		</div>
 
+				<!-- ==================== EDIT PARTY DETAILS MODAL ==================== -->
+		<div class="modal-backdrop" id="editPartyModal">
+			<div class="modal" style="max-width: 540px; text-align: left">
+				<div
+					style="
+						display: flex;
+						justify-content: space-between;
+						align-items: center;
+						margin-bottom: 12px;
+						padding-bottom: 8px;
+						border-bottom: 1px solid #e2e8f0;
+					"
+				>
+					<h3
+						style="
+							margin: 0;
+							color: var(--primary);
+							font-size: 1.15rem;
+							display: flex;
+							align-items: center;
+							gap: 6px;
+						"
+					>
+						<span>🏪✏️</span> Edit Party / Dealer Details
+					</h3>
+					<button
+						type="button"
+						class="modal-close"
+						onclick="closeModal('editPartyModal')"
+						style="
+							background: none;
+							border: none;
+							font-size: 1.4rem;
+							cursor: pointer;
+							color: #64748b;
+						"
+					>
+						&times;
+					</button>
+				</div>
+
+				<form onsubmit="handleSavePartyDetails(event)">
+					<input type="hidden" id="editPartyId" />
+					<div class="form-grid" style="grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px">
+						<div class="form-group" style="grid-column: span 2">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155">Store / Party Name *</label>
+							<input
+								type="text"
+								id="editPartyNameInp"
+								class="form-control font-bold"
+								placeholder="e.g. Vijay Electricals"
+								required
+							/>
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 600; color: #334155">Contact Person / Owner Name</label>
+							<input
+								type="text"
+								id="editPartyContactInp"
+								class="form-control"
+								placeholder="e.g. Ramesh Patel"
+							/>
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155">Primary Mobile *</label>
+							<input
+								type="tel"
+								id="editPartyMobileInp"
+								class="form-control"
+								placeholder="10-digit mobile"
+								pattern="[0-9]{10}"
+								maxlength="10"
+								required
+							/>
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 600; color: #334155">Alt Mobile / Phone</label>
+							<input
+								type="text"
+								id="editPartyAltMobileInp"
+								class="form-control"
+								placeholder="Alternative phone"
+							/>
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155">Area / Market *</label>
+							<input
+								type="text"
+								id="editPartyAreaInp"
+								class="form-control"
+								placeholder="e.g. Itwari, Mahal, Godhani"
+								required
+							/>
+						</div>
+
+						<div class="form-group" style="grid-column: span 2">
+							<label style="font-size: 0.8rem; font-weight: 600; color: #334155">Shop / Billing Address</label>
+							<input
+								type="text"
+								id="editPartyAddressInp"
+								class="form-control"
+								placeholder="Plot No, Shop No, Street, Pincode"
+							/>
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #0f766e">Party GSTIN (15-Char)</label>
+							<input
+								type="text"
+								id="editPartyGstinInp"
+								class="form-control"
+								maxlength="15"
+								style="text-transform: uppercase"
+								placeholder="27ABCDE1234F1Z5"
+							/>
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 600; color: #334155">Opening Balance (₹)</label>
+							<input
+								type="number"
+								id="editPartyOpenInp"
+								class="form-control"
+								placeholder="0"
+								step="0.01"
+							/>
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 600; color: #334155">Credit Limit (₹, 0 = No Limit)</label>
+							<input
+								type="number"
+								id="editPartyLimitInp"
+								class="form-control"
+								placeholder="0"
+								min="0"
+							/>
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 600; color: #334155">Notes / Terms</label>
+							<input
+								type="text"
+								id="editPartyNotesInp"
+								class="form-control"
+								placeholder="e.g. 15 days credit"
+							/>
+						</div>
+					</div>
+
+					<div style="display: flex; gap: 10px; margin-top: 14px">
+						<button
+							type="button"
+							class="btn btn-sm"
+							style="flex: 1; justify-content: center; background: #e2e8f0; font-weight: 600"
+							onclick="closeModal('editPartyModal')"
+						>
+							Cancel
+						</button>
+						<button
+							type="submit"
+							class="btn btn-primary"
+							style="flex: 1.5; justify-content: center; font-weight: 700"
+						>
+							💾 Save Party Details
+						</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
 		<!-- ==================== EDIT COLLECTION RECEIPT MODAL ==================== -->
 		<div class="modal-backdrop" id="editCollectionModal">
 			<div class="modal" style="max-width: 480px; text-align: left">
@@ -6710,6 +6923,21 @@
 					</div>
 					<div><strong>Booked By:</strong> <span id="editSalespersonName"></span></div>
 					<div><strong>Date:</strong> <span id="editMemoDate"></span></div>
+
+					<!-- Official Bill No & DC No (Editable by Owner) -->
+					<div id="editInvoiceFieldsGroup" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;">
+						<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+							<div>
+								<label style="font-size:0.75rem;font-weight:700;color:#0369a1;">GST Tax Invoice Bill No:</label>
+								<input type="text" id="editGstInvoiceNo" class="form-control font-bold" style="font-size:0.85rem;color:#0369a1;" placeholder="e.g. SS/26-27/216" />
+							</div>
+							<div>
+								<label style="font-size:0.75rem;font-weight:700;color:#334155;">Delivery Challan (DC No):</label>
+								<input type="text" id="editDcNo" class="form-control font-bold" style="font-size:0.85rem;" placeholder="e.g. DC-216" />
+							</div>
+						</div>
+						<div style="font-size:0.72rem;color:var(--muted);margin-top:4px;">💡 Owner can adjust or fix Bill Number here if any serial was skipped.</div>
+					</div>
 				</div>
 
 				<div style="font-weight: 700; color: #334155; margin-bottom: 6px; font-size: 0.85rem">
@@ -12374,6 +12602,12 @@
               <button type="button" class="btn btn-sm" style="background:#15803d;color:#fff;font-weight:700;" onclick="quickCollectFromDue('${p.id}')">
                 💵 Collect
               </button>
+
+              ${
+								isAdminLoggedIn
+									? `<button type="button" class="btn btn-outline btn-sm" style="font-weight:700;color:#0284c7;border-color:#7dd3fc;" onclick="openEditPartyModal('${p.id}')">✏️ Edit</button>`
+									: ""
+							}
             </div>
 
             <button class="btn btn-outline btn-sm" style="width:100%;justify-content:center;margin-top:8px;color:var(--primary);border-color:var(--border);" onclick="openDealerLedgerModal('${p.id}')">
@@ -12501,6 +12735,11 @@
           <button type="button" class="btn btn-primary btn-sm" style="font-weight:700;" onclick="printDealerStatement('${computed.id}')">
             🖨️ Print / PDF Statement
           </button>
+          ${
+						isAdminLoggedIn
+							? `<button type="button" class="btn btn-outline btn-sm" style="color:#0284c7;border-color:#7dd3fc;font-weight:700;" onclick="openEditPartyModal('${computed.id}')">✏️ Edit Party Details</button>`
+							: ""
+					}
           ${
 						isAdminLoggedIn
 							? `<button type="button" class="btn btn-outline btn-sm" style="color:var(--primary);border-color:var(--border);" onclick="editPartyCreditLimit('${computed.id}')">🎯 Set Credit Limit</button>`
@@ -15702,7 +15941,7 @@ Thank you!`;
 					if (remarks) ord.dispatchRemarks = remarks;
 
 					if (!ord.gstInvoiceNo) {
-						ord.gstInvoiceNo = generateNextGstInvoiceNo(activeCompany, ord.dispatchDate);
+						ord.gstInvoiceNo = generateNextGstInvoiceNo(activeCompany, ord.dispatchDate, ord.id);
 					}
 					if (!ord.dcNo) {
 						const cleanInvSuffix =
@@ -15845,6 +16084,20 @@ Thank you!`;
 				document.getElementById("editPartyName").textContent = ord.partyName;
 				document.getElementById("editSalespersonName").textContent = ord.salespersonName;
 				document.getElementById("editMemoDate").textContent = fmtDate(ord.date);
+
+				// Populate Invoice & Challan number fields for Owner
+				const invGroup = document.getElementById("editInvoiceFieldsGroup");
+				const invInput = document.getElementById("editGstInvoiceNo");
+				const dcInput = document.getElementById("editDcNo");
+				if (invGroup && invInput && dcInput) {
+					if (isAdminLoggedIn && (ord.gstInvoiceNo || isDispatched)) {
+						invGroup.style.display = "block";
+						invInput.value = ord.gstInvoiceNo || "";
+						dcInput.value = ord.dcNo || "";
+					} else {
+						invGroup.style.display = "none";
+					}
+				}
 
 				// Clone items array into working copy
 				if (ord.items && Array.isArray(ord.items) && ord.items.length > 0) {
@@ -16242,6 +16495,17 @@ Thank you!`;
 				ord.productName = editingOrderItems
 					.map((it) => `${it.productName} (${it.qty}${it.rate === 0 ? " 🎁 FOC" : ""})`)
 					.join(", ");
+
+				if (isAdminLoggedIn) {
+					const editInvEl = document.getElementById("editGstInvoiceNo");
+					const editDcEl = document.getElementById("editDcNo");
+					if (editInvEl && editInvEl.value.trim()) {
+						ord.gstInvoiceNo = editInvEl.value.trim();
+					}
+					if (editDcEl && editDcEl.value.trim()) {
+						ord.dcNo = editDcEl.value.trim();
+					}
+				}
 
 				await saveRecord("orders", ord);
 				closeModal("editOrderModal");
@@ -18709,6 +18973,7 @@ Thank you! Your payment has been received successfully.`;
 			}
 
 			function renderMasterSalespersons() {
+				if (typeof renderMasterPartiesTable === "function") renderMasterPartiesTable();
 				const tbody = document.getElementById("masterSalespersonBody");
 				if (!tbody) return;
 				const allMembers = getAllStaffMembers();
@@ -19319,7 +19584,7 @@ Thank you! Your payment has been received successfully.`;
 				}
 				// Generate Official GST Tax Invoice Bill Number upon Dispatch
 				if (!ord.gstInvoiceNo) {
-					ord.gstInvoiceNo = generateNextGstInvoiceNo(activeCompany, ord.dispatchDate);
+					ord.gstInvoiceNo = generateNextGstInvoiceNo(activeCompany, ord.dispatchDate, ord.id);
 				}
 				// Generate Delivery Challan Number upon Dispatch
 				if (!ord.dcNo) {
@@ -19603,6 +19868,190 @@ Thank you! Your payment has been received successfully.`;
 				showToast(`Added party ${newParty.name}${gstin ? " (B2B GSTIN)" : ""}`);
 			}
 
+						let currentEditingPartyId = null;
+
+			function openEditPartyModal(partyId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can edit Party Details.");
+					return;
+				}
+				const party = (state.parties || []).find((p) => p.id === partyId);
+				if (!party) {
+					alert("Party record not found.");
+					return;
+				}
+				currentEditingPartyId = partyId;
+				document.getElementById("editPartyId").value = party.id;
+				document.getElementById("editPartyNameInp").value = party.name || "";
+				document.getElementById("editPartyContactInp").value = party.contactPerson || "";
+				document.getElementById("editPartyMobileInp").value = (party.mobile || "").replace(/\D/g, "").slice(-10);
+				document.getElementById("editPartyAltMobileInp").value = party.altMobile || "";
+				document.getElementById("editPartyAreaInp").value = party.area || "";
+				document.getElementById("editPartyAddressInp").value = party.address || "";
+				document.getElementById("editPartyGstinInp").value = party.gstin || "";
+				document.getElementById("editPartyOpenInp").value = party.openingBalance != null ? party.openingBalance : 0;
+				document.getElementById("editPartyLimitInp").value = party.creditLimit != null ? party.creditLimit : 0;
+				document.getElementById("editPartyNotesInp").value = party.notes || "";
+
+				openModal("editPartyModal");
+			}
+
+			async function handleSavePartyDetails(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin is authorized to edit party details.");
+					return;
+				}
+				const partyId = document.getElementById("editPartyId").value;
+				const party = (state.parties || []).find((p) => p.id === partyId);
+				if (!party) {
+					alert("Party not found.");
+					return;
+				}
+
+				const newName = (document.getElementById("editPartyNameInp").value || "").trim();
+				const contactPerson = (document.getElementById("editPartyContactInp").value || "").trim();
+				const rawMobile = (document.getElementById("editPartyMobileInp").value || "").trim().replace(/\D/g, "");
+				const cleanMobile = rawMobile.slice(-10);
+				const altMobile = (document.getElementById("editPartyAltMobileInp").value || "").trim();
+				const area = (document.getElementById("editPartyAreaInp").value || "").trim();
+				const address = (document.getElementById("editPartyAddressInp").value || "").trim();
+				const gstin = (document.getElementById("editPartyGstinInp").value || "").trim().toUpperCase();
+				const openBal = Number(document.getElementById("editPartyOpenInp").value) || 0;
+				const creditLimit = Math.max(0, Number(document.getElementById("editPartyLimitInp").value) || 0);
+				const notes = (document.getElementById("editPartyNotesInp").value || "").trim();
+
+				if (!newName) {
+					alert("Party Name is required.");
+					return;
+				}
+				if (cleanMobile.length !== 10) {
+					alert("Please enter a valid 10-digit primary mobile number.");
+					return;
+				}
+				if (gstin && !isValidGstin(gstin)) {
+					alert("Invalid 15-character GSTIN format! Example: 27ABCDE1234F1Z5 (or leave blank).");
+					return;
+				}
+
+				// Check duplicate name on other parties
+				const dup = (state.parties || []).find(
+					(p) => p.id !== partyId && (p.name || "").trim().toUpperCase() === newName.toUpperCase()
+				);
+				if (dup) {
+					alert(`Another party named "${newName}" already exists! Please use a unique store name.`);
+					return;
+				}
+
+				const oldName = party.name;
+				party.name = newName;
+				party.contactPerson = contactPerson;
+				party.mobile = cleanMobile;
+				party.altMobile = altMobile;
+				party.area = area;
+				party.address = address;
+				party.gstin = gstin;
+				party.openingBalance = openBal;
+				party.creditLimit = creditLimit;
+				party.notes = notes;
+				party.updatedAt = new Date().toISOString();
+
+				// If party name changed, cascade update to related orders, collections, returns
+				if (oldName && oldName.trim().toUpperCase() !== newName.trim().toUpperCase()) {
+					const oldClean = oldName.trim().toUpperCase();
+					(state.orders || []).forEach((o) => {
+						if (o.partyId === party.id || (o.partyName && o.partyName.trim().toUpperCase() === oldClean)) {
+							o.partyName = newName;
+							o.partyId = party.id;
+							saveRecord("orders", o).catch(() => {});
+						}
+					});
+					(state.collections || []).forEach((c) => {
+						if (c.partyId === party.id || (c.partyName && c.partyName.trim().toUpperCase() === oldClean)) {
+							c.partyName = newName;
+							c.partyId = party.id;
+							saveRecord("collections", c).catch(() => {});
+						}
+					});
+					(state.salesReturns || []).forEach((r) => {
+						if (r.partyId === party.id || (r.partyName && r.partyName.trim().toUpperCase() === oldClean)) {
+							r.partyName = newName;
+							r.partyId = party.id;
+							saveRecord("salesReturns", r).catch(() => {});
+						}
+					});
+				}
+
+				await saveRecord("parties", party);
+				closeModal("editPartyModal");
+				showToast(`✅ Party details for "${party.name}" updated successfully!`);
+
+				if (typeof renderOpenDealers === "function") renderOpenDealers();
+				if (typeof renderMasterPartiesTable === "function") renderMasterPartiesTable();
+				if (typeof renderOrdersTable === "function") renderOrdersTable();
+			}
+
+			function renderMasterPartiesTable() {
+				const body = document.getElementById("masterPartiesBody");
+				if (!body) return;
+				const q = (document.getElementById("masterPartySearch")?.value || "").toLowerCase().trim();
+				const badge = document.getElementById("masterPartyCountBadge");
+
+				const list = (state.parties || []).filter((p) => {
+					if (!q) return true;
+					return (
+						(p.name || "").toLowerCase().includes(q) ||
+						(p.area || "").toLowerCase().includes(q) ||
+						(p.mobile || "").includes(q) ||
+						(p.gstin || "").toLowerCase().includes(q) ||
+						(p.contactPerson || "").toLowerCase().includes(q)
+					);
+				});
+
+				list.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+
+				if (badge) badge.textContent = `${list.length} / ${(state.parties || []).length} Parties`;
+
+				if (list.length === 0) {
+					body.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:18px;color:var(--muted);font-weight:600;">No parties found matching "${escapeHtml(q)}".</td></tr>`;
+					return;
+				}
+
+				body.innerHTML = list.map((p) => {
+					const cleanPhone = (p.mobile || "").replace(/\D/g, "");
+					return `
+						<tr>
+							<td>
+								<div class="font-bold" style="color:var(--primary);font-size:0.92rem;">${escapeHtml(p.name)}</div>
+								${p.contactPerson ? `<div style="font-size:0.75rem;color:#475569;">👤 ${escapeHtml(p.contactPerson)}</div>` : ""}
+								${p.address ? `<div style="font-size:0.72rem;color:var(--muted);">${escapeHtml(p.address)}</div>` : ""}
+							</td>
+							<td>
+								<span class="pill pill-blue" style="font-size:0.75rem;">📍 ${escapeHtml(p.area || "Nagpur")}</span>
+							</td>
+							<td>
+								${cleanPhone ? `<a href="tel:${cleanPhone}" style="color:var(--primary);font-weight:600;text-decoration:none;">📱 ${cleanPhone}</a>` : '<span style="color:var(--muted);">-</span>'}
+								${p.altMobile ? `<div style="font-size:0.72rem;color:var(--muted);">Alt: ${escapeHtml(p.altMobile)}</div>` : ""}
+							</td>
+							<td>
+								${p.gstin ? `<span style="color:#0f766e;font-weight:700;font-size:0.82rem;">🧾 ${escapeHtml(p.gstin)}</span>` : '<span style="color:var(--muted);font-size:0.8rem;">B2C / Unreg</span>'}
+							</td>
+							<td class="font-bold">
+								${fmtINR(Number(p.openingBalance || 0))}
+							</td>
+							<td>
+								${Number(p.creditLimit || 0) > 0 ? `<span class="pill pill-teal" style="font-size:0.75rem;">${fmtINR(p.creditLimit)}</span>` : '<span style="color:var(--muted);font-size:0.8rem;">No Limit</span>'}
+							</td>
+							<td>
+								<button type="button" class="btn btn-outline btn-sm" style="font-weight:700;color:#0284c7;border-color:#7dd3fc;" onclick="openEditPartyModal('${p.id}')">
+									✏️ Edit
+								</button>
+							</td>
+						</tr>
+					`;
+				}).join("");
+			}
+
 			async function editPartyCreditLimit(partyId) {
 				if (!isAdminLoggedIn) {
 					alert("Security Rule: Only Owner Admin is authorized to set or change Party Credit Limit.");
@@ -19858,7 +20307,7 @@ Thank you! Your payment has been received successfully.`;
 				};
 			}
 
-			function generateNextGstInvoiceNo(companyKey, dispatchDate) {
+			function generateNextGstInvoiceNo(companyKey, dispatchDate, excludeOrderId) {
 				const co = COMPANIES[companyKey || activeCompany] || COMPANIES.MADHAV;
 				const prefix = co.invPrefix || "ME";
 				const d = dispatchDate || getLocalTodayStr();
@@ -19871,6 +20320,11 @@ Thank you! Your payment has been received successfully.`;
 				const allOrders = state.orders || [];
 				let maxNum = 0;
 				allOrders.forEach((o) => {
+					if (!o) return;
+					// CRITICAL: Exclude the order currently being dispatched so it doesn't inflate maxNum!
+					if (excludeOrderId && (o.id === excludeOrderId || String(o.orderNo) === String(excludeOrderId))) {
+						return;
+					}
 					if (o.gstInvoiceNo) {
 						const m = String(o.gstInvoiceNo).match(/(\d+)$/);
 						if (m) {
@@ -19878,6 +20332,7 @@ Thank you! Your payment has been received successfully.`;
 							if (!isNaN(n) && n > maxNum) maxNum = n;
 						}
 					} else if (Number(o.dispatchedQty || 0) > 0 && o.orderNo) {
+						// Fallback only for legacy dispatched orders with no invoice prefix
 						const n = parseInt(o.orderNo, 10);
 						if (!isNaN(n) && n > maxNum) maxNum = n;
 					}
