@@ -587,5 +587,28 @@ public class MainActivity extends AppCompatActivity {
         public String getFcmToken() {
             return getSharedPreferences("ERP_PREFS", MODE_PRIVATE).getString("fcm_token", "");
         }
+
+        @JavascriptInterface
+        public void saveAuthToken(final String token) {
+            if (token != null && !token.trim().isEmpty()) {
+                getSharedPreferences("ERP_PREFS", MODE_PRIVATE)
+                        .edit()
+                        .putString("auth_token", token.trim())
+                        .apply();
+            }
+        }
+
+        @JavascriptInterface
+        public String getAuthToken() {
+            return getSharedPreferences("ERP_PREFS", MODE_PRIVATE).getString("auth_token", "");
+        }
+
+        @JavascriptInterface
+        public void clearAuthToken() {
+            getSharedPreferences("ERP_PREFS", MODE_PRIVATE)
+                    .edit()
+                    .remove("auth_token")
+                    .apply();
+        }
     }
 }

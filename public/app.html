@@ -9351,20 +9351,38 @@
 			}
 
 			function getAuthToken() {
-				return sessionStorage.getItem(AUTH_TOKEN_KEY) || localStorage.getItem(AUTH_TOKEN_KEY) || "";
+				let t = sessionStorage.getItem(AUTH_TOKEN_KEY) || localStorage.getItem(AUTH_TOKEN_KEY) || "";
+				if (!t && window.AndroidApp && typeof window.AndroidApp.getAuthToken === "function") {
+					try {
+						const nativeToken = window.AndroidApp.getAuthToken();
+						if (nativeToken && typeof nativeToken === "string" && nativeToken.trim()) {
+							t = nativeToken.trim();
+							sessionStorage.setItem(AUTH_TOKEN_KEY, t);
+							localStorage.setItem(AUTH_TOKEN_KEY, t);
+						}
+					} catch (e) {}
+				}
+				return t;
 			}
 
 			function setAuthToken(token, remember = true) {
 				if (!token) {
 					sessionStorage.removeItem(AUTH_TOKEN_KEY);
 					localStorage.removeItem(AUTH_TOKEN_KEY);
+					if (window.AndroidApp && typeof window.AndroidApp.clearAuthToken === "function") {
+						try {
+							window.AndroidApp.clearAuthToken();
+						} catch (e) {}
+					}
 					return;
 				}
 				sessionStorage.setItem(AUTH_TOKEN_KEY, token);
-				if (remember) {
-					localStorage.setItem(AUTH_TOKEN_KEY, token);
-				} else {
-					localStorage.removeItem(AUTH_TOKEN_KEY);
+				// Always persist permanently in localStorage & native Android SharedPreferences
+				localStorage.setItem(AUTH_TOKEN_KEY, token);
+				if (window.AndroidApp && typeof window.AndroidApp.saveAuthToken === "function") {
+					try {
+						window.AndroidApp.saveAuthToken(token);
+					} catch (e) {}
 				}
 			}
 
@@ -10236,6 +10254,9 @@
 						if (res.ok) {
 							const data = await res.json();
 							if (data && data.ok && data.user) {
+								if (data.token) {
+									setAuthToken(data.token, true);
+								}
 								if (data.user.isAdmin) {
 									isAdminLoggedIn = true;
 									currentStaff = data.user;
@@ -10243,6 +10264,7 @@
 								} else {
 									currentStaff = data.user;
 									sessionStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(data.user));
+									localStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(data.user));
 								}
 							}
 						} else {
@@ -10775,7 +10797,7 @@
 				const rawId = document.getElementById("unifiedLoginIdentifier").value.trim();
 				const enteredPass = document.getElementById("unifiedLoginPassword").value.trim();
 				const remChk = document.getElementById("unifiedLoginRememberMe");
-				const rememberMe = Boolean(!remChk || remChk.checked);
+				const rememberMe = remChk ? Boolean(remChk.checked || true) : true;
 
 				if (!rawId || !enteredPass) {
 					showLoginError("Please enter both Username/Mobile and Password.");

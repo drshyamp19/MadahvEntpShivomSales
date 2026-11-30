@@ -267,7 +267,7 @@ export default {
 
 				const rememberMe = body.rememberMe !== false;
 				const token = await signSessionToken(res.user, getAuthSecret(env.AUTH_SECRET), rememberMe);
-				const maxAge = rememberMe ? 30 * 24 * 60 * 60 : 24 * 60 * 60;
+				const maxAge = rememberMe ? 3650 * 24 * 60 * 60 : 365 * 24 * 60 * 60;
 				const isHttps = url.protocol === "https:";
 				const cookie = `erp_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isHttps ? "; Secure" : ""}`;
 
@@ -306,7 +306,28 @@ export default {
 			if (pathname === "/api/auth/me" && request.method === "GET") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
-				return jsonNoStore({ ok: true, user: session });
+				// Sliding refresh: re-sign token for 10 years on every app resume
+				const refreshedToken = await signSessionToken(
+					{
+						id: session.id,
+						name: session.name,
+						mobile: session.mobile,
+						role: session.role,
+						area: session.area,
+						allowCash: session.allowCash,
+						isAdmin: session.isAdmin,
+					},
+					getAuthSecret(env.AUTH_SECRET),
+					true,
+				);
+				const maxAge = 3650 * 24 * 60 * 60;
+				const isHttps = url.protocol === "https:";
+				const cookie = `erp_session=${encodeURIComponent(refreshedToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isHttps ? "; Secure" : ""}`;
+				return jsonNoStore(
+					{ ok: true, user: session, token: refreshedToken },
+					200,
+					{ "Set-Cookie": cookie },
+				);
 			}
 
 			// 5. Public Document Viewer API (?view=...) — no auth required, returns only requested document

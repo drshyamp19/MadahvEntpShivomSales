@@ -341,7 +341,7 @@ export async function signSessionToken(
 	rememberMe = true,
 ): Promise<string> {
 	const now = Math.floor(Date.now() / 1000);
-	const ttl = rememberMe ? 30 * 24 * 60 * 60 : 24 * 60 * 60;
+	const ttl = rememberMe ? 3650 * 24 * 60 * 60 : 365 * 24 * 60 * 60;
 	const nonceBytes = new Uint8Array(12);
 	crypto.getRandomValues(nonceBytes);
 	const payload: SessionTokenPayload = {
