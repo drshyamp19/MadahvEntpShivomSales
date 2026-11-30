@@ -62,8 +62,10 @@ function escapeHtmlAttr(s: string): string {
 		.replace(/>/g, "&gt;");
 }
 
+export const APP_BUILD_ID = "2026.11.30-v2";
+
 function buildServiceWorkerJs(brandKey: CompanyKey): string {
-	const cacheName = `madhav-shivom-cf-erp-${brandKey.toLowerCase()}-v5-vendor-local`;
+	const cacheName = `madhav-shivom-cf-erp-${brandKey.toLowerCase()}-v6-auto`;
 	return `const CACHE_NAME = '${cacheName}';
 const APP_SHELL = [
   '/',
@@ -225,7 +227,7 @@ export default {
 
 			// 3. Health check
 			if (pathname === "/api/health") {
-				return jsonNoStore({ ok: true, brand: brand.key, runtime: "cloudflare-workers" });
+				return jsonNoStore({ ok: true, brand: brand.key, runtime: "cloudflare-workers", buildId: APP_BUILD_ID });
 			}
 
 			// 4. Authentication APIs
@@ -713,7 +715,10 @@ export default {
   <meta name="twitter:image" content="${escapeHtmlAttr(ogImage)}" />
   <link rel="icon" type="image/png" sizes="192x192" href="${escapeHtmlAttr(brand.icon192Path)}" />
   <link rel="apple-touch-icon" sizes="180x180" href="${escapeHtmlAttr(brand.key === "SHIVOM" ? brand.icon192Path : "/icons/apple-touch-icon.png")}" />
-  <script>window.__ERP_BRAND_CONFIG__ = ${JSON.stringify(brandConfig)};</script>`;
+  <script>
+    window.__ERP_BRAND_CONFIG__ = ${JSON.stringify(brandConfig)};
+    window.__ERP_BUILD_ID__ = "${APP_BUILD_ID}";
+  </script>`;
 
 				const injected = html.replace("<!-- __DYNAMIC_BRAND_META__ -->", headMeta);
 				return new Response(injected, {

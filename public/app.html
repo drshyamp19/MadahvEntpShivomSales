@@ -25273,6 +25273,38 @@ Thank you! Your payment has been received successfully.`;
 				window.location.replace(cleanUrl + "?_v=" + Date.now());
 			}
 
+			// Automatic live sync detection when app resumes or returns to foreground
+			let lastAutoUpdateCheckTime = 0;
+			async function checkServerForAppUpdates() {
+				const now = Date.now();
+				if (now - lastAutoUpdateCheckTime < 20000) return;
+				lastAutoUpdateCheckTime = now;
+				try {
+					const res = await fetch("/api/health?_t=" + now, { cache: "no-store" });
+					if (res.ok) {
+						const data = await res.json();
+						if (data.buildId && window.__ERP_BUILD_ID__ && data.buildId !== window.__ERP_BUILD_ID__) {
+							console.log("New ERP build detected on server:", data.buildId, "vs local:", window.__ERP_BUILD_ID__);
+							const isInputFocused = !!document.querySelector("input:focus, textarea:focus, select:focus");
+							const isModalOpen = !!document.querySelector('.modal[style*="display: block"], .modal[style*="display:block"]');
+							if (!isInputFocused && !isModalOpen) {
+								forceAppRefresh();
+							} else {
+								showToast("🚀 A new ERP version is live! Tap '🔄 Refresh App' at the top to apply.", 7000);
+							}
+						}
+					}
+				} catch (e) {}
+			}
+
+			document.addEventListener("visibilitychange", () => {
+				if (!document.hidden) {
+					checkServerForAppUpdates();
+				}
+			});
+			window.addEventListener("focus", checkServerForAppUpdates);
+			setInterval(checkServerForAppUpdates, 60000);
+
 			// Register Service Worker for PWA installability & offline shell
 			if ("serviceWorker" in navigator && !window.AndroidApp) {
 				window.addEventListener("load", () => {
