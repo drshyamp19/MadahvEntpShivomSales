@@ -6917,12 +6917,17 @@
 						font-size: 0.85rem;
 					"
 				>
-					<div>
-						<strong>Party Name:</strong>
-						<span id="editPartyName" style="font-weight: 700; color: #0f172a"></span>
+					<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+						<div>
+							<strong>Party Name:</strong>
+							<span id="editPartyName" style="font-weight: 700; color: #0f172a"></span>
+						</div>
+						<div><strong>Booked By:</strong> <span id="editSalespersonName"></span></div>
 					</div>
-					<div><strong>Booked By:</strong> <span id="editSalespersonName"></span></div>
-					<div><strong>Date:</strong> <span id="editMemoDate"></span></div>
+					<div style="margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+						<label style="font-size: 0.8rem; font-weight: 700; color: #334155;">📅 Order Booking Date:</label>
+						<input type="date" id="editOrderDateInput" class="form-control font-bold" style="width: 170px; padding: 3px 8px; font-size: 0.85rem;" />
+					</div>
 
 					<!-- Official Bill No, DC No & Billing Date (Editable by Owner) -->
 					<div id="editInvoiceFieldsGroup" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;">
@@ -16091,7 +16096,10 @@ Thank you!`;
 				document.getElementById("editMemoDisplayNo").textContent = "#" + memoDisplayNo;
 				document.getElementById("editPartyName").textContent = ord.partyName;
 				document.getElementById("editSalespersonName").textContent = ord.salespersonName;
-				document.getElementById("editMemoDate").textContent = fmtDate(ord.date);
+				const ordDateInp = document.getElementById("editOrderDateInput");
+				if (ordDateInp) {
+					ordDateInp.value = ord.date && /^\d{4}-\d{2}-\d{2}/.test(ord.date) ? ord.date : getLocalTodayStr();
+				}
 
 				// Populate Invoice, Challan & Billing Date fields for Owner
 				const invGroup = document.getElementById("editInvoiceFieldsGroup");
@@ -16507,6 +16515,11 @@ Thank you!`;
 				ord.productName = editingOrderItems
 					.map((it) => `${it.productName} (${it.qty}${it.rate === 0 ? " 🎁 FOC" : ""})`)
 					.join(", ");
+
+				const ordDateInp = document.getElementById("editOrderDateInput");
+				if (ordDateInp && ordDateInp.value) {
+					ord.date = ordDateInp.value;
+				}
 
 				if (isAdminLoggedIn) {
 					const editInvEl = document.getElementById("editGstInvoiceNo");
