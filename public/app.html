@@ -5699,7 +5699,7 @@
 									>📈 Business Reports Center</span
 								>
 								<div style="font-size: 0.78rem; color: #334155; margin-top: 3px">
-									Sale Report, Party-Wise Sale Summary, Purchase Report &amp; Live Stock Report with Excel &amp; PDF Export
+									Sale, Party-Wise (Sale &amp; Collection), Collection, Purchase &amp; Live Stock Reports with Excel &amp; PDF Export
 								</div>
 							</div>
 							<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
@@ -5739,7 +5739,15 @@
 									class="subtab-btn inactive"
 									onclick="switchReportSubTab('party-sale')"
 								>
-									👥 Party-Wise Sale Report
+									👥 Party-Wise Report
+								</button>
+								<button
+									type="button"
+									id="repSubTab-collection"
+									class="subtab-btn inactive"
+									onclick="switchReportSubTab('collection')"
+								>
+									💵 Collection Report
 								</button>
 								<button
 									type="button"
@@ -28192,7 +28200,7 @@ Thank you! Your payment has been received successfully.`;
 
 			function switchReportSubTab(type) {
 				activeReportType = type || "sale";
-				["sale", "party-sale", "purchase", "stock"].forEach((t) => {
+				["sale", "party-sale", "collection", "purchase", "stock"].forEach((t) => {
 					const btn = document.getElementById("repSubTab-" + t);
 					if (btn) {
 						btn.classList.toggle("active", t === activeReportType);
@@ -28398,8 +28406,8 @@ Thank you! Your payment has been received successfully.`;
 							: "";
 					if (metaEl) metaEl.textContent = `${orders.length} sale records`;
 				} else if (activeReportType === "party-sale") {
-					lastReportTitle = "Party-Wise Sale Report";
-					if (titleEl) titleEl.textContent = "👥 Party-Wise Sale Report";
+					lastReportTitle = "Party-Wise Report";
+					if (titleEl) titleEl.textContent = "👥 Party-Wise Report (Sale & Collection)";
 
 					const computedParties = computePartiesForState(state);
 					const orders = (state.orders || []).filter((o) => isDateInReportRange(o.date, fromDate, toDate));
@@ -28418,6 +28426,9 @@ Thank you! Your payment has been received successfully.`;
 							totalQty: 0,
 							bookedAmt: 0,
 							dispatchedAmt: 0,
+							cashAmt: 0,
+							bankAmt: 0,
+							chequeAmt: 0,
 							collectedAmt: 0,
 							netBalance: Number(p.netBalance || 0),
 						});
@@ -28439,6 +28450,9 @@ Thank you! Your payment has been received successfully.`;
 								totalQty: 0,
 								bookedAmt: 0,
 								dispatchedAmt: 0,
+								cashAmt: 0,
+								bankAmt: 0,
+								chequeAmt: 0,
 								collectedAmt: 0,
 								netBalance: 0,
 							};
@@ -28457,9 +28471,18 @@ Thank you! Your payment has been received successfully.`;
 					});
 
 					cols.forEach((c) => {
-						if (c.mode === "Cheque" && c.chequeStatus !== "Cleared") return;
+						const amt = Number(c.amount || 0);
 						const entry = findOrCreateEntry(c.partyId, c.partyName);
-						entry.collectedAmt += Number(c.amount || 0);
+						if (c.mode === "Cash") {
+							entry.cashAmt += amt;
+							entry.collectedAmt += amt;
+						} else if (c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI") {
+							entry.bankAmt += amt;
+							entry.collectedAmt += amt;
+						} else if (c.mode === "Cheque" && c.chequeStatus === "Cleared") {
+							entry.chequeAmt += amt;
+							entry.collectedAmt += amt;
+						}
 					});
 
 					const rows = Array.from(partyMap.values())
@@ -28472,11 +28495,14 @@ Thank you! Your payment has been received successfully.`;
 								e.mobile.toLowerCase().includes(q)
 							);
 						})
-						.sort((a, b) => b.dispatchedAmt - a.dispatchedAmt || b.bookedAmt - a.bookedAmt);
+						.sort((a, b) => b.dispatchedAmt - a.dispatchedAmt || b.collectedAmt - a.collectedAmt);
 
 					let sumOrders = 0,
 						sumBooked = 0,
 						sumDisp = 0,
+						sumCash = 0,
+						sumBank = 0,
+						sumCheque = 0,
 						sumCol = 0,
 						sumDue = 0;
 
@@ -28484,6 +28510,9 @@ Thank you! Your payment has been received successfully.`;
 						sumOrders += r.orderCount;
 						sumBooked += r.bookedAmt;
 						sumDisp += r.dispatchedAmt;
+						sumCash += r.cashAmt;
+						sumBank += r.bankAmt;
+						sumCheque += r.chequeAmt;
 						sumCol += r.collectedAmt;
 						sumDue += r.netBalance;
 						return {
@@ -28494,7 +28523,10 @@ Thank you! Your payment has been received successfully.`;
 							"Total Qty": r.totalQty,
 							"Booked Sale (₹)": Number(r.bookedAmt.toFixed(2)),
 							"Dispatched Sale (₹)": Number(r.dispatchedAmt.toFixed(2)),
-							"Period Collection (₹)": Number(r.collectedAmt.toFixed(2)),
+							"Cash (₹)": Number(r.cashAmt.toFixed(2)),
+							"Bank/UPI (₹)": Number(r.bankAmt.toFixed(2)),
+							"Cheque (₹)": Number(r.chequeAmt.toFixed(2)),
+							"Total Collection (₹)": Number(r.collectedAmt.toFixed(2)),
 							"Current Net Due (₹)": Number(r.netBalance.toFixed(2)),
 						};
 					});
@@ -28502,9 +28534,9 @@ Thank you! Your payment has been received successfully.`;
 					const activeSellingParties = rows.filter((r) => r.orderCount > 0).length;
 					renderReportKpis([
 						{ label: "Active Parties", val: activeSellingParties, sub: `${rows.length} total listed` },
-						{ label: "Total Booked Sale", val: fmtINR(sumBooked), sub: `${sumOrders} total orders`, cls: "teal" },
-						{ label: "Total Dispatched Sale", val: fmtINR(sumDisp), sub: "Billed in selected period", cls: "green" },
-						{ label: "Period Collection", val: fmtINR(sumCol), sub: `Net Due: ${fmtINR(sumDue)}`, cls: "red" },
+						{ label: "Total Dispatched Sale", val: fmtINR(sumDisp), sub: `Booked: ${fmtINR(sumBooked)} (${sumOrders} orders)`, cls: "teal" },
+						{ label: "Period Collection", val: fmtINR(sumCol), sub: `Cash: ${fmtINR(sumCash)} | Bank: ${fmtINR(sumBank)} | Chq: ${fmtINR(sumCheque)}`, cls: "green" },
+						{ label: "Current Net Due", val: fmtINR(sumDue), sub: "Total receivable", cls: "red" },
 					]);
 
 					thead.innerHTML = `<tr>
@@ -28512,15 +28544,18 @@ Thank you! Your payment has been received successfully.`;
 						<th>Area / Mobile</th>
 						<th class="text-right">Orders</th>
 						<th class="text-right">Qty</th>
-						<th class="text-right">Booked Sale (₹)</th>
-						<th class="text-right">Dispatched Sale (₹)</th>
-						<th class="text-right">Collection (₹)</th>
+						<th class="text-right">Booked (₹)</th>
+						<th class="text-right">Dispatched (₹)</th>
+						<th class="text-right">Cash (₹)</th>
+						<th class="text-right">Bank/UPI (₹)</th>
+						<th class="text-right">Cheque (₹)</th>
+						<th class="text-right">Total Col (₹)</th>
 						<th class="text-right">Current Due (₹)</th>
 					</tr>`;
 
 					tbody.innerHTML =
 						rows.length === 0
-							? `<tr><td colspan="8" class="text-center" style="padding:20px;color:var(--muted);">No party-wise sales data found.</td></tr>`
+							? `<tr><td colspan="11" class="text-center" style="padding:20px;color:var(--muted);">No party-wise data found.</td></tr>`
 							: rows
 									.map(
 										(r) => `<tr>
@@ -28530,7 +28565,10 @@ Thank you! Your payment has been received successfully.`;
 									<td class="text-right">${r.totalQty}</td>
 									<td class="text-right">${fmtINR(r.bookedAmt)}</td>
 									<td class="text-right font-bold" style="color:#0f766e;">${fmtINR(r.dispatchedAmt)}</td>
-									<td class="text-right" style="color:#15803d;">${fmtINR(r.collectedAmt)}</td>
+									<td class="text-right">${fmtINR(r.cashAmt)}</td>
+									<td class="text-right">${fmtINR(r.bankAmt)}</td>
+									<td class="text-right">${fmtINR(r.chequeAmt)}</td>
+									<td class="text-right font-bold" style="color:#15803d;">${fmtINR(r.collectedAmt)}</td>
 									<td class="text-right font-bold" style="color:${r.netBalance > 0 ? "#dc2626" : "#15803d"};">${fmtINR(r.netBalance)}</td>
 								</tr>`,
 									)
@@ -28544,11 +28582,119 @@ Thank you! Your payment has been received successfully.`;
 								<td></td>
 								<td class="text-right">${fmtINR(sumBooked)}</td>
 								<td class="text-right" style="color:#0f766e;">${fmtINR(sumDisp)}</td>
+								<td class="text-right">${fmtINR(sumCash)}</td>
+								<td class="text-right">${fmtINR(sumBank)}</td>
+								<td class="text-right">${fmtINR(sumCheque)}</td>
 								<td class="text-right" style="color:#15803d;">${fmtINR(sumCol)}</td>
 								<td class="text-right" style="color:#dc2626;">${fmtINR(sumDue)}</td>
 							</tr>`
 							: "";
 					if (metaEl) metaEl.textContent = `${rows.length} parties`;
+				} else if (activeReportType === "collection") {
+					lastReportTitle = "Collection Report";
+					if (titleEl) titleEl.textContent = "💵 Collection Report (All Parties)";
+
+					const cols = (state.collections || [])
+						.filter((c) => isDateInReportRange(c.date, fromDate, toDate))
+						.filter((c) => {
+							if (!q) return true;
+							return (
+								(c.partyName || "").toLowerCase().includes(q) ||
+								(c.receiptNo || c.id || "").toLowerCase().includes(q) ||
+								(c.mode || "").toLowerCase().includes(q) ||
+								(c.bankRef || c.depositAccount || "").toLowerCase().includes(q) ||
+								(c.salespersonName || "").toLowerCase().includes(q)
+							);
+						})
+						.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+					let sumCash = 0,
+						sumBank = 0,
+						sumChequeCleared = 0,
+						sumChequePending = 0,
+						sumValidTotal = 0;
+
+					lastReportExportRows = cols.map((c) => {
+						const amt = Number(c.amount || 0);
+						const mode = c.mode || "Cash";
+						const st = mode === "Cheque" ? c.chequeStatus || "Pending" : "Cleared";
+						if (mode === "Cash") {
+							sumCash += amt;
+							sumValidTotal += amt;
+						} else if (mode === "Bank" || mode === "Online" || mode === "UPI") {
+							sumBank += amt;
+							sumValidTotal += amt;
+						} else if (mode === "Cheque") {
+							if (st === "Cleared") {
+								sumChequeCleared += amt;
+								sumValidTotal += amt;
+							} else if (st === "Pending") {
+								sumChequePending += amt;
+							}
+						}
+						return {
+							Date: c.date || "",
+							"Receipt No": c.receiptNo || c.id || "-",
+							"Party Name": c.partyName || "",
+							Mode: mode,
+							"Reference / Bank": c.bankRef || c.depositAccount || "-",
+							"Collected By": c.salespersonName || "Owner",
+							"Amount (₹)": Number(amt.toFixed(2)),
+							Status: st,
+						};
+					});
+
+					renderReportKpis([
+						{ label: "Total Receipts", val: cols.length, sub: "All party collections" },
+						{ label: "Cash Collected", val: fmtINR(sumCash), sub: "Cash mode", cls: "green" },
+						{ label: "Bank / UPI Collected", val: fmtINR(sumBank), sub: "Bank, Online & UPI", cls: "teal" },
+						{ label: "Total Valid Collection", val: fmtINR(sumValidTotal), sub: `Chq Cleared: ${fmtINR(sumChequeCleared)}${sumChequePending > 0 ? ` | Pending: ${fmtINR(sumChequePending)}` : ""}` },
+					]);
+
+					thead.innerHTML = `<tr>
+						<th>Date</th>
+						<th>Receipt No</th>
+						<th>Party Name</th>
+						<th>Mode</th>
+						<th>Reference / Bank</th>
+						<th>Collected By</th>
+						<th class="text-right">Amount (₹)</th>
+						<th class="text-center">Status</th>
+					</tr>`;
+
+					tbody.innerHTML =
+						lastReportExportRows.length === 0
+							? `<tr><td colspan="8" class="text-center" style="padding:20px;color:var(--muted);">No collection records found for this filter.</td></tr>`
+							: lastReportExportRows
+									.map((r) => {
+										const pill =
+											r.Status === "Cleared"
+												? "pill-green"
+												: r.Status === "Pending"
+													? "pill-yellow"
+													: "pill-red";
+										return `<tr>
+											<td>${fmtDate(r.Date)}</td>
+											<td class="font-bold">${escapeHtml(r["Receipt No"])}</td>
+											<td><strong>${escapeHtml(r["Party Name"])}</strong></td>
+											<td>${escapeHtml(r.Mode)}</td>
+											<td style="font-size:0.78rem;color:var(--muted);">${escapeHtml(r["Reference / Bank"])}</td>
+											<td style="font-size:0.78rem;">${escapeHtml(r["Collected By"])}</td>
+											<td class="text-right font-bold" style="color:#15803d;">${fmtINR(r["Amount (₹)"])}</td>
+											<td class="text-center"><span class="pill ${pill}">${escapeHtml(r.Status)}</span></td>
+										</tr>`;
+									})
+									.join("");
+
+					tfoot.innerHTML =
+						cols.length > 0
+							? `<tr style="background:#f1f5f9;font-weight:800;">
+								<td colspan="6" class="text-right">TOTAL VALID COLLECTION (${cols.length} Receipts)</td>
+								<td class="text-right" style="color:#15803d;">${fmtINR(sumValidTotal)}</td>
+								<td></td>
+							</tr>`
+							: "";
+					if (metaEl) metaEl.textContent = `${cols.length} collection receipts`;
 				} else if (activeReportType === "purchase") {
 					lastReportTitle = "Purchase Report";
 					if (titleEl) titleEl.textContent = "📥 Purchase & Inward ITC Report";
