@@ -431,8 +431,21 @@ export default {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
 				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
-				const snapshot = await getLedgerStub(co).getSnapshot(co);
-				return jsonNoStore({ ok: true, ...snapshot });
+				const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
+				const [snapshot, otherChatMessages] = await Promise.all([
+					getLedgerStub(co).getSnapshot(co),
+					getLedgerStub(otherCo)
+						.getChatMessages(otherCo)
+						.catch(() => [] as ErpRecord[]),
+				]);
+				const mergedChatMap = new Map<string, ErpRecord>();
+				for (const m of [...(snapshot.chatMessages || []), ...otherChatMessages]) {
+					if (m && m.id) mergedChatMap.set(String(m.id), m);
+				}
+				const mergedChatMessages = Array.from(mergedChatMap.values()).sort(
+					(a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0),
+				);
+				return jsonNoStore({ ok: true, ...snapshot, chatMessages: mergedChatMessages });
 			}
 
 			if (pathname.startsWith("/api/records/") && request.method === "POST") {
@@ -523,6 +536,7 @@ export default {
 						item.senderName = session.name;
 						item.senderRole = session.role;
 					}
+					if (!item.channel) item.channel = co;
 					if (!item.timestamp) item.timestamp = Date.now();
 					if (!item.createdAt) item.createdAt = new Date().toISOString();
 				}
@@ -545,7 +559,7 @@ export default {
 					session.isAdmin,
 					session.role,
 				);
-				if (col === "chatMessages" && item.channel === "ALL") {
+				if (col === "chatMessages") {
 					const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
 					await getLedgerStub(otherCo)
 						.upsertRecord(otherCo, col, item, session.name, session.isAdmin, session.role)

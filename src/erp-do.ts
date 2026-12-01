@@ -304,6 +304,11 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		};
 	}
 
+	async getChatMessages(company: CompanyKey): Promise<ErpRecord[]> {
+		this.ensureSeeded(company);
+		return this.readCollection("chatMessages");
+	}
+
 	async authenticateUser(
 		company: CompanyKey,
 		identifier: string,
