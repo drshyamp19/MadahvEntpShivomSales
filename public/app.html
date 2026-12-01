@@ -1337,6 +1337,10 @@
         size: A4 portrait;
         margin: 8mm;
       }
+      @page report-landscape {
+        size: A4 landscape;
+        margin: 7mm;
+      }
       body.has-print-host > *:not(#printIsolationHost) {
         display: none !important;
       }
@@ -1350,6 +1354,30 @@
         border: none !important;
         box-shadow: none !important;
         background: #fff !important;
+      }
+      body.has-print-host #printIsolationHost.print-landscape {
+        page: report-landscape;
+      }
+      body.has-print-host #printIsolationHost .table-wrap {
+        overflow: visible !important;
+        max-height: none !important;
+      }
+      body.has-print-host #printIsolationHost.print-landscape table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 9.5px !important;
+      }
+      body.has-print-host #printIsolationHost.print-landscape th,
+      body.has-print-host #printIsolationHost.print-landscape td {
+        padding: 4px 5px !important;
+        word-break: break-word !important;
+      }
+      body.has-print-host #printIsolationHost thead {
+        display: table-header-group;
+      }
+      body.has-print-host #printIsolationHost tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
       }
       body.has-print-host #printIsolationHost .invoice-paper {
         border: none !important;
@@ -20871,6 +20899,7 @@ Thank you! Your payment has been received successfully.`;
 				}
 				if (!target) {
 					document.body.classList.remove("has-print-host");
+					host.classList.remove("print-landscape");
 					host.innerHTML = "";
 					return false;
 				}
@@ -20878,6 +20907,7 @@ Thank you! Your payment has been received successfully.`;
 				clone.removeAttribute("id");
 				host.innerHTML = "";
 				host.appendChild(clone);
+				host.classList.toggle("print-landscape", target.id === "reportsPrintArea");
 				document.body.classList.add("has-print-host");
 				return true;
 			}
@@ -20885,7 +20915,10 @@ Thank you! Your payment has been received successfully.`;
 			function cleanupPrintIsolationHost() {
 				document.body.classList.remove("has-print-host");
 				const host = document.getElementById("printIsolationHost");
-				if (host) host.innerHTML = "";
+				if (host) {
+					host.classList.remove("print-landscape");
+					host.innerHTML = "";
+				}
 			}
 
 			if (typeof window !== "undefined") {
