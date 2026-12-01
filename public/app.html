@@ -1330,20 +1330,34 @@
     .inv-footer-box { padding: 8px 10px; font-size: 11px; line-height: 1.45; }
     .inv-footer-box:first-child { border-right: 1px solid #94a3b8; }
 
+    #printIsolationHost { display: none; }
+
     @media print {
-      body * { visibility: hidden; }
-      #invoicePrintArea, #invoicePrintArea *,
-      #receiptPrintArea, #receiptPrintArea *,
-      #statementPrintArea, #statementPrintArea *,
-      #dailySummaryPrintArea, #dailySummaryPrintArea *,
-      #reportsPrintArea, #reportsPrintArea * { visibility: visible; }
-      #invoicePrintArea, #receiptPrintArea, #statementPrintArea, #dailySummaryPrintArea, #reportsPrintArea {
-        position: fixed;
-        left: 0;
-        top: 0;
-        width: 100%;
-        border: none;
-        padding: 0;
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
+      body.has-print-host > *:not(#printIsolationHost) {
+        display: none !important;
+      }
+      body.has-print-host #printIsolationHost {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: #fff !important;
+      }
+      body.has-print-host #printIsolationHost .invoice-paper {
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        max-width: 100% !important;
+        width: 100% !important;
       }
       .no-print { display: none !important; }
     }
@@ -8424,7 +8438,7 @@
 								align-items: center;
 								gap: 6px;
 							"
-							onclick="triggerDocumentPrint('Payment_Receipt')"
+							onclick="triggerDocumentPrint('Tax_Invoice')"
 						>
 							🖨️ Print
 						</button>
@@ -20806,11 +20820,67 @@ Thank you! Your payment has been received successfully.`;
 				};
 			}
 
+			function getActivePrintableElement() {
+				const modalTargets = [
+					{ modalId: "statementModal", areaId: "statementPrintArea" },
+					{ modalId: "invoiceModal", areaId: "invoicePrintArea" },
+					{ modalId: "paymentReceiptModal", areaId: "receiptPrintArea" },
+					{ modalId: "dailySummaryModal", areaId: "dailySummaryPrintArea" },
+				];
+				for (const item of modalTargets) {
+					const m = document.getElementById(item.modalId);
+					if (m && m.classList.contains("open")) {
+						const el = document.getElementById(item.areaId);
+						if (el) return el;
+					}
+				}
+				const reportsTab = document.getElementById("tab-admin-reports");
+				if (reportsTab && reportsTab.classList.contains("active")) {
+					return document.getElementById("reportsPrintArea");
+				}
+				return null;
+			}
+
+			function preparePrintIsolationHost() {
+				const target = getActivePrintableElement();
+				let host = document.getElementById("printIsolationHost");
+				if (!host) {
+					host = document.createElement("div");
+					host.id = "printIsolationHost";
+					document.body.appendChild(host);
+				}
+				if (!target) {
+					document.body.classList.remove("has-print-host");
+					host.innerHTML = "";
+					return false;
+				}
+				const clone = target.cloneNode(true);
+				clone.removeAttribute("id");
+				host.innerHTML = "";
+				host.appendChild(clone);
+				document.body.classList.add("has-print-host");
+				return true;
+			}
+
+			function cleanupPrintIsolationHost() {
+				document.body.classList.remove("has-print-host");
+				const host = document.getElementById("printIsolationHost");
+				if (host) host.innerHTML = "";
+			}
+
+			if (typeof window !== "undefined") {
+				window.addEventListener("beforeprint", preparePrintIsolationHost);
+				window.addEventListener("afterprint", cleanupPrintIsolationHost);
+			}
+
 			function triggerDocumentPrint(title) {
+				preparePrintIsolationHost();
 				if (window.AndroidApp && typeof window.AndroidApp.printPage === "function") {
 					window.AndroidApp.printPage(title || "Madhav_ERP_Document");
+					setTimeout(cleanupPrintIsolationHost, 2000);
 				} else {
 					window.print();
+					setTimeout(cleanupPrintIsolationHost, 500);
 				}
 			}
 
