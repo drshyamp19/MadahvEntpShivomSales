@@ -3227,6 +3227,16 @@
 								></div>
 							</div>
 							<div class="form-group">
+								<label>SKU / Product Code</label>
+								<input
+									type="text"
+									id="inwardSkuCode"
+									class="form-control font-bold"
+									maxlength="32"
+									placeholder="e.g. 1034, 4048"
+								/>
+							</div>
+							<div class="form-group">
 								<label>Inward Quantity Received (+) *</label>
 								<input
 									type="number"
@@ -3330,7 +3340,15 @@
 					<div class="card">
 						<div class="card-header">
 							<span class="card-title">Live Stock &amp; Inventory Register (Admin View)</span>
-							<div style="display: flex; gap: 8px">
+							<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+								<button
+									type="button"
+									class="btn btn-primary btn-sm"
+									style="font-weight: 700"
+									onclick="openStockProductModal()"
+								>
+									+ Add New Stock Item / SKU
+								</button>
 								<select
 									id="stockFilter"
 									class="form-control"
@@ -3367,6 +3385,7 @@
 										<th class="text-right">Physical</th>
 										<th class="text-right">Available</th>
 										<th class="text-center">Status</th>
+										<th class="text-center">Actions</th>
 									</tr>
 								</thead>
 								<tbody id="stockTableBody"></tbody>
@@ -6608,6 +6627,204 @@
 		
 
 		<!-- ==================== QUICK ADD PARTY MODAL (FIELD SALES) ==================== -->
+		<!-- Add / Edit Stock Product Modal -->
+		<div class="modal-backdrop" id="stockProductModal">
+			<div class="modal" style="max-width: 520px; text-align: left">
+				<div
+					style="
+						display: flex;
+						justify-content: space-between;
+						align-items: center;
+						margin-bottom: 12px;
+						padding-bottom: 8px;
+						border-bottom: 1px solid #e2e8f0;
+					"
+				>
+					<h3
+						id="stockProductModalTitle"
+						style="
+							margin: 0;
+							color: var(--primary);
+							font-size: 1.15rem;
+							display: flex;
+							align-items: center;
+							gap: 6px;
+						"
+					>
+						<span>📦</span> Add / Edit Stock Item Details
+					</h3>
+					<button
+						type="button"
+						class="modal-close"
+						onclick="closeModal('stockProductModal')"
+						style="
+							background: none;
+							border: none;
+							font-size: 1.4rem;
+							cursor: pointer;
+							color: #64748b;
+						"
+					>
+						&times;
+					</button>
+				</div>
+				<form onsubmit="handleSaveStockProduct(event)">
+					<input type="hidden" id="stockProdEditId" value="" />
+					<div class="form-grid" style="grid-template-columns: 1fr 1fr; gap: 10px">
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155"
+								>SKU / Product Code *</label
+							>
+							<input
+								type="text"
+								id="stockProdCode"
+								class="form-control font-bold"
+								maxlength="32"
+								placeholder="e.g. 1034, 4048, 5038"
+								required
+							/>
+						</div>
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155"
+								>Category / Group</label
+							>
+							<input
+								type="text"
+								id="stockProdGroup"
+								class="form-control"
+								placeholder="e.g. Kitchen Appliances"
+							/>
+						</div>
+						<div class="form-group" style="grid-column: span 2">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155"
+								>Product Name *</label
+							>
+							<input
+								type="text"
+								id="stockProdName"
+								class="form-control"
+								placeholder="e.g. GC GT LPG Stove - F/B Zigzag"
+								required
+							/>
+						</div>
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155">HSN Code *</label>
+							<input
+								type="text"
+								id="stockProdHsn"
+								class="form-control"
+								maxlength="12"
+								placeholder="e.g. 73211110"
+								required
+							/>
+						</div>
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155">GST % *</label>
+							<select id="stockProdGst" class="form-control" required>
+								<option value="0">0% (Exempt)</option>
+								<option value="5">5%</option>
+								<option value="12">12%</option>
+								<option value="18" selected>18%</option>
+								<option value="28">28%</option>
+							</select>
+						</div>
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155"
+								>Dealer Rate (₹ Taxable) *</label
+							>
+							<input
+								type="number"
+								id="stockProdRate"
+								class="form-control"
+								min="0"
+								step="0.01"
+								placeholder="e.g. 4583.98"
+								required
+							/>
+						</div>
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155">MRP (₹)</label>
+							<input
+								type="number"
+								id="stockProdMrp"
+								class="form-control"
+								min="0"
+								step="0.01"
+								placeholder="e.g. 6990"
+							/>
+						</div>
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155"
+								>Opening Stock</label
+							>
+							<input
+								type="number"
+								id="stockProdOpening"
+								class="form-control"
+								min="0"
+								step="1"
+								value="0"
+							/>
+						</div>
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155"
+								>Inward Stock</label
+							>
+							<input
+								type="number"
+								id="stockProdInward"
+								class="form-control"
+								min="0"
+								step="1"
+								value="0"
+							/>
+						</div>
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155"
+								>Low Stock Limit</label
+							>
+							<input
+								type="number"
+								id="stockProdLowLimit"
+								class="form-control"
+								min="0"
+								step="1"
+								value="3"
+							/>
+						</div>
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155"
+								>Scheme / Note</label
+							>
+							<input
+								type="text"
+								id="stockProdScheme"
+								class="form-control"
+								placeholder="e.g. Nett Billing !!! or 11:1 M2M"
+							/>
+						</div>
+					</div>
+					<div style="display: flex; gap: 10px; margin-top: 16px">
+						<button
+							type="button"
+							class="btn btn-sm"
+							style="flex: 1; justify-content: center; background: #e2e8f0; font-weight: 600"
+							onclick="closeModal('stockProductModal')"
+						>
+							Cancel
+						</button>
+						<button
+							type="submit"
+							class="btn btn-primary"
+							style="flex: 1; justify-content: center; font-weight: 700"
+						>
+							💾 Save Stock Details
+						</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
 		<div class="modal-backdrop" id="quickAddPartyModal">
 			<div class="modal" style="max-width: 420px; text-align: left">
 				<div
@@ -13779,10 +13996,10 @@
 				const filter = document.getElementById("stockFilter").value;
 				const list = getComputedStock().filter((p) => {
 					const matchText =
-						p.name.toLowerCase().includes(q) ||
-						p.code.toLowerCase().includes(q) ||
+						(p.name || "").toLowerCase().includes(q) ||
+						(p.code || "").toLowerCase().includes(q) ||
 						(p.group || "").toLowerCase().includes(q) ||
-						(p.hsn || "").includes(q);
+						(p.hsn || "").toLowerCase().includes(q);
 					if (!matchText) return false;
 					if (filter === "AVAILABLE") return p.available > 0;
 					if (filter === "LOW") return p.available <= p.lowStockLimit;
@@ -13793,22 +14010,158 @@
 						const isLow = p.available <= p.lowStockLimit;
 						return `
           <tr>
-            <td class="font-bold">${p.code}</td>
-            <td><strong>${p.name}</strong></td>
-            <td style="font-size:0.75rem;color:var(--muted);">${p.group || "-"}<br>HSN: ${p.hsn || "-"}</td>
+            <td class="font-bold">${escapeHtml(p.code || "-")}</td>
+            <td><strong>${escapeHtml(p.name || "")}</strong></td>
+            <td style="font-size:0.75rem;color:var(--muted);">${escapeHtml(p.group || "-")}<br>HSN: ${escapeHtml(p.hsn || "-")}</td>
             <td class="text-right">${fmtINR(p.rate)}</td>
-            <td class="text-center">${p.gst || 18}%</td>
-            <td class="text-right">${p.openingStock}</td>
-            <td class="text-right">${p.inwardStock}</td>
-            <td class="text-right">${p.booked}</td>
-            <td class="text-right">${p.dispatched}</td>
+            <td class="text-center">${p.gst != null ? p.gst : 18}%</td>
+            <td class="text-right">${p.openingStock || 0}</td>
+            <td class="text-right">${p.inwardStock || 0}</td>
+            <td class="text-right">${p.bookedStock || 0}</td>
+            <td class="text-right">${p.dispatched || 0}</td>
             <td class="text-right font-bold">${p.physical}</td>
             <td class="text-right font-bold" style="color:${isLow ? "#dc2626" : "#15803d"}">${p.available}</td>
             <td class="text-center">${isLow ? '<span class="pill pill-red">LOW STOCK</span>' : '<span class="pill pill-green">OK</span>'}</td>
+            <td class="text-center">
+              <button type="button" class="btn btn-sm btn-outline" onclick="openStockProductModal('${escapeHtml(p.id)}')" title="Edit SKU / Stock Details">✏️ Edit</button>
+            </td>
           </tr>
         `;
 					})
 					.join("");
+			}
+
+			function openStockProductModal(prodId = "") {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can add or edit stock item details.");
+					return;
+				}
+				const existing = prodId ? (state.products || []).find((p) => p.id === prodId) : null;
+				const titleEl = document.getElementById("stockProductModalTitle");
+				if (titleEl) {
+					titleEl.innerHTML = existing
+						? "<span>✏️</span> Edit Stock Item / SKU Details"
+						: "<span>📦</span> Add New Stock Item / SKU";
+				}
+				document.getElementById("stockProdEditId").value = existing ? existing.id : "";
+				document.getElementById("stockProdCode").value = existing ? existing.code || "" : "";
+				document.getElementById("stockProdGroup").value = existing
+					? existing.group || ""
+					: "Kitchen Appliances";
+				document.getElementById("stockProdName").value = existing ? existing.name || "" : "";
+				document.getElementById("stockProdHsn").value = existing ? existing.hsn || "" : "";
+				const gstSel = document.getElementById("stockProdGst");
+				const gstVal = existing && existing.gst != null ? String(existing.gst) : "18";
+				if (gstSel) {
+					const hasOpt = Array.from(gstSel.options).some((o) => o.value === gstVal);
+					gstSel.value = hasOpt ? gstVal : "18";
+				}
+				document.getElementById("stockProdRate").value = existing ? Number(existing.rate || 0) : "";
+				document.getElementById("stockProdMrp").value = existing ? Number(existing.mrp || 0) : "";
+				document.getElementById("stockProdOpening").value = existing
+					? Number(existing.openingStock || 0)
+					: 0;
+				document.getElementById("stockProdInward").value = existing
+					? Number(existing.inwardStock || 0)
+					: 0;
+				document.getElementById("stockProdLowLimit").value = existing
+					? Number(existing.lowStockLimit != null ? existing.lowStockLimit : 3)
+					: 3;
+				document.getElementById("stockProdScheme").value = existing
+					? existing.scheme || "Nett Billing !!!"
+					: "Nett Billing !!!";
+
+				openModal("stockProductModal");
+				setTimeout(() => {
+					document.getElementById("stockProdCode")?.focus();
+				}, 150);
+			}
+
+			async function handleSaveStockProduct(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can add or edit stock item details.");
+					return;
+				}
+				const editId = (document.getElementById("stockProdEditId")?.value || "").trim();
+				const code = (document.getElementById("stockProdCode")?.value || "").trim();
+				const group =
+					(document.getElementById("stockProdGroup")?.value || "").trim() || "Kitchen Appliances";
+				const name = (document.getElementById("stockProdName")?.value || "").trim();
+				const hsn = (document.getElementById("stockProdHsn")?.value || "").trim();
+				const gst = Number(document.getElementById("stockProdGst")?.value || 18);
+				const rate = Number(document.getElementById("stockProdRate")?.value || 0);
+				const mrpInput = document.getElementById("stockProdMrp")?.value;
+				const mrp = mrpInput !== "" && mrpInput != null ? Number(mrpInput) : rate;
+				const openingStock = Math.max(
+					0,
+					Number(document.getElementById("stockProdOpening")?.value || 0),
+				);
+				const inwardStock = Math.max(
+					0,
+					Number(document.getElementById("stockProdInward")?.value || 0),
+				);
+				const lowStockLimit = Math.max(
+					0,
+					Number(document.getElementById("stockProdLowLimit")?.value || 3),
+				);
+				const scheme =
+					(document.getElementById("stockProdScheme")?.value || "").trim() || "Nett Billing !!!";
+
+				if (!code) {
+					alert("Please enter SKU / Product Code.");
+					document.getElementById("stockProdCode")?.focus();
+					return;
+				}
+				if (!name) {
+					alert("Please enter Product Name.");
+					document.getElementById("stockProdName")?.focus();
+					return;
+				}
+				if (!hsn) {
+					alert("Please enter HSN Code.");
+					document.getElementById("stockProdHsn")?.focus();
+					return;
+				}
+
+				const dupCode = (state.products || []).find(
+					(p) =>
+						p.id !== editId &&
+						String(p.code || "").trim().toLowerCase() === code.toLowerCase(),
+				);
+				if (dupCode) {
+					const proceed = confirm(
+						`SKU Code "${code}" is already used by "${dupCode.name}".\nDo you still want to save with this SKU Code?`,
+					);
+					if (!proceed) return;
+				}
+
+				const existing = editId ? (state.products || []).find((p) => p.id === editId) : null;
+				const productRec = {
+					...(existing || {}),
+					id: existing ? existing.id : "PR" + Date.now(),
+					code,
+					group,
+					name,
+					hsn,
+					mrp: isNaN(mrp) ? rate : mrp,
+					rate: isNaN(rate) ? 0 : rate,
+					gst: isNaN(gst) ? 18 : gst,
+					scheme,
+					lowStockLimit: isNaN(lowStockLimit) ? 3 : lowStockLimit,
+					openingStock: isNaN(openingStock) ? 0 : openingStock,
+					inwardStock: isNaN(inwardStock) ? 0 : inwardStock,
+				};
+
+				const ok = await saveRecord("products", productRec);
+				if (ok !== false) {
+					closeModal("stockProductModal");
+					showToast(
+						existing
+							? `✅ Updated "${productRec.name}" (SKU: ${productRec.code})`
+							: `✅ Added new stock item "${productRec.name}" (SKU: ${productRec.code})`,
+					);
+				}
 			}
 
 			// Active In-Memory Order Memo Cart
@@ -19616,6 +19969,7 @@ Thank you! Your payment has been received successfully.`;
 
 			function handleInwardProdSelected() {
 				const prodInp = document.getElementById("inwardProductInput");
+				const skuInp = document.getElementById("inwardSkuCode");
 				const gstSel = document.getElementById("inwardGstPct");
 				const dateInp = document.getElementById("inwardBillDate");
 				const rateInp = document.getElementById("inwardPurchaseRate");
@@ -19626,6 +19980,9 @@ Thank you! Your payment has been received successfully.`;
 				}
 				const prod = findProductByName(prodInp.value);
 				if (prod) {
+					if (skuInp && prod.code) {
+						skuInp.value = String(prod.code);
+					}
 					if (gstSel && prod.gst != null) {
 						const optExists = Array.from(gstSel.options).some(
 							(o) => Number(o.value) === Number(prod.gst),
@@ -19692,6 +20049,7 @@ Thank you! Your payment has been received successfully.`;
 				const purchaseRate = Number(document.getElementById("inwardPurchaseRate")?.value || 0);
 				const gstPct = Number(document.getElementById("inwardGstPct")?.value || 18);
 				const hsnVal = (document.getElementById("inwardHsn")?.value || "").trim();
+				const skuVal = (document.getElementById("inwardSkuCode")?.value || "").trim();
 
 				if (supplierGstin && !isValidGstin(supplierGstin)) {
 					alert(
@@ -19708,13 +20066,14 @@ Thank you! Your payment has been received successfully.`;
 						return;
 					}
 					const effectiveHsn = hsnVal || "85166000";
+					const effectiveSku = skuVal || "PR" + String(Date.now()).slice(-4);
 					const shouldCreate = confirm(
-						`Product "${typedProdName}" was not found in Product Master.\n\nCreate it as a new item with HSN "${effectiveHsn}" and add +${qty} stock?`,
+						`Product "${typedProdName}" was not found in Product Master.\n\nCreate it as a new item with SKU "${effectiveSku}", HSN "${effectiveHsn}" and add +${qty} stock?`,
 					);
 					if (!shouldCreate) return;
 					rawProd = {
 						id: "PR" + Date.now(),
-						code: "PR" + String(Date.now()).slice(-4),
+						code: effectiveSku,
 						group: "Kitchen Appliances",
 						name: typedProdName,
 						hsn: effectiveHsn,
@@ -19729,6 +20088,9 @@ Thank you! Your payment has been received successfully.`;
 					await saveRecord("products", rawProd);
 				} else {
 					rawProd.inwardStock = Number(rawProd.inwardStock || 0) + qty;
+					if (skuVal && skuVal !== rawProd.code) {
+						rawProd.code = skuVal;
+					}
 					if (hsnVal && hsnVal !== rawProd.hsn) {
 						rawProd.hsn = hsnVal;
 					}
