@@ -3294,6 +3294,16 @@
 									<option value="0">0% (Exempt)</option>
 								</select>
 							</div>
+							<div class="form-group">
+								<label>HSN Code</label>
+								<input
+									type="text"
+									id="inwardHsn"
+									class="form-control"
+									maxlength="12"
+									placeholder="e.g. 85166000"
+								/>
+							</div>
 							<div class="form-group" style="grid-column: span 2">
 								<div
 									id="inwardItcPreview"
@@ -19609,6 +19619,7 @@ Thank you! Your payment has been received successfully.`;
 				const gstSel = document.getElementById("inwardGstPct");
 				const dateInp = document.getElementById("inwardBillDate");
 				const rateInp = document.getElementById("inwardPurchaseRate");
+				const hsnInp = document.getElementById("inwardHsn");
 				if (!prodInp) return;
 				if (dateInp && !dateInp.value) {
 					dateInp.value = getLocalTodayStr();
@@ -19623,6 +19634,9 @@ Thank you! Your payment has been received successfully.`;
 					}
 					if (rateInp) {
 						rateInp.placeholder = `Dealer Rate ₹${prod.rate || 0} (enter purchase rate)`;
+					}
+					if (hsnInp && prod.hsn) {
+						hsnInp.value = String(prod.hsn);
 					}
 				}
 				updateInwardItcPreview();
@@ -19659,11 +19673,8 @@ Thank you! Your payment has been received successfully.`;
 					alert("Only Owner can add stock.");
 					return;
 				}
-				const prod = findProductByName(document.getElementById("inwardProductInput").value);
-				if (!prod) {
-					alert("Please select a valid product from the dropdown list.");
-					return;
-				}
+				const typedProdName = (document.getElementById("inwardProductInput")?.value || "").trim();
+				const prod = findProductByName(typedProdName);
 				const qty = Number(document.getElementById("inwardQty").value);
 				if (!qty || qty <= 0) {
 					alert("Please enter a valid inward quantity.");
@@ -19680,6 +19691,7 @@ Thank you! Your payment has been received successfully.`;
 				const billNo = (document.getElementById("inwardNote")?.value || "").trim();
 				const purchaseRate = Number(document.getElementById("inwardPurchaseRate")?.value || 0);
 				const gstPct = Number(document.getElementById("inwardGstPct")?.value || 18);
+				const hsnVal = (document.getElementById("inwardHsn")?.value || "").trim();
 
 				if (supplierGstin && !isValidGstin(supplierGstin)) {
 					alert(
@@ -19689,9 +19701,39 @@ Thank you! Your payment has been received successfully.`;
 					return;
 				}
 
-				const rawProd = state.products.find((p) => p.id === prod.id);
-				rawProd.inwardStock = Number(rawProd.inwardStock || 0) + qty;
-				await saveRecord("products", rawProd);
+				let rawProd = prod ? state.products.find((p) => p.id === prod.id) : null;
+				if (!rawProd) {
+					if (!typedProdName) {
+						alert("Please enter or select a product.");
+						return;
+					}
+					const effectiveHsn = hsnVal || "85166000";
+					const shouldCreate = confirm(
+						`Product "${typedProdName}" was not found in Product Master.\n\nCreate it as a new item with HSN "${effectiveHsn}" and add +${qty} stock?`,
+					);
+					if (!shouldCreate) return;
+					rawProd = {
+						id: "PR" + Date.now(),
+						code: "PR" + String(Date.now()).slice(-4),
+						group: "Kitchen Appliances",
+						name: typedProdName,
+						hsn: effectiveHsn,
+						mrp: purchaseRate || 0,
+						rate: purchaseRate || 0,
+						gst: gstPct,
+						scheme: "Nett Billing !!!",
+						lowStockLimit: 3,
+						openingStock: 0,
+						inwardStock: qty,
+					};
+					await saveRecord("products", rawProd);
+				} else {
+					rawProd.inwardStock = Number(rawProd.inwardStock || 0) + qty;
+					if (hsnVal && hsnVal !== rawProd.hsn) {
+						rawProd.hsn = hsnVal;
+					}
+					await saveRecord("products", rawProd);
+				}
 
 				let itcSaved = false;
 				if (purchaseRate > 0 || supplierName || billNo || supplierGstin) {
@@ -19724,7 +19766,7 @@ Thank you! Your payment has been received successfully.`;
 						productId: rawProd.id,
 						productCode: rawProd.code || "",
 						productName: rawProd.name,
-						hsn: rawProd.hsn || "85166000",
+						hsn: hsnVal || rawProd.hsn || "85166000",
 						qty: qty,
 						rate: purchaseRate,
 						taxableAmt: taxableAmt,
