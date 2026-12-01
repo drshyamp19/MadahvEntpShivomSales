@@ -5854,6 +5854,18 @@
 										oninput="renderActiveReport()"
 									/>
 								</div>
+
+								<div id="repPartyExpandWrap" style="display: none">
+									<button
+										type="button"
+										id="repPartyExpandAllBtn"
+										class="btn btn-outline btn-sm"
+										style="font-weight: 700; padding: 7px 12px"
+										onclick="toggleAllPartyReportDetails()"
+									>
+										➕ Expand All Details
+									</button>
+								</div>
 							</div>
 						</div>
 					</div>
@@ -28186,7 +28198,10 @@ Thank you! Your payment has been received successfully.`;
 			// ==================== BUSINESS REPORTS CENTER ====================
 			let activeReportType = "sale";
 			let lastReportExportRows = [];
+			let lastPartyDetailExportRows = [];
 			let lastReportTitle = "Sale Report";
+			let expandedPartyReportKeys = new Set();
+			let visiblePartyReportKeys = [];
 
 			function initReportsHub() {
 				const fromEl = document.getElementById("repFromDate");
@@ -28209,8 +28224,31 @@ Thank you! Your payment has been received successfully.`;
 				});
 				const dateGroup = document.getElementById("repDateRangeGroup");
 				const stockWrap = document.getElementById("repStockFilterWrap");
+				const expandWrap = document.getElementById("repPartyExpandWrap");
 				if (dateGroup) dateGroup.style.display = activeReportType === "stock" ? "none" : "flex";
 				if (stockWrap) stockWrap.style.display = activeReportType === "stock" ? "block" : "none";
+				if (expandWrap) expandWrap.style.display = activeReportType === "party-sale" ? "block" : "none";
+				renderActiveReport();
+			}
+
+			function togglePartyReportDetails(partyKey) {
+				if (expandedPartyReportKeys.has(partyKey)) {
+					expandedPartyReportKeys.delete(partyKey);
+				} else {
+					expandedPartyReportKeys.add(partyKey);
+				}
+				renderActiveReport();
+			}
+
+			function toggleAllPartyReportDetails() {
+				const allExpanded =
+					visiblePartyReportKeys.length > 0 &&
+					visiblePartyReportKeys.every((k) => expandedPartyReportKeys.has(k));
+				if (allExpanded) {
+					expandedPartyReportKeys.clear();
+				} else {
+					visiblePartyReportKeys.forEach((k) => expandedPartyReportKeys.add(k));
+				}
 				renderActiveReport();
 			}
 
@@ -28407,7 +28445,9 @@ Thank you! Your payment has been received successfully.`;
 					if (metaEl) metaEl.textContent = `${orders.length} sale records`;
 				} else if (activeReportType === "party-sale") {
 					lastReportTitle = "Party-Wise Report";
-					if (titleEl) titleEl.textContent = "👥 Party-Wise Report (Sale & Collection)";
+					if (titleEl) titleEl.textContent = "👥 Party-Wise Report (Sale & Collection Details)";
+					const expandWrap = document.getElementById("repPartyExpandWrap");
+					if (expandWrap) expandWrap.style.display = "block";
 
 					const computedParties = computePartiesForState(state);
 					const orders = (state.orders || []).filter((o) => isDateInReportRange(o.date, fromDate, toDate));
@@ -28417,44 +28457,45 @@ Thank you! Your payment has been received successfully.`;
 					const getKey = (id, name) => (id ? `ID:${id}` : `NAME:${(name || "UNKNOWN").trim().toUpperCase()}`);
 
 					computedParties.forEach((p) => {
-						partyMap.set(getKey(p.id, p.name), {
+						const key = getKey(p.id, p.name);
+						partyMap.set(key, {
+							key,
 							partyId: p.id,
 							partyName: p.name || "",
 							area: p.area || "",
 							mobile: p.mobile || "",
-							orderCount: 0,
-							totalQty: 0,
-							bookedAmt: 0,
+							billCount: 0,
 							dispatchedAmt: 0,
 							cashAmt: 0,
 							bankAmt: 0,
 							chequeAmt: 0,
 							collectedAmt: 0,
 							netBalance: Number(p.netBalance || 0),
+							txns: [],
 						});
 					});
 
 					const findOrCreateEntry = (id, name) => {
-						let key = getKey(id, name);
+						const key = getKey(id, name);
 						if (!partyMap.has(key)) {
 							const byName = Array.from(partyMap.values()).find(
 								(e) => e.partyName.trim().toUpperCase() === (name || "").trim().toUpperCase(),
 							);
 							if (byName) return byName;
 							const entry = {
+								key,
 								partyId: id || "",
 								partyName: name || "Walk-in / Unknown",
 								area: "",
 								mobile: "",
-								orderCount: 0,
-								totalQty: 0,
-								bookedAmt: 0,
+								billCount: 0,
 								dispatchedAmt: 0,
 								cashAmt: 0,
 								bankAmt: 0,
 								chequeAmt: 0,
 								collectedAmt: 0,
 								netBalance: 0,
+								txns: [],
 							};
 							partyMap.set(key, entry);
 							return entry;
@@ -28463,33 +28504,77 @@ Thank you! Your payment has been received successfully.`;
 					};
 
 					orders.forEach((o) => {
+						const dispAmt = Number(getOrderDispatchedAmount(o) || 0);
+						const dispQty = Number(o.dispatchedQty || 0);
+						if (dispAmt <= 0 && dispQty <= 0) return;
 						const entry = findOrCreateEntry(o.partyId, o.partyName);
-						entry.orderCount += 1;
-						entry.totalQty += Number(o.orderQty || 0);
-						entry.bookedAmt += Number(o.totalAmt || Number(o.orderQty || 0) * Number(o.rate || 0) || 0);
-						entry.dispatchedAmt += Number(getOrderDispatchedAmount(o) || 0);
+						entry.billCount += 1;
+						entry.dispatchedAmt += dispAmt;
+						const itemsTxt =
+							Array.isArray(o.items) && o.items.length > 0
+								? o.items
+										.map((it) => `${it.productName} (${it.dispatchedQty != null ? it.dispatchedQty : it.qty})`)
+										.join(", ")
+								: `${o.productName || "-"} (${dispQty})`;
+						entry.txns.push({
+							date: o.date || "",
+							type: "SALE",
+							refNo: o.invoiceNo || o.memoNo || `#${o.orderNo || ""}`,
+							particulars: itemsTxt,
+							staff: o.salespersonName || "-",
+							saleAmt: dispAmt,
+							colAmt: 0,
+							status: dispQty < Number(o.orderQty || 0) ? "Partial" : "Dispatched",
+						});
 					});
 
 					cols.forEach((c) => {
 						const amt = Number(c.amount || 0);
 						const entry = findOrCreateEntry(c.partyId, c.partyName);
-						if (c.mode === "Cash") {
+						const mode = c.mode || "Cash";
+						const st = mode === "Cheque" ? c.chequeStatus || "Pending" : "Cleared";
+						if (mode === "Cash") {
 							entry.cashAmt += amt;
 							entry.collectedAmt += amt;
-						} else if (c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI") {
+						} else if (mode === "Bank" || mode === "Online" || mode === "UPI") {
 							entry.bankAmt += amt;
 							entry.collectedAmt += amt;
-						} else if (c.mode === "Cheque" && c.chequeStatus === "Cleared") {
+						} else if (mode === "Cheque" && st === "Cleared") {
 							entry.chequeAmt += amt;
 							entry.collectedAmt += amt;
 						}
+						const modeDetails = [
+							mode,
+							c.bankRef ? `Ref: ${c.bankRef}` : "",
+							c.depositAccount ? `Acc: ${c.depositAccount}` : "",
+							mode === "Cheque" ? `(${st})` : "",
+						]
+							.filter(Boolean)
+							.join(" • ");
+						entry.txns.push({
+							date: c.date || "",
+							type: "COLLECTION",
+							refNo: c.receiptNo || c.id || "-",
+							particulars: modeDetails,
+							staff: c.salespersonName || "Owner",
+							saleAmt: 0,
+							colAmt: amt,
+							status: st,
+						});
 					});
 
 					const rows = Array.from(partyMap.values())
-						.filter((e) => e.orderCount > 0 || e.collectedAmt > 0 || e.netBalance > 0)
+						.filter((e) => e.billCount > 0 || e.txns.length > 0 || e.netBalance > 0)
 						.filter((e) => {
 							if (!q) return true;
+							const txnHit = e.txns.some(
+								(t) =>
+									t.particulars.toLowerCase().includes(q) ||
+									t.refNo.toLowerCase().includes(q) ||
+									t.staff.toLowerCase().includes(q),
+							);
 							return (
+								txnHit ||
 								e.partyName.toLowerCase().includes(q) ||
 								e.area.toLowerCase().includes(q) ||
 								e.mobile.toLowerCase().includes(q)
@@ -28497,8 +28582,14 @@ Thank you! Your payment has been received successfully.`;
 						})
 						.sort((a, b) => b.dispatchedAmt - a.dispatchedAmt || b.collectedAmt - a.collectedAmt);
 
-					let sumOrders = 0,
-						sumBooked = 0,
+					visiblePartyReportKeys = rows.map((r) => r.key);
+					const expandBtn = document.getElementById("repPartyExpandAllBtn");
+					if (expandBtn) {
+						const allOpen = rows.length > 0 && rows.every((r) => expandedPartyReportKeys.has(r.key));
+						expandBtn.textContent = allOpen ? "➖ Collapse All Details" : "➕ Expand All Details";
+					}
+
+					let sumBills = 0,
 						sumDisp = 0,
 						sumCash = 0,
 						sumBank = 0,
@@ -28506,9 +28597,25 @@ Thank you! Your payment has been received successfully.`;
 						sumCol = 0,
 						sumDue = 0;
 
+					lastPartyDetailExportRows = [];
 					lastReportExportRows = rows.map((r) => {
-						sumOrders += r.orderCount;
-						sumBooked += r.bookedAmt;
+						r.txns.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+						r.txns.forEach((t) => {
+							lastPartyDetailExportRows.push({
+								"Party Name": r.partyName,
+								Area: r.area,
+								Date: t.date,
+								Type: t.type,
+								"Bill / Receipt No": t.refNo,
+								"Items Sold / Payment Mode": t.particulars,
+								"Staff (By)": t.staff,
+								"Sale (₹)": Number(t.saleAmt.toFixed(2)),
+								"Collection (₹)": Number(t.colAmt.toFixed(2)),
+								Status: t.status,
+							});
+						});
+
+						sumBills += r.billCount;
 						sumDisp += r.dispatchedAmt;
 						sumCash += r.cashAmt;
 						sumBank += r.bankAmt;
@@ -28519,10 +28626,8 @@ Thank you! Your payment has been received successfully.`;
 							"Party Name": r.partyName,
 							Area: r.area,
 							Mobile: r.mobile,
-							"Orders / Bills": r.orderCount,
-							"Total Qty": r.totalQty,
-							"Booked Sale (₹)": Number(r.bookedAmt.toFixed(2)),
-							"Dispatched Sale (₹)": Number(r.dispatchedAmt.toFixed(2)),
+							"Sale Bills": r.billCount,
+							"Sale (₹)": Number(r.dispatchedAmt.toFixed(2)),
 							"Cash (₹)": Number(r.cashAmt.toFixed(2)),
 							"Bank/UPI (₹)": Number(r.bankAmt.toFixed(2)),
 							"Cheque (₹)": Number(r.chequeAmt.toFixed(2)),
@@ -28531,10 +28636,10 @@ Thank you! Your payment has been received successfully.`;
 						};
 					});
 
-					const activeSellingParties = rows.filter((r) => r.orderCount > 0).length;
+					const activeSellingParties = rows.filter((r) => r.billCount > 0).length;
 					renderReportKpis([
-						{ label: "Active Parties", val: activeSellingParties, sub: `${rows.length} total listed` },
-						{ label: "Total Dispatched Sale", val: fmtINR(sumDisp), sub: `Booked: ${fmtINR(sumBooked)} (${sumOrders} orders)`, cls: "teal" },
+						{ label: "Active Parties", val: activeSellingParties, sub: `${rows.length} parties (click row for details)` },
+						{ label: "Total Sale", val: fmtINR(sumDisp), sub: `${sumBills} dispatched bills`, cls: "teal" },
 						{ label: "Period Collection", val: fmtINR(sumCol), sub: `Cash: ${fmtINR(sumCash)} | Bank: ${fmtINR(sumBank)} | Chq: ${fmtINR(sumCheque)}`, cls: "green" },
 						{ label: "Current Net Due", val: fmtINR(sumDue), sub: "Total receivable", cls: "red" },
 					]);
@@ -28542,10 +28647,8 @@ Thank you! Your payment has been received successfully.`;
 					thead.innerHTML = `<tr>
 						<th>Party Name</th>
 						<th>Area / Mobile</th>
-						<th class="text-right">Orders</th>
-						<th class="text-right">Qty</th>
-						<th class="text-right">Booked (₹)</th>
-						<th class="text-right">Dispatched (₹)</th>
+						<th class="text-right">Bills</th>
+						<th class="text-right">Sale (₹)</th>
 						<th class="text-right">Cash (₹)</th>
 						<th class="text-right">Bank/UPI (₹)</th>
 						<th class="text-right">Cheque (₹)</th>
@@ -28555,32 +28658,78 @@ Thank you! Your payment has been received successfully.`;
 
 					tbody.innerHTML =
 						rows.length === 0
-							? `<tr><td colspan="11" class="text-center" style="padding:20px;color:var(--muted);">No party-wise data found.</td></tr>`
+							? `<tr><td colspan="9" class="text-center" style="padding:20px;color:var(--muted);">No party-wise data found.</td></tr>`
 							: rows
-									.map(
-										(r) => `<tr>
-									<td><strong>${escapeHtml(r.partyName)}</strong></td>
-									<td style="font-size:0.78rem;color:var(--muted);">${escapeHtml(r.area || "-")}${r.mobile ? "<br>" + escapeHtml(r.mobile) : ""}</td>
-									<td class="text-right">${r.orderCount}</td>
-									<td class="text-right">${r.totalQty}</td>
-									<td class="text-right">${fmtINR(r.bookedAmt)}</td>
-									<td class="text-right font-bold" style="color:#0f766e;">${fmtINR(r.dispatchedAmt)}</td>
-									<td class="text-right">${fmtINR(r.cashAmt)}</td>
-									<td class="text-right">${fmtINR(r.bankAmt)}</td>
-									<td class="text-right">${fmtINR(r.chequeAmt)}</td>
-									<td class="text-right font-bold" style="color:#15803d;">${fmtINR(r.collectedAmt)}</td>
-									<td class="text-right font-bold" style="color:${r.netBalance > 0 ? "#dc2626" : "#15803d"};">${fmtINR(r.netBalance)}</td>
-								</tr>`,
-									)
+									.map((r) => {
+										const isOpen = expandedPartyReportKeys.has(r.key);
+										const safeKey = escapeHtml(r.key).replace(/'/g, "\\'");
+										const summaryRow = `<tr style="cursor:pointer;${isOpen ? "background:#eff6ff;" : ""}" onclick="togglePartyReportDetails('${safeKey}')">
+											<td>
+												<span style="display:inline-block;width:16px;color:#2563eb;font-weight:800;">${isOpen ? "▼" : "▶"}</span>
+												<strong>${escapeHtml(r.partyName)}</strong>
+												<span style="font-size:0.72rem;color:var(--muted);margin-left:4px;">(${r.txns.length} entries)</span>
+											</td>
+											<td style="font-size:0.78rem;color:var(--muted);">${escapeHtml(r.area || "-")}${r.mobile ? "<br>" + escapeHtml(r.mobile) : ""}</td>
+											<td class="text-right">${r.billCount}</td>
+											<td class="text-right font-bold" style="color:#0f766e;">${fmtINR(r.dispatchedAmt)}</td>
+											<td class="text-right">${fmtINR(r.cashAmt)}</td>
+											<td class="text-right">${fmtINR(r.bankAmt)}</td>
+											<td class="text-right">${fmtINR(r.chequeAmt)}</td>
+											<td class="text-right font-bold" style="color:#15803d;">${fmtINR(r.collectedAmt)}</td>
+											<td class="text-right font-bold" style="color:${r.netBalance > 0 ? "#dc2626" : "#15803d"};">${fmtINR(r.netBalance)}</td>
+										</tr>`;
+
+										if (!isOpen) return summaryRow;
+
+										const detailBody =
+											r.txns.length === 0
+												? `<tr><td colspan="7" class="text-center" style="padding:10px;color:var(--muted);">No sale or collection transactions in this period.</td></tr>`
+												: r.txns
+														.map((t) => {
+															const badge =
+																t.type === "SALE"
+																	? `<span class="pill pill-green" style="background:#ccfbf1;color:#0f766e;">SALE</span>`
+																	: `<span class="pill ${t.status === "Cleared" ? "pill-green" : t.status === "Pending" ? "pill-yellow" : "pill-red"}">COLLECTION</span>`;
+															return `<tr>
+																<td style="white-space:nowrap;">${fmtDate(t.date)}</td>
+																<td>${badge}</td>
+																<td class="font-bold">${escapeHtml(t.refNo)}</td>
+																<td style="font-size:0.78rem;">${escapeHtml(t.particulars)}</td>
+																<td style="font-size:0.78rem;">${escapeHtml(t.staff)}</td>
+																<td class="text-right font-bold" style="color:#0f766e;">${t.saleAmt > 0 ? fmtINR(t.saleAmt) : "-"}</td>
+																<td class="text-right font-bold" style="color:#15803d;">${t.colAmt > 0 ? fmtINR(t.colAmt) : "-"}</td>
+															</tr>`;
+														})
+														.join("");
+
+										const detailRow = `<tr>
+											<td colspan="9" style="padding:8px 14px 14px 28px;background:#f8fafc;border-bottom:2px solid #cbd5e1;">
+												<table style="width:100%;font-size:0.8rem;background:#fff;border:1px solid #e2e8f0;border-radius:6px;">
+													<thead>
+														<tr style="background:#f1f5f9;">
+															<th>Date</th>
+															<th>Type</th>
+															<th>Bill / Receipt No</th>
+															<th>Items Sold / Payment Mode &amp; Ref</th>
+															<th>Staff (By)</th>
+															<th class="text-right">Sale (₹)</th>
+															<th class="text-right">Collection (₹)</th>
+														</tr>
+													</thead>
+													<tbody>${detailBody}</tbody>
+												</table>
+											</td>
+										</tr>`;
+
+										return summaryRow + detailRow;
+									})
 									.join("");
 
 					tfoot.innerHTML =
 						rows.length > 0
 							? `<tr style="background:#f1f5f9;font-weight:800;">
 								<td colspan="2" class="text-right">TOTAL (${rows.length} Parties)</td>
-								<td class="text-right">${sumOrders}</td>
-								<td></td>
-								<td class="text-right">${fmtINR(sumBooked)}</td>
+								<td class="text-right">${sumBills}</td>
 								<td class="text-right" style="color:#0f766e;">${fmtINR(sumDisp)}</td>
 								<td class="text-right">${fmtINR(sumCash)}</td>
 								<td class="text-right">${fmtINR(sumBank)}</td>
@@ -28913,9 +29062,17 @@ Thank you! Your payment has been received successfully.`;
 				}
 				const wb = XLSX.utils.book_new();
 				const ws = XLSX.utils.json_to_sheet(lastReportExportRows);
-				const sheetName = lastReportTitle.replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 30);
+				const sheetName =
+					activeReportType === "party-sale"
+						? "Party_Summary"
+						: lastReportTitle.replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 30);
 				XLSX.utils.book_append_sheet(wb, ws, sheetName);
-				const filename = `${activeCompany}_${sheetName}_${getLocalTodayStr()}.xlsx`;
+				if (activeReportType === "party-sale" && lastPartyDetailExportRows.length > 0) {
+					const wsDetail = XLSX.utils.json_to_sheet(lastPartyDetailExportRows);
+					XLSX.utils.book_append_sheet(wb, wsDetail, "Party_All_Details");
+				}
+				const fileBase = lastReportTitle.replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 30);
+				const filename = `${activeCompany}_${fileBase}_${getLocalTodayStr()}.xlsx`;
 				saveWorkbookAsXlsx(wb, filename, `✅ Exported ${lastReportTitle} to Excel!`);
 			}
 
