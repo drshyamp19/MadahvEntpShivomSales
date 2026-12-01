@@ -1335,8 +1335,9 @@
       #invoicePrintArea, #invoicePrintArea *,
       #receiptPrintArea, #receiptPrintArea *,
       #statementPrintArea, #statementPrintArea *,
-      #dailySummaryPrintArea, #dailySummaryPrintArea * { visibility: visible; }
-      #invoicePrintArea, #receiptPrintArea, #statementPrintArea, #dailySummaryPrintArea {
+      #dailySummaryPrintArea, #dailySummaryPrintArea *,
+      #reportsPrintArea, #reportsPrintArea * { visibility: visible; }
+      #invoicePrintArea, #receiptPrintArea, #statementPrintArea, #dailySummaryPrintArea, #reportsPrintArea {
         position: fixed;
         left: 0;
         top: 0;
@@ -2583,6 +2584,14 @@
 						onclick="switchTab('admin-gst', this)"
 					>
 						🧾 GST &amp; GSTR-1
+					</button>
+					<button
+						class="nav-tab admin-nav-item admin-only-item"
+						style="display: none"
+						data-tab="admin-reports"
+						onclick="switchTab('admin-reports', this)"
+					>
+						📈 Reports
 					</button>
 					<button
 						class="nav-tab admin-nav-item admin-only-item"
@@ -5660,6 +5669,208 @@
 									</tr>
 								</thead>
 								<tbody id="gstPartyDirectoryBody"></tbody>
+							</table>
+						</div>
+					</div>
+				</section>
+
+				<!-- ==================== ADMIN TAB: BUSINESS REPORTS CENTER ==================== -->
+				<section id="tab-admin-reports" class="tab-panel">
+					<div class="card" style="border-left: 4px solid #2563eb; margin-bottom: 16px">
+						<div class="card-header" style="background: #eff6ff; flex-wrap: wrap; gap: 12px">
+							<div>
+								<span
+									class="card-title"
+									style="color: #1d4ed8; display: flex; align-items: center; gap: 6px"
+									>📈 Business Reports Center</span
+								>
+								<div style="font-size: 0.78rem; color: #334155; margin-top: 3px">
+									Sale Report, Party-Wise Sale Summary, Purchase Report &amp; Live Stock Report with Excel &amp; PDF Export
+								</div>
+							</div>
+							<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+								<button
+									type="button"
+									class="btn btn-success btn-sm"
+									onclick="exportActiveReportExcel()"
+									style="font-weight: 700"
+								>
+									📥 Export Excel (.xlsx)
+								</button>
+								<button
+									type="button"
+									class="btn btn-primary btn-sm"
+									onclick="printActiveReport()"
+									style="font-weight: 700"
+								>
+									🖨️ Print / Save PDF
+								</button>
+							</div>
+						</div>
+
+						<!-- Report Type Sub-Tabs -->
+						<div style="padding: 12px 16px 0 16px">
+							<div class="subtab-bar" style="margin-bottom: 12px">
+								<button
+									type="button"
+									id="repSubTab-sale"
+									class="subtab-btn active"
+									onclick="switchReportSubTab('sale')"
+								>
+									💰 Sale Report
+								</button>
+								<button
+									type="button"
+									id="repSubTab-party-sale"
+									class="subtab-btn inactive"
+									onclick="switchReportSubTab('party-sale')"
+								>
+									👥 Party-Wise Sale Report
+								</button>
+								<button
+									type="button"
+									id="repSubTab-purchase"
+									class="subtab-btn inactive"
+									onclick="switchReportSubTab('purchase')"
+								>
+									📥 Purchase Report
+								</button>
+								<button
+									type="button"
+									id="repSubTab-stock"
+									class="subtab-btn inactive"
+									onclick="switchReportSubTab('stock')"
+								>
+									📦 Stock Report
+								</button>
+							</div>
+
+							<!-- Filters Bar -->
+							<div
+								style="
+									display: flex;
+									flex-wrap: wrap;
+									gap: 10px;
+									align-items: flex-end;
+									background: #f8fafc;
+									padding: 12px;
+									border-radius: 8px;
+									border: 1px solid var(--border);
+									margin-bottom: 14px;
+								"
+							>
+								<div id="repDateRangeGroup" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end">
+									<div>
+										<label style="font-size: 0.72rem; font-weight: 700; color: var(--muted); display: block; margin-bottom: 3px"
+											>From Date</label
+										>
+										<input
+											type="date"
+											id="repFromDate"
+											class="form-control"
+											style="width: 145px; font-size: 0.82rem"
+											onchange="renderActiveReport()"
+										/>
+									</div>
+									<div>
+										<label style="font-size: 0.72rem; font-weight: 700; color: var(--muted); display: block; margin-bottom: 3px"
+											>To Date</label
+										>
+										<input
+											type="date"
+											id="repToDate"
+											class="form-control"
+											style="width: 145px; font-size: 0.82rem"
+											onchange="renderActiveReport()"
+										/>
+									</div>
+									<div>
+										<label style="font-size: 0.72rem; font-weight: 700; color: var(--muted); display: block; margin-bottom: 3px"
+											>Quick Period</label
+										>
+										<select
+											id="repQuickPeriod"
+											class="form-control"
+											style="width: 135px; font-size: 0.82rem"
+											onchange="applyReportQuickPeriod(this.value)"
+										>
+											<option value="THIS_MONTH">This Month</option>
+											<option value="LAST_MONTH">Last Month</option>
+											<option value="TODAY">Today</option>
+											<option value="ALL">All Time</option>
+										</select>
+									</div>
+								</div>
+
+								<div id="repStockFilterWrap" style="display: none">
+									<label style="font-size: 0.72rem; font-weight: 700; color: var(--muted); display: block; margin-bottom: 3px"
+										>Stock Filter</label
+									>
+									<select
+										id="repStockStatusFilter"
+										class="form-control"
+										style="width: 165px; font-size: 0.82rem"
+										onchange="renderActiveReport()"
+									>
+										<option value="ALL">All Items</option>
+										<option value="AVAIL">In Stock (&gt; 0)</option>
+										<option value="LOW">Low Stock Alert</option>
+										<option value="ZERO">Out of Stock (0)</option>
+									</select>
+								</div>
+
+								<div style="flex: 1; min-width: 190px">
+									<label style="font-size: 0.72rem; font-weight: 700; color: var(--muted); display: block; margin-bottom: 3px"
+										>Search</label
+									>
+									<input
+										type="text"
+										id="repSearchInput"
+										class="form-control"
+										style="width: 100%; font-size: 0.82rem"
+										placeholder="Search party, bill no, supplier, product..."
+										oninput="renderActiveReport()"
+									/>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<!-- Report KPI Summary -->
+					<div class="kpi-grid" id="repKpiGrid" style="margin-bottom: 16px"></div>
+
+					<!-- Report Table & Printable Area -->
+					<div class="card" id="reportsPrintArea">
+						<div
+							id="repPrintHeader"
+							style="
+								padding: 14px 16px;
+								border-bottom: 2px solid var(--border);
+								display: flex;
+								justify-content: space-between;
+								align-items: center;
+								flex-wrap: wrap;
+								gap: 8px;
+							"
+						>
+							<div>
+								<div id="repPrintCoTitle" style="font-size: 1.05rem; font-weight: 800; color: var(--primary)">
+									MADHAV ENTERPRISES
+								</div>
+								<div id="repPrintTitle" style="font-size: 0.9rem; font-weight: 700; color: #0f172a; margin-top: 2px">
+									Sale Report
+								</div>
+							</div>
+							<div style="text-align: right; font-size: 0.76rem; color: var(--muted)">
+								<div id="repPrintPeriod">Period: This Month</div>
+								<div id="repPrintMeta">0 records</div>
+							</div>
+						</div>
+						<div class="table-wrap">
+							<table>
+								<thead id="reportsTableHead"></thead>
+								<tbody id="reportsTableBody"></tbody>
+								<tfoot id="reportsTableFoot"></tfoot>
 							</table>
 						</div>
 					</div>
@@ -10687,6 +10898,8 @@
 					if (typeof renderExpensesTab === "function") renderExpensesTab();
 				} else if (tabId === "admin-gst") {
 					if (typeof renderGstHub === "function") renderGstHub();
+				} else if (tabId === "admin-reports") {
+					if (typeof initReportsHub === "function") initReportsHub();
 				} else if (tabId === "admin-masters") {
 					if (typeof renderMasterParties === "function") renderMasterParties();
 					if (typeof renderMasterSalespersons === "function") renderMasterSalespersons();
@@ -27890,6 +28103,612 @@ Thank you! Your payment has been received successfully.`;
 				} catch (e) {
 					console.error("notifyExpenseBot error", e);
 				}
+			}
+
+			// ==================== BUSINESS REPORTS CENTER ====================
+			let activeReportType = "sale";
+			let lastReportExportRows = [];
+			let lastReportTitle = "Sale Report";
+
+			function initReportsHub() {
+				const fromEl = document.getElementById("repFromDate");
+				const toEl = document.getElementById("repToDate");
+				if (fromEl && toEl && !fromEl.value && !toEl.value) {
+					applyReportQuickPeriod("THIS_MONTH");
+					return;
+				}
+				renderActiveReport();
+			}
+
+			function switchReportSubTab(type) {
+				activeReportType = type || "sale";
+				["sale", "party-sale", "purchase", "stock"].forEach((t) => {
+					const btn = document.getElementById("repSubTab-" + t);
+					if (btn) {
+						btn.classList.toggle("active", t === activeReportType);
+						btn.classList.toggle("inactive", t !== activeReportType);
+					}
+				});
+				const dateGroup = document.getElementById("repDateRangeGroup");
+				const stockWrap = document.getElementById("repStockFilterWrap");
+				if (dateGroup) dateGroup.style.display = activeReportType === "stock" ? "none" : "flex";
+				if (stockWrap) stockWrap.style.display = activeReportType === "stock" ? "block" : "none";
+				renderActiveReport();
+			}
+
+			function applyReportQuickPeriod(preset) {
+				const fromEl = document.getElementById("repFromDate");
+				const toEl = document.getElementById("repToDate");
+				if (!fromEl || !toEl) return;
+				const todayStr = getLocalTodayStr();
+				const [y, m] = todayStr.split("-").map(Number);
+
+				if (preset === "TODAY") {
+					fromEl.value = todayStr;
+					toEl.value = todayStr;
+				} else if (preset === "THIS_MONTH") {
+					fromEl.value = `${y}-${String(m).padStart(2, "0")}-01`;
+					toEl.value = todayStr;
+				} else if (preset === "LAST_MONTH") {
+					const prev = new Date(y, m - 2, 1);
+					const py = prev.getFullYear();
+					const pm = prev.getMonth() + 1;
+					const lastDay = new Date(py, pm, 0).getDate();
+					fromEl.value = `${py}-${String(pm).padStart(2, "0")}-01`;
+					toEl.value = `${py}-${String(pm).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+				} else {
+					fromEl.value = "";
+					toEl.value = "";
+				}
+				renderActiveReport();
+			}
+
+			function isDateInReportRange(dateStr, fromDate, toDate) {
+				if (!fromDate && !toDate) return true;
+				if (!dateStr) return false;
+				if (fromDate && dateStr < fromDate) return false;
+				if (toDate && dateStr > toDate) return false;
+				return true;
+			}
+
+			function renderReportKpis(cards) {
+				const grid = document.getElementById("repKpiGrid");
+				if (!grid) return;
+				grid.innerHTML = cards
+					.map(
+						(c) => `
+					<div class="kpi-card ${c.cls || ""}">
+						<div class="kpi-label">${escapeHtml(c.label)}</div>
+						<div class="kpi-val">${escapeHtml(String(c.val))}</div>
+						<div class="kpi-sub">${escapeHtml(c.sub || "")}</div>
+					</div>`,
+					)
+					.join("");
+			}
+
+			function renderActiveReport() {
+				const fromDate = (document.getElementById("repFromDate")?.value || "").trim();
+				const toDate = (document.getElementById("repToDate")?.value || "").trim();
+				const q = (document.getElementById("repSearchInput")?.value || "").trim().toLowerCase();
+				const co = COMPANIES[activeCompany] || { name: activeCompany };
+
+				const coTitleEl = document.getElementById("repPrintCoTitle");
+				if (coTitleEl) coTitleEl.textContent = co.name;
+				const periodEl = document.getElementById("repPrintPeriod");
+				if (periodEl) {
+					periodEl.textContent =
+						activeReportType === "stock"
+							? `As of: ${fmtDate(getLocalTodayStr())}`
+							: fromDate || toDate
+								? `Period: ${fromDate ? fmtDate(fromDate) : "Start"} to ${toDate ? fmtDate(toDate) : "Today"}`
+								: "Period: All Time";
+				}
+
+				const thead = document.getElementById("reportsTableHead");
+				const tbody = document.getElementById("reportsTableBody");
+				const tfoot = document.getElementById("reportsTableFoot");
+				const titleEl = document.getElementById("repPrintTitle");
+				const metaEl = document.getElementById("repPrintMeta");
+				if (!thead || !tbody || !tfoot) return;
+
+				if (activeReportType === "sale") {
+					lastReportTitle = "Sale Report";
+					if (titleEl) titleEl.textContent = "💰 Sale Report (Orders & Invoices)";
+					const orders = (state.orders || [])
+						.filter((o) => isDateInReportRange(o.date, fromDate, toDate))
+						.filter((o) => {
+							if (!q) return true;
+							const itemsTxt = Array.isArray(o.items)
+								? o.items.map((it) => it.productName || "").join(" ")
+								: o.productName || "";
+							return (
+								(o.partyName || "").toLowerCase().includes(q) ||
+								(o.memoNo || "").toLowerCase().includes(q) ||
+								(o.invoiceNo || "").toLowerCase().includes(q) ||
+								(o.salespersonName || "").toLowerCase().includes(q) ||
+								itemsTxt.toLowerCase().includes(q)
+							);
+						})
+						.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+					let totBooked = 0,
+						totDisp = 0,
+						totOrdQty = 0,
+						totDispQty = 0;
+
+					lastReportExportRows = orders.map((o) => {
+						const ordQ = Number(o.orderQty || 0);
+						const dispQ = Number(o.dispatchedQty || 0);
+						const bookedAmt = Number(o.totalAmt || ordQ * Number(o.rate || 0) || 0);
+						const dispAmt = Number(getOrderDispatchedAmount(o) || 0);
+						const st = dispQ === 0 ? "Pending" : dispQ < ordQ ? "Partial" : "Dispatched";
+						const itemsTxt =
+							Array.isArray(o.items) && o.items.length > 0
+								? o.items.map((it) => `${it.productName} (${it.qty})`).join(", ")
+								: `${o.productName || "-"} (${ordQ})`;
+
+						totBooked += bookedAmt;
+						totDisp += dispAmt;
+						totOrdQty += ordQ;
+						totDispQty += dispQ;
+
+						return {
+							Date: o.date || "",
+							"Memo / Inv No": o.invoiceNo || o.memoNo || `#${o.orderNo || ""}`,
+							"Party Name": o.partyName || "",
+							Salesperson: o.salespersonName || "",
+							Items: itemsTxt,
+							"Ord Qty": ordQ,
+							"Disp Qty": dispQ,
+							"Booked Amt (₹)": Number(bookedAmt.toFixed(2)),
+							"Dispatched Amt (₹)": Number(dispAmt.toFixed(2)),
+							Status: st,
+						};
+					});
+
+					renderReportKpis([
+						{ label: "Total Orders / Bills", val: orders.length, sub: `Qty: ${totOrdQty} booked` },
+						{ label: "Total Booked Sale", val: fmtINR(totBooked), sub: "Gross order value", cls: "teal" },
+						{ label: "Dispatched Sale", val: fmtINR(totDisp), sub: `Qty: ${totDispQty} dispatched`, cls: "green" },
+						{
+							label: "Pending Dispatch Value",
+							val: fmtINR(Math.max(0, totBooked - totDisp)),
+							sub: "Booked minus dispatched",
+							cls: "red",
+						},
+					]);
+
+					thead.innerHTML = `<tr>
+						<th>Date</th>
+						<th>Memo / Inv No</th>
+						<th>Party Name</th>
+						<th>Items</th>
+						<th class="text-right">Ord Qty</th>
+						<th class="text-right">Disp Qty</th>
+						<th class="text-right">Booked (₹)</th>
+						<th class="text-right">Dispatched (₹)</th>
+						<th class="text-center">Status</th>
+					</tr>`;
+
+					tbody.innerHTML =
+						lastReportExportRows.length === 0
+							? `<tr><td colspan="9" class="text-center" style="padding:20px;color:var(--muted);">No sales records found for this filter.</td></tr>`
+							: lastReportExportRows
+									.map((r) => {
+										const pill =
+											r.Status === "Dispatched"
+												? "pill-green"
+												: r.Status === "Partial"
+													? "pill-yellow"
+													: "pill-red";
+										return `<tr>
+											<td>${fmtDate(r.Date)}</td>
+											<td class="font-bold">${escapeHtml(r["Memo / Inv No"])}</td>
+											<td><strong>${escapeHtml(r["Party Name"])}</strong><div style="font-size:0.72rem;color:var(--muted);">${escapeHtml(r.Salesperson)}</div></td>
+											<td style="font-size:0.78rem;max-width:260px;">${escapeHtml(r.Items)}</td>
+											<td class="text-right">${r["Ord Qty"]}</td>
+											<td class="text-right">${r["Disp Qty"]}</td>
+											<td class="text-right font-bold">${fmtINR(r["Booked Amt (₹)"])}</td>
+											<td class="text-right font-bold" style="color:#15803d;">${fmtINR(r["Dispatched Amt (₹)"])}</td>
+											<td class="text-center"><span class="pill ${pill}">${r.Status}</span></td>
+										</tr>`;
+									})
+									.join("");
+
+					tfoot.innerHTML =
+						orders.length > 0
+							? `<tr style="background:#f1f5f9;font-weight:800;">
+								<td colspan="4" class="text-right">TOTAL (${orders.length} Records)</td>
+								<td class="text-right">${totOrdQty}</td>
+								<td class="text-right">${totDispQty}</td>
+								<td class="text-right">${fmtINR(totBooked)}</td>
+								<td class="text-right" style="color:#15803d;">${fmtINR(totDisp)}</td>
+								<td></td>
+							</tr>`
+							: "";
+					if (metaEl) metaEl.textContent = `${orders.length} sale records`;
+				} else if (activeReportType === "party-sale") {
+					lastReportTitle = "Party-Wise Sale Report";
+					if (titleEl) titleEl.textContent = "👥 Party-Wise Sale Report";
+
+					const computedParties = computePartiesForState(state);
+					const orders = (state.orders || []).filter((o) => isDateInReportRange(o.date, fromDate, toDate));
+					const cols = (state.collections || []).filter((c) => isDateInReportRange(c.date, fromDate, toDate));
+
+					const partyMap = new Map();
+					const getKey = (id, name) => (id ? `ID:${id}` : `NAME:${(name || "UNKNOWN").trim().toUpperCase()}`);
+
+					computedParties.forEach((p) => {
+						partyMap.set(getKey(p.id, p.name), {
+							partyId: p.id,
+							partyName: p.name || "",
+							area: p.area || "",
+							mobile: p.mobile || "",
+							orderCount: 0,
+							totalQty: 0,
+							bookedAmt: 0,
+							dispatchedAmt: 0,
+							collectedAmt: 0,
+							netBalance: Number(p.netBalance || 0),
+						});
+					});
+
+					const findOrCreateEntry = (id, name) => {
+						let key = getKey(id, name);
+						if (!partyMap.has(key)) {
+							const byName = Array.from(partyMap.values()).find(
+								(e) => e.partyName.trim().toUpperCase() === (name || "").trim().toUpperCase(),
+							);
+							if (byName) return byName;
+							const entry = {
+								partyId: id || "",
+								partyName: name || "Walk-in / Unknown",
+								area: "",
+								mobile: "",
+								orderCount: 0,
+								totalQty: 0,
+								bookedAmt: 0,
+								dispatchedAmt: 0,
+								collectedAmt: 0,
+								netBalance: 0,
+							};
+							partyMap.set(key, entry);
+							return entry;
+						}
+						return partyMap.get(key);
+					};
+
+					orders.forEach((o) => {
+						const entry = findOrCreateEntry(o.partyId, o.partyName);
+						entry.orderCount += 1;
+						entry.totalQty += Number(o.orderQty || 0);
+						entry.bookedAmt += Number(o.totalAmt || Number(o.orderQty || 0) * Number(o.rate || 0) || 0);
+						entry.dispatchedAmt += Number(getOrderDispatchedAmount(o) || 0);
+					});
+
+					cols.forEach((c) => {
+						if (c.mode === "Cheque" && c.chequeStatus !== "Cleared") return;
+						const entry = findOrCreateEntry(c.partyId, c.partyName);
+						entry.collectedAmt += Number(c.amount || 0);
+					});
+
+					const rows = Array.from(partyMap.values())
+						.filter((e) => e.orderCount > 0 || e.collectedAmt > 0 || e.netBalance > 0)
+						.filter((e) => {
+							if (!q) return true;
+							return (
+								e.partyName.toLowerCase().includes(q) ||
+								e.area.toLowerCase().includes(q) ||
+								e.mobile.toLowerCase().includes(q)
+							);
+						})
+						.sort((a, b) => b.dispatchedAmt - a.dispatchedAmt || b.bookedAmt - a.bookedAmt);
+
+					let sumOrders = 0,
+						sumBooked = 0,
+						sumDisp = 0,
+						sumCol = 0,
+						sumDue = 0;
+
+					lastReportExportRows = rows.map((r) => {
+						sumOrders += r.orderCount;
+						sumBooked += r.bookedAmt;
+						sumDisp += r.dispatchedAmt;
+						sumCol += r.collectedAmt;
+						sumDue += r.netBalance;
+						return {
+							"Party Name": r.partyName,
+							Area: r.area,
+							Mobile: r.mobile,
+							"Orders / Bills": r.orderCount,
+							"Total Qty": r.totalQty,
+							"Booked Sale (₹)": Number(r.bookedAmt.toFixed(2)),
+							"Dispatched Sale (₹)": Number(r.dispatchedAmt.toFixed(2)),
+							"Period Collection (₹)": Number(r.collectedAmt.toFixed(2)),
+							"Current Net Due (₹)": Number(r.netBalance.toFixed(2)),
+						};
+					});
+
+					const activeSellingParties = rows.filter((r) => r.orderCount > 0).length;
+					renderReportKpis([
+						{ label: "Active Parties", val: activeSellingParties, sub: `${rows.length} total listed` },
+						{ label: "Total Booked Sale", val: fmtINR(sumBooked), sub: `${sumOrders} total orders`, cls: "teal" },
+						{ label: "Total Dispatched Sale", val: fmtINR(sumDisp), sub: "Billed in selected period", cls: "green" },
+						{ label: "Period Collection", val: fmtINR(sumCol), sub: `Net Due: ${fmtINR(sumDue)}`, cls: "red" },
+					]);
+
+					thead.innerHTML = `<tr>
+						<th>Party Name</th>
+						<th>Area / Mobile</th>
+						<th class="text-right">Orders</th>
+						<th class="text-right">Qty</th>
+						<th class="text-right">Booked Sale (₹)</th>
+						<th class="text-right">Dispatched Sale (₹)</th>
+						<th class="text-right">Collection (₹)</th>
+						<th class="text-right">Current Due (₹)</th>
+					</tr>`;
+
+					tbody.innerHTML =
+						rows.length === 0
+							? `<tr><td colspan="8" class="text-center" style="padding:20px;color:var(--muted);">No party-wise sales data found.</td></tr>`
+							: rows
+									.map(
+										(r) => `<tr>
+									<td><strong>${escapeHtml(r.partyName)}</strong></td>
+									<td style="font-size:0.78rem;color:var(--muted);">${escapeHtml(r.area || "-")}${r.mobile ? "<br>" + escapeHtml(r.mobile) : ""}</td>
+									<td class="text-right">${r.orderCount}</td>
+									<td class="text-right">${r.totalQty}</td>
+									<td class="text-right">${fmtINR(r.bookedAmt)}</td>
+									<td class="text-right font-bold" style="color:#0f766e;">${fmtINR(r.dispatchedAmt)}</td>
+									<td class="text-right" style="color:#15803d;">${fmtINR(r.collectedAmt)}</td>
+									<td class="text-right font-bold" style="color:${r.netBalance > 0 ? "#dc2626" : "#15803d"};">${fmtINR(r.netBalance)}</td>
+								</tr>`,
+									)
+									.join("");
+
+					tfoot.innerHTML =
+						rows.length > 0
+							? `<tr style="background:#f1f5f9;font-weight:800;">
+								<td colspan="2" class="text-right">TOTAL (${rows.length} Parties)</td>
+								<td class="text-right">${sumOrders}</td>
+								<td></td>
+								<td class="text-right">${fmtINR(sumBooked)}</td>
+								<td class="text-right" style="color:#0f766e;">${fmtINR(sumDisp)}</td>
+								<td class="text-right" style="color:#15803d;">${fmtINR(sumCol)}</td>
+								<td class="text-right" style="color:#dc2626;">${fmtINR(sumDue)}</td>
+							</tr>`
+							: "";
+					if (metaEl) metaEl.textContent = `${rows.length} parties`;
+				} else if (activeReportType === "purchase") {
+					lastReportTitle = "Purchase Report";
+					if (titleEl) titleEl.textContent = "📥 Purchase & Inward ITC Report";
+
+					const bills = (state.purchaseBills || [])
+						.filter((b) => isDateInReportRange(b.date, fromDate, toDate))
+						.filter((b) => {
+							if (!q) return true;
+							return (
+								(b.supplierName || "").toLowerCase().includes(q) ||
+								(b.supplierGstin || "").toLowerCase().includes(q) ||
+								(b.billNo || "").toLowerCase().includes(q) ||
+								(b.productName || b.note || "").toLowerCase().includes(q)
+							);
+						})
+						.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+					let sumQty = 0,
+						sumTaxable = 0,
+						sumItc = 0,
+						sumTotal = 0;
+
+					lastReportExportRows = bills.map((b) => {
+						const qty = Number(b.qty || 0);
+						const taxable = Number(b.taxableAmt || 0);
+						const cgst = Number(b.cgstAmt != null ? b.cgstAmt : b.cgst || 0);
+						const sgst = Number(b.sgstAmt != null ? b.sgstAmt : b.sgst || 0);
+						const igst = Number(b.igstAmt != null ? b.igstAmt : b.igst || 0);
+						const itc = cgst + sgst + igst;
+						const total = Number(b.totalAmt || taxable + itc);
+
+						sumQty += qty;
+						sumTaxable += taxable;
+						sumItc += itc;
+						sumTotal += total;
+
+						return {
+							"Bill Date": b.date || "",
+							"Bill No": b.billNo || "",
+							"Supplier Name": b.supplierName || "",
+							"Supplier GSTIN": b.supplierGstin || "",
+							"Product / Note": b.productName || b.note || "",
+							Qty: qty,
+							"Taxable (₹)": Number(taxable.toFixed(2)),
+							"GST %": Number(b.gstPct || 18),
+							"ITC GST (₹)": Number(itc.toFixed(2)),
+							"Total Bill (₹)": Number(total.toFixed(2)),
+						};
+					});
+
+					renderReportKpis([
+						{ label: "Total Purchase Bills", val: bills.length, sub: `Total Qty: ${sumQty}` },
+						{ label: "Taxable Purchase", val: fmtINR(sumTaxable), sub: "Before GST", cls: "teal" },
+						{ label: "Total Input GST (ITC)", val: fmtINR(sumItc), sub: "Eligible tax credit", cls: "green" },
+						{ label: "Gross Purchase Total", val: fmtINR(sumTotal), sub: "Including GST" },
+					]);
+
+					thead.innerHTML = `<tr>
+						<th>Bill Date</th>
+						<th>Bill No</th>
+						<th>Supplier &amp; GSTIN</th>
+						<th>Product / Note</th>
+						<th class="text-right">Qty</th>
+						<th class="text-right">Taxable (₹)</th>
+						<th class="text-center">GST %</th>
+						<th class="text-right">ITC GST (₹)</th>
+						<th class="text-right">Total Bill (₹)</th>
+					</tr>`;
+
+					tbody.innerHTML =
+						lastReportExportRows.length === 0
+							? `<tr><td colspan="9" class="text-center" style="padding:20px;color:var(--muted);">No purchase bills found for this filter.</td></tr>`
+							: lastReportExportRows
+									.map(
+										(r) => `<tr>
+									<td>${fmtDate(r["Bill Date"])}</td>
+									<td class="font-bold">${escapeHtml(r["Bill No"] || "-")}</td>
+									<td><strong>${escapeHtml(r["Supplier Name"] || "-")}</strong><div style="font-size:0.72rem;color:var(--muted);">${escapeHtml(r["Supplier GSTIN"] || "No GSTIN")}</div></td>
+									<td style="font-size:0.78rem;">${escapeHtml(r["Product / Note"] || "-")}</td>
+									<td class="text-right">${r.Qty}</td>
+									<td class="text-right">${fmtINR(r["Taxable (₹)"])}</td>
+									<td class="text-center">${r["GST %"]}%</td>
+									<td class="text-right" style="color:#15803d;">${fmtINR(r["ITC GST (₹)"])}</td>
+									<td class="text-right font-bold">${fmtINR(r["Total Bill (₹)"])}</td>
+								</tr>`,
+									)
+									.join("");
+
+					tfoot.innerHTML =
+						bills.length > 0
+							? `<tr style="background:#f1f5f9;font-weight:800;">
+								<td colspan="4" class="text-right">TOTAL (${bills.length} Bills)</td>
+								<td class="text-right">${sumQty}</td>
+								<td class="text-right">${fmtINR(sumTaxable)}</td>
+								<td></td>
+								<td class="text-right" style="color:#15803d;">${fmtINR(sumItc)}</td>
+								<td class="text-right">${fmtINR(sumTotal)}</td>
+							</tr>`
+							: "";
+					if (metaEl) metaEl.textContent = `${bills.length} purchase bills`;
+				} else if (activeReportType === "stock") {
+					lastReportTitle = "Stock Report";
+					if (titleEl) titleEl.textContent = "📦 Live Stock & Inventory Valuation Report";
+					const stockFilter = document.getElementById("repStockStatusFilter")?.value || "ALL";
+
+					const items = getComputedStock().filter((p) => {
+						if (q) {
+							const hit =
+								(p.name || "").toLowerCase().includes(q) ||
+								(p.code || "").toLowerCase().includes(q) ||
+								(p.group || "").toLowerCase().includes(q) ||
+								(p.hsn || "").toLowerCase().includes(q);
+							if (!hit) return false;
+						}
+						if (stockFilter === "AVAIL") return p.available > 0;
+						if (stockFilter === "LOW") return p.available > 0 && p.available <= p.lowStockLimit;
+						if (stockFilter === "ZERO") return p.available <= 0;
+						return true;
+					});
+
+					let sumAvail = 0,
+						sumPhys = 0,
+						sumVal = 0,
+						lowCount = 0;
+
+					lastReportExportRows = items.map((p) => {
+						const val = Number(p.available || 0) * Number(p.rate || 0);
+						const isLow = p.available <= p.lowStockLimit;
+						if (isLow) lowCount++;
+						sumAvail += Number(p.available || 0);
+						sumPhys += Number(p.physical || 0);
+						sumVal += val;
+						return {
+							Code: p.code || "",
+							"Product Name": p.name || "",
+							"Group / HSN": `${p.group || "-"} | HSN: ${p.hsn || "-"}`,
+							"Rate (₹)": Number(p.rate || 0),
+							"GST %": Number(p.gst || 18),
+							Opening: Number(p.openingStock || 0),
+							Inward: Number(p.inwardStock || 0),
+							Booked: Number(p.booked || 0),
+							Dispatched: Number(p.dispatched || 0),
+							Physical: Number(p.physical || 0),
+							Available: Number(p.available || 0),
+							"Stock Value (₹)": Number(val.toFixed(2)),
+							Status: p.available <= 0 ? "OUT OF STOCK" : isLow ? "LOW STOCK" : "OK",
+						};
+					});
+
+					renderReportKpis([
+						{ label: "Total Products", val: items.length, sub: "Matching filter" },
+						{ label: "Available Stock", val: `${sumAvail} Units`, sub: `Physical: ${sumPhys} Units`, cls: "green" },
+						{ label: "Low / Out of Stock", val: lowCount, sub: "Needs reorder", cls: "red" },
+						{ label: "Stock Valuation", val: fmtINR(sumVal), sub: "Available qty × Dealer rate", cls: "teal" },
+					]);
+
+					thead.innerHTML = `<tr>
+						<th>Code</th>
+						<th>Product Name</th>
+						<th class="text-right">Rate (₹)</th>
+						<th class="text-right">Open</th>
+						<th class="text-right">Inward</th>
+						<th class="text-right">Booked</th>
+						<th class="text-right">Disp</th>
+						<th class="text-right">Physical</th>
+						<th class="text-right">Available</th>
+						<th class="text-right">Value (₹)</th>
+						<th class="text-center">Status</th>
+					</tr>`;
+
+					tbody.innerHTML =
+						lastReportExportRows.length === 0
+							? `<tr><td colspan="11" class="text-center" style="padding:20px;color:var(--muted);">No stock items found.</td></tr>`
+							: lastReportExportRows
+									.map((r) => {
+										const pill =
+											r.Status === "OK"
+												? "pill-green"
+												: r.Status === "LOW STOCK"
+													? "pill-yellow"
+													: "pill-red";
+										return `<tr>
+											<td class="font-bold">${escapeHtml(r.Code)}</td>
+											<td><strong>${escapeHtml(r["Product Name"])}</strong><div style="font-size:0.72rem;color:var(--muted);">${escapeHtml(r["Group / HSN"])}</div></td>
+											<td class="text-right">${fmtINR(r["Rate (₹)"])}</td>
+											<td class="text-right">${r.Opening}</td>
+											<td class="text-right">${r.Inward}</td>
+											<td class="text-right">${r.Booked}</td>
+											<td class="text-right">${r.Dispatched}</td>
+											<td class="text-right font-bold">${r.Physical}</td>
+											<td class="text-right font-bold" style="color:${r.Available > 0 ? "#15803d" : "#dc2626"};">${r.Available}</td>
+											<td class="text-right font-bold">${fmtINR(r["Stock Value (₹)"])}</td>
+											<td class="text-center"><span class="pill ${pill}">${r.Status}</span></td>
+										</tr>`;
+									})
+									.join("");
+
+					tfoot.innerHTML =
+						items.length > 0
+							? `<tr style="background:#f1f5f9;font-weight:800;">
+								<td colspan="7" class="text-right">TOTAL (${items.length} Items)</td>
+								<td class="text-right">${sumPhys}</td>
+								<td class="text-right" style="color:#15803d;">${sumAvail}</td>
+								<td class="text-right">${fmtINR(sumVal)}</td>
+								<td></td>
+							</tr>`
+							: "";
+					if (metaEl) metaEl.textContent = `${items.length} stock items`;
+				}
+			}
+
+			function exportActiveReportExcel() {
+				if (!lastReportExportRows || lastReportExportRows.length === 0) {
+					alert("No records available to export for this report.");
+					return;
+				}
+				const wb = XLSX.utils.book_new();
+				const ws = XLSX.utils.json_to_sheet(lastReportExportRows);
+				const sheetName = lastReportTitle.replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 30);
+				XLSX.utils.book_append_sheet(wb, ws, sheetName);
+				const filename = `${activeCompany}_${sheetName}_${getLocalTodayStr()}.xlsx`;
+				saveWorkbookAsXlsx(wb, filename, `✅ Exported ${lastReportTitle} to Excel!`);
+			}
+
+			function printActiveReport() {
+				if (!lastReportExportRows || lastReportExportRows.length === 0) {
+					alert("No records available to print / save PDF.");
+					return;
+				}
+				triggerDocumentPrint(`${activeCompany}_${lastReportTitle.replace(/\s+/g, "_")}_${getLocalTodayStr()}`);
 			}
 		</script>
 
