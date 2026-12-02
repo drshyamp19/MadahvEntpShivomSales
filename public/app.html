@@ -12396,6 +12396,7 @@
 					state.settings = { ...(state.settings || {}), ...ev.settings };
 					persistLocal();
 					if (typeof syncMasterUpiInput === "function") syncMasterUpiInput();
+					if (typeof renderAccountingHub === "function") renderAccountingHub();
 				} else if (ev.type === "clear") {
 					const colsToClear =
 						ev.scope === "all"
@@ -12409,6 +12410,10 @@
 									"purchaseBills",
 									"salesReturns",
 									"expenses",
+									"suppliers",
+									"supplierPayments",
+									"debitNotes",
+									"contraEntries",
 								]
 							: [
 									"orders",
@@ -12418,6 +12423,9 @@
 									"purchaseBills",
 									"salesReturns",
 									"expenses",
+									"supplierPayments",
+									"debitNotes",
+									"contraEntries",
 								];
 					colsToClear.forEach((c) => {
 						state[c] = [];

@@ -1169,6 +1169,10 @@ export class ErpLedgerDO extends DurableObject<Env> {
 						"purchaseBills",
 						"salesReturns",
 						"expenses",
+						"suppliers",
+						"supplierPayments",
+						"debitNotes",
+						"contraEntries",
 						"chatMessages",
 					]
 				: [
@@ -1179,6 +1183,9 @@ export class ErpLedgerDO extends DurableObject<Env> {
 						"purchaseBills",
 						"salesReturns",
 						"expenses",
+						"supplierPayments",
+						"debitNotes",
+						"contraEntries",
 					];
 
 		const resetAt = Date.now();
