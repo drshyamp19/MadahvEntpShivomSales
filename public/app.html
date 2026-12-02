@@ -1813,7 +1813,7 @@
         inset: 0;
         background: rgba(15, 23, 42, 0.52);
         backdrop-filter: blur(2px);
-        z-index: 150;
+        z-index: 10000 !important;
         display: none;
         align-items: flex-end;
         justify-content: center;
@@ -1824,9 +1824,9 @@
       .mobile-more-drawer {
         background: #ffffff;
         width: 100%;
-        max-height: 82vh;
+        max-height: 85vh;
         border-radius: 20px 20px 0 0;
-        padding: 12px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+        padding: 12px 16px max(28px, calc(20px + env(safe-area-inset-bottom, 16px)));
         overflow-y: auto;
         box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.25);
         animation: slideUpDrawer 0.2s ease-out;
@@ -11196,12 +11196,19 @@
 				const isRestrictedStaff =
 					currentStaff && isCashCollectionRestricted(currentStaff.name, currentStaff);
 				if (isRestrictedStaff && modeEl && modeEl.value === "Cash") {
-					alert(
-						"⚠️ Security Rule: " +
-							(currentStaff.name || "This staff member") +
-							" is not authorized to accept Cash payments. Please collect payment via Official QR / Online UPI or Cheque.",
-					);
 					modeEl.value = "Bank";
+					const colPanel = document.getElementById("tab-admin-collection");
+					if (
+						document.body.classList.contains("app-authenticated") &&
+						colPanel &&
+						colPanel.classList.contains("active")
+					) {
+						alert(
+							"⚠️ Security Rule: " +
+								(currentStaff.name || "This staff member") +
+								" is not authorized to accept Cash payments. Please collect payment via Official QR / Online UPI or Cheque.",
+						);
+					}
 				}
 
 				if (modeEl) {
