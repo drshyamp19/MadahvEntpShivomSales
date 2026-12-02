@@ -11987,6 +11987,7 @@
 			function getOrderDispatchedAmount(o) {
 				if (!o) return 0;
 				let rawAmt = 0;
+				const isExcl = o.gstPricingMode === "exclusive";
 				if (Array.isArray(o.items) && o.items.length > 0) {
 					const hasItemDispatch = o.items.some((it) => Number(it.dispatchedQty || 0) > 0);
 					if (hasItemDispatch) {
@@ -11994,8 +11995,14 @@
 							const q = Number(it.qty || 0);
 							const dq = Number(it.dispatchedQty || 0);
 							if (q <= 0 || dq <= 0) return sum;
-							const lineTotal =
-								it.totalAmt != null ? Number(it.totalAmt) : q * Number(it.rate || 0);
+							let lineTotal;
+							if (it.totalAmt != null) {
+								lineTotal = Number(it.totalAmt);
+							} else {
+								const base = q * Number(it.rate || 0);
+								const gstPct = Number(it.gst != null ? it.gst : o.gst != null ? o.gst : 18);
+								lineTotal = isExcl && Number(it.rate || 0) > 0 ? base * (1 + gstPct / 100) : base;
+							}
 							return sum + (dq / q) * lineTotal;
 						}, 0);
 					} else {
@@ -12003,17 +12010,31 @@
 						const ordQty = Number(o.orderQty || 0);
 						const ordDisp = Number(o.dispatchedQty || 0);
 						if (ordDisp <= 0 || ordQty <= 0) return 0;
-						const ordTot = o.totalAmt != null ? Number(o.totalAmt) : ordQty * Number(o.rate || 0);
+						let ordTot;
+						if (o.totalAmt != null) {
+							ordTot = Number(o.totalAmt);
+						} else {
+							const base = ordQty * Number(o.rate || 0);
+							const gstPct = Number(o.gst != null ? o.gst : 18);
+							ordTot = isExcl && Number(o.rate || 0) > 0 ? base * (1 + gstPct / 100) : base;
+						}
 						rawAmt = (ordDisp / ordQty) * ordTot;
 					}
 				} else {
-					rawAmt = Number(o.dispatchedQty || 0) * Number(o.rate || 0);
+					const base = Number(o.dispatchedQty || 0) * Number(o.rate || 0);
+					const gstPct = Number(o.gst != null ? o.gst : 18);
+					rawAmt = isExcl && Number(o.rate || 0) > 0 ? base * (1 + gstPct / 100) : base;
 				}
-				// Align Madhav GST Tax Invoice round-off with Party Ledger debit
-				if (rawAmt > 0 && String(o.gstInvoiceNo || "").startsWith("ME/")) {
+				// Align GST Tax Invoice round-off with Party Ledger debit for GST-registered companies
+				const hasCompanyGstin = Boolean(
+					typeof COMPANIES !== "undefined" &&
+					COMPANIES[activeCompany] &&
+					COMPANIES[activeCompany].gstin,
+				);
+				if (rawAmt > 0 && (hasCompanyGstin || String(o.gstInvoiceNo || "").startsWith("ME/"))) {
 					return Math.round(rawAmt);
 				}
-				return rawAmt;
+				return Number(rawAmt.toFixed(2));
 			}
 
 			function getOrderTotalAmount(o) {
@@ -12174,7 +12195,8 @@
 					const totalReturns = partyReturns.reduce((s, r) => s + Number(r.totalCreditAmt || 0), 0);
 
 					const openingBal = Number(party.openingBalance || 0);
-					const netBalance = openingBal + dispatchedSales - totalPaid - totalReturns;
+					const rawNetBalance = Number((openingBal + dispatchedSales - totalPaid - totalReturns).toFixed(2));
+					const netBalance = Math.abs(rawNetBalance) < 0.01 ? 0 : rawNetBalance;
 					const creditLimit = Number(party.creditLimit || 0);
 					const isOverCreditLimit = creditLimit > 0 && netBalance > creditLimit;
 
@@ -13823,10 +13845,16 @@
 
 				// 2. Filter Orders and Collections according to active Date Range
 				const filtOrders = state.orders.filter((o) => isDateInRange(o.date));
+				const filtDispatchedOrders = state.orders.filter(
+					(o) => getOrderDispatchedAmount(o) > 0 && isDateInRange(o.dispatchDate || o.date),
+				);
 				const filtCols = state.collections.filter((c) => isDateInRange(c.date));
 
 				const totalOrders = filtOrders.reduce((s, o) => s + getOrderTotalAmount(o), 0);
-				const totalDispatched = filtOrders.reduce((s, o) => s + getOrderDispatchedAmount(o), 0);
+				const totalDispatched = filtDispatchedOrders.reduce(
+					(s, o) => s + getOrderDispatchedAmount(o),
+					0,
+				);
 				const cashCol = filtCols
 					.filter((c) => c.mode === "Cash")
 					.reduce((s, c) => s + Number(c.amount || 0), 0);
@@ -18107,6 +18135,17 @@ Thank you!`;
 				};
 
 				let otherCash = 0;
+				const otherStaffCash = {};
+				const isOfficeCollector = (n) =>
+					!n ||
+					n.includes("OWNER") ||
+					n.includes("ADMIN") ||
+					n.includes("SHYAM") ||
+					n.includes("ROSHAN") ||
+					n.includes("DIPALI") ||
+					n.includes("DHANSHYAM") ||
+					n.includes("ACCOUNTANT");
+
 				(state.collections || []).forEach((c) => {
 					const amt = Number(c.amount || 0);
 					const spName = (c.salespersonName || "").trim().toUpperCase();
@@ -18118,7 +18157,8 @@ Thank you!`;
 
 					if (c.mode === "Cash") {
 						if (target) spCash[target] += amt;
-						else otherCash += amt;
+						else if (isOfficeCollector(spName)) otherCash += amt;
+						else otherStaffCash[spName] = (otherStaffCash[spName] || 0) + amt;
 					} else if (c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI") {
 						spOnline[target || "PRASHIK HAJARE"] += amt;
 					} else if (c.mode === "Cheque") {
@@ -18134,6 +18174,8 @@ Thank you!`;
 					"GOPAL AMBAGADE": 0,
 					"VIKRAM SINGH CHOUHAN": 0,
 				};
+				const otherHandoversAccepted = {};
+				const otherHandoversPending = {};
 
 				let totalHandedToPrashikAccepted = 0;
 				let totalPendingHandover = 0;
@@ -18150,6 +18192,9 @@ Thank you!`;
 					} else if (from.includes("VIKARAM") || from.includes("VIKRAM")) {
 						if (isAccepted) handoversAccepted["VIKRAM SINGH CHOUHAN"] += amt;
 						else if (isPending) handoversPending["VIKRAM SINGH CHOUHAN"] += amt;
+					} else if (from) {
+						if (isAccepted) otherHandoversAccepted[from] = (otherHandoversAccepted[from] || 0) + amt;
+						else if (isPending) otherHandoversPending[from] = (otherHandoversPending[from] || 0) + amt;
 					}
 
 					if (isAccepted) totalHandedToPrashikAccepted += amt;
@@ -18162,6 +18207,13 @@ Thank you!`;
 						handoversAccepted["GOPAL AMBAGADE"] -
 						handoversPending["GOPAL AMBAGADE"],
 				);
+				const otherStaffPocket = Object.keys(otherStaffCash).reduce((sum, name) => {
+					const rem =
+						otherStaffCash[name] -
+						(otherHandoversAccepted[name] || 0) -
+						(otherHandoversPending[name] || 0);
+					return sum + Math.max(0, rem);
+				}, 0);
 				const vikramPocket = 0; // Vikram is strictly prohibited from collecting cash
 
 				// Cheque breakdown by Salesperson
@@ -18222,6 +18274,8 @@ Thank you!`;
 					totalPendingHandover,
 					totalHandedToPrashikAccepted,
 					gopalPocket,
+					otherStaffPocket,
+					fieldPocket: gopalPocket + otherStaffPocket,
 					vikramPocket,
 					otherCash,
 					gopalChequesInHand,
@@ -18233,7 +18287,11 @@ Thank you!`;
 					prashikInHand,
 					totalBankDeposits,
 					totalCashExpenses,
-					totalMarketCash: spCash["PRASHIK HAJARE"] + spCash["GOPAL AMBAGADE"] + otherCash,
+					totalMarketCash:
+						spCash["PRASHIK HAJARE"] +
+						spCash["GOPAL AMBAGADE"] +
+						otherCash +
+						Object.values(otherStaffCash).reduce((s, v) => s + v, 0),
 				};
 			}
 
@@ -22582,14 +22640,21 @@ Thank you! Your payment has been received successfully.`;
 				}
 				const selectedMonth = monthInp ? monthInp.value : "";
 
-				const orders = (state.orders || [])
-					.filter((o) => {
-						if (getOrderDispatchedAmount(o) <= 0) return false;
-						if (allTime || !selectedMonth) return true;
-						const invDate = String(o.dispatchDate || o.date || "");
-						return invDate.startsWith(selectedMonth);
-					})
-					.map((o) => computeOrderGstBreakdown(o, { useDispatchedQty: true }));
+				const hasCompanyGstin = Boolean(
+					typeof COMPANIES !== "undefined" &&
+					COMPANIES[activeCompany] &&
+					COMPANIES[activeCompany].gstin,
+				);
+				const orders = !hasCompanyGstin
+					? []
+					: (state.orders || [])
+							.filter((o) => {
+								if (getOrderDispatchedAmount(o) <= 0) return false;
+								if (allTime || !selectedMonth) return true;
+								const invDate = String(o.dispatchDate || o.date || "");
+								return invDate.startsWith(selectedMonth);
+							})
+							.map((o) => computeOrderGstBreakdown(o, { useDispatchedQty: true }));
 
 				const purchases = (state.purchaseBills || []).filter((b) => {
 					if (allTime || !selectedMonth) return true;
@@ -23394,13 +23459,18 @@ Thank you! Your payment has been received successfully.`;
 				const condition = document.getElementById("srCondition")?.value || "Good";
 				const origInvNo = (document.getElementById("srOrigInvNo")?.value || "").trim();
 				const reason = (document.getElementById("srReason")?.value || "").trim();
-				const gstPct = Number(prod.gst != null ? prod.gst : 18);
+				const hasCompanyGstin = Boolean(
+					typeof COMPANIES !== "undefined" &&
+					COMPANIES[activeCompany] &&
+					COMPANIES[activeCompany].gstin,
+				);
+				const gstPct = hasCompanyGstin ? Number(prod.gst != null ? prod.gst : 18) : 0;
 				const supply = getPartySupplyInfo(party);
 
 				const totalCreditAmt = Number((qty * rate).toFixed(2));
 				const taxableAmt =
 					gstPct > 0 ? Number((totalCreditAmt / (1 + gstPct / 100)).toFixed(2)) : totalCreditAmt;
-				const totalGst = Number((totalCreditAmt - taxableAmt).toFixed(2));
+				const totalGst = gstPct > 0 ? Number((totalCreditAmt - taxableAmt).toFixed(2)) : 0;
 				const igstAmt = supply.isInterState ? totalGst : 0;
 				const cgstAmt = supply.isInterState ? 0 : Number((totalGst / 2).toFixed(2));
 				const sgstAmt = supply.isInterState ? 0 : Number((totalGst - cgstAmt).toFixed(2));
@@ -23928,11 +23998,12 @@ Thank you! Your payment has been received successfully.`;
 				const allExpenses = state.expenses || [];
 				const periodExpenses = allExpenses.filter((x) => inPeriod(x.date));
 
-				// Calculate KPIs for Admin / Manager
-				const cashExp = periodExpenses
+				// Calculate KPIs for Admin / Manager (only actual Paid / Salary Advance outflows; Pending claims shown separately)
+				const paidPeriodExpenses = periodExpenses.filter((x) => x.status !== "Pending");
+				const cashExp = paidPeriodExpenses
 					.filter((x) => x.mode === "Cash")
 					.reduce((s, x) => s + Number(x.amount || 0), 0);
-				const bankExp = periodExpenses
+				const bankExp = paidPeriodExpenses
 					.filter((x) => x.mode !== "Cash")
 					.reduce((s, x) => s + Number(x.amount || 0), 0);
 				const totalExp = cashExp + bankExp;
@@ -23984,14 +24055,17 @@ Thank you! Your payment has been received successfully.`;
 					if (cleanName && avgCostByProd["name:" + cleanName] != null) {
 						return avgCostByProd["name:" + cleanName];
 					}
-					return 0;
+					const prodMatch = (state.products || []).find(
+						(p) => (pid && p.id === pid) || (cleanName && p.name && p.name.trim().toLowerCase() === cleanName),
+					);
+					return prodMatch ? Number(prodMatch.purchaseRate || prodMatch.costPrice || 0) : 0;
 				};
 
-				// Taxable Dispatched Sales & COGS in Period
+				// Taxable Dispatched Sales & COGS in Period (aligned with dispatchDate || date)
 				let taxableDispatchedSales = 0;
 				let cogsTotal = 0;
 				(state.orders || [])
-					.filter((o) => inPeriod(o.date) && getOrderDispatchedAmount(o) > 0)
+					.filter((o) => inPeriod(o.dispatchDate || o.date) && getOrderDispatchedAmount(o) > 0)
 					.forEach((o) => {
 						const gstBreak = computeOrderGstBreakdown(o, { useDispatchedQty: true });
 						taxableDispatchedSales += gstBreak.totalTaxable;
@@ -24024,14 +24098,14 @@ Thank you! Your payment has been received successfully.`;
 
 				const periodReturns = (state.salesReturns || []).filter((r) => inPeriod(r.date));
 				const returnTaxableTotal = periodReturns.reduce(
-					(s, r) => s + Number(r.taxableAmt || r.totalCreditAmt || 0),
+					(s, r) => s + Number(r.taxableAmt != null ? r.taxableAmt : r.totalCreditAmt || 0),
 					0,
 				);
 				// Credit back COGS for Good-condition sales returns that re-entered sellable stock
 				const returnedGoodCogs = periodReturns
 					.filter((r) => r.returnCondition === "Good")
 					.reduce((s, r) => s + Number(r.qty || 0) * getProdUnitCost(r.productId, r.productName), 0);
-				const netCogsTotal = Math.max(0, cogsTotal - returnedGoodCogs);
+				const netCogsTotal = Number((cogsTotal - returnedGoodCogs).toFixed(2));
 
 				const purchaseTotal = (state.purchaseBills || [])
 					.filter((b) => inPeriod(b.date))
@@ -24066,9 +24140,12 @@ Thank you! Your payment has been received successfully.`;
 				setTxt("expKpiBankDep", `Bank Deposited: ${fmtINR(bankDep)}`);
 				setTxt("expKpiCashInHand", fmtINR(realCashInHand));
 				if (cs) {
+					const fieldPocketTotal = cs.fieldPocket != null ? cs.fieldPocket : cs.gopalPocket;
+					const transitTxt =
+						cs.totalPendingHandover > 0 ? ` | Transit: ${fmtINR(cs.totalPendingHandover)}` : "";
 					setTxt(
 						"expKpiCashInHandSub",
-						`Office Box: ${fmtINR(cs.prashikInHand)} | Field Pocket: ${fmtINR(cs.gopalPocket)}`,
+						`Office Box: ${fmtINR(cs.prashikInHand)} | Field Pocket: ${fmtINR(fieldPocketTotal)}${transitTxt}`,
 					);
 				}
 				setTxt("expKpiNetProfit", fmtINR(netSurplus));
@@ -24446,7 +24523,8 @@ Thank you! Your payment has been received successfully.`;
 					const totalReturns = partyReturns.reduce((s, r) => s + Number(r.totalCreditAmt || 0), 0);
 
 					const openingBal = Number(party.openingBalance || 0);
-					const netBalance = openingBal + dispatchedSales - totalPaid - totalReturns;
+					const rawNetBalance = Number((openingBal + dispatchedSales - totalPaid - totalReturns).toFixed(2));
+					const netBalance = Math.abs(rawNetBalance) < 0.01 ? 0 : rawNetBalance;
 					const creditLimit = Number(party.creditLimit || 0);
 
 					let lastDateStr = party.lastPaymentDate || "";
@@ -27184,7 +27262,7 @@ Thank you! Your payment has been received successfully.`;
             ${rowsHtml}
             <tr style="background:#ecfdf5;font-weight:800;font-size:12px;border-top:2px solid #cbd5e1;">
               <td colspan="4" class="text-right" style="padding:8px;">TOTALS / CLOSING BALANCE DUE:</td>
-              <td class="text-right" style="padding:8px;">${fmtINR(p.dispatchedSales)}</td>
+              <td class="text-right" style="padding:8px;">${fmtINR(Number(p.openingBalance || 0) + p.dispatchedSales)}</td>
               <td class="text-right" style="padding:8px;color:#15803d;">${fmtINR(p.totalPaid + (p.totalReturns || 0))}</td>
               <td class="text-right" style="padding:8px;color:#dc2626;font-size:13px;">${fmtINR(p.netBalance)}</td>
             </tr>
@@ -29031,7 +29109,10 @@ Thank you! Your payment has been received successfully.`;
 					lastReportTitle = "Sale Report";
 					if (titleEl) titleEl.textContent = "💰 Sale Report (Orders & Invoices)";
 					const orders = (state.orders || [])
-						.filter((o) => isDateInReportRange(o.date, fromDate, toDate))
+						.filter((o) => {
+							const effDate = getOrderDispatchedAmount(o) > 0 ? o.dispatchDate || o.date : o.date;
+							return isDateInReportRange(effDate, fromDate, toDate);
+						})
 						.filter((o) => {
 							if (!q) return true;
 							const itemsTxt = Array.isArray(o.items)
@@ -29150,8 +29231,11 @@ Thank you! Your payment has been received successfully.`;
 					if (expandWrap) expandWrap.style.display = "block";
 
 					const computedParties = computePartiesForState(state);
-					const orders = (state.orders || []).filter((o) => isDateInReportRange(o.date, fromDate, toDate));
+					const orders = (state.orders || []).filter((o) =>
+						isDateInReportRange(o.dispatchDate || o.date, fromDate, toDate),
+					);
 					const cols = (state.collections || []).filter((c) => isDateInReportRange(c.date, fromDate, toDate));
+					const returns = (state.salesReturns || []).filter((r) => isDateInReportRange(r.date, fromDate, toDate));
 
 					const partyMap = new Map();
 					const getKey = (id, name) => (id ? `ID:${id}` : `NAME:${(name || "UNKNOWN").trim().toUpperCase()}`);
@@ -29263,8 +29347,24 @@ Thank you! Your payment has been received successfully.`;
 						});
 					});
 
+					returns.forEach((r) => {
+						const amt = Number(r.totalCreditAmt || 0);
+						if (amt <= 0) return;
+						const entry = findOrCreateEntry(r.partyId, r.partyName);
+						entry.txns.push({
+							date: r.date || "",
+							type: "CREDIT NOTE",
+							refNo: r.cnNo || r.id || "-",
+							particulars: `${r.productName || "Returned Goods"} (${r.qty || 1} pcs, ${r.returnCondition || "Good"})`,
+							staff: "Admin",
+							saleAmt: 0,
+							colAmt: amt,
+							status: "Credited",
+						});
+					});
+
 					const rows = Array.from(partyMap.values())
-						.filter((e) => e.billCount > 0 || e.txns.length > 0 || e.netBalance > 0)
+						.filter((e) => e.billCount > 0 || e.txns.length > 0 || e.netBalance !== 0)
 						.filter((e) => {
 							if (!q) return true;
 							const txnHit = e.txns.some(

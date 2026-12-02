@@ -511,7 +511,17 @@ export default {
 					}
 				}
 				if (col === "orders" || col === "purchaseBills" || col === "salesReturns") {
-					const totalVal = item.total !== undefined ? Number(item.total) : item.amount !== undefined ? Number(item.amount) : 0;
+					const rawTotal =
+						item.totalAmt !== undefined
+							? item.totalAmt
+							: item.totalCreditAmt !== undefined
+								? item.totalCreditAmt
+								: item.total !== undefined
+									? item.total
+									: item.amount !== undefined
+										? item.amount
+										: 0;
+					const totalVal = Number(rawTotal);
 					if (!Number.isFinite(totalVal) || totalVal < 0) {
 						return jsonNoStore(
 							{ ok: false, error: "Total amount must be a valid non-negative number" },
