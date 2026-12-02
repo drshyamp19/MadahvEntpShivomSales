@@ -30336,7 +30336,6 @@ Thank you! Your payment has been received successfully.`;
 					html += team.map((t) => `
 						<button type="button" class="chat-mention-item" onclick="selectChatMention('${escapeHtml(t.name.replace(/'/g, "\\'"))}')">
 							<span style="font-weight:700;">@${escapeHtml(t.name)}</span>
-							<span style="font-size:0.72rem; color:#64748b;">${escapeHtml(t.sub)}</span>
 						</button>
 					`).join("");
 				}
@@ -30345,7 +30344,6 @@ Thank you! Your payment has been received successfully.`;
 					html += parties.map((p) => `
 						<button type="button" class="chat-mention-item" onclick="selectChatMention('${escapeHtml(p.name.replace(/'/g, "\\'"))}')">
 							<span style="font-weight:700;">@${escapeHtml(p.name)}</span>
-							<span style="font-size:0.72rem; color:#64748b;">${escapeHtml(p.sub)}</span>
 						</button>
 					`).join("");
 				}
