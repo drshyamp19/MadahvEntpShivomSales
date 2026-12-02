@@ -12731,12 +12731,8 @@
 			}
 
 			function openMobileMoreDrawer() {
-				const updateBtn = document.getElementById("mobileMoreUpdateAppBtn");
-				if (updateBtn) {
-					const info = getInstalledApkVersion();
-					updateBtn.textContent = info.isAndroidApk && info.versionName
-						? `📲 App Update (v${info.versionName})`
-						: "📲 App Update";
+				if (typeof updateAppUpdateButtonUI === "function") {
+					updateAppUpdateButtonUI();
 				}
 				const overlay = document.getElementById("mobileMoreOverlay");
 				if (overlay) overlay.classList.add("open");
@@ -27827,6 +27823,34 @@ Thank you! Your payment has been received successfully.`;
 				window.open(fullUrl, "_blank");
 			}
 
+			function updateAppUpdateButtonUI() {
+				const updateBtn = document.getElementById("mobileMoreUpdateAppBtn");
+				if (!updateBtn) return;
+				const installed = getInstalledApkVersion();
+				if (installed.isAndroidApk && latestAppUpdateInfo && latestAppUpdateInfo.ok) {
+					const hasUpdate = Number(latestAppUpdateInfo.versionCode || 0) > installed.versionCode;
+					if (hasUpdate) {
+						updateBtn.textContent = `📲 Update Available (v${latestAppUpdateInfo.versionName})`;
+						updateBtn.style.background = "#0284c7";
+						updateBtn.style.color = "#ffffff";
+						updateBtn.style.borderColor = "#0284c7";
+					} else {
+						const v = installed.versionName || latestAppUpdateInfo.versionName;
+						updateBtn.textContent = v ? `✅ Already Updated (v${v})` : "✅ Already Updated";
+						updateBtn.style.background = "#dcfce7";
+						updateBtn.style.color = "#166534";
+						updateBtn.style.borderColor = "#bbf7d0";
+					}
+					return;
+				}
+				updateBtn.textContent = installed.isAndroidApk && installed.versionName
+					? `📲 App Update (v${installed.versionName})`
+					: "📲 App Update";
+				updateBtn.style.background = "#e0f2fe";
+				updateBtn.style.color = "#0369a1";
+				updateBtn.style.borderColor = "#bae6fd";
+			}
+
 			async function checkForAppUpdate(manual = false) {
 				const installed = getInstalledApkVersion();
 				if (!installed.isAndroidApk) {
@@ -27842,6 +27866,7 @@ Thank you! Your payment has been received successfully.`;
 					const data = await res.json();
 					if (!data || !data.ok) return;
 					latestAppUpdateInfo = data;
+					updateAppUpdateButtonUI();
 
 					const banner = document.getElementById("appUpdateBanner");
 					const bannerText = document.getElementById("appUpdateBannerText");
@@ -27863,7 +27888,9 @@ Thank you! Your payment has been received successfully.`;
 					} else {
 						if (banner) banner.style.display = "none";
 						if (manual) {
-							showToast(`✅ Your app is already up to date (v${installed.versionName || data.versionName}).`);
+							const upToDateMsg = `✅ App is already up to date (v${installed.versionName || data.versionName}). No new update available.`;
+							showToast(upToDateMsg);
+							alert(upToDateMsg);
 						}
 					}
 				} catch (err) {
