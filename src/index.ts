@@ -319,6 +319,35 @@ export default {
 				});
 			}
 
+			if (pathname === "/api/auth/change-password" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				const body = (await request.json().catch(() => ({}))) as {
+					currentPassword?: string;
+					newPassword?: string;
+				};
+				const authCo = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const primaryRes = await getLedgerStub(authCo).changeOwnPassword(
+					session.id,
+					session.mobile,
+					body.currentPassword || "",
+					body.newPassword || "",
+				);
+				if (!primaryRes.ok) {
+					return jsonNoStore({ ok: false, error: primaryRes.error || "Update failed" }, 400);
+				}
+				const altCo: CompanyKey = authCo === "MADHAV" ? "SHIVOM" : "MADHAV";
+				await getLedgerStub(altCo)
+					.changeOwnPassword(
+						session.id,
+						session.mobile,
+						body.currentPassword || "",
+						body.newPassword || "",
+					)
+					.catch(() => {});
+				return jsonNoStore({ ok: true });
+			}
+
 			if (pathname === "/api/auth/me" && request.method === "GET") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);

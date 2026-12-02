@@ -718,6 +718,16 @@
 				border-color: var(--primary);
 				box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
 			}
+			.order-type-highlight {
+				border: 2px solid var(--primary) !important;
+				background: #f8fafc !important;
+				box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+			}
+			.order-type-highlight:focus {
+				background: #ffffff !important;
+				border-color: var(--accent) !important;
+				box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16) !important;
+			}
 			.grid-2 {
 				display: grid;
 				grid-template-columns: 1fr 1fr;
@@ -2647,6 +2657,15 @@
 					>
 						📊 Daily Summary
 					</button>
+					<button
+						type="button"
+						class="btn btn-sm btn-refresh-header mobile-hide-header-btn"
+						onclick="openMyProfileModal()"
+						title="View My Profile & Change Password/PIN"
+						id="myProfileHeaderBtn"
+					>
+						👤 Profile
+					</button>
 					<span id="staffBadgeWrap" style="display: none; align-items: center; gap: 6px">
 						<span class="badge-staff" id="staffUserName">👤 Staff</span>
 						<button
@@ -3659,8 +3678,8 @@
 										<input
 											type="text"
 											id="ordPartyInput"
-											class="form-control font-bold"
-											placeholder="Type party name or area..."
+											class="form-control font-bold order-type-highlight"
+											placeholder=""
 											autocomplete="off"
 											oninput="updatePartyDueAlert()"
 											onchange="updatePartyDueAlert()"
@@ -3679,9 +3698,10 @@
 									</div>
 								</div>
 								<div
+									id="ordGstModeRow"
 									style="
+										display: none;
 										margin-top: 10px;
-										display: flex;
 										align-items: center;
 										justify-content: space-between;
 										flex-wrap: wrap;
@@ -3745,8 +3765,8 @@
 										<input
 											type="text"
 											id="ordProductInput"
-											class="form-control font-bold"
-											placeholder="Type product name or code..."
+											class="form-control font-bold order-type-highlight"
+											placeholder=""
 											autocomplete="off"
 										/>
 										<div
@@ -3761,10 +3781,10 @@
 											<input
 												type="number"
 												id="ordQty"
-												class="form-control font-bold"
+												class="form-control font-bold order-type-highlight"
 												min="1"
 												value="1"
-												placeholder="Qty"
+												placeholder=""
 												inputmode="numeric"
 											/>
 										</div>
@@ -3802,7 +3822,7 @@
 											<input
 												type="number"
 												id="ordRate"
-												class="form-control font-bold"
+												class="form-control font-bold order-type-highlight"
 												min="0"
 												step="0.01"
 												placeholder="Type Rate (₹)"
@@ -12458,10 +12478,16 @@
 				}
 
 				const ordSpSelect = document.getElementById("ordSalesperson");
+				const ordSpCol = document.querySelector(".order-salesperson-col");
+				const sRoleForOrder = (currentStaff && currentStaff.role) || "";
+				const canPickOrderSalesperson = isAdmin || sRoleForOrder === "Accountant";
+				if (ordSpCol) {
+					ordSpCol.style.display = canPickOrderSalesperson ? "" : "none";
+				}
 				if (ordSpSelect) {
 					if (isStaff && currentStaff) {
 						ordSpSelect.value = currentStaff.name;
-						ordSpSelect.disabled = isStaff && currentStaff.role === "Salesperson";
+						ordSpSelect.disabled = !canPickOrderSalesperson;
 					} else {
 						ordSpSelect.disabled = false;
 					}
@@ -12726,6 +12752,87 @@
 					ownerLogout();
 				} else {
 					staffLogout();
+				}
+			}
+
+			function openMyProfileModal() {
+				const user = currentStaff || (isAdminLoggedIn ? { name: "OWNER ADMIN", role: "Owner", mobile: "-", area: "Head Office", allowCash: true } : null);
+				if (!user) return;
+				const nameEl = document.getElementById("profNameVal");
+				const roleEl = document.getElementById("profRoleBadge");
+				const mobEl = document.getElementById("profMobileVal");
+				const areaEl = document.getElementById("profAreaVal");
+				const cashEl = document.getElementById("profCashBadge");
+				if (nameEl) nameEl.textContent = user.name || "User";
+				if (roleEl) roleEl.textContent = user.role || (isAdminLoggedIn ? "Owner" : "Staff");
+				if (mobEl) mobEl.textContent = user.mobile || "—";
+				if (areaEl) areaEl.textContent = user.area || "—";
+				if (cashEl) {
+					const allowed = user.allowCash !== false;
+					cashEl.className = allowed ? "pill pill-green" : "pill pill-yellow";
+					cashEl.textContent = allowed ? "💵 Cash Allowed" : "🏦 QR / Cheque Only";
+				}
+				const statusEl = document.getElementById("profPassStatus");
+				if (statusEl) statusEl.style.display = "none";
+				["profCurPass", "profNewPass", "profConfirmPass"].forEach((id) => {
+					const el = document.getElementById(id);
+					if (el) el.value = "";
+				});
+				openModal("myProfileModal");
+			}
+
+			async function handleChangeOwnPassword(e) {
+				if (e) e.preventDefault();
+				const cur = (document.getElementById("profCurPass")?.value || "").trim();
+				const next = (document.getElementById("profNewPass")?.value || "").trim();
+				const conf = (document.getElementById("profConfirmPass")?.value || "").trim();
+				const statusEl = document.getElementById("profPassStatus");
+				const btn = document.getElementById("profSavePassBtn");
+
+				const showStatus = (msg, ok) => {
+					if (!statusEl) return;
+					statusEl.style.display = "block";
+					statusEl.style.background = ok ? "#dcfce7" : "#fee2e2";
+					statusEl.style.color = ok ? "#166534" : "#991b1b";
+					statusEl.textContent = msg;
+				};
+
+				if (next.length < 4) {
+					showStatus("New Password / PIN must be at least 4 characters.", false);
+					return;
+				}
+				if (next !== conf) {
+					showStatus("New Password / PIN and Confirm do not match.", false);
+					return;
+				}
+
+				if (btn) {
+					btn.disabled = true;
+					btn.textContent = "⏳ Updating...";
+				}
+				try {
+					const res = await apiFetch("/api/auth/change-password?co=" + encodeURIComponent(activeCompany || "MADHAV"), {
+						method: "POST",
+						body: JSON.stringify({ currentPassword: cur, newPassword: next }),
+					});
+					const data = await res.json().catch(() => ({}));
+					if (!res.ok || !data.ok) {
+						showStatus(data.error || "Failed to update password/PIN.", false);
+						return;
+					}
+					showStatus("✅ Password / PIN updated successfully!", true);
+					showToast("✅ Password / PIN updated!");
+					["profCurPass", "profNewPass", "profConfirmPass"].forEach((id) => {
+						const el = document.getElementById(id);
+						if (el) el.value = "";
+					});
+				} catch (err) {
+					showStatus("Network error: " + err.message, false);
+				} finally {
+					if (btn) {
+						btn.disabled = false;
+						btn.textContent = "💾 Update Password / PIN";
+					}
 				}
 			}
 
@@ -33191,6 +33298,59 @@ Thank you! Your payment has been received successfully.`;
 			</div>
 		</div>
 
+		<!-- My Profile & Password/PIN Change Modal -->
+		<div class="modal-backdrop" id="myProfileModal" onclick="if (event.target === this) closeModal('myProfileModal');">
+			<div class="modal" style="max-width: 440px;">
+				<div class="modal-header">
+					<h3 style="margin: 0; font-size: 1.05rem; color: var(--primary);">👤 My Profile</h3>
+					<button type="button" class="btn btn-sm" style="background: #f1f5f9; color: #334155;" onclick="closeModal('myProfileModal')">✕</button>
+				</div>
+				<div class="modal-body" style="padding: 16px;">
+					<div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 16px;">
+						<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
+							<div>
+								<div id="profNameVal" style="font-size: 1.05rem; font-weight: 800; color: var(--primary);">—</div>
+								<div id="profRoleBadge" class="pill pill-blue" style="margin-top: 4px;">—</div>
+							</div>
+							<div id="profCashBadge" class="pill pill-green">—</div>
+						</div>
+						<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.82rem; border-top: 1px dashed #cbd5e1; padding-top: 10px;">
+							<div>
+								<span style="color: #64748b; font-weight: 600;">Mobile:</span><br />
+								<strong id="profMobileVal">—</strong>
+							</div>
+							<div>
+								<span style="color: #64748b; font-weight: 600;">Route / Area:</span><br />
+								<strong id="profAreaVal">—</strong>
+							</div>
+						</div>
+					</div>
+
+					<form onsubmit="handleChangeOwnPassword(event)">
+						<div style="font-size: 0.86rem; font-weight: 800; color: var(--primary); margin-bottom: 10px;">
+							🔑 Change Password / PIN
+						</div>
+						<div class="form-group" style="margin-bottom: 10px;">
+							<label>Current Password / PIN</label>
+							<input type="password" id="profCurPass" class="form-control order-type-highlight" required autocomplete="current-password" />
+						</div>
+						<div class="form-group" style="margin-bottom: 10px;">
+							<label>New Password / PIN (min 4 characters)</label>
+							<input type="password" id="profNewPass" class="form-control order-type-highlight" minlength="4" required autocomplete="new-password" />
+						</div>
+						<div class="form-group" style="margin-bottom: 14px;">
+							<label>Confirm New Password / PIN</label>
+							<input type="password" id="profConfirmPass" class="form-control order-type-highlight" minlength="4" required autocomplete="new-password" />
+						</div>
+						<div id="profPassStatus" style="display: none; font-size: 0.8rem; font-weight: 600; padding: 8px 10px; border-radius: 8px; margin-bottom: 10px;"></div>
+						<button type="submit" id="profSavePassBtn" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 11px;">
+							💾 Update Password / PIN
+						</button>
+					</form>
+				</div>
+			</div>
+		</div>
+
 		<!-- Mobile Bottom Navigation Bar -->
 		<nav id="mobileBottomNav" class="mobile-bottom-nav"></nav>
 
@@ -33207,6 +33367,7 @@ Thank you! Your payment has been received successfully.`;
 				</div>
 				<div id="mobileMoreContent"></div>
 				<div class="mobile-more-actions">
+					<button type="button" class="btn btn-sm btn-primary" onclick="closeMobileMoreDrawer(); openMyProfileModal();">👤 My Profile</button>
 					<button type="button" class="btn btn-sm btn-refresh-header" onclick="closeMobileMoreDrawer(); forceAppRefresh();">🔄 Refresh App</button>
 					<button type="button" class="btn btn-sm btn-summary-header" onclick="closeMobileMoreDrawer(); openDailySummaryReportModal();">📊 Daily Summary</button>
 					<button type="button" class="btn btn-sm" id="mobileMoreUpdateAppBtn" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;" onclick="closeMobileMoreDrawer(); checkForAppUpdate(true);">📲 App Update</button>

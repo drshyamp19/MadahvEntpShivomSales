@@ -497,6 +497,57 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		};
 	}
 
+	async changeOwnPassword(
+		userId: string,
+		mobile: string,
+		currentPassword: string,
+		newPassword: string,
+	): Promise<{ ok: boolean; error?: string }> {
+		const curClean = String(currentPassword || "").trim();
+		const newClean = String(newPassword || "").trim();
+		if (!curClean || !newClean) {
+			return { ok: false, error: "Current and new password/PIN are required." };
+		}
+		if (newClean.length < 4) {
+			return { ok: false, error: "New password/PIN must be at least 4 characters." };
+		}
+
+		const staffRaw = this.readCollection<StaffMember>("salespersons");
+		const allStaff = mergeStaffDirectory(staffRaw);
+		const target = allStaff.find(
+			(u) => u.id === userId || (mobile && u.mobile === mobile),
+		);
+		if (!target) {
+			return { ok: false, error: "User record not found." };
+		}
+
+		const isOwnerMatch =
+			target.id === "SP00"
+				? await verifyMasterPin(curClean, target)
+				: await verifyStaffPin(target, curClean);
+		if (!isOwnerMatch) {
+			return { ok: false, error: "Current password or PIN is incorrect." };
+		}
+
+		const updated: StaffMember = {
+			...target,
+			sha: (await sha256Hex(newClean)).toLowerCase(),
+			simple: simpleHash(newClean),
+		};
+		delete updated.pin;
+
+		const now = new Date().toISOString();
+		this.ctx.storage.sql.exec(
+			`INSERT INTO records (collection, id, data, updated_at)
+			 VALUES ('salespersons', ?, ?, ?)
+			 ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+			updated.id,
+			JSON.stringify(updated),
+			now,
+		);
+		return { ok: true };
+	}
+
 	private isFinancialCollection(collection: CollectionName): boolean {
 		return (
 			collection === "orders" ||
