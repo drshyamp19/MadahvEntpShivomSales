@@ -327,6 +327,13 @@ public class MainActivity extends AppCompatActivity {
                     return true;
                 }
 
+                // Open APK downloads in external browser/downloader so Android shows progress & install prompt
+                String path = uri.getPath() != null ? uri.getPath().toLowerCase() : "";
+                if (path.endsWith(".apk")) {
+                    openExternalUri(uri);
+                    return true;
+                }
+
                 // Keep our ERP portal inside the WebView over HTTPS only
                 if ("https".equals(scheme)
                         && (host.endsWith("mserp.workers.dev") || host.endsWith(ERP_HOST) || host.endsWith(ERP_HOST_ALT) || host.endsWith("madhavshivom.workers.dev"))) {

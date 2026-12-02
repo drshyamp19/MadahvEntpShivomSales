@@ -27705,9 +27705,16 @@ Thank you! Your payment has been received successfully.`;
 			function downloadAppUpdate(apkPath) {
 				const path = apkPath || (latestAppUpdateInfo && latestAppUpdateInfo.apkUrl) || "/MadhavShivomERP.apk";
 				const fullUrl = `${window.location.origin}${path}?v=${Date.now()}`;
-				showToast("📥 Downloading latest App Update...");
+				const githubApkUrl =
+					"https://github.com/drshyamp19/MadahvEntpShivomSales/releases/download/latest-apk/MadhavShivomERP.apk";
+				showToast("📥 Opening download — check your phone notification bar for progress, then tap Update.");
 				if (window.AndroidApp && typeof window.AndroidApp.openExternalUrl === "function") {
 					window.AndroidApp.openExternalUrl(fullUrl);
+					return;
+				}
+				if (window.AndroidApp || (navigator.userAgent && navigator.userAgent.includes("wv"))) {
+					// Older APK fallback: navigating to github.com triggers shouldOverrideUrlLoading -> external browser download
+					window.location.href = githubApkUrl;
 					return;
 				}
 				window.open(fullUrl, "_blank");
