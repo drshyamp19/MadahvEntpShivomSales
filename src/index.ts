@@ -232,9 +232,19 @@ export default {
 				);
 			}
 
-			// 3. Health check
+			// 3. Health check & App Version
 			if (pathname === "/api/health") {
 				return jsonNoStore({ ok: true, brand: brand.key, runtime: "cloudflare-workers", buildId: APP_BUILD_ID });
+			}
+
+			if (pathname === "/api/app-version" && request.method === "GET") {
+				return jsonNoStore({
+					ok: true,
+					versionCode: 33,
+					versionName: "3.3",
+					apkUrl: "/MadhavShivomERP.apk",
+					releaseNotes: "Permanent login persistence, session hardening, and in-app update support.",
+				});
 			}
 
 			// 4. Authentication APIs

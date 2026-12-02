@@ -2663,6 +2663,44 @@
 				</div>
 			</header>
 
+			<!-- In-App Android APK Update Banner (shown only when a newer APK is available) -->
+			<div
+				id="appUpdateBanner"
+				style="
+					display: none;
+					background: linear-gradient(90deg, #0284c7, #0369a1);
+					color: #ffffff;
+					padding: 8px 14px;
+					font-size: 0.85rem;
+					font-weight: 600;
+					align-items: center;
+					justify-content: space-between;
+					gap: 10px;
+					flex-wrap: wrap;
+				"
+			>
+				<span id="appUpdateBannerText">📲 New App Update Available!</span>
+				<div style="display: flex; align-items: center; gap: 8px">
+					<button
+						type="button"
+						class="btn btn-sm"
+						style="background: #ffffff; color: #0369a1; font-weight: 700; padding: 4px 12px"
+						onclick="downloadAppUpdate()"
+					>
+						⬇️ Update Now
+					</button>
+					<button
+						type="button"
+						class="btn btn-sm"
+						style="background: rgba(255, 255, 255, 0.2); color: #ffffff; padding: 4px 8px"
+						onclick="document.getElementById('appUpdateBanner').style.display='none'"
+						aria-label="Dismiss update banner"
+					>
+						✕
+					</button>
+				</div>
+			</div>
+
 			<!-- Navigation Bar: 2-Tier Grouped Layout (Option 1) -->
 			<nav class="nav-bar">
 				<!-- Row 1: Sales, Field & Counter Operations (Staff & Admin) -->
@@ -11675,6 +11713,7 @@
 
 				updateAdminUI();
 				updateInstallButtonsVisibility();
+				checkForAppUpdate(false);
 
 				if (isAdminLoggedIn || currentStaff) {
 					const savedCo = localStorage.getItem(ACTIVE_CO_KEY);
@@ -12666,6 +12705,13 @@
 			}
 
 			function openMobileMoreDrawer() {
+				const updateBtn = document.getElementById("mobileMoreUpdateAppBtn");
+				if (updateBtn) {
+					const info = getInstalledApkVersion();
+					updateBtn.textContent = info.isAndroidApk && info.versionName
+						? `📲 App Update (v${info.versionName})`
+						: "📲 App Update";
+				}
 				const overlay = document.getElementById("mobileMoreOverlay");
 				if (overlay) overlay.classList.add("open");
 			}
@@ -27634,6 +27680,83 @@ Thank you! Your payment has been received successfully.`;
 				return `${window.location.origin}/MadhavShivomERP.apk`;
 			}
 
+			let latestAppUpdateInfo = null;
+
+			function getInstalledApkVersion() {
+				const isAndroidApk = Boolean(
+					window.AndroidApp ||
+						(navigator.userAgent && navigator.userAgent.includes("wv")),
+				);
+				let versionCode = 0;
+				let versionName = "";
+				if (window.AndroidApp) {
+					try {
+						if (typeof window.AndroidApp.getAppVersionCode === "function") {
+							versionCode = Number(window.AndroidApp.getAppVersionCode() || 0);
+						}
+						if (typeof window.AndroidApp.getAppVersionName === "function") {
+							versionName = String(window.AndroidApp.getAppVersionName() || "").trim();
+						}
+					} catch (e) {}
+				}
+				return { isAndroidApk, versionCode, versionName };
+			}
+
+			function downloadAppUpdate(apkPath) {
+				const path = apkPath || (latestAppUpdateInfo && latestAppUpdateInfo.apkUrl) || "/MadhavShivomERP.apk";
+				const fullUrl = `${window.location.origin}${path}?v=${Date.now()}`;
+				showToast("📥 Downloading latest App Update...");
+				if (window.AndroidApp && typeof window.AndroidApp.openExternalUrl === "function") {
+					window.AndroidApp.openExternalUrl(fullUrl);
+					return;
+				}
+				window.open(fullUrl, "_blank");
+			}
+
+			async function checkForAppUpdate(manual = false) {
+				const installed = getInstalledApkVersion();
+				if (!installed.isAndroidApk) {
+					if (manual) triggerPwaInstall();
+					return;
+				}
+				try {
+					const res = await fetch(`/api/app-version?_=${Date.now()}`, { cache: "no-store" });
+					if (!res.ok) {
+						if (manual) showToast("⚠️ Could not check for updates right now.");
+						return;
+					}
+					const data = await res.json();
+					if (!data || !data.ok) return;
+					latestAppUpdateInfo = data;
+
+					const banner = document.getElementById("appUpdateBanner");
+					const bannerText = document.getElementById("appUpdateBannerText");
+					const hasUpdate = Number(data.versionCode || 0) > installed.versionCode;
+
+					if (hasUpdate) {
+						if (bannerText) {
+							bannerText.textContent = `📲 New App Update Available (v${data.versionName}) — Tap Update Now`;
+						}
+						if (banner) banner.style.display = "flex";
+						if (manual) {
+							const msg = installed.versionName
+								? `New version v${data.versionName} is available (Current: v${installed.versionName}). Download update now?`
+								: `New version v${data.versionName} is available. Download update now?`;
+							if (confirm(msg)) {
+								downloadAppUpdate(data.apkUrl);
+							}
+						}
+					} else {
+						if (banner) banner.style.display = "none";
+						if (manual) {
+							showToast(`✅ Your app is already up to date (v${installed.versionName || data.versionName}).`);
+						}
+					}
+				} catch (err) {
+					if (manual) showToast("⚠️ Network error while checking for updates.");
+				}
+			}
+
 			function getActiveBrandDisplayName() {
 				const coKey =
 					(typeof currentCompany !== "undefined" && currentCompany) ||
@@ -33079,6 +33202,7 @@ Thank you! Your payment has been received successfully.`;
 				<div class="mobile-more-actions">
 					<button type="button" class="btn btn-sm btn-refresh-header" onclick="closeMobileMoreDrawer(); forceAppRefresh();">🔄 Refresh App</button>
 					<button type="button" class="btn btn-sm btn-summary-header" onclick="closeMobileMoreDrawer(); openDailySummaryReportModal();">📊 Daily Summary</button>
+					<button type="button" class="btn btn-sm" id="mobileMoreUpdateAppBtn" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;" onclick="closeMobileMoreDrawer(); checkForAppUpdate(true);">📲 App Update</button>
 					<button type="button" class="btn btn-danger btn-sm" id="mobileMoreLogoutBtn" style="flex: 1 1 100%;" onclick="closeMobileMoreDrawer(); handleMobileLogout();">🚪 Logout</button>
 				</div>
 			</div>
