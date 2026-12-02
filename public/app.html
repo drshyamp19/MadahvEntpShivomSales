@@ -5443,6 +5443,14 @@
 								>
 									📥 Export CA GSTR-1 Excel
 								</button>
+								<button
+									type="button"
+									class="btn btn-primary btn-sm"
+									onclick="exportGstr1Json()"
+									style="font-weight: 700"
+								>
+									📄 Export GSTR-1 JSON
+								</button>
 							</div>
 						</div>
 					</div>
@@ -5762,6 +5770,39 @@
 									</tr>
 								</thead>
 								<tbody id="gstPartyDirectoryBody"></tbody>
+							</table>
+						</div>
+					</div>
+
+					<!-- GSTR-2B Purchase ITC Reconciliation -->
+					<div class="card" style="border-left: 4px solid #0284c7">
+						<div class="card-header" style="flex-wrap: wrap; gap: 10px">
+							<div>
+								<span class="card-title" style="color: #0369a1">🔍 GSTR-2B Purchase ITC Reconciliation (CSV / Excel Import)</span>
+								<div style="font-size: 0.74rem; color: var(--muted); margin-top: 2px">
+									Upload GSTR-2B CSV/Excel from GST Portal to match Supplier GSTIN, Bill No &amp; Tax against ERP Purchase Bills
+								</div>
+							</div>
+							<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+								<input type="file" id="gstr2bFileInput" accept=".csv,.xlsx,.xls" class="form-control" style="max-width: 260px" onchange="handleGstr2bUpload(event)" />
+							</div>
+						</div>
+						<div id="gstr2bSummaryBar" class="kpi-grid" style="margin: 12px 0; display: none"></div>
+						<div class="table-wrap">
+							<table>
+								<thead>
+									<tr>
+										<th>Status</th>
+										<th>Supplier GSTIN / Name</th>
+										<th>Bill No &amp; Date</th>
+										<th class="text-right">2B Taxable / Tax</th>
+										<th class="text-right">ERP Taxable / Tax</th>
+										<th class="text-right">Diff (₹)</th>
+									</tr>
+								</thead>
+								<tbody id="gstr2bReconTbody">
+									<tr><td colspan="6" class="text-center" style="color:var(--muted);padding:14px;">Upload a GSTR-2B CSV or Excel file to reconcile Purchase ITC.</td></tr>
+								</tbody>
 							</table>
 						</div>
 					</div>
@@ -6318,6 +6359,39 @@
 										</tr>
 									</thead>
 									<tbody id="bankBookTbody"></tbody>
+								</table>
+							</div>
+						</div>
+
+						<div class="card" style="border-left: 4px solid #0f766e">
+							<div class="card-header" style="flex-wrap: wrap; gap: 10px">
+								<div>
+									<span class="card-title" style="color: #0f766e">🏦 Bank Statement CSV / Excel Auto-Reconciliation</span>
+									<div style="font-size: 0.74rem; color: var(--muted); margin-top: 2px">
+										Upload your Bank Statement (.csv or .xlsx) to auto-match deposits &amp; withdrawals with ERP Bank Book
+									</div>
+								</div>
+								<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+									<select id="bankReconAccSelect" class="form-control" style="width: 210px"></select>
+									<input type="file" id="bankStmtFileInput" accept=".csv,.xlsx,.xls" class="form-control" style="max-width: 250px" onchange="handleBankStmtUpload(event)" />
+								</div>
+							</div>
+							<div id="bankReconSummaryBar" class="kpi-grid" style="margin: 12px 0; display: none"></div>
+							<div class="table-wrap">
+								<table>
+									<thead>
+										<tr>
+											<th>Status</th>
+											<th>Stmt Date</th>
+											<th>Narration / Particulars</th>
+											<th class="text-right">Credit (+)</th>
+											<th class="text-right">Debit (-)</th>
+											<th>Matched ERP Entry</th>
+										</tr>
+									</thead>
+									<tbody id="bankReconTbody">
+										<tr><td colspan="6" class="text-center" style="color:var(--muted);padding:14px;">Select a bank account and upload a CSV/Excel statement to reconcile.</td></tr>
+									</tbody>
 								</table>
 							</div>
 						</div>
@@ -30698,6 +30772,13 @@ Thank you! Your payment has been received successfully.`;
 					if (prev && Array.from(bbSel.options).some((o) => o.value === prev)) bbSel.value = prev;
 					else if (coAccs[0]) bbSel.value = coAccs[0].id;
 				}
+				const reconSel = document.getElementById("bankReconAccSelect");
+				if (reconSel) {
+					const prev = reconSel.value;
+					reconSel.innerHTML = coAccs.map((a) => `<option value="${a.id}">🏦 ${a.shortName}</option>`).join("");
+					if (prev && Array.from(reconSel.options).some((o) => o.value === prev)) reconSel.value = prev;
+					else if (coAccs[0]) reconSel.value = coAccs[0].id;
+				}
 			}
 
 			function toggleSupPayBankField() {
@@ -31554,6 +31635,353 @@ Thank you! Your payment has been received successfully.`;
 								.join("")
 						: `<tr><td colspan="5" class="text-center" style="color:var(--muted);padding:16px;">No audit log entries recorded yet.</td></tr>`;
 				}
+			}
+
+			// ==================== GSTR-1 PORTAL JSON EXPORT ====================
+			function exportGstr1Json() {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can export GSTR-1 JSON.");
+					return;
+				}
+				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
+				const { allTime, selectedMonth, orders, returns } = getFilteredGstPeriodData();
+				const r2 = (n) => Number((Number(n) || 0).toFixed(2));
+				const ym = selectedMonth || new Date().toISOString().slice(0, 7);
+				const [yyyy, mm] = ym.split("-");
+				const fp = `${mm || "01"}${yyyy || "2026"}`;
+				const fmtGstnDate = (d) => {
+					const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || ""));
+					return m ? `${m[3]}-${m[2]}-${m[1]}` : "01-01-2026";
+				};
+
+				const b2bByCtin = {};
+				const b2csMap = {};
+				const hsnMap = {};
+
+				orders.forEach((g) => {
+					const byRate = {};
+					g.lines.forEach((ln) => {
+						const rk = String(ln.gstPct);
+						if (!byRate[rk]) byRate[rk] = { rt: Number(ln.gstPct || 0), txval: 0, camt: 0, samt: 0, iamt: 0 };
+						byRate[rk].txval += ln.taxable;
+						byRate[rk].camt += ln.cgst;
+						byRate[rk].samt += ln.sgst;
+						byRate[rk].iamt += ln.igst;
+					});
+
+					if (g.supply.isB2B && g.supply.gstin) {
+						const ctin = g.supply.gstin;
+						if (!b2bByCtin[ctin]) b2bByCtin[ctin] = { ctin, inv: [] };
+						const itms = Object.values(byRate).map((r, idx) => ({
+							num: (idx + 1) * 100 + r.rt,
+							itm_det: g.supply.isInterState
+								? { txval: r2(r.txval), rt: r.rt, iamt: r2(r.iamt), csamt: 0 }
+								: { txval: r2(r.txval), rt: r.rt, camt: r2(r.camt), samt: r2(r.samt), csamt: 0 },
+						}));
+						b2bByCtin[ctin].inv.push({
+							inum: g.invoiceNo,
+							idt: fmtGstnDate(g.invoiceDate),
+							val: r2(g.roundedGrandTotal),
+							pos: g.supply.posStateCode || co.stateCode || "27",
+							rchrg: "N",
+							inv_typ: "R",
+							itms,
+						});
+					} else {
+						const pos = g.supply.posStateCode || co.stateCode || "27";
+						const sply_ty = g.supply.isInterState ? "INTER" : "INTRA";
+						Object.values(byRate).forEach((r) => {
+							const k = `${pos}|${r.rt}|${sply_ty}`;
+							if (!b2csMap[k]) b2csMap[k] = { sply_ty, rt: r.rt, typ: "OE", pos, txval: 0, camt: 0, samt: 0, iamt: 0, csamt: 0 };
+							b2csMap[k].txval += r.txval;
+							b2csMap[k].camt += r.camt;
+							b2csMap[k].samt += r.samt;
+							b2csMap[k].iamt += r.iamt;
+						});
+					}
+
+					g.hsnSummary.forEach((h) => {
+						const hk = `${h.hsn}|${h.gstPct}`;
+						if (!hsnMap[hk]) hsnMap[hk] = { hsn_sc: h.hsn, desc: (h.description || "Goods").slice(0, 30), uqc: "NOS", qty: 0, val: 0, txval: 0, camt: 0, samt: 0, iamt: 0, rt: h.gstPct };
+						hsnMap[hk].qty += Number(h.qty || 0);
+						hsnMap[hk].val += Number(h.totalValue || 0);
+						hsnMap[hk].txval += Number(h.taxable || 0);
+						hsnMap[hk].camt += Number(h.cgst || 0);
+						hsnMap[hk].samt += Number(h.sgst || 0);
+						hsnMap[hk].iamt += Number(h.igst || 0);
+					});
+				});
+
+				const cdnrByCtin = {};
+				(returns || []).forEach((r) => {
+					const ctin = String(r.partyGstin || "").trim().toUpperCase();
+					if (ctin.length === 15) {
+						if (!cdnrByCtin[ctin]) cdnrByCtin[ctin] = { ctin, nt: [] };
+						cdnrByCtin[ctin].nt.push({
+							nt_num: r.cnNo || r.id,
+							nt_dt: fmtGstnDate(r.date),
+							ntty: "C",
+							val: r2(r.totalCreditAmt || 0),
+							pos: ctin.slice(0, 2),
+							rchrg: "N",
+							inv_typ: "R",
+							itms: [{
+								num: 101,
+								itm_det: Number(r.igstAmt || 0) > 0
+									? { txval: r2(r.taxableAmt || 0), rt: Number(r.gstPct || 0), iamt: r2(r.igstAmt || 0), csamt: 0 }
+									: { txval: r2(r.taxableAmt || 0), rt: Number(r.gstPct || 0), camt: r2(r.cgstAmt || 0), samt: r2(r.sgstAmt || 0), csamt: 0 },
+							}],
+						});
+					}
+				});
+
+				const payload = {
+					gstin: co.gstin || "UNREGISTERED",
+					fp,
+					version: "GST3.1.4",
+					hash: "hash",
+					b2b: Object.values(b2bByCtin),
+					b2cs: Object.values(b2csMap).map((x) => ({
+						...x,
+						txval: r2(x.txval),
+						camt: r2(x.camt),
+						samt: r2(x.samt),
+						iamt: r2(x.iamt),
+					})),
+					cdnr: Object.values(cdnrByCtin),
+					hsn: {
+						data: Object.values(hsnMap).map((h, i) => ({
+							num: i + 1,
+							hsn_sc: h.hsn_sc,
+							desc: h.desc,
+							uqc: h.uqc,
+							qty: r2(h.qty),
+							rt: h.rt,
+							val: r2(h.val),
+							txval: r2(h.txval),
+							camt: r2(h.camt),
+							samt: r2(h.samt),
+							iamt: r2(h.iamt),
+							csamt: 0,
+						})),
+					},
+				};
+
+				const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement("a");
+				a.href = url;
+				a.download = `${activeCompany}_GSTR1_${allTime ? "ALL" : fp}.json`;
+				document.body.appendChild(a);
+				a.click();
+				document.body.removeChild(a);
+				URL.revokeObjectURL(url);
+				showToast(`✅ Exported GSTR-1 Portal JSON (${payload.b2b.length} B2B, ${payload.b2cs.length} B2CS)!`);
+			}
+
+			// ==================== GSTR-2B PURCHASE ITC RECONCILIATION ====================
+			function parseTabularUploadFile(file, callback) {
+				if (typeof XLSX === "undefined") {
+					alert("SheetJS library not loaded yet. Check internet connection.");
+					return;
+				}
+				const reader = new FileReader();
+				reader.onload = (ev) => {
+					try {
+						const wb = XLSX.read(new Uint8Array(ev.target.result), { type: "array", cellDates: true });
+						const ws = wb.Sheets[wb.SheetNames[0]];
+						const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+						callback(rows);
+					} catch (err) {
+						alert("Could not parse file: " + (err.message || err));
+					}
+				};
+				reader.readAsArrayBuffer(file);
+			}
+
+			function pickColVal(row, keys) {
+				const rowKeys = Object.keys(row || {});
+				for (const want of keys) {
+					const found = rowKeys.find((rk) => rk.trim().toLowerCase().includes(want));
+					if (found !== undefined && row[found] !== "") return row[found];
+				}
+				return "";
+			}
+
+			function normalizeReconDate(val) {
+				if (!val) return "";
+				if (val instanceof Date && !isNaN(val)) return val.toISOString().slice(0, 10);
+				const s = String(val).trim();
+				if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+				const dmy = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/.exec(s);
+				if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+				return s;
+			}
+
+			function handleGstr2bUpload(event) {
+				const file = event.target.files && event.target.files[0];
+				if (!file) return;
+				parseTabularUploadFile(file, (rows) => {
+					const { purchases } = getFilteredGstPeriodData();
+					const erpList = purchases.map((b, idx) => ({
+						idx,
+						gstin: String(b.supplierGstin || "").trim().toUpperCase(),
+						supplier: b.supplierName || b.supplier || "-",
+						billNo: String(b.billNo || "").trim(),
+						date: b.date || "",
+						taxable: Number(b.taxableAmt || 0),
+						tax: Number(b.totalGst || 0),
+						matched: false,
+					}));
+
+					const results = [];
+					let matchedCnt = 0, mismatchCnt = 0, only2bCnt = 0;
+
+					rows.forEach((r) => {
+						const gstin = String(pickColVal(r, ["gstin", "uin"])).trim().toUpperCase();
+						const supplier = String(pickColVal(r, ["trade", "legal", "supplier", "name"]) || gstin || "-").trim();
+						const billNo = String(pickColVal(r, ["invoice number", "inv no", "bill no", "invoice no", "inum"])).trim();
+						const date = normalizeReconDate(pickColVal(r, ["invoice date", "inv date", "date", "idt"]));
+						const taxable = Number(String(pickColVal(r, ["taxable", "txval"]) || 0).replace(/,/g, "")) || 0;
+						const igst = Number(String(pickColVal(r, ["igst", "integrated"]) || 0).replace(/,/g, "")) || 0;
+						const cgst = Number(String(pickColVal(r, ["cgst", "central"]) || 0).replace(/,/g, "")) || 0;
+						const sgst = Number(String(pickColVal(r, ["sgst", "state"]) || 0).replace(/,/g, "")) || 0;
+						const tax = igst + cgst + sgst || Number(String(pickColVal(r, ["total tax", "tax"]) || 0).replace(/,/g, "")) || 0;
+						if (!billNo && taxable === 0 && tax === 0) return;
+
+						const match = erpList.find((e) => !e.matched && (
+							(billNo && e.billNo && e.billNo.toLowerCase() === billNo.toLowerCase()) ||
+							(gstin && e.gstin === gstin && Math.abs(e.taxable - taxable) <= 2)
+						));
+
+						if (match) {
+							match.matched = true;
+							const diff = Number(((taxable + tax) - (match.taxable + match.tax)).toFixed(2));
+							if (Math.abs(diff) <= 1.5) {
+								matchedCnt++;
+								results.push({ status: "MATCHED", gstin, supplier, billNo, date, t2b: taxable, tax2b: tax, terp: match.taxable, taxErp: match.tax, diff });
+							} else {
+								mismatchCnt++;
+								results.push({ status: "MISMATCH", gstin, supplier, billNo, date, t2b: taxable, tax2b: tax, terp: match.taxable, taxErp: match.tax, diff });
+							}
+						} else {
+							only2bCnt++;
+							results.push({ status: "ONLY_2B", gstin, supplier, billNo, date, t2b: taxable, tax2b: tax, terp: 0, taxErp: 0, diff: taxable + tax });
+						}
+					});
+
+					const onlyErp = erpList.filter((e) => !e.matched);
+					onlyErp.forEach((e) => {
+						results.push({ status: "ONLY_ERP", gstin: e.gstin, supplier: e.supplier, billNo: e.billNo, date: e.date, t2b: 0, tax2b: 0, terp: e.taxable, taxErp: e.tax, diff: -(e.taxable + e.tax) });
+					});
+
+					const bar = document.getElementById("gstr2bSummaryBar");
+					if (bar) {
+						bar.style.display = "grid";
+						bar.innerHTML = `
+							<div class="kpi-card green"><div class="kpi-label">✅ Matched Bills</div><div class="kpi-val">${matchedCnt}</div></div>
+							<div class="kpi-card" style="border-top:3px solid #d97706;"><div class="kpi-label">⚠️ Mismatch</div><div class="kpi-val" style="color:#d97706;">${mismatchCnt}</div></div>
+							<div class="kpi-card red"><div class="kpi-label">❌ In 2B Only (Add in ERP)</div><div class="kpi-val">${only2bCnt}</div></div>
+							<div class="kpi-card blue"><div class="kpi-label">⏳ In ERP Only (Missing in 2B)</div><div class="kpi-val">${onlyErp.length}</div></div>
+						`;
+					}
+
+					const tbody = document.getElementById("gstr2bReconTbody");
+					if (tbody) {
+						const pill = {
+							MATCHED: '<span class="pill pill-green">✅ Matched</span>',
+							MISMATCH: '<span class="pill pill-amber">⚠️ Mismatch</span>',
+							ONLY_2B: '<span class="pill pill-red">❌ Only in 2B</span>',
+							ONLY_ERP: '<span class="pill pill-blue">⏳ Only in ERP</span>',
+						};
+						tbody.innerHTML = results.length
+							? results.map((x) => `
+								<tr>
+									<td>${pill[x.status]}</td>
+									<td><strong>${escapeHtml(x.supplier)}</strong>${x.gstin ? `<br><span style="font-size:0.72rem;color:var(--muted);">${escapeHtml(x.gstin)}</span>` : ""}</td>
+									<td>${escapeHtml(x.billNo || "-")}<br><span style="font-size:0.72rem;color:var(--muted);">${escapeHtml(x.date || "-")}</span></td>
+									<td class="text-right">${fmtINR(x.t2b)} / <strong>${fmtINR(x.tax2b)}</strong></td>
+									<td class="text-right">${fmtINR(x.terp)} / <strong>${fmtINR(x.taxErp)}</strong></td>
+									<td class="text-right" style="font-weight:700;color:${Math.abs(x.diff) <= 1.5 ? "#16a34a" : "#dc2626"};">${fmtINR(x.diff)}</td>
+								</tr>`).join("")
+							: `<tr><td colspan="6" class="text-center">No rows found in uploaded file.</td></tr>`;
+					}
+					showToast(`✅ GSTR-2B reconciled: ${matchedCnt} matched, ${mismatchCnt} mismatch, ${only2bCnt} only in 2B.`);
+				});
+			}
+
+			// ==================== BANK STATEMENT AUTO-RECONCILIATION ====================
+			function handleBankStmtUpload(event) {
+				const file = event.target.files && event.target.files[0];
+				if (!file) return;
+				const accId = document.getElementById("bankReconAccSelect")?.value || "IOB";
+				parseTabularUploadFile(file, (rows) => {
+					const { txns } = getBankAccountTransactions(accId);
+					const erpPool = txns.map((t, idx) => ({ ...t, idx, used: false }));
+
+					let matched = 0, unmatchedCr = 0, unmatchedDr = 0;
+					const outRows = [];
+
+					rows.forEach((r) => {
+						const dt = normalizeReconDate(pickColVal(r, ["txn date", "value date", "date"]));
+						const narr = String(pickColVal(r, ["description", "narration", "particulars", "remarks"]) || "-").trim();
+						const cr = Number(String(pickColVal(r, ["credit", "deposit", "cr"]) || 0).replace(/,/g, "")) || 0;
+						const dr = Number(String(pickColVal(r, ["debit", "withdrawal", "dr"]) || 0).replace(/,/g, "")) || 0;
+						if (!dt && cr === 0 && dr === 0) return;
+
+						const isCr = cr > 0;
+						const amt = isCr ? cr : dr;
+						const dtMs = dt ? new Date(dt).getTime() : NaN;
+
+						const hit = erpPool.find((e) => {
+							if (e.used) return false;
+							const eAmt = isCr ? e.inAmt : e.outAmt;
+							if (Math.abs(eAmt - amt) > 1) return false;
+							if (!isNaN(dtMs) && e.date) {
+								const eMs = new Date(e.date).getTime();
+								if (!isNaN(eMs) && Math.abs(dtMs - eMs) > 4 * 86400000) return false;
+							}
+							return true;
+						});
+
+						if (hit) {
+							hit.used = true;
+							matched++;
+							outRows.push({ status: "MATCHED", dt, narr, cr, dr, erp: `${hit.date} | ${hit.particulars}` });
+						} else {
+							if (isCr) unmatchedCr++;
+							else unmatchedDr++;
+							outRows.push({ status: "UNMATCHED", dt, narr, cr, dr, erp: "Not found in ERP Bank Book" });
+						}
+					});
+
+					const bar = document.getElementById("bankReconSummaryBar");
+					if (bar) {
+						bar.style.display = "grid";
+						bar.innerHTML = `
+							<div class="kpi-card"><div class="kpi-label">Statement Rows</div><div class="kpi-val">${outRows.length}</div></div>
+							<div class="kpi-card green"><div class="kpi-label">✅ Reconciled</div><div class="kpi-val">${matched}</div></div>
+							<div class="kpi-card" style="border-top:3px solid #d97706;"><div class="kpi-label">⚠️ Unmatched Credits</div><div class="kpi-val" style="color:#d97706;">${unmatchedCr}</div></div>
+							<div class="kpi-card red"><div class="kpi-label">⚠️ Unmatched Debits</div><div class="kpi-val">${unmatchedDr}</div></div>
+						`;
+					}
+
+					const tbody = document.getElementById("bankReconTbody");
+					if (tbody) {
+						tbody.innerHTML = outRows.length
+							? outRows.map((x) => `
+								<tr>
+									<td>${x.status === "MATCHED" ? '<span class="pill pill-green">✅ Matched</span>' : '<span class="pill pill-red">⚠️ Unmatched</span>'}</td>
+									<td style="white-space:nowrap;">${escapeHtml(x.dt || "-")}</td>
+									<td style="font-size:0.8rem;">${escapeHtml(x.narr)}</td>
+									<td class="text-right" style="color:#16a34a;">${x.cr ? fmtINR(x.cr) : "-"}</td>
+									<td class="text-right" style="color:#dc2626;">${x.dr ? fmtINR(x.dr) : "-"}</td>
+									<td style="font-size:0.78rem;color:${x.status === "MATCHED" ? "#0f766e" : "#dc2626"};">${escapeHtml(x.erp)}</td>
+								</tr>`).join("")
+							: `<tr><td colspan="6" class="text-center">No transactions found in statement file.</td></tr>`;
+					}
+					showToast(`✅ Bank Statement reconciled: ${matched}/${outRows.length} matched!`);
+				});
 			}
 		</script>
 
