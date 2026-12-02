@@ -10,6 +10,7 @@ export const COLLECTION_NAMES = [
 	"bankDeposits",
 	"purchaseBills",
 	"salesReturns",
+	"returnRequests",
 	"expenses",
 	"suppliers",
 	"supplierPayments",
@@ -128,6 +129,7 @@ export interface ErpStateSnapshot {
 	bankDeposits: ErpRecord[];
 	purchaseBills: ErpRecord[];
 	salesReturns: ErpRecord[];
+	returnRequests: ErpRecord[];
 	expenses: ErpRecord[];
 	suppliers: ErpRecord[];
 	supplierPayments: ErpRecord[];

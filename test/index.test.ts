@@ -228,6 +228,28 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 		const expJson = (await expRes.json()) as { ok: boolean; item: { status: string } };
 		expect(expJson.item.status).toBe("Pending");
 
+		// Salesperson can submit returnRequests, but server forces status to Pending
+		const rrStaffRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/records/returnRequests?co=SHIVOM`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${staffLogin.data.token}`,
+			},
+			body: JSON.stringify({
+				id: "RR_SELF_APPROVE_TEST",
+				partyName: "Test Dealer",
+				productName: "Test Mixer",
+				qty: 2,
+				rate: 1500,
+				returnCondition: "Good",
+				reason: "Customer exchange",
+				status: "Approved",
+			}),
+		});
+		expect(rrStaffRes.status).toBe(200);
+		const rrStaffJson = (await rrStaffRes.json()) as { ok: boolean; item: { status: string } };
+		expect(rrStaffJson.item.status).toBe("Pending");
+
 		// Salesperson cannot post bankDeposits or salesReturns
 		const bankDepRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/records/bankDeposits?co=SHIVOM`, {
 			method: "POST",

@@ -30,6 +30,7 @@ const ADMIN_DELETE_COLLECTIONS = new Set<CollectionName>([
 	"collections",
 	"purchaseBills",
 	"salesReturns",
+	"returnRequests",
 	"expenses",
 	"cashHandovers",
 	"bankDeposits",
@@ -546,6 +547,18 @@ export default {
 					}
 				}
 
+				if (col === "returnRequests") {
+					const isAllowedStaff =
+						session.isAdmin ||
+						session.role === "Salesperson" ||
+						session.role === "Manager" ||
+						session.role === "Accountant" ||
+						session.role === "Co-Owner";
+					if (!isAllowedStaff) {
+						return jsonNoStore({ ok: false, error: "Staff permission required to submit return requests" }, 403);
+					}
+				}
+
 				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
 				const item = (await request.json().catch(() => null)) as ErpRecord | null;
 				if (!item || !item.id)
@@ -625,6 +638,30 @@ export default {
 						item.status = "Pending";
 						item.submittedBy = session.name;
 						item.submittedRole = session.role;
+					}
+					if (!item.createdAt) item.createdAt = new Date().toISOString();
+				}
+
+				if (col === "returnRequests") {
+					const qty = Number(item.qty);
+					const rate = Number(item.rate);
+					if (!Number.isFinite(qty) || qty <= 0) {
+						return jsonNoStore({ ok: false, error: "Return quantity must be greater than 0" }, 400);
+					}
+					if (!Number.isFinite(rate) || rate < 0) {
+						return jsonNoStore({ ok: false, error: "Return rate must be a valid non-negative number" }, 400);
+					}
+					if (!session.isAdmin) {
+						item.status = "Pending";
+						item.submittedBy = session.name;
+						item.submittedById = session.id;
+						item.submittedRole = session.role;
+						delete item.approvedBy;
+						delete item.approvedAt;
+						delete item.rejectedBy;
+						delete item.rejectedAt;
+						delete item.creditNoteId;
+						delete item.cnNo;
 					}
 					if (!item.createdAt) item.createdAt = new Date().toISOString();
 				}

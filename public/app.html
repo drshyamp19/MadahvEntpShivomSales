@@ -2308,8 +2308,17 @@
 				position: relative;
 				word-break: break-word;
 				box-shadow: 0 1px 2px rgba(0,0,0,0.13);
-				user-select: text;
-				-webkit-user-select: text;
+				user-select: text !important;
+				-webkit-user-select: text !important;
+				-webkit-touch-callout: default !important;
+			}
+			.chat-bubble-text {
+				white-space: pre-wrap;
+				font-size: 0.9rem;
+				user-select: text !important;
+				-webkit-user-select: text !important;
+				-webkit-touch-callout: default !important;
+				cursor: text;
 			}
 			.chat-reply-quote {
 				background: rgba(0, 0, 0, 0.06);
@@ -2990,6 +2999,15 @@
 						🤝 Cash Handover &amp; Bank
 					</button>
 					<button
+						class="nav-tab admin-or-staff-item"
+						style="display: none"
+						data-tab="return-requests"
+						onclick="switchTab('return-requests', this)"
+					>
+						🔄 Return Request
+						<span id="navReturnReqBadge" class="badge" style="display: none; background: #f59e0b; color: #fff; margin-left: 4px; font-size: 0.72rem; padding: 1px 6px; border-radius: 999px;">0</span>
+					</button>
+					<button
 						class="nav-tab"
 						id="accountantExpenseTabBtn"
 						style="display: none"
@@ -3083,6 +3101,216 @@
 			</nav>
 
 			<main class="container">
+				<!-- ==================== SALESPERSON & ADMIN: RETURN REQUESTS TAB ==================== -->
+				<section id="tab-return-requests" class="tab-panel">
+					<div class="card" style="border-left: 4px solid #7c3aed; margin-bottom: 16px">
+						<div class="card-header" style="background: #f5f3ff; flex-wrap: wrap; gap: 10px">
+							<div>
+								<span class="card-title" style="color: #5b21b6"
+									>🔄 Goods Return Pickup Request (Salesperson → Admin Approval)</span
+								>
+								<div style="font-size: 0.76rem; color: #6d28d9; margin-top: 2px">
+									Select Party to auto-filter Invoices. Admin approval automatically issues GST Credit Note, reduces Party Balance, and re-stocks Good items.
+								</div>
+							</div>
+						</div>
+						<form
+							id="returnRequestForm"
+							class="form-grid"
+							onsubmit="handleSubmitReturnRequest(event)"
+							style="padding-top: 6px"
+						>
+							<div class="form-group">
+								<label>Return Date *</label>
+								<input type="date" id="rrDate" class="form-control" required />
+							</div>
+							<div class="form-group custom-autocomplete-wrap" style="grid-column: span 2">
+								<label>Party / Dealer *</label>
+								<input
+									type="text"
+									id="rrPartyInput"
+									class="form-control font-bold"
+									placeholder="Select dealer returning goods..."
+									autocomplete="off"
+									required
+								/>
+								<div
+									id="rrPartySuggestions"
+									class="custom-autocomplete-dropdown"
+									style="display: none"
+								></div>
+							</div>
+							<div class="form-group" style="grid-column: span 2">
+								<label>Original Invoice / Memo No (Auto-filtered by Party)</label>
+								<select
+									id="rrInvSelect"
+									class="form-control"
+									onchange="handleRrInvoiceChanged()"
+								>
+									<option value="">-- Select Party first --</option>
+								</select>
+							</div>
+							<div class="form-group" id="rrOrigInvManualWrap" style="display: none">
+								<label>Manual Invoice Ref (Optional)</label>
+								<input
+									type="text"
+									id="rrOrigInvManual"
+									class="form-control"
+									placeholder="e.g. Old Bill / Ref No"
+								/>
+							</div>
+							<div class="form-group" style="grid-column: span 2">
+								<label>Returned Product *</label>
+								<input
+									type="text"
+									id="rrProductInput"
+									class="form-control"
+									list="rrProductDatalist"
+									placeholder="Select returned item..."
+									onchange="handleRrProdSelected()"
+									required
+								/>
+								<datalist id="rrProductDatalist"></datalist>
+							</div>
+							<div class="form-group">
+								<label>Return Qty *</label>
+								<input
+									type="number"
+									id="rrQty"
+									class="form-control font-bold"
+									min="1"
+									value="1"
+									required
+								/>
+							</div>
+							<div class="form-group">
+								<label>Expected Credit Rate (Incl. GST ₹) *</label>
+								<input
+									type="number"
+									id="rrRate"
+									class="form-control font-bold"
+									min="0"
+									step="0.01"
+									placeholder="e.g. 1589"
+									required
+								/>
+							</div>
+							<div class="form-group">
+								<label>Goods Condition *</label>
+								<select id="rrCondition" class="form-control" required>
+									<option value="Good">✅ Good (Re-Stockable)</option>
+									<option value="Damaged">⚠️ Damaged / Defective</option>
+								</select>
+							</div>
+							<div class="form-group" style="grid-column: span 2">
+								<label>Return Reason / Remarks *</label>
+								<input
+									type="text"
+									id="rrReason"
+									class="form-control"
+									placeholder="e.g. Transit dent / customer exchange / warranty defect"
+									required
+								/>
+							</div>
+							<div class="form-group" style="grid-column: span 2">
+								<label>Photo Proof (Optional)</label>
+								<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+									<input
+										type="file"
+										id="rrProofFile"
+										accept="image/*"
+										style="display: none"
+										onchange="handleRrProofImageSelect(event)"
+									/>
+									<input
+										type="file"
+										id="rrProofCameraFile"
+										accept="image/*"
+										capture="environment"
+										style="display: none"
+										onchange="handleRrProofImageSelect(event)"
+									/>
+									<button
+										type="button"
+										class="btn btn-outline btn-sm"
+										onclick="document.getElementById('rrProofCameraFile').click()"
+									>
+										📷 Camera
+									</button>
+									<button
+										type="button"
+										class="btn btn-outline btn-sm"
+										id="rrProofBtnText"
+										onclick="document.getElementById('rrProofFile').click()"
+									>
+										🖼️ Gallery
+									</button>
+									<div id="rrProofPreview" style="display: none; align-items: center; gap: 6px">
+										<img
+											id="rrProofImgTag"
+											src=""
+											alt="Return proof"
+											style="height: 38px; width: 38px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border)"
+										/>
+										<button
+											type="button"
+											class="btn btn-danger btn-sm"
+											onclick="clearRrProofImage()"
+											title="Remove photo"
+										>
+											✕
+										</button>
+									</div>
+								</div>
+							</div>
+							<div class="form-group">
+								<label>&nbsp;</label>
+								<button
+									type="submit"
+									class="btn btn-primary"
+									style="width: 100%; font-weight: 700; background: #6d28d9"
+								>
+									+ Submit Return Request
+								</button>
+							</div>
+						</form>
+					</div>
+
+					<div class="card">
+						<div class="card-header" style="flex-wrap: wrap; gap: 10px">
+							<div>
+								<span class="card-title">📋 Return Pickup Requests &amp; Approval Queue</span>
+								<div style="font-size: 0.75rem; color: var(--muted)" id="rrQueueSummary">
+									0 Pending | 0 Approved | 0 Rejected
+								</div>
+							</div>
+							<div style="display: flex; gap: 6px; flex-wrap: wrap">
+								<button type="button" class="btn btn-sm btn-primary rr-filter-btn" data-filter="Pending" onclick="setRrFilter('Pending', this)">⏳ Pending</button>
+								<button type="button" class="btn btn-sm btn-outline rr-filter-btn" data-filter="Approved" onclick="setRrFilter('Approved', this)">✅ Approved</button>
+								<button type="button" class="btn btn-sm btn-outline rr-filter-btn" data-filter="Rejected" onclick="setRrFilter('Rejected', this)">❌ Rejected</button>
+								<button type="button" class="btn btn-sm btn-outline rr-filter-btn" data-filter="All" onclick="setRrFilter('All', this)">All</button>
+							</div>
+						</div>
+						<div class="table-wrap">
+							<table>
+								<thead>
+									<tr>
+										<th>Date</th>
+										<th>Party &amp; Inv Ref</th>
+										<th>Product &amp; Qty</th>
+										<th class="text-right">Credit Amt</th>
+										<th>Condition &amp; Reason</th>
+										<th>Submitted By</th>
+										<th>Status</th>
+										<th class="text-center">Action</th>
+									</tr>
+								</thead>
+								<tbody id="returnRequestsTbody"></tbody>
+							</table>
+						</div>
+					</div>
+				</section>
+
 				<!-- ==================== TEAM CHAT & ERP BOT TAB ==================== -->
 				<section id="tab-team-chat" class="tab-panel">
 					<div class="chat-tab-shell">
@@ -6205,8 +6433,10 @@
 									type="text"
 									id="srOrigInvNo"
 									class="form-control"
+									list="srPartyInvDatalist"
 									placeholder="e.g. ME/26-27/205"
 								/>
+								<datalist id="srPartyInvDatalist"></datalist>
 							</div>
 							<div class="form-group" style="grid-column: span 2">
 								<label>Returned Product *</label>
@@ -11456,6 +11686,7 @@
 				bankDeposits: [],
 				purchaseBills: [],
 				salesReturns: [],
+				returnRequests: [],
 				expenses: [],
 				suppliers: [],
 				supplierPayments: [],
@@ -11808,7 +12039,21 @@
 					getItems: () => getComputedParties(),
 					renderItem: (p, q) => renderPartyAutocompleteItem(p, q),
 					onEmpty: (q) => renderPartyAutocompleteEmpty(q, "srPartyInput"),
-					onSelect: () => {},
+					onSelect: (party) => {
+						if (typeof populateSrInvoicesForParty === "function") populateSrInvoicesForParty(party);
+					},
+				});
+
+				// 3b. Return Request Party Autocomplete
+				setupAutocomplete({
+					inputId: "rrPartyInput",
+					dropdownId: "rrPartySuggestions",
+					getItems: () => getComputedParties(),
+					renderItem: (p, q) => renderPartyAutocompleteItem(p, q),
+					onEmpty: (q) => renderPartyAutocompleteEmpty(q, "rrPartyInput"),
+					onSelect: (party) => {
+						if (typeof populateRrInvoicesForParty === "function") populateRrInvoicesForParty(party);
+					},
 				});
 
 				// 4. Order Memo Product Autocomplete
@@ -12259,6 +12504,7 @@
 				if (!state.bankDeposits) state.bankDeposits = [];
 				if (!state.purchaseBills) state.purchaseBills = [];
 				if (!state.salesReturns) state.salesReturns = [];
+				if (!state.returnRequests) state.returnRequests = [];
 				if (!state.expenses) state.expenses = [];
 				if (!state.suppliers) state.suppliers = [];
 				if (!state.supplierPayments) state.supplierPayments = [];
@@ -12476,6 +12722,7 @@
 						tabId === "admin-orders" ||
 						tabId === "admin-collection" ||
 						tabId === "staff-cash" ||
+						tabId === "return-requests" ||
 						tabId === "admin-expenses" ||
 						tabId === "team-chat" ||
 						(tabId === "admin-accounting" && currentStaff.role === "Accountant"));
@@ -12512,6 +12759,8 @@
 					if (typeof updateSubTabBadges === "function") updateSubTabBadges();
 				} else if (tabId === "staff-cash") {
 					if (typeof renderStaffCashTab === "function") renderStaffCashTab();
+				} else if (tabId === "return-requests") {
+					if (typeof renderReturnRequestsTab === "function") renderReturnRequestsTab();
 				} else if (tabId === "admin-stock") {
 					if (typeof renderStockTable === "function") renderStockTable();
 				} else if (tabId === "admin-expenses") {
@@ -13278,6 +13527,7 @@
 						bankDeposits: snap.bankDeposits || [],
 						purchaseBills: snap.purchaseBills || [],
 						salesReturns: snap.salesReturns || [],
+						returnRequests: snap.returnRequests || [],
 						expenses: snap.expenses || [],
 						suppliers: snap.suppliers || [],
 						supplierPayments: snap.supplierPayments || [],
@@ -13365,6 +13615,7 @@
 									"bankDeposits",
 									"purchaseBills",
 									"salesReturns",
+									"returnRequests",
 									"expenses",
 									"suppliers",
 									"supplierPayments",
@@ -13378,6 +13629,7 @@
 									"bankDeposits",
 									"purchaseBills",
 									"salesReturns",
+									"returnRequests",
 									"expenses",
 									"supplierPayments",
 									"debitNotes",
@@ -14528,6 +14780,8 @@
 				if (typeof renderAccountingHub === "function") renderAccountingHub();
 				if (typeof syncMasterUpiInput === "function") syncMasterUpiInput();
 				if (typeof renderStaffCashTab === "function") renderStaffCashTab();
+				if (typeof renderReturnRequestsTab === "function") renderReturnRequestsTab();
+				if (typeof updateReturnRequestBadge === "function") updateReturnRequestBadge();
 				if (typeof renderTrash === "function") renderTrash();
 			}
 
@@ -25202,6 +25456,108 @@ Thank you! Your payment has been received successfully.`;
 			}
 
 			// ==================== SALES RETURNS / DAMAGE GOODS & GST CREDIT NOTE ====================
+			function getPartyOrdersForReturn(party) {
+				if (!party) return [];
+				const pNameClean = (party.name || "").trim().toUpperCase();
+				return (state.orders || [])
+					.filter(
+						(o) =>
+							o &&
+							o.status !== "Cancelled" &&
+							(o.partyId === party.id ||
+								(o.partyName && o.partyName.trim().toUpperCase() === pNameClean)),
+					)
+					.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+			}
+
+			function getOrderInvDisplayNo(o) {
+				if (!o) return "";
+				return o.invoiceNo || o.memoNo || (o.orderNo ? `OB-${o.orderNo}` : o.id);
+			}
+
+			function populateSrInvoicesForParty(party) {
+				const dl = document.getElementById("srPartyInvDatalist");
+				if (!dl) return;
+				const orders = getPartyOrdersForReturn(party);
+				dl.innerHTML = orders
+					.map((o) => {
+						const invNo = getOrderInvDisplayNo(o);
+						const amt = Number(o.totalAmt || o.total || 0);
+						return `<option value="${escapeHtml(invNo)}">${escapeHtml(fmtDate(o.date))} | ${fmtINR(amt)}</option>`;
+					})
+					.join("");
+			}
+
+			function buildSalesReturnRecord({
+				dateVal,
+				party,
+				prod,
+				qty,
+				rate,
+				condition,
+				origInvNo,
+				reason,
+				requestId,
+			}) {
+				const hasCompanyGstin = Boolean(
+					typeof COMPANIES !== "undefined" &&
+					COMPANIES[activeCompany] &&
+					COMPANIES[activeCompany].gstin,
+				);
+				const gstPct = hasCompanyGstin ? Number(prod.gst != null ? prod.gst : 18) : 0;
+				const supply = getPartySupplyInfo(party);
+
+				const totalCreditAmt = Number((qty * rate).toFixed(2));
+				const taxableAmt =
+					gstPct > 0 ? Number((totalCreditAmt / (1 + gstPct / 100)).toFixed(2)) : totalCreditAmt;
+				const totalGst = gstPct > 0 ? Number((totalCreditAmt - taxableAmt).toFixed(2)) : 0;
+				const igstAmt = supply.isInterState ? totalGst : 0;
+				const cgstAmt = supply.isInterState ? 0 : Number((totalGst / 2).toFixed(2));
+				const sgstAmt = supply.isInterState ? 0 : Number((totalGst - cgstAmt).toFixed(2));
+
+				const parts = String(dateVal || getLocalTodayStr()).split("-");
+				const yr = Number(parts[0]) || new Date().getFullYear();
+				const mo = Number(parts[1]) || new Date().getMonth() + 1;
+				const fyStart = mo >= 4 ? yr : yr - 1;
+				const fyLabel = `${String(fyStart).slice(-2)}-${String(fyStart + 1).slice(-2)}`;
+				let maxCnSeq = 0;
+				(state.salesReturns || []).forEach((r) => {
+					const m = String(r.cnNo || "").match(new RegExp(`^CN/${fyLabel}/(\\d+)$`));
+					if (m) {
+						const n = parseInt(m[1], 10);
+						if (!isNaN(n) && n > maxCnSeq) maxCnSeq = n;
+					}
+				});
+				const seq = String(maxCnSeq + 1).padStart(3, "0");
+				const cnNo = `CN/${fyLabel}/${seq}`;
+
+				const rec = {
+					id: "SR_" + Date.now(),
+					cnNo,
+					date: dateVal,
+					partyId: party.id,
+					partyName: party.name,
+					origInvNo: origInvNo || "",
+					productId: prod.id,
+					productName: prod.name,
+					code: prod.code || "",
+					hsn: prod.hsn || "85166000",
+					gstPct,
+					qty,
+					rate,
+					returnCondition: condition || "Good",
+					taxableAmt,
+					cgstAmt,
+					sgstAmt,
+					igstAmt,
+					totalGst,
+					totalCreditAmt,
+					reason: reason || "",
+				};
+				if (requestId) rec.returnRequestId = requestId;
+				return rec;
+			}
+
 			function handleSrProdSelected() {
 				const prodInp = document.getElementById("srProductInput");
 				const rateInp = document.getElementById("srRate");
@@ -25243,61 +25599,16 @@ Thank you! Your payment has been received successfully.`;
 				const condition = document.getElementById("srCondition")?.value || "Good";
 				const origInvNo = (document.getElementById("srOrigInvNo")?.value || "").trim();
 				const reason = (document.getElementById("srReason")?.value || "").trim();
-				const hasCompanyGstin = Boolean(
-					typeof COMPANIES !== "undefined" &&
-					COMPANIES[activeCompany] &&
-					COMPANIES[activeCompany].gstin,
-				);
-				const gstPct = hasCompanyGstin ? Number(prod.gst != null ? prod.gst : 18) : 0;
-				const supply = getPartySupplyInfo(party);
-
-				const totalCreditAmt = Number((qty * rate).toFixed(2));
-				const taxableAmt =
-					gstPct > 0 ? Number((totalCreditAmt / (1 + gstPct / 100)).toFixed(2)) : totalCreditAmt;
-				const totalGst = gstPct > 0 ? Number((totalCreditAmt - taxableAmt).toFixed(2)) : 0;
-				const igstAmt = supply.isInterState ? totalGst : 0;
-				const cgstAmt = supply.isInterState ? 0 : Number((totalGst / 2).toFixed(2));
-				const sgstAmt = supply.isInterState ? 0 : Number((totalGst - cgstAmt).toFixed(2));
-
-				const parts = dateVal.split("-");
-				const yr = Number(parts[0]) || new Date().getFullYear();
-				const mo = Number(parts[1]) || new Date().getMonth() + 1;
-				const fyStart = mo >= 4 ? yr : yr - 1;
-				const fyLabel = `${String(fyStart).slice(-2)}-${String(fyStart + 1).slice(-2)}`;
-				let maxCnSeq = 0;
-				(state.salesReturns || []).forEach((r) => {
-					const m = String(r.cnNo || "").match(new RegExp(`^CN/${fyLabel}/(\\d+)$`));
-					if (m) {
-						const n = parseInt(m[1], 10);
-						if (!isNaN(n) && n > maxCnSeq) maxCnSeq = n;
-					}
-				});
-				const seq = String(maxCnSeq + 1).padStart(3, "0");
-				const cnNo = `CN/${fyLabel}/${seq}`;
-
-				const rec = {
-					id: "SR_" + Date.now(),
-					cnNo,
-					date: dateVal,
-					partyId: party.id,
-					partyName: party.name,
-					origInvNo,
-					productId: prod.id,
-					productName: prod.name,
-					code: prod.code || "",
-					hsn: prod.hsn || "85166000",
-					gstPct,
+				const rec = buildSalesReturnRecord({
+					dateVal,
+					party,
+					prod,
 					qty,
 					rate,
-					returnCondition: condition,
-					taxableAmt,
-					cgstAmt,
-					sgstAmt,
-					igstAmt,
-					totalGst,
-					totalCreditAmt,
+					condition,
+					origInvNo,
 					reason,
-				};
+				});
 
 				if (!state.salesReturns) state.salesReturns = [];
 				await saveRecord("salesReturns", rec);
@@ -25305,8 +25616,463 @@ Thank you! Your payment has been received successfully.`;
 				const srDateEl = document.getElementById("srDate");
 				if (srDateEl) srDateEl.value = getLocalTodayStr();
 				showToast(
-					`✅ Credit Note ${cnNo} (${fmtINR(totalCreditAmt)}) issued${condition === "Good" ? " & stock re-added" : " (Damaged)"}!`,
+					`✅ Credit Note ${rec.cnNo} (${fmtINR(rec.totalCreditAmt)}) issued${condition === "Good" ? " & stock re-added" : " (Damaged)"}!`,
 				);
+			}
+
+			// ==================== SALESPERSON RETURN REQUESTS & APPROVAL QUEUE ====================
+			let rrProofBase64 = "";
+			let rrCurrentFilter = "Pending";
+
+			function populateRrProductDatalist(selectedOrder) {
+				const dl = document.getElementById("rrProductDatalist");
+				if (!dl) return;
+				const invItems =
+					selectedOrder && Array.isArray(selectedOrder.items) && selectedOrder.items.length > 0
+						? selectedOrder.items
+						: selectedOrder && selectedOrder.productName
+							? [
+									{
+										productName: selectedOrder.productName,
+										qty: selectedOrder.qty,
+										rate: selectedOrder.rate,
+									},
+								]
+							: [];
+				const invNames = new Set(invItems.map((it) => String(it.productName || "").trim().toLowerCase()));
+				const invOpts = invItems.map(
+					(it) =>
+						`<option value="${escapeHtml(it.productName)}">In Invoice: Qty ${Number(it.qty || 0)} | Rate ₹${Number(it.rate || 0)}</option>`,
+				);
+				const otherOpts = (state.products || [])
+					.filter((p) => !invNames.has(String(p.name || "").trim().toLowerCase()))
+					.map((p) => `<option value="${escapeHtml(p.name)}">Rate: ₹${Number(p.rate || 0)}</option>`);
+				dl.innerHTML = [...invOpts, ...otherOpts].join("");
+			}
+
+			function populateRrInvoicesForParty(party) {
+				const sel = document.getElementById("rrInvSelect");
+				const manualWrap = document.getElementById("rrOrigInvManualWrap");
+				if (!sel) return;
+				const orders = getPartyOrdersForReturn(party);
+				let html = `<option value="">-- Select Invoice (${orders.length} found) --</option>`;
+				orders.forEach((o) => {
+					const invNo = getOrderInvDisplayNo(o);
+					const amt = Number(o.totalAmt || o.total || 0);
+					const itemSummary =
+						Array.isArray(o.items) && o.items.length > 0
+							? `${o.items.length} item${o.items.length > 1 ? "s" : ""}`
+							: o.productName || "";
+					html += `<option value="${escapeHtml(o.id)}">${escapeHtml(invNo)} (${fmtDate(o.date)} • ${fmtINR(amt)}${itemSummary ? ` • ${escapeHtml(itemSummary)}` : ""})</option>`;
+				});
+				html += `<option value="__MANUAL__">📝 No Invoice / Manual Reference</option>`;
+				sel.innerHTML = html;
+				if (manualWrap) manualWrap.style.display = "none";
+				populateRrProductDatalist(null);
+			}
+
+			function handleRrInvoiceChanged() {
+				const sel = document.getElementById("rrInvSelect");
+				const manualWrap = document.getElementById("rrOrigInvManualWrap");
+				const prodInp = document.getElementById("rrProductInput");
+				const rateInp = document.getElementById("rrRate");
+				if (!sel) return;
+				const val = sel.value;
+				if (manualWrap) {
+					manualWrap.style.display = val === "__MANUAL__" ? "block" : "none";
+				}
+				if (!val || val === "__MANUAL__") {
+					populateRrProductDatalist(null);
+					return;
+				}
+				const ord = (state.orders || []).find((o) => o.id === val);
+				if (!ord) return;
+				populateRrProductDatalist(ord);
+				const items =
+					Array.isArray(ord.items) && ord.items.length > 0
+						? ord.items
+						: ord.productName
+							? [{ productName: ord.productName, rate: ord.rate }]
+							: [];
+				if (items.length === 1 && prodInp) {
+					prodInp.value = items[0].productName || "";
+					if (rateInp && items[0].rate != null) rateInp.value = items[0].rate;
+				}
+			}
+
+			function handleRrProdSelected() {
+				const prodInp = document.getElementById("rrProductInput");
+				const rateInp = document.getElementById("rrRate");
+				const invSel = document.getElementById("rrInvSelect");
+				if (!prodInp || !rateInp) return;
+				const prodName = prodInp.value.trim().toLowerCase();
+				if (invSel && invSel.value && invSel.value !== "__MANUAL__") {
+					const ord = (state.orders || []).find((o) => o.id === invSel.value);
+					if (ord) {
+						const items =
+							Array.isArray(ord.items) && ord.items.length > 0
+								? ord.items
+								: ord.productName
+									? [{ productName: ord.productName, rate: ord.rate }]
+									: [];
+						const match = items.find(
+							(it) => String(it.productName || "").trim().toLowerCase() === prodName,
+						);
+						if (match && match.rate != null) {
+							rateInp.value = match.rate;
+							return;
+						}
+					}
+				}
+				const prod = findProductByName(prodInp.value);
+				if (prod && !rateInp.value) {
+					rateInp.value = prod.rate || "";
+				}
+			}
+
+			function handleRrProofImageSelect(e) {
+				const file = e.target.files && e.target.files[0];
+				if (!file) return;
+				const reader = new FileReader();
+				reader.onload = function (evt) {
+					const img = new Image();
+					img.onload = function () {
+						const canvas = document.createElement("canvas");
+						let w = img.width;
+						let h = img.height;
+						const maxDim = 800;
+						if (w > maxDim || h > maxDim) {
+							if (w > h) {
+								h = Math.round((h * maxDim) / w);
+								w = maxDim;
+							} else {
+								w = Math.round((w * maxDim) / h);
+								h = maxDim;
+							}
+						}
+						canvas.width = w;
+						canvas.height = h;
+						canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+						rrProofBase64 = canvas.toDataURL("image/jpeg", 0.65);
+						const prevWrap = document.getElementById("rrProofPreview");
+						const imgTag = document.getElementById("rrProofImgTag");
+						if (imgTag) imgTag.src = rrProofBase64;
+						if (prevWrap) prevWrap.style.display = "flex";
+						showToast("✓ Return proof photo attached! 📸");
+					};
+					img.src = evt.target.result;
+				};
+				reader.readAsDataURL(file);
+			}
+
+			function clearRrProofImage() {
+				rrProofBase64 = "";
+				const f1 = document.getElementById("rrProofFile");
+				const f2 = document.getElementById("rrProofCameraFile");
+				if (f1) f1.value = "";
+				if (f2) f2.value = "";
+				const prevWrap = document.getElementById("rrProofPreview");
+				const imgTag = document.getElementById("rrProofImgTag");
+				if (imgTag) imgTag.src = "";
+				if (prevWrap) prevWrap.style.display = "none";
+			}
+
+			async function handleSubmitReturnRequest(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn && !currentStaff) {
+					alert("Please login first.");
+					return;
+				}
+				const dateVal =
+					(document.getElementById("rrDate")?.value || "").trim() || getLocalTodayStr();
+				const party = findPartyByName(document.getElementById("rrPartyInput")?.value || "");
+				if (!party) {
+					alert("Please select a valid registered Party from the dropdown list.");
+					document.getElementById("rrPartyInput")?.focus();
+					return;
+				}
+				const prod = findProductByName(document.getElementById("rrProductInput")?.value || "");
+				if (!prod) {
+					alert("Please select a valid Product from the dropdown list.");
+					document.getElementById("rrProductInput")?.focus();
+					return;
+				}
+				const qty = Number(document.getElementById("rrQty")?.value || 0);
+				const rate = Number(document.getElementById("rrRate")?.value || 0);
+				if (qty <= 0 || rate < 0) {
+					alert("Please enter valid return quantity and rate.");
+					return;
+				}
+				const invSelVal = document.getElementById("rrInvSelect")?.value || "";
+				let origInvNo = "";
+				let origOrderId = "";
+				if (invSelVal === "__MANUAL__") {
+					origInvNo = (document.getElementById("rrOrigInvManual")?.value || "").trim();
+				} else if (invSelVal) {
+					const ord = (state.orders || []).find((o) => o.id === invSelVal);
+					if (ord) {
+						origOrderId = ord.id;
+						origInvNo = getOrderInvDisplayNo(ord);
+					}
+				}
+				const condition = document.getElementById("rrCondition")?.value || "Good";
+				const reason = (document.getElementById("rrReason")?.value || "").trim();
+				if (!reason) {
+					alert("Please enter a return reason.");
+					return;
+				}
+
+				const reqId = "RR_" + Date.now();
+				let proofUrl = "";
+				if (rrProofBase64) {
+					const uploaded = await uploadProofToCloudflare(rrProofBase64, reqId);
+					proofUrl = uploaded || rrProofBase64;
+				}
+				const submitter = isAdminLoggedIn
+					? currentOwnerProfile?.name || "Owner"
+					: currentStaff?.name || "Staff";
+				const submitterRole = isAdminLoggedIn ? "Owner" : currentStaff?.role || "Salesperson";
+
+				const rec = {
+					id: reqId,
+					date: dateVal,
+					partyId: party.id,
+					partyName: party.name,
+					origOrderId,
+					origInvNo,
+					productId: prod.id,
+					productName: prod.name,
+					qty,
+					rate,
+					totalAmt: Number((qty * rate).toFixed(2)),
+					returnCondition: condition,
+					reason,
+					proofImg: proofUrl,
+					status: "Pending",
+					submittedBy: submitter,
+					submittedById: currentStaff?.id || "ADMIN",
+					submittedRole: submitterRole,
+					createdAt: new Date().toISOString(),
+				};
+
+				if (!state.returnRequests) state.returnRequests = [];
+				await saveRecord("returnRequests", rec);
+				e.target.reset();
+				const rrDateEl = document.getElementById("rrDate");
+				if (rrDateEl) rrDateEl.value = getLocalTodayStr();
+				const invSel = document.getElementById("rrInvSelect");
+				if (invSel) invSel.innerHTML = `<option value="">-- Select Party first --</option>`;
+				const manualWrap = document.getElementById("rrOrigInvManualWrap");
+				if (manualWrap) manualWrap.style.display = "none";
+				clearRrProofImage();
+				showToast(`🔄 Return request submitted for ${party.name} (${qty} × ${prod.name})!`);
+				renderReturnRequestsTab();
+			}
+
+			function setRrFilter(filter, btnEl) {
+				rrCurrentFilter = filter || "Pending";
+				document.querySelectorAll(".rr-filter-btn").forEach((b) => {
+					b.classList.remove("btn-primary");
+					b.classList.add("btn-outline");
+				});
+				if (btnEl) {
+					btnEl.classList.remove("btn-outline");
+					btnEl.classList.add("btn-primary");
+				}
+				renderReturnRequestsTab();
+			}
+
+			function updateReturnRequestBadge() {
+				const pendingCount = (state.returnRequests || []).filter(
+					(r) => (r.status || "Pending") === "Pending",
+				).length;
+				const badge = document.getElementById("navReturnReqBadge");
+				if (badge) {
+					badge.textContent = String(pendingCount);
+					badge.style.display = pendingCount > 0 ? "inline-block" : "none";
+				}
+			}
+
+			function renderReturnRequestsTab() {
+				const rrDateEl = document.getElementById("rrDate");
+				if (rrDateEl && !rrDateEl.value) rrDateEl.value = getLocalTodayStr();
+				populateRrProductDatalist(null);
+				updateReturnRequestBadge();
+
+				const allReqs = (state.returnRequests || [])
+					.slice()
+					.sort((a, b) => String(b.createdAt || b.date || "").localeCompare(String(a.createdAt || a.date || "")));
+				const visibleReqs = isAdminLoggedIn
+					? allReqs
+					: allReqs.filter(
+							(r) =>
+								!currentStaff ||
+								r.submittedById === currentStaff.id ||
+								(r.submittedBy || "").toLowerCase() === (currentStaff.name || "").toLowerCase(),
+						);
+
+				const pCount = visibleReqs.filter((r) => (r.status || "Pending") === "Pending").length;
+				const aCount = visibleReqs.filter((r) => r.status === "Approved").length;
+				const rCount = visibleReqs.filter((r) => r.status === "Rejected").length;
+				const sumEl = document.getElementById("rrQueueSummary");
+				if (sumEl) {
+					sumEl.textContent = `${pCount} Pending | ${aCount} Approved | ${rCount} Rejected`;
+				}
+
+				const filtered =
+					rrCurrentFilter === "All"
+						? visibleReqs
+						: visibleReqs.filter((r) => (r.status || "Pending") === rrCurrentFilter);
+
+				const tbody = document.getElementById("returnRequestsTbody");
+				if (!tbody) return;
+				if (filtered.length === 0) {
+					tbody.innerHTML = `<tr><td colspan="8" class="text-center" style="padding:18px;color:var(--muted);">No ${rrCurrentFilter === "All" ? "" : rrCurrentFilter + " "}return requests found.</td></tr>`;
+					return;
+				}
+				tbody.innerHTML = filtered
+					.map((r) => {
+						const st = r.status || "Pending";
+						const stPill =
+							st === "Approved"
+								? `<span class="pill pill-green">✅ Approved${r.cnNo ? ` (${escapeHtml(r.cnNo)})` : ""}</span>`
+								: st === "Rejected"
+									? `<span class="pill pill-red">❌ Rejected</span>`
+									: `<span class="pill pill-yellow">⏳ Pending</span>`;
+						const condPill =
+							r.returnCondition === "Good"
+								? `<span class="pill pill-green">Good</span>`
+								: `<span class="pill pill-red">Damaged</span>`;
+						const proofHtml = r.proofImg
+							? ` <a href="${escapeHtml(r.proofImg)}" target="_blank" style="font-size:0.75rem;color:#2563eb;font-weight:600;">📸 Photo</a>`
+							: "";
+						let actions = "";
+						if (isAdminLoggedIn && st === "Pending") {
+							actions += `<button type="button" class="btn btn-success btn-sm" onclick="approveReturnRequest('${r.id}')" title="Approve & Issue Credit Note">✅ Approve</button> `;
+							actions += `<button type="button" class="btn btn-warning btn-sm" onclick="rejectReturnRequest('${r.id}')" title="Reject">❌</button> `;
+						}
+						if (st === "Approved" && r.creditNoteId) {
+							actions += `<button type="button" class="btn btn-primary btn-sm" style="background:#6d28d9;" onclick="openCreditNote('${r.creditNoteId}')">🧾 CN</button> `;
+						}
+						if (isAdminLoggedIn) {
+							actions += `<button type="button" class="btn btn-danger btn-sm" onclick="deleteReturnRequest('${r.id}')" title="Delete">🗑️</button>`;
+						}
+						return `
+							<tr>
+								<td>${fmtDate(r.date)}</td>
+								<td>
+									<div style="font-weight:700;">${escapeHtml(r.partyName || "")}</div>
+									<div style="font-size:0.74rem;color:var(--muted);">Inv: ${escapeHtml(r.origInvNo || "Manual / None")}</div>
+								</td>
+								<td>
+									<div style="font-weight:600;">${escapeHtml(r.productName || "")}</div>
+									<div style="font-size:0.74rem;color:var(--muted);">Qty: <strong>${Number(r.qty || 0)}</strong> × ${fmtINR(r.rate || 0)}</div>
+								</td>
+								<td class="text-right font-bold">${fmtINR(r.totalAmt || Number(r.qty || 0) * Number(r.rate || 0))}</td>
+								<td>
+									${condPill}
+									<div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">${escapeHtml(r.reason || "")}${proofHtml}</div>
+									${r.rejectReason ? `<div style="font-size:0.72rem;color:#b91c1c;">Rejected: ${escapeHtml(r.rejectReason)}</div>` : ""}
+								</td>
+								<td>
+									<div style="font-weight:600;">${escapeHtml(r.submittedBy || "")}</div>
+									<div style="font-size:0.72rem;color:var(--muted);">${escapeHtml(r.submittedRole || "Salesperson")}</div>
+								</td>
+								<td>${stPill}</td>
+								<td class="text-center" style="white-space:nowrap;">${actions || "—"}</td>
+							</tr>
+						`;
+					})
+					.join("");
+			}
+
+			async function approveReturnRequest(reqId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can approve Return Requests.");
+					return;
+				}
+				const req = (state.returnRequests || []).find((x) => x.id === reqId);
+				if (!req || req.status === "Approved") return;
+				const party =
+					state.parties.find((p) => p.id === req.partyId) || findPartyByName(req.partyName);
+				const prod =
+					state.products.find((p) => p.id === req.productId) || findProductByName(req.productName);
+				if (!party || !prod) {
+					alert("Party or Product record not found in masters.");
+					return;
+				}
+				const rateStr = prompt(
+					`Approve Return for ${party.name}\nProduct: ${prod.name} × ${req.qty} (${req.returnCondition})\nConfirm Unit Credit Rate (Incl. GST ₹):`,
+					String(req.rate || prod.rate || 0),
+				);
+				if (rateStr === null) return;
+				const finalRate = Number(rateStr);
+				if (!Number.isFinite(finalRate) || finalRate <= 0) {
+					alert("Please enter a valid positive rate.");
+					return;
+				}
+
+				const cnRec = buildSalesReturnRecord({
+					dateVal: req.date || getLocalTodayStr(),
+					party,
+					prod,
+					qty: Number(req.qty || 1),
+					rate: finalRate,
+					condition: req.returnCondition || "Good",
+					origInvNo: req.origInvNo || "",
+					reason: req.reason || `Approved Return Request (${req.submittedBy || "Staff"})`,
+					requestId: req.id,
+				});
+
+				if (!state.salesReturns) state.salesReturns = [];
+				await saveRecord("salesReturns", cnRec);
+
+				const updatedReq = {
+					...req,
+					rate: finalRate,
+					totalAmt: cnRec.totalCreditAmt,
+					status: "Approved",
+					approvedBy: currentOwnerProfile?.name || "Owner",
+					approvedAt: new Date().toISOString(),
+					creditNoteId: cnRec.id,
+					cnNo: cnRec.cnNo,
+				};
+				await saveRecord("returnRequests", updatedReq);
+				showToast(`✅ Approved! Credit Note ${cnRec.cnNo} (${fmtINR(cnRec.totalCreditAmt)}) issued!`);
+				renderReturnRequestsTab();
+			}
+
+			async function rejectReturnRequest(reqId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can reject Return Requests.");
+					return;
+				}
+				const req = (state.returnRequests || []).find((x) => x.id === reqId);
+				if (!req) return;
+				const reason = prompt(`Reject return request from ${req.partyName}? Enter reason:`, "");
+				if (reason === null) return;
+				await saveRecord("returnRequests", {
+					...req,
+					status: "Rejected",
+					rejectReason: reason.trim() || "Rejected by Admin",
+					rejectedBy: currentOwnerProfile?.name || "Owner",
+					rejectedAt: new Date().toISOString(),
+				});
+				showToast(`❌ Return request rejected.`);
+				renderReturnRequestsTab();
+			}
+
+			async function deleteReturnRequest(reqId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can delete Return Requests.");
+					return;
+				}
+				const req = (state.returnRequests || []).find((x) => x.id === reqId);
+				if (!req) return;
+				if (!confirm(`Delete return request for ${req.partyName} (${req.productName})?`)) return;
+				await deleteRecord("returnRequests", reqId);
+				showToast(`🗑️ Return request deleted.`);
+				renderReturnRequestsTab();
 			}
 
 			async function deleteSalesReturn(returnId) {
@@ -30505,7 +31271,7 @@ Thank you! Your payment has been received successfully.`;
 									${m.channel === "ALL" ? `<div style="font-size:0.65rem; color:#075e54; font-weight:700; margin-bottom:2px;">[Broadcast to All Companies]</div>` : ""}
 								`}
 								${orderTagHtml}
-								<div style="white-space: pre-wrap; font-size: 0.9rem;">${formatChatMessageText(m.text || "")}</div>
+								<div class="chat-bubble-text">${formatChatMessageText(m.text || "")}</div>
 								<div class="chat-meta">
 									<button type="button" class="chat-action-btn" onclick="replyToChatMessage('${escapeHtml(m.id)}')" title="Reply / Mark">
 										↩️ Reply
