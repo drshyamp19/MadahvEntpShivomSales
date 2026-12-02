@@ -1754,13 +1754,16 @@
         right: 0;
         background: #ffffff;
         border-top: 1px solid #e2e8f0;
-        box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
-        display: flex;
+        box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.12);
+        display: none;
         align-items: stretch;
         justify-content: space-around;
         padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
-        z-index: 90;
+        z-index: 9990;
         height: calc(62px + env(safe-area-inset-bottom, 0px));
+      }
+      .mobile-bottom-nav.visible {
+        display: flex !important;
       }
       .mobile-bottom-nav-item {
         flex: 1;
@@ -11651,6 +11654,7 @@
 				activeArea = "ALL";
 				loadCompanyState();
 				refreshAll();
+				if (typeof renderMobileBottomNav === "function") renderMobileBottomNav();
 				await connectCloudSync(coKey);
 			}
 
@@ -12295,6 +12299,7 @@
 
 				const floatChatBtn = document.getElementById("floatingTeamChatBtn");
 				if (floatChatBtn) floatChatBtn.style.display = isLoggedIn ? "flex" : "none";
+				if (typeof renderMobileBottomNav === "function") renderMobileBottomNav();
 
 				const adminNavRow = document.getElementById("adminNavRow");
 				if (adminNavRow) adminNavRow.style.display = isAdmin ? "flex" : "none";
@@ -12496,11 +12501,11 @@
 
 				const isLoggedIn = !!isAdminLoggedIn || !!currentStaff;
 				if (!isLoggedIn) {
-					nav.style.display = "none";
+					nav.classList.remove("visible");
 					closeMobileMoreDrawer();
 					return;
 				}
-				nav.style.display = "";
+				nav.classList.add("visible");
 
 				const cfg = getMobileNavConfig();
 				if (userLbl) userLbl.textContent = cfg.roleLabel;
@@ -32952,7 +32957,7 @@ Thank you! Your payment has been received successfully.`;
 		</div>
 
 		<!-- Mobile Bottom Navigation Bar -->
-		<nav id="mobileBottomNav" class="mobile-bottom-nav" style="display: none;"></nav>
+		<nav id="mobileBottomNav" class="mobile-bottom-nav"></nav>
 
 		<!-- Mobile Slide-Up More Drawer -->
 		<div id="mobileMoreOverlay" class="mobile-more-overlay" onclick="if (event.target === this) closeMobileMoreDrawer();">
