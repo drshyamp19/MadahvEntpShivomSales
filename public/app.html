@@ -220,49 +220,31 @@
 				flex-wrap: wrap;
 			}
 
-			/* Header Company Switcher Tabs - Prominent & Thumb-Friendly */
+			/* Header Company Switcher - Single Compact Toggle Button */
 			.company-switcher {
 				display: inline-flex;
 				align-items: center;
-				background: rgba(15, 23, 42, 0.65);
-				padding: 4px;
-				border-radius: 10px;
-				border: 1.5px solid rgba(255, 255, 255, 0.35);
-				gap: 5px;
-				box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 			}
-			.co-tab-btn {
-				padding: 7px 16px;
-				border-radius: 8px;
-				font-size: 0.88rem;
+			.co-switch-btn {
+				padding: 7px 14px;
+				border-radius: 10px;
+				font-size: 0.85rem;
 				font-weight: 800;
-				color: rgba(255, 255, 255, 0.85);
-				background: transparent;
-				border: 1.5px solid transparent;
+				color: #ffffff;
+				background: rgba(15, 23, 42, 0.45);
+				border: 1.5px solid rgba(255, 255, 255, 0.6);
 				cursor: pointer;
 				display: inline-flex;
 				align-items: center;
-				gap: 6px;
+				gap: 5px;
 				transition: all 0.18s ease;
 				white-space: nowrap;
 				letter-spacing: 0.2px;
+				box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 			}
-			.co-tab-btn:hover {
-				color: #fff;
-				background: rgba(255, 255, 255, 0.18);
-			}
-			.co-tab-btn.active {
-				background: #ffffff;
-				box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
-				font-weight: 900;
-			}
-			.co-tab-btn.active.madhav-active {
-				color: #1e3a5f;
-				border-color: #3b82f6;
-			}
-			.co-tab-btn.active.shivom-active {
-				color: #0f766e;
-				border-color: #10b981;
+			.co-switch-btn:hover {
+				background: rgba(255, 255, 255, 0.22);
+				border-color: #ffffff;
 			}
 
 			.badge-status {
@@ -1636,12 +1618,15 @@
         display: none !important;
       }
       #headerTitle {
-        font-size: 0.88rem !important;
+        font-size: 1.02rem !important;
+        font-weight: 900 !important;
         line-height: 1.15 !important;
+        letter-spacing: 0.2px !important;
       }
       .brand {
         gap: 8px !important;
-        min-width: 0;
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
       }
       .brand-logo-wrap {
         width: 34px !important;
@@ -1677,12 +1662,12 @@
         padding: 5px 7px !important;
       }
       .company-switcher {
-        padding: 3px !important;
-        gap: 3px !important;
+        padding: 0 !important;
       }
-      .co-tab-btn {
-        padding: 5px 9px !important;
+      .co-switch-btn {
+        padding: 5px 10px !important;
         font-size: 0.78rem !important;
+        border-radius: 8px !important;
       }
       .order-date-col, .order-party-col, .order-salesperson-col {
         flex: 1 1 100% !important;
@@ -2844,17 +2829,16 @@
 					<span id="adminBadgeWrap" style="display: none">
 						<span class="badge-admin">👑 Owner Admin</span>
 					</span>
-					<!-- 2 Company Options in place of Switch button -->
+					<!-- Single Company Switch Button (shows the other company) -->
 					<div class="company-switcher">
 						<button
-							id="coBtnMadhav"
-							class="co-tab-btn active madhav-active"
-							onclick="selectCompany('MADHAV')"
+							type="button"
+							id="coSwitchBtn"
+							class="co-switch-btn to-shivom"
+							onclick="toggleCompany()"
+							title="Switch to SHIVOM SALES & SERVICES"
 						>
-							🏢 Madhav
-						</button>
-						<button id="coBtnShivom" class="co-tab-btn" onclick="selectCompany('SHIVOM')">
-							⚡ Shivom
+							<span id="coSwitchLabel">⇄ Shivom</span>
 						</button>
 					</div>
 					<span class="badge-status" title="Cloudflare Durable Object Real-time WebSocket Sync">
@@ -12387,15 +12371,17 @@
 					logoWrap.innerHTML = '<span style="font-size:1.8rem;padding:0 6px;">⚡</span>';
 				}
 
-				const btnM = document.getElementById("coBtnMadhav");
-				const btnS = document.getElementById("coBtnShivom");
-				if (btnM && btnS) {
+				const coSwitchBtn = document.getElementById("coSwitchBtn");
+				const coSwitchLabel = document.getElementById("coSwitchLabel");
+				if (coSwitchBtn && coSwitchLabel) {
 					if (coKey === "MADHAV") {
-						btnM.className = "co-tab-btn active madhav-active";
-						btnS.className = "co-tab-btn";
+						coSwitchLabel.textContent = "⇄ Shivom";
+						coSwitchBtn.title = "Switch to SHIVOM SALES & SERVICES";
+						coSwitchBtn.className = "co-switch-btn to-shivom";
 					} else {
-						btnS.className = "co-tab-btn active shivom-active";
-						btnM.className = "co-tab-btn";
+						coSwitchLabel.textContent = "⇄ Madhav";
+						coSwitchBtn.title = "Switch to MADHAV ENTERPRISES";
+						coSwitchBtn.className = "co-switch-btn to-madhav";
 					}
 				}
 
@@ -12405,6 +12391,10 @@
 				refreshAll();
 				if (typeof renderMobileBottomNav === "function") renderMobileBottomNav();
 				await connectCloudSync(coKey);
+			}
+
+			function toggleCompany() {
+				selectCompany(activeCompany === "MADHAV" ? "SHIVOM" : "MADHAV");
 			}
 
 			function returnToGateway() {
