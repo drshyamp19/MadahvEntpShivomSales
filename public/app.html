@@ -25523,6 +25523,10 @@ Thank you! Your payment has been received successfully.`;
 				const collectionRows = [];
 				const purchaseRows = [];
 				const expenseRows = [];
+				const supplierRows = [];
+				const supPayRows = [];
+				const debitNoteRows = [];
+				const contraRows = [];
 				const flatAllInOneRows = [];
 
 				let totalGrossSales = 0;
@@ -25871,6 +25875,56 @@ Thank you! Your payment has been received successfully.`;
 							Remark_Details: b.bankName || getAccShortName(b.depositAccount),
 						});
 					});
+
+					// 8. SUPPLIERS, PAYMENTS, DEBIT NOTES & CONTRA ENTRIES
+					(coState.suppliers || []).forEach((s) => {
+						supplierRows.push({
+							Company: coCode,
+							"Supplier Name": s.name || "",
+							Mobile: s.mobile || "",
+							GSTIN: s.gstin || "",
+							"Opening Payable (₹)": Number(Number(s.openingBalance || 0).toFixed(2)),
+							Address: s.address || "",
+						});
+					});
+					(coState.supplierPayments || []).forEach((p) => {
+						supPayRows.push({
+							Company: coCode,
+							Date: p.date || "",
+							"Supplier Name": p.supplierName || "",
+							Mode: p.mode || "",
+							"Bank Account": p.bankAccount || "",
+							"Ref No": p.refNo || "",
+							"Amount (₹)": Number(Number(p.amount || 0).toFixed(2)),
+							"Recorded By": p.recordedBy || "",
+						});
+					});
+					(coState.debitNotes || []).forEach((d) => {
+						debitNoteRows.push({
+							Company: coCode,
+							Date: d.date || "",
+							"DN No": d.dnNo || "",
+							"Supplier Name": d.supplierName || "",
+							"Orig Bill No": d.billNo || "",
+							Product: d.productName || "",
+							Qty: Number(d.qty || 0),
+							"Taxable (₹)": Number(Number(d.taxableAmt || 0).toFixed(2)),
+							"Total GST (₹)": Number(Number(d.totalGst || 0).toFixed(2)),
+							"Total (₹)": Number(Number(d.totalAmt || 0).toFixed(2)),
+							Reason: d.reason || "",
+						});
+					});
+					(coState.contraEntries || []).forEach((ct) => {
+						contraRows.push({
+							Company: coCode,
+							Date: ct.date || "",
+							"From Account": ct.fromAccount || "",
+							"To Account": ct.toAccount || "",
+							"Amount (₹)": Number(Number(ct.amount || 0).toFixed(2)),
+							"Ref No": ct.refNo || "",
+							Notes: ct.notes || "",
+						});
+					});
 				}
 
 				// Summary KPI Sheet
@@ -25931,6 +25985,10 @@ Thank you! Your payment has been received successfully.`;
 				appendJsonSheet(collectionRows, "Collections");
 				appendJsonSheet(purchaseRows, "Purchases_ITC");
 				appendJsonSheet(expenseRows, "Daily_Expenses");
+				appendJsonSheet(supplierRows, "Suppliers");
+				appendJsonSheet(supPayRows, "Supplier_Payments");
+				appendJsonSheet(debitNoteRows, "Debit_Notes");
+				appendJsonSheet(contraRows, "Contra_Entries");
 				// 8th sheet: Single-sheet flat master for legacy tools / full-table filters
 				XLSX.utils.book_append_sheet(
 					wb,
@@ -30860,6 +30918,15 @@ Thank you! Your payment has been received successfully.`;
 				if (spDate && !spDate.value) spDate.value = today;
 				const dnDate = document.getElementById("dnDate");
 				if (dnDate && !dnDate.value) dnDate.value = today;
+				const dnNoInp = document.getElementById("dnNo");
+				if (dnNoInp && !dnNoInp.value) {
+					let maxDn = 0;
+					(state.debitNotes || []).forEach((d) => {
+						const m = /(\d+)$/.exec(String(d.dnNo || ""));
+						if (m) maxDn = Math.max(maxDn, Number(m[1]));
+					});
+					dnNoInp.value = "DN-" + String(maxDn + 1).padStart(3, "0");
+				}
 
 				const rows = computeSupplierSummaries();
 				const dl = document.getElementById("supplierDatalist");
@@ -31985,19 +32052,72 @@ Thank you! Your payment has been received successfully.`;
 					const tbody = document.getElementById("bankReconTbody");
 					if (tbody) {
 						tbody.innerHTML = outRows.length
-							? outRows.map((x) => `
+							? outRows.map((x) => {
+								const amt = x.cr > 0 ? x.cr : x.dr;
+								const safeDt = escapeHtml(x.dt || getLocalTodayStr());
+								const safeNarr = escapeHtml(x.narr || "").replace(/'/g, "\\'");
+								const quickBtns = x.status === "UNMATCHED"
+									? `<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
+										${x.dr > 0 ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:0.7rem;" onclick="prefillExpenseFromBankRecon('${safeDt}', ${amt}, '${safeNarr}', '${escapeHtml(accId)}')">+ Expense</button>` : ""}
+										<button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:0.7rem;" onclick="prefillContraFromBankRecon('${safeDt}', ${amt}, '${safeNarr}', '${escapeHtml(accId)}', ${x.cr > 0})">+ Contra</button>
+									</div>`
+									: "";
+								return `
 								<tr>
 									<td>${x.status === "MATCHED" ? '<span class="pill pill-green">✅ Matched</span>' : '<span class="pill pill-red">⚠️ Unmatched</span>'}</td>
 									<td style="white-space:nowrap;">${escapeHtml(x.dt || "-")}</td>
 									<td style="font-size:0.8rem;">${escapeHtml(x.narr)}</td>
 									<td class="text-right" style="color:#16a34a;">${x.cr ? fmtINR(x.cr) : "-"}</td>
 									<td class="text-right" style="color:#dc2626;">${x.dr ? fmtINR(x.dr) : "-"}</td>
-									<td style="font-size:0.78rem;color:${x.status === "MATCHED" ? "#0f766e" : "#dc2626"};">${escapeHtml(x.erp)}</td>
-								</tr>`).join("")
+									<td style="font-size:0.78rem;color:${x.status === "MATCHED" ? "#0f766e" : "#dc2626"};">${escapeHtml(x.erp)}${quickBtns}</td>
+								</tr>`;
+							}).join("")
 							: `<tr><td colspan="6" class="text-center">No transactions found in statement file.</td></tr>`;
 					}
 					showToast(`✅ Bank Statement reconciled: ${matched}/${outRows.length} matched!`);
 				});
+			}
+
+			function prefillExpenseFromBankRecon(dt, amt, narr, accId) {
+				switchTab("admin-expenses");
+				setTimeout(() => {
+					const dEl = document.getElementById("expDate");
+					const aEl = document.getElementById("expAmount");
+					const mEl = document.getElementById("expMode");
+					const bEl = document.getElementById("expBankAccount");
+					const nEl = document.getElementById("expNote");
+					if (dEl) dEl.value = dt || getLocalTodayStr();
+					if (aEl) aEl.value = amt;
+					if (mEl) {
+						mEl.value = "Bank";
+						if (typeof mEl.onchange === "function") mEl.onchange();
+					}
+					if (bEl && accId) bEl.value = accId;
+					if (nEl) nEl.value = narr || "";
+					showToast("ℹ️ Expense form pre-filled from Bank Statement!");
+				}, 80);
+			}
+
+			function prefillContraFromBankRecon(dt, amt, narr, accId, isCredit) {
+				const dEl = document.getElementById("contraDate");
+				const fEl = document.getElementById("contraFromAcc");
+				const tEl = document.getElementById("contraToAcc");
+				const aEl = document.getElementById("contraAmount");
+				const nEl = document.getElementById("contraNotes");
+				if (dEl) dEl.value = dt || getLocalTodayStr();
+				if (aEl) aEl.value = amt;
+				if (nEl) nEl.value = narr || "";
+				if (fEl && tEl) {
+					if (isCredit) {
+						fEl.value = "CASH";
+						tEl.value = accId;
+					} else {
+						fEl.value = accId;
+						tEl.value = "CASH";
+					}
+				}
+				dEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+				showToast("ℹ️ Contra form pre-filled from Bank Statement!");
 			}
 		</script>
 
