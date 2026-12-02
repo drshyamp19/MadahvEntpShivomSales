@@ -11555,46 +11555,59 @@
 					if (handled) return;
 				}
 
-				// Restore & verify session against Worker HMAC token
+				// Restore & verify session against Worker HMAC token (or HttpOnly erp_session cookie)
 				isAdminLoggedIn = false;
 				currentStaff = null;
-				const token = getAuthToken();
-				if (token || document.cookie.includes("erp_session")) {
-					try {
-						const res = await apiFetch("/api/auth/me");
-						if (res.ok) {
-							const data = await res.json();
-							if (data && data.ok && data.user) {
-								if (data.token) {
-									setAuthToken(data.token, true);
-								}
-								if (data.user.isAdmin) {
-									isAdminLoggedIn = true;
-									currentStaff = data.user;
-									sessionStorage.setItem(AUTH_SESSION_KEY, "true");
-								} else {
-									currentStaff = data.user;
-									sessionStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(data.user));
-									localStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(data.user));
-								}
-							}
-						} else {
-							setAuthToken("", false);
-							sessionStorage.removeItem(AUTH_SESSION_KEY);
-							sessionStorage.removeItem(STAFF_SESSION_KEY);
-							localStorage.removeItem(STAFF_SESSION_KEY);
-						}
-					} catch (err) {
-						console.warn("Session verify offline fallback:", err);
-						isAdminLoggedIn = sessionStorage.getItem(AUTH_SESSION_KEY) === "true";
-						const savedStaff =
-							sessionStorage.getItem(STAFF_SESSION_KEY) || localStorage.getItem(STAFF_SESSION_KEY);
-						if (savedStaff) {
-							try {
-								currentStaff = JSON.parse(savedStaff);
-							} catch (e) {}
-						}
+				const restoreOfflineSession = () => {
+					const savedStaff =
+						sessionStorage.getItem(STAFF_SESSION_KEY) || localStorage.getItem(STAFF_SESSION_KEY);
+					if (savedStaff) {
+						try {
+							currentStaff = JSON.parse(savedStaff);
+						} catch (e) {}
 					}
+					isAdminLoggedIn =
+						sessionStorage.getItem(AUTH_SESSION_KEY) === "true" ||
+						localStorage.getItem(AUTH_SESSION_KEY) === "true" ||
+						Boolean(currentStaff && currentStaff.isAdmin);
+				};
+
+				try {
+					const res = await apiFetch("/api/auth/me");
+					if (res.ok) {
+						const data = await res.json();
+						if (data && data.ok && data.user) {
+							if (data.token) {
+								setAuthToken(data.token, true);
+							}
+							if (data.user.isAdmin) {
+								isAdminLoggedIn = true;
+								currentStaff = data.user;
+								sessionStorage.setItem(AUTH_SESSION_KEY, "true");
+								localStorage.setItem(AUTH_SESSION_KEY, "true");
+								sessionStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(data.user));
+								localStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(data.user));
+							} else {
+								currentStaff = data.user;
+								sessionStorage.removeItem(AUTH_SESSION_KEY);
+								localStorage.removeItem(AUTH_SESSION_KEY);
+								sessionStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(data.user));
+								localStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(data.user));
+							}
+						}
+					} else if (res.status === 401) {
+						setAuthToken("", false);
+						sessionStorage.removeItem(AUTH_SESSION_KEY);
+						localStorage.removeItem(AUTH_SESSION_KEY);
+						sessionStorage.removeItem(STAFF_SESSION_KEY);
+						localStorage.removeItem(STAFF_SESSION_KEY);
+					} else {
+						// Transient server error (5xx) - keep user logged in from local cache
+						restoreOfflineSession();
+					}
+				} catch (err) {
+					console.warn("Session verify offline fallback:", err);
+					restoreOfflineSession();
 				}
 
 				updateAdminUI();
@@ -12106,8 +12119,9 @@
 					isAdminLoggedIn = true;
 					currentStaff = user;
 					sessionStorage.setItem(AUTH_SESSION_KEY, "true");
+					localStorage.setItem(AUTH_SESSION_KEY, "true");
 					sessionStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(user));
-					if (rememberMe) localStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(user));
+					localStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(user));
 					const targetCo = savedCo && COMPANIES[savedCo] ? savedCo : bCfg.defaultBrand || "MADHAV";
 					await selectCompany(targetCo);
 					updateAdminUI();
@@ -12117,8 +12131,9 @@
 					isAdminLoggedIn = false;
 					currentStaff = user;
 					sessionStorage.removeItem(AUTH_SESSION_KEY);
+					localStorage.removeItem(AUTH_SESSION_KEY);
 					sessionStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(user));
-					if (rememberMe) localStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(user));
+					localStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(user));
 					const targetCo = savedCo && COMPANIES[savedCo] ? savedCo : bCfg.defaultBrand || "SHIVOM";
 					await selectCompany(targetCo);
 					updateStaffUI();
@@ -12221,6 +12236,7 @@
 				isAdminLoggedIn = false;
 				currentStaff = null;
 				sessionStorage.removeItem(AUTH_SESSION_KEY);
+				localStorage.removeItem(AUTH_SESSION_KEY);
 				sessionStorage.removeItem(STAFF_SESSION_KEY);
 				localStorage.removeItem(STAFF_SESSION_KEY);
 				setAuthToken("", false);
@@ -12273,6 +12289,7 @@
 				sessionStorage.removeItem(STAFF_SESSION_KEY);
 				localStorage.removeItem(STAFF_SESSION_KEY);
 				sessionStorage.removeItem(AUTH_SESSION_KEY);
+				localStorage.removeItem(AUTH_SESSION_KEY);
 				setAuthToken("", false);
 				try {
 					await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
