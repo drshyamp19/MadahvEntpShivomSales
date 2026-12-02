@@ -37,6 +37,7 @@
 				--primary: #1e3a5f;
 				--primary-light: #2b5082;
 				--accent: #0f766e;
+				--header-gradient: linear-gradient(135deg, #0f172a 0%, #1e3a5f 65%, #0f766e 100%);
 				--bg: #f1f5f9;
 				--card: #ffffff;
 				--text: #0f172a;
@@ -48,7 +49,21 @@
 				--yellow-txt: #92400e;
 				--green-bg: #dcfce7;
 				--green-txt: #166534;
+				--blue-bg: #dbeafe;
+				--blue-txt: #1e40af;
 				--field-theme: #0f766e;
+			}
+			body[data-company="MADHAV"] {
+				--primary: #1e3a5f;
+				--primary-light: #2b5082;
+				--accent: #2563eb;
+				--header-gradient: linear-gradient(135deg, #0f172a 0%, #1e3a5f 65%, #1d4ed8 100%);
+			}
+			body[data-company="SHIVOM"] {
+				--primary: #0f766e;
+				--primary-light: #115e59;
+				--accent: #059669;
+				--header-gradient: linear-gradient(135deg, #064e3b 0%, #0f766e 65%, #059669 100%);
 			}
 			* {
 				box-sizing: border-box;
@@ -154,7 +169,7 @@
 
 			/* Top Header */
 			.topbar {
-				background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 65%, #0f766e 100%);
+				background: var(--header-gradient);
 				color: #fff;
 				padding: 12px 20px;
 				display: flex;
@@ -166,6 +181,7 @@
 				position: sticky;
 				top: 0;
 				z-index: 40;
+				transition: background 0.25s ease;
 			}
 			.brand {
 				display: flex;
@@ -283,12 +299,23 @@
 				gap: 5px;
 				border: 1px solid #99f6e4;
 			}
-			.btn-teal {
-				background: #0f766e;
-				color: #fff;
+			.btn-refresh-header {
+				background: #f1f5f9;
+				color: #0f172a;
+				border: 1px solid #cbd5e1;
+				padding: 4px 8px;
+				font-size: 0.75rem;
+				font-weight: 700;
+				border-radius: 6px;
 			}
-			.btn-teal:hover {
-				background: #115e59;
+			.btn-summary-header {
+				background: #f3e8ff;
+				color: #6b21a8;
+				border: 1px solid #d8b4fe;
+				padding: 4px 8px;
+				font-size: 0.75rem;
+				font-weight: 700;
+				border-radius: 6px;
 			}
 			.badge-admin {
 				background: #facc15;
@@ -655,6 +682,10 @@
 			.pill-gray {
 				background: #f1f5f9;
 				color: var(--muted);
+			}
+			.pill-blue {
+				background: var(--blue-bg);
+				color: var(--blue-txt);
 			}
 
 			/* Forms */
@@ -1411,7 +1442,7 @@
       .toast {
         left: 16px !important;
         right: 16px !important;
-        bottom: 20px !important;
+        bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
         text-align: center !important;
         max-width: calc(100vw - 32px) !important;
         box-sizing: border-box !important;
@@ -1420,7 +1451,15 @@
   
     /* Mobile-Friendly Order Booking Cart & Inputs */
     @media (max-width: 768px) {
-      .form-control, input, select {
+      .form-control,
+      input[type="text"],
+      input[type="number"],
+      input[type="date"],
+      input[type="password"],
+      input[type="tel"],
+      input[type="email"],
+      input[type="search"],
+      select.form-control {
         font-size: 16px !important;
       }
       .order-add-item-grid {
@@ -1438,39 +1477,6 @@
         width: 100% !important;
         padding: 12px 16px !important;
         font-size: 0.95rem !important;
-        font-weight: 700 !important;
-      }
-      /* Mobile Cart Items as Touch Cards */
-      #memoCartTable thead {
-        display: none !important;
-      }
-      #memoCartTable, #memoCartTable tbody, #memoCartTable tr, #memoCartTable td {
-        display: block !important;
-        width: 100% !important;
-      }
-      #memoCartTable tr {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        margin-bottom: 10px;
-        padding: 10px 12px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-        position: relative;
-      }
-      #memoCartTable td {
-        padding: 2px 0 !important;
-        text-align: left !important;
-        border: none !important;
-      }
-      #memoCartTable td:last-child {
-        position: absolute;
-        top: 10px;
-        right: 10px;
-        width: auto !important;
-      }
-      #memoCartTable td:last-child button {
-        padding: 4px 10px !important;
-        font-size: 0.9rem !important;
         font-weight: 700 !important;
       }
       .memo-footer-actions {
@@ -1599,11 +1605,11 @@
 
     @media (max-width: 768px) {
       body {
-        padding-bottom: 40px !important;
+        padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
       }
       .container {
-        padding: 0 6px !important;
-        margin: 8px auto !important;
+        padding: 0 8px !important;
+        margin: 10px auto !important;
         width: 100% !important;
         max-width: 100vw !important;
         overflow-x: hidden !important;
@@ -1613,17 +1619,25 @@
         padding-bottom: 8px !important;
         padding-left: 10px !important;
         padding-right: 10px !important;
+        flex-wrap: nowrap !important;
+        gap: 8px !important;
       }
       #headerSub {
         display: none !important;
       }
       #headerTitle {
-        font-size: 0.95rem !important;
+        font-size: 0.88rem !important;
+        line-height: 1.15 !important;
+      }
+      .brand {
+        gap: 8px !important;
+        min-width: 0;
       }
       .brand-logo-wrap {
-        width: 36px !important;
-        height: 36px !important;
+        width: 34px !important;
+        height: 34px !important;
         padding: 2px !important;
+        flex-shrink: 0;
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
@@ -1638,22 +1652,43 @@
       }
       .top-actions {
         gap: 6px !important;
+        flex-shrink: 0;
+      }
+      .top-actions .mobile-hide-header-btn,
+      #adminBadgeWrap,
+      #staffBadgeWrap,
+      #ownerLogoutBtnWrap {
+        display: none !important;
+      }
+      .badge-status #syncText {
+        display: none !important;
+      }
+      .badge-status {
+        padding: 5px 7px !important;
       }
       .company-switcher {
         padding: 3px !important;
         gap: 3px !important;
       }
       .co-tab-btn {
-        padding: 6px 12px !important;
-        font-size: 0.83rem !important;
+        padding: 5px 9px !important;
+        font-size: 0.78rem !important;
       }
       .order-date-col, .order-party-col, .order-salesperson-col {
         flex: 1 1 100% !important;
         width: 100% !important;
       }
-      .form-control, input, select {
+      .form-control,
+      input[type="text"],
+      input[type="number"],
+      input[type="date"],
+      input[type="password"],
+      input[type="tel"],
+      input[type="email"],
+      input[type="search"],
+      select.form-control {
         font-size: 16px !important;
-        height: 44px !important;
+        min-height: 44px !important;
         box-sizing: border-box !important;
         max-width: 100% !important;
       }
@@ -1664,7 +1699,7 @@
         font-size: 0.88rem !important;
       }
 
-    /* Ensure cart table does not push page width on mobile */
+      /* Ensure cart table does not push page width on mobile */
       #memoCartTable, #memoCartTable tbody, #memoCartTable tr, #memoCartTable td {
         display: block !important;
         width: 100% !important;
@@ -1687,72 +1722,181 @@
         text-align: left !important;
         border: none !important;
       }
-      #memoCartTable td.memo-col-action {
+      #memoCartTable td.memo-col-action,
+      #memoCartTable td:last-child {
         position: absolute !important;
         top: 10px !important;
         right: 10px !important;
         width: auto !important;
       }
+      #memoCartTable td:last-child button {
+        padding: 4px 10px !important;
+        font-size: 0.9rem !important;
+        font-weight: 700 !important;
+      }
     }
 
-  
-    /* Responsive Multi-Row Navigation Tabs for Mobile */
+    /* Mobile Bottom Navigation Bar & Slide-Up More Drawer */
+    .mobile-bottom-nav {
+      display: none;
+    }
+    .mobile-more-overlay {
+      display: none;
+    }
     @media (max-width: 768px) {
       .nav-bar {
-        display: flex !important;
-        flex-direction: column !important;
-        padding: 8px 6px !important;
-        gap: 8px !important;
-        background: #f8fafc !important;
-        border-bottom: 2px solid #e2e8f0 !important;
-      }
-      .nav-row {
-        display: flex;
-        flex-wrap: wrap !important;
-        gap: 6px !important;
-        width: 100% !important;
-      }
-      .nav-row[style*="display: none"],
-      .nav-row[style*="display:none"] {
         display: none !important;
       }
-      .nav-group-tag {
-        width: 100% !important;
-        justify-content: center !important;
-        margin-bottom: 2px !important;
-        padding: 5px 10px !important;
+      .mobile-bottom-nav {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: #ffffff;
+        border-top: 1px solid #e2e8f0;
+        box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+        display: flex;
+        align-items: stretch;
+        justify-content: space-around;
+        padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+        z-index: 90;
+        height: calc(62px + env(safe-area-inset-bottom, 0px));
       }
-      .nav-tab {
-        flex: 1 1 calc(50% - 6px) !important;
-        min-width: 130px !important;
-        text-align: center !important;
-        justify-content: center !important;
-        padding: 9px 8px !important;
-        font-size: 0.8rem !important;
-        font-weight: 600 !important;
-        white-space: normal !important;
-        border-radius: 8px !important;
-        border: 1px solid #cbd5e1 !important;
-        background: #ffffff !important;
-        color: #334155 !important;
-        box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important;
-        line-height: 1.25 !important;
+      .mobile-bottom-nav-item {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        background: transparent;
+        border: none;
+        color: #64748b;
+        font-size: 0.67rem;
+        font-weight: 600;
+        padding: 4px 2px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: color 0.15s ease, background 0.15s ease;
+        min-width: 0;
       }
-      .nav-tab.active {
-        background: #0f766e !important;
-        color: #ffffff !important;
-        border-color: #0f766e !important;
-        font-weight: 700 !important;
-        box-shadow: 0 2px 4px rgba(15,118,110,0.25) !important;
+      .mobile-bottom-nav-item .mbn-icon {
+        font-size: 1.2rem;
+        line-height: 1.1;
       }
-      .admin-nav-item.nav-tab.active {
-        background: #1e3a5f !important;
-        color: #ffffff !important;
-        border-color: #1e3a5f !important;
+      .mobile-bottom-nav-item .mbn-label {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
       }
-      .nav-tab[data-tab="staff-cash"],
-      .nav-tab[data-tab="admin-masters"] {
-        flex: 1 1 100% !important; /* 5th tab takes full width centered on mobile */
+      .mobile-bottom-nav-item.active {
+        color: var(--primary);
+        background: rgba(30, 58, 95, 0.08);
+        font-weight: 800;
+      }
+      body[data-company="SHIVOM"] .mobile-bottom-nav-item.active {
+        color: #0f766e;
+        background: rgba(15, 118, 110, 0.1);
+      }
+
+      .mobile-more-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.52);
+        backdrop-filter: blur(2px);
+        z-index: 150;
+        display: none;
+        align-items: flex-end;
+        justify-content: center;
+      }
+      .mobile-more-overlay.open {
+        display: flex;
+      }
+      .mobile-more-drawer {
+        background: #ffffff;
+        width: 100%;
+        max-height: 82vh;
+        border-radius: 20px 20px 0 0;
+        padding: 12px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+        overflow-y: auto;
+        box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.25);
+        animation: slideUpDrawer 0.2s ease-out;
+      }
+      @keyframes slideUpDrawer {
+        from { transform: translateY(100%); }
+        to { transform: translateY(0); }
+      }
+      .mobile-more-handle {
+        width: 40px;
+        height: 4px;
+        background: #cbd5e1;
+        border-radius: 999px;
+        margin: 0 auto 12px;
+      }
+      .mobile-more-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 10px;
+        margin-bottom: 12px;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .mobile-more-user {
+        font-size: 0.9rem;
+        font-weight: 800;
+        color: var(--primary);
+      }
+      .mobile-more-section-title {
+        font-size: 0.7rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #64748b;
+        margin: 12px 0 8px;
+      }
+      .mobile-more-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+      .mobile-more-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 11px 12px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #1e293b;
+        cursor: pointer;
+        text-align: left;
+      }
+      .mobile-more-item.active {
+        background: var(--primary);
+        color: #ffffff;
+        border-color: var(--primary);
+      }
+      .mobile-more-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px dashed #cbd5e1;
+      }
+      .mobile-more-actions .btn {
+        flex: 1 1 calc(50% - 4px);
+        justify-content: center;
+        padding: 10px;
+      }
+      .floating-chat-btn {
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+        right: 16px !important;
+        width: 52px !important;
+        height: 52px !important;
       }
     }
 
@@ -2479,44 +2623,18 @@
 					</span>
 					<button
 						type="button"
-						class="btn btn-sm"
+						class="btn btn-sm btn-refresh-header mobile-hide-header-btn"
 						onclick="forceAppRefresh()"
 						title="Force Refresh & Update Cache"
-						style="
-							background: #f1f5f9;
-							color: #0f172a;
-							border: 1px solid #cbd5e1;
-							padding: 4px 8px;
-							font-size: 0.75rem;
-							font-weight: 700;
-							cursor: pointer;
-							border-radius: 6px;
-							display: inline-flex;
-							align-items: center;
-							gap: 3px;
-						"
 						id="forceRefreshBtn"
 					>
 						🔄 Refresh App
 					</button>
 					<button
 						type="button"
-						class="btn btn-sm"
+						class="btn btn-sm btn-summary-header mobile-hide-header-btn"
 						onclick="openDailySummaryReportModal()"
 						title="View Daily Business Closing Report"
-						style="
-							background: #f3e8ff;
-							color: #6b21a8;
-							border: 1px solid #d8b4fe;
-							padding: 4px 8px;
-							font-size: 0.75rem;
-							font-weight: 700;
-							cursor: pointer;
-							border-radius: 6px;
-							display: inline-flex;
-							align-items: center;
-							gap: 3px;
-						"
 						id="dailySummaryHeaderBtn"
 					>
 						📊 Daily Summary
@@ -11496,6 +11614,7 @@
 				}
 				activeCompany = coKey;
 				localStorage.setItem(ACTIVE_CO_KEY, coKey);
+				document.body.setAttribute("data-company", coKey);
 
 				document.getElementById("gatewayScreen").style.display = "none";
 				document.getElementById("appShell").style.display = "block";
@@ -11503,6 +11622,8 @@
 				const co = COMPANIES[coKey];
 				document.getElementById("headerTitle").textContent = co.name;
 				document.getElementById("headerSub").textContent = co.sub;
+				const mobileCoLbl = document.getElementById("mobileMoreCoLabel");
+				if (mobileCoLbl) mobileCoLbl.textContent = co.name;
 
 				const logoWrap = document.getElementById("headerLogoWrap");
 				if (co.hasLogo) {
@@ -11848,13 +11969,17 @@
 					btnEl = document.querySelector('[data-tab="open-stock"]');
 				}
 				document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-				document.querySelectorAll(".nav-tab").forEach((b) => b.classList.remove("active"));
+				document.querySelectorAll(".nav-tab, .mobile-bottom-nav-item, .mobile-more-item").forEach((b) =>
+					b.classList.remove("active")
+				);
 				const targetPanel = document.getElementById("tab-" + tabId);
 				if (targetPanel) targetPanel.classList.add("active");
 				if (btnEl) btnEl.classList.add("active");
-				else {
-					const matchingTab = document.querySelector('[data-tab="' + tabId + '"]');
-					if (matchingTab) matchingTab.classList.add("active");
+				document.querySelectorAll('[data-tab="' + tabId + '"]').forEach((el) => el.classList.add("active"));
+				const moreBtn = document.getElementById("mobileMoreBtn");
+				if (moreBtn) {
+					const isMoreItem = !!document.querySelector('#mobileMoreContent [data-tab="' + tabId + '"]');
+					moreBtn.classList.toggle("active", isMoreItem);
 				}
 				// Dynamically refresh active tab view with latest data
 				if (tabId === "dashboard") {
@@ -12227,8 +12352,10 @@
 
 				const accNavBtn = document.getElementById("accountantAccountingTabBtn");
 				if (accNavBtn) {
-					if (isAdmin || (isStaff && currentStaff && currentStaff.role === "Accountant")) {
+					const isAccountant = isStaff && currentStaff && currentStaff.role === "Accountant";
+					if (isAdmin || isAccountant) {
 						accNavBtn.style.display = "inline-flex";
+						if (isAccountant && adminNavRow) adminNavRow.style.display = "flex";
 					} else {
 						accNavBtn.style.display = "none";
 					}
@@ -12257,6 +12384,206 @@
 
 				if (typeof toggleColDepositAccount === "function") toggleColDepositAccount();
 				if (typeof updateInstallButtonsVisibility === "function") updateInstallButtonsVisibility();
+				if (typeof renderMobileBottomNav === "function") renderMobileBottomNav();
+			}
+
+			function getMobileNavConfig() {
+				if (isAdminLoggedIn) {
+					return {
+						roleLabel: "👑 Owner Admin",
+						bottom: [
+							{ id: "dashboard", icon: "📊", label: "Dashboard" },
+							{ id: "admin-orders", icon: "🛒", label: "Orders" },
+							{ id: "admin-collection", icon: "💵", label: "Collection" },
+							{ id: "open-dues", icon: "🔴", label: "Dues" },
+						],
+						sections: [
+							{
+								title: "Operations",
+								items: [
+									{ id: "open-stock", icon: "📦", label: "Live Stock & Rates" },
+									{ id: "staff-cash", icon: "🤝", label: "Cash & Bank" },
+									{ id: "admin-stock", icon: "📥", label: "Add Purchase Stock" },
+								],
+							},
+							{
+								title: "Accounts & Tax",
+								items: [
+									{ id: "admin-expenses", icon: "💸", label: "Expenses & Profit" },
+									{ id: "admin-gst", icon: "🧾", label: "GST & GSTR-1" },
+									{ id: "admin-reports", icon: "📈", label: "Reports" },
+									{ id: "admin-accounting", icon: "📒", label: "Accounting" },
+								],
+							},
+							{
+								title: "Settings",
+								items: [
+									{ id: "admin-masters", icon: "👥", label: "Masters & Team" },
+									{ id: "admin-trash", icon: "🗑️", label: "Trash" },
+								],
+							},
+						],
+					};
+				}
+				const sRole = (currentStaff && currentStaff.role) || "Salesperson";
+				const sName = (currentStaff && currentStaff.name) || "Staff";
+				if (sRole === "Accountant") {
+					return {
+						roleLabel: "📊 " + sName + " (Accountant)",
+						bottom: [
+							{ id: "admin-accounting", icon: "📒", label: "Accounting" },
+							{ id: "admin-expenses", icon: "💸", label: "Expenses" },
+							{ id: "staff-cash", icon: "🤝", label: "Cash & Bank" },
+							{ id: "open-dues", icon: "🔴", label: "Dues" },
+						],
+						sections: [
+							{
+								title: "Field & Orders",
+								items: [
+									{ id: "open-stock", icon: "📦", label: "Live Stock & Rates" },
+									{ id: "admin-orders", icon: "🛒", label: "Book Order" },
+									{ id: "admin-collection", icon: "💵", label: "Record Collection" },
+								],
+							},
+						],
+					};
+				}
+				if (sRole === "Manager") {
+					return {
+						roleLabel: "👔 " + sName + " (Manager)",
+						bottom: [
+							{ id: "open-stock", icon: "📦", label: "Stock" },
+							{ id: "admin-orders", icon: "🛒", label: "Orders" },
+							{ id: "admin-collection", icon: "💵", label: "Collection" },
+							{ id: "open-dues", icon: "🔴", label: "Dues" },
+						],
+						sections: [
+							{
+								title: "Office & Supervisory",
+								items: [
+									{ id: "staff-cash", icon: "🤝", label: "Cash Handover & Bank" },
+									{ id: "admin-expenses", icon: "💸", label: "Daily Expenses" },
+								],
+							},
+						],
+					};
+				}
+				return {
+					roleLabel: "👤 " + sName + " (Salesperson)",
+					bottom: [
+						{ id: "open-stock", icon: "📦", label: "Stock" },
+						{ id: "admin-orders", icon: "🛒", label: "Orders" },
+						{ id: "admin-collection", icon: "💵", label: "Collection" },
+						{ id: "open-dues", icon: "🔴", label: "Dues" },
+					],
+					sections: [
+						{
+							title: "Field Settlement",
+							items: [
+								{ id: "staff-cash", icon: "🤝", label: "Cash Handover & Bank" },
+								{ id: "admin-expenses", icon: "💸", label: "Field Expenses" },
+							],
+						},
+					],
+				};
+			}
+
+			function renderMobileBottomNav() {
+				const nav = document.getElementById("mobileBottomNav");
+				const moreContent = document.getElementById("mobileMoreContent");
+				const userLbl = document.getElementById("mobileMoreUserLabel");
+				if (!nav || !moreContent) return;
+
+				const isLoggedIn = !!isAdminLoggedIn || !!currentStaff;
+				if (!isLoggedIn) {
+					nav.style.display = "none";
+					closeMobileMoreDrawer();
+					return;
+				}
+				nav.style.display = "";
+
+				const cfg = getMobileNavConfig();
+				if (userLbl) userLbl.textContent = cfg.roleLabel;
+
+				const activePanel = document.querySelector(".tab-panel.active");
+				const activeTabId = activePanel ? activePanel.id.replace("tab-", "") : "";
+
+				nav.innerHTML =
+					cfg.bottom
+						.map(
+							(item) =>
+								'<button type="button" class="mobile-bottom-nav-item ' +
+								(activeTabId === item.id ? "active" : "") +
+								'" data-tab="' +
+								item.id +
+								'" onclick="switchTab(\'' +
+								item.id +
+								'\', this)">' +
+								'<span class="mbn-icon">' +
+								item.icon +
+								"</span>" +
+								'<span class="mbn-label">' +
+								item.label +
+								"</span>" +
+								"</button>"
+						)
+						.join("") +
+					'<button type="button" id="mobileMoreBtn" class="mobile-bottom-nav-item" onclick="openMobileMoreDrawer()">' +
+					'<span class="mbn-icon">☰</span>' +
+					'<span class="mbn-label">More</span>' +
+					"</button>";
+
+				moreContent.innerHTML = cfg.sections
+					.map(
+						(sec) =>
+							'<div class="mobile-more-section-title">' +
+							sec.title +
+							"</div>" +
+							'<div class="mobile-more-grid">' +
+							sec.items
+								.map(
+									(item) =>
+										'<button type="button" class="mobile-more-item ' +
+										(activeTabId === item.id ? "active" : "") +
+										'" data-tab="' +
+										item.id +
+										'" onclick="switchTab(\'' +
+										item.id +
+										'\', this); closeMobileMoreDrawer();">' +
+										"<span>" +
+										item.icon +
+										"</span><span>" +
+										item.label +
+										"</span></button>"
+								)
+								.join("") +
+							"</div>"
+					)
+					.join("");
+
+				const moreBtn = document.getElementById("mobileMoreBtn");
+				if (moreBtn) {
+					const isMoreActive = cfg.sections.some((s) => s.items.some((i) => i.id === activeTabId));
+					moreBtn.classList.toggle("active", isMoreActive);
+				}
+			}
+
+			function openMobileMoreDrawer() {
+				const overlay = document.getElementById("mobileMoreOverlay");
+				if (overlay) overlay.classList.add("open");
+			}
+
+			function closeMobileMoreDrawer() {
+				const overlay = document.getElementById("mobileMoreOverlay");
+				if (overlay) overlay.classList.remove("open");
+			}
+
+			function handleMobileLogout() {
+				if (isAdminLoggedIn) {
+					ownerLogout();
+				} else {
+					staffLogout();
+				}
 			}
 
 			function updateAdminUI() {
@@ -28823,6 +29150,10 @@ Thank you! Your payment has been received successfully.`;
 								"salesReturns",
 								"purchaseBills",
 								"salespersons",
+								"suppliers",
+								"supplierPayments",
+								"debitNotes",
+								"contraEntries",
 							]) {
 								if (Array.isArray(coData[col])) {
 									colsPayload[col] = coData[col];
@@ -32616,6 +32947,29 @@ Thank you! Your payment has been received successfully.`;
 							➤
 						</button>
 					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Mobile Bottom Navigation Bar -->
+		<nav id="mobileBottomNav" class="mobile-bottom-nav" style="display: none;"></nav>
+
+		<!-- Mobile Slide-Up More Drawer -->
+		<div id="mobileMoreOverlay" class="mobile-more-overlay" onclick="if (event.target === this) closeMobileMoreDrawer();">
+			<div class="mobile-more-drawer">
+				<div class="mobile-more-handle"></div>
+				<div class="mobile-more-header">
+					<div>
+						<div class="mobile-more-user" id="mobileMoreUserLabel">Menu</div>
+						<div style="font-size: 0.72rem; color: #64748b;" id="mobileMoreCoLabel">Madhav Enterprises</div>
+					</div>
+					<button type="button" class="btn btn-sm" style="background: #f1f5f9; color: #334155;" onclick="closeMobileMoreDrawer()">✕ Close</button>
+				</div>
+				<div id="mobileMoreContent"></div>
+				<div class="mobile-more-actions">
+					<button type="button" class="btn btn-sm btn-refresh-header" onclick="closeMobileMoreDrawer(); forceAppRefresh();">🔄 Refresh App</button>
+					<button type="button" class="btn btn-sm btn-summary-header" onclick="closeMobileMoreDrawer(); openDailySummaryReportModal();">📊 Daily Summary</button>
+					<button type="button" class="btn btn-danger btn-sm" id="mobileMoreLogoutBtn" style="flex: 1 1 100%;" onclick="closeMobileMoreDrawer(); handleMobileLogout();">🚪 Logout</button>
 				</div>
 			</div>
 		</div>
