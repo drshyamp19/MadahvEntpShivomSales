@@ -6851,6 +6851,9 @@
 									<option value="ALL">All Deleted Items</option>
 									<option value="orders">Orders &amp; Bills</option>
 									<option value="purchaseBills">Purchase Bills</option>
+									<option value="debitNotes">Debit Notes</option>
+									<option value="supplierPayments">Supplier Payments</option>
+									<option value="contraEntries">Contra Entries</option>
 								</select>
 								<input
 									type="text"
@@ -12329,6 +12332,11 @@
 						purchaseBills: snap.purchaseBills || [],
 						salesReturns: snap.salesReturns || [],
 						expenses: snap.expenses || [],
+						suppliers: snap.suppliers || [],
+						supplierPayments: snap.supplierPayments || [],
+						debitNotes: snap.debitNotes || [],
+						contraEntries: snap.contraEntries || [],
+						auditLogs: snap.auditLogs || [],
 						chatMessages: snap.chatMessages || [],
 						trash: snap.trash || [],
 						settings: snap.settings || {},
