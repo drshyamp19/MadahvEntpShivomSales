@@ -11,6 +11,11 @@ export const COLLECTION_NAMES = [
 	"purchaseBills",
 	"salesReturns",
 	"expenses",
+	"suppliers",
+	"supplierPayments",
+	"debitNotes",
+	"contraEntries",
+	"auditLogs",
 	"chatMessages",
 	"trash",
 ] as const;
@@ -74,6 +79,10 @@ export interface SessionTokenPayload extends SessionUser {
 
 export interface CompanySettings {
 	upiId?: string;
+	bankOpeningBalances?: Record<string, number>;
+	cashOpeningBalance?: number;
+	lockedBeforeDate?: string;
+	lockedFinancialYears?: string[];
 	[key: string]: ErpFieldValue;
 }
 
@@ -120,6 +129,11 @@ export interface ErpStateSnapshot {
 	purchaseBills: ErpRecord[];
 	salesReturns: ErpRecord[];
 	expenses: ErpRecord[];
+	suppliers: ErpRecord[];
+	supplierPayments: ErpRecord[];
+	debitNotes: ErpRecord[];
+	contraEntries: ErpRecord[];
+	auditLogs: ErpRecord[];
 	chatMessages: ErpRecord[];
 	trash: ErpRecord[];
 	settings: CompanySettings;

@@ -2638,6 +2638,14 @@
 					<button
 						class="nav-tab admin-nav-item admin-only-item"
 						style="display: none"
+						data-tab="admin-accounting"
+						onclick="switchTab('admin-accounting', this)"
+					>
+						📒 Accounting
+					</button>
+					<button
+						class="nav-tab admin-nav-item admin-only-item"
+						style="display: none"
 						data-tab="admin-masters"
 						onclick="switchTab('admin-masters', this)"
 					>
@@ -5980,6 +5988,482 @@
 					</div>
 				</section>
 
+				<!-- ==================== ADMIN TAB 4B: ACCOUNTING HUB ==================== -->
+				<section id="tab-admin-accounting" class="tab-panel">
+					<div class="card" style="border-left: 4px solid #4338ca; margin-bottom: 16px">
+						<div class="card-header" style="background: #eef2ff; flex-wrap: wrap; gap: 12px">
+							<div>
+								<span class="card-title" style="color: #3730a3; display: flex; align-items: center; gap: 6px">
+									📒 Complete Accounting, Bank Book &amp; Compliance Hub
+								</span>
+								<div style="font-size: 0.78rem; color: #334155; margin-top: 3px">
+									Supplier Ledger &amp; Debit Notes, Bank Book &amp; Contra Entries, Trial Balance &amp; Balance Sheet, Audit Trail &amp; Period Lock
+								</div>
+							</div>
+							<div id="accLockStatusBadge" style="font-size: 0.78rem; font-weight: 700; color: #0f766e"></div>
+						</div>
+						<div style="padding: 12px 16px 14px 16px">
+							<div class="subtab-bar" style="margin-bottom: 0">
+								<button type="button" id="accSubTab-suppliers" class="subtab-btn active" onclick="switchAccountingSubTab('suppliers')">
+									🏭 Supplier Ledger &amp; Debit Notes
+								</button>
+								<button type="button" id="accSubTab-bank" class="subtab-btn inactive" onclick="switchAccountingSubTab('bank')">
+									🏦 Bank Book &amp; Contra
+								</button>
+								<button type="button" id="accSubTab-statements" class="subtab-btn inactive" onclick="switchAccountingSubTab('statements')">
+									📊 Trial Balance &amp; Balance Sheet
+								</button>
+								<button type="button" id="accSubTab-audit" class="subtab-btn inactive" onclick="switchAccountingSubTab('audit')">
+									🔒 Audit Log &amp; Period Lock
+								</button>
+							</div>
+						</div>
+					</div>
+
+					<!-- SUB-TAB 1: SUPPLIER LEDGER, PAYMENTS & DEBIT NOTES -->
+					<div id="accPane-suppliers">
+						<div class="kpi-grid" style="margin-bottom: 16px">
+							<div class="kpi-card">
+								<div class="kpi-label">Total Suppliers</div>
+								<div class="kpi-val" id="supKpiCount">0</div>
+								<div class="kpi-sub">Registered Vendors</div>
+							</div>
+							<div class="kpi-card blue">
+								<div class="kpi-label">Total Purchases</div>
+								<div class="kpi-val" id="supKpiPurchased">₹0</div>
+								<div class="kpi-sub" id="supKpiBillsCount">0 Purchase Bills</div>
+							</div>
+							<div class="kpi-card green">
+								<div class="kpi-label">Paid + Debit Notes</div>
+								<div class="kpi-val" id="supKpiSettled">₹0</div>
+								<div class="kpi-sub" id="supKpiSettledSub">Paid: ₹0 | DN: ₹0</div>
+							</div>
+							<div class="kpi-card red">
+								<div class="kpi-label">Net Payable (Creditors)</div>
+								<div class="kpi-val" id="supKpiPayable">₹0</div>
+								<div class="kpi-sub">Total देणे बाकी</div>
+							</div>
+						</div>
+
+						<!-- Add Supplier Master -->
+						<div class="card">
+							<div class="card-header">
+								<span class="card-title">+ Add / Update Supplier (Vendor Master)</span>
+							</div>
+							<form class="form-grid" onsubmit="handleSaveSupplier(event)">
+								<div class="form-group">
+									<label>Supplier Name *</label>
+									<input type="text" id="supName" class="form-control" placeholder="e.g. Greenchef Appliances Ltd" required />
+								</div>
+								<div class="form-group">
+									<label>Mobile</label>
+									<input type="text" id="supMobile" class="form-control" placeholder="10-digit mobile" />
+								</div>
+								<div class="form-group">
+									<label>Supplier GSTIN</label>
+									<input type="text" id="supGstin" class="form-control" placeholder="15-char GSTIN" style="text-transform: uppercase" />
+								</div>
+								<div class="form-group">
+									<label>Opening Payable (₹)</label>
+									<input type="number" id="supOpeningBal" class="form-control" value="0" step="0.01" />
+								</div>
+								<div class="form-group">
+									<label>Address / City</label>
+									<input type="text" id="supAddress" class="form-control" placeholder="City / State" />
+								</div>
+								<div class="form-group" style="display: flex; align-items: flex-end">
+									<button type="submit" class="btn btn-primary" style="width: 100%">Save Supplier</button>
+								</div>
+							</form>
+						</div>
+
+						<!-- Supplier Balances Table -->
+						<div class="card">
+							<div class="card-header">
+								<span class="card-title">🏭 Supplier Payables &amp; Ledger Summary</span>
+								<input type="text" id="supSearchInp" class="form-control" style="max-width: 220px" placeholder="Search supplier..." oninput="renderSuppliersSubTab()" />
+							</div>
+							<div class="table-wrap">
+								<table>
+									<thead>
+										<tr>
+											<th>Supplier &amp; GSTIN</th>
+											<th class="text-right">Opening (₹)</th>
+											<th class="text-right">Purchases (₹)</th>
+											<th class="text-right">Paid (₹)</th>
+											<th class="text-right">Debit Notes (₹)</th>
+											<th class="text-right">Net Payable (₹)</th>
+											<th class="text-center">Action</th>
+										</tr>
+									</thead>
+									<tbody id="supSummaryTbody"></tbody>
+								</table>
+							</div>
+						</div>
+
+						<!-- Record Supplier Payment -->
+						<div class="card">
+							<div class="card-header">
+								<span class="card-title">💸 Record Vendor / Supplier Payment</span>
+							</div>
+							<form class="form-grid" onsubmit="handleSaveSupplierPayment(event)">
+								<div class="form-group">
+									<label>Date *</label>
+									<input type="date" id="supPayDate" class="form-control" required />
+								</div>
+								<div class="form-group">
+									<label>Supplier *</label>
+									<input type="text" id="supPaySupplier" list="supplierDatalist" class="form-control" placeholder="Select or type supplier" required />
+									<datalist id="supplierDatalist"></datalist>
+								</div>
+								<div class="form-group">
+									<label>Amount (₹) *</label>
+									<input type="number" id="supPayAmount" class="form-control" min="0.01" step="0.01" required />
+								</div>
+								<div class="form-group">
+									<label>Mode *</label>
+									<select id="supPayMode" class="form-control" onchange="toggleSupPayBankField()">
+										<option value="Bank">Bank Transfer / NEFT / RTGS</option>
+										<option value="UPI">UPI / Online</option>
+										<option value="Cheque">Cheque</option>
+										<option value="Cash">Cash</option>
+									</select>
+								</div>
+								<div class="form-group" id="supPayBankWrap">
+									<label>Paid From Bank A/c</label>
+									<select id="supPayBankAcc" class="form-control"></select>
+								</div>
+								<div class="form-group">
+									<label>Ref / UTR / Bill No</label>
+									<input type="text" id="supPayRef" class="form-control" placeholder="UTR / Chq / Bill Ref" />
+								</div>
+								<div class="form-group" style="display: flex; align-items: flex-end">
+									<button type="submit" class="btn btn-success" style="width: 100%">Record Payment</button>
+								</div>
+							</form>
+							<div class="table-wrap" style="margin-top: 12px">
+								<table>
+									<thead>
+										<tr>
+											<th>Date</th>
+											<th>Supplier</th>
+											<th>Mode / Bank</th>
+											<th>Ref No</th>
+											<th class="text-right">Amount (₹)</th>
+											<th class="text-center">Action</th>
+										</tr>
+									</thead>
+									<tbody id="supPaymentsTbody"></tbody>
+								</table>
+							</div>
+						</div>
+
+						<!-- Record Debit Note (Purchase Return) -->
+						<div class="card">
+							<div class="card-header">
+								<span class="card-title">↩️ Debit Note / Purchase Return (to Supplier)</span>
+							</div>
+							<form class="form-grid" onsubmit="handleSaveDebitNote(event)">
+								<div class="form-group">
+									<label>Debit Note Date *</label>
+									<input type="date" id="dnDate" class="form-control" required />
+								</div>
+								<div class="form-group">
+									<label>DN Number *</label>
+									<input type="text" id="dnNo" class="form-control" placeholder="e.g. DN-001" required />
+								</div>
+								<div class="form-group">
+									<label>Supplier *</label>
+									<input type="text" id="dnSupplier" list="supplierDatalist" class="form-control" placeholder="Select supplier" required />
+								</div>
+								<div class="form-group">
+									<label>Orig. Bill No</label>
+									<input type="text" id="dnBillNo" class="form-control" placeholder="Purchase Bill No" />
+								</div>
+								<div class="form-group">
+									<label>Product *</label>
+									<input type="text" id="dnProduct" list="productDatalist" class="form-control" placeholder="Select product" required />
+								</div>
+								<div class="form-group">
+									<label>Qty *</label>
+									<input type="number" id="dnQty" class="form-control" min="1" step="1" value="1" required />
+								</div>
+								<div class="form-group">
+									<label>Rate (Taxable ₹) *</label>
+									<input type="number" id="dnRate" class="form-control" min="0" step="0.01" required />
+								</div>
+								<div class="form-group">
+									<label>GST %</label>
+									<select id="dnGstPct" class="form-control">
+										<option value="18">18%</option>
+										<option value="12">12%</option>
+										<option value="5">5%</option>
+										<option value="28">28%</option>
+										<option value="0">0%</option>
+									</select>
+								</div>
+								<div class="form-group">
+									<label>Reason</label>
+									<input type="text" id="dnReason" class="form-control" placeholder="Damaged / Excess / Defective" />
+								</div>
+								<div class="form-group" style="display: flex; align-items: center; gap: 6px; padding-top: 18px">
+									<input type="checkbox" id="dnReduceStock" checked />
+									<label for="dnReduceStock" style="margin: 0; font-size: 0.78rem">Reduce Warehouse Stock</label>
+								</div>
+								<div class="form-group" style="display: flex; align-items: flex-end">
+									<button type="submit" class="btn btn-primary" style="width: 100%">Issue Debit Note</button>
+								</div>
+							</form>
+							<div class="table-wrap" style="margin-top: 12px">
+								<table>
+									<thead>
+										<tr>
+											<th>Date</th>
+											<th>DN No</th>
+											<th>Supplier</th>
+											<th>Product (Qty)</th>
+											<th class="text-right">Taxable</th>
+											<th class="text-right">GST</th>
+											<th class="text-right">Total (₹)</th>
+											<th class="text-center">Action</th>
+										</tr>
+									</thead>
+									<tbody id="debitNotesTbody"></tbody>
+								</table>
+							</div>
+						</div>
+					</div>
+
+					<!-- SUB-TAB 2: BANK BOOK & CONTRA ENTRY -->
+					<div id="accPane-bank" style="display: none">
+						<div class="card">
+							<div class="card-header">
+								<span class="card-title">💰 Cash &amp; Bank Opening Balances (एकदाच सेट करा)</span>
+								<button type="button" class="btn btn-primary btn-sm" onclick="saveOpeningBalancesSettings()">Save Opening Balances</button>
+							</div>
+							<div id="openingBalancesFormGrid" class="form-grid"></div>
+						</div>
+
+						<div class="card">
+							<div class="card-header">
+								<span class="card-title">🔄 Contra Entry (Cash ↔ Bank / Bank ↔ Bank Transfer)</span>
+							</div>
+							<form class="form-grid" onsubmit="handleSaveContraEntry(event)">
+								<div class="form-group">
+									<label>Date *</label>
+									<input type="date" id="contraDate" class="form-control" required />
+								</div>
+								<div class="form-group">
+									<label>From Account *</label>
+									<select id="contraFromAcc" class="form-control" required></select>
+								</div>
+								<div class="form-group">
+									<label>To Account *</label>
+									<select id="contraToAcc" class="form-control" required></select>
+								</div>
+								<div class="form-group">
+									<label>Amount (₹) *</label>
+									<input type="number" id="contraAmount" class="form-control" min="0.01" step="0.01" required />
+								</div>
+								<div class="form-group">
+									<label>Ref / Slip No</label>
+									<input type="text" id="contraRef" class="form-control" placeholder="Deposit slip / UTR" />
+								</div>
+								<div class="form-group">
+									<label>Notes</label>
+									<input type="text" id="contraNotes" class="form-control" placeholder="Remarks" />
+								</div>
+								<div class="form-group" style="display: flex; align-items: flex-end">
+									<button type="submit" class="btn btn-success" style="width: 100%">Record Contra</button>
+								</div>
+							</form>
+							<div class="table-wrap" style="margin-top: 12px">
+								<table>
+									<thead>
+										<tr>
+											<th>Date</th>
+											<th>From</th>
+											<th>To</th>
+											<th>Ref / Notes</th>
+											<th class="text-right">Amount (₹)</th>
+											<th class="text-center">Action</th>
+										</tr>
+									</thead>
+									<tbody id="contraEntriesTbody"></tbody>
+								</table>
+							</div>
+						</div>
+
+						<div class="card">
+							<div class="card-header" style="flex-wrap: wrap; gap: 8px">
+								<span class="card-title">📖 Date-Wise Cash &amp; Bank Book (Running Balance)</span>
+								<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+									<select id="bankBookAccSelect" class="form-control" style="width: 220px" onchange="renderBankBookSubTab()"></select>
+									<input type="date" id="bankBookFrom" class="form-control" style="width: 140px" onchange="renderBankBookSubTab()" />
+									<input type="date" id="bankBookTo" class="form-control" style="width: 140px" onchange="renderBankBookSubTab()" />
+								</div>
+							</div>
+							<div class="kpi-grid" id="bankBookKpiGrid" style="margin: 12px 0"></div>
+							<div class="table-wrap">
+								<table>
+									<thead>
+										<tr>
+											<th>Date</th>
+											<th>Particulars / Party</th>
+											<th>Type / Ref</th>
+											<th class="text-right">Deposit / In (+)</th>
+											<th class="text-right">Withdrawal / Out (-)</th>
+											<th class="text-right">Balance (₹)</th>
+										</tr>
+									</thead>
+									<tbody id="bankBookTbody"></tbody>
+								</table>
+							</div>
+						</div>
+					</div>
+
+					<!-- SUB-TAB 3: TRIAL BALANCE, P&L & BALANCE SHEET -->
+					<div id="accPane-statements" style="display: none">
+						<div class="card">
+							<div class="card-header" style="flex-wrap: wrap; gap: 8px">
+								<span class="card-title">📊 Financial Statements (Trial Balance, Trading &amp; P&amp;L, Balance Sheet)</span>
+								<div style="display: flex; gap: 8px; align-items: center">
+									<label style="font-size: 0.78rem; font-weight: 700">As of Date:</label>
+									<input type="date" id="finStmtAsOfDate" class="form-control" style="width: 155px" onchange="renderFinancialStatementsSubTab()" />
+									<button type="button" class="btn btn-primary btn-sm" onclick="printFinancialStatements()">🖨️ Print</button>
+								</div>
+							</div>
+						</div>
+
+						<div id="finStatementsPrintArea">
+							<div class="card">
+								<div class="card-header">
+									<span class="card-title">1. Trial Balance (Summary)</span>
+									<span id="tbStatusBadge" class="pill pill-green"></span>
+								</div>
+								<div class="table-wrap">
+									<table>
+										<thead>
+											<tr>
+												<th>Account Head</th>
+												<th>Group</th>
+												<th class="text-right">Debit (₹)</th>
+												<th class="text-right">Credit (₹)</th>
+											</tr>
+										</thead>
+										<tbody id="trialBalanceTbody"></tbody>
+										<tfoot id="trialBalanceTfoot"></tfoot>
+									</table>
+								</div>
+							</div>
+
+							<div class="card">
+								<div class="card-header">
+									<span class="card-title">2. Trading &amp; Profit &amp; Loss Account</span>
+								</div>
+								<div class="table-wrap">
+									<table>
+										<thead>
+											<tr>
+												<th>Particulars</th>
+												<th class="text-right">Amount (₹)</th>
+											</tr>
+										</thead>
+										<tbody id="pnlStatementTbody"></tbody>
+									</table>
+								</div>
+							</div>
+
+							<div class="card">
+								<div class="card-header">
+									<span class="card-title">3. Balance Sheet (Assets vs Liabilities)</span>
+								</div>
+								<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
+									<div class="table-wrap">
+										<table>
+											<thead>
+												<tr>
+													<th>Liabilities &amp; Capital</th>
+													<th class="text-right">Amount (₹)</th>
+												</tr>
+											</thead>
+											<tbody id="bsLiabilitiesTbody"></tbody>
+										</table>
+									</div>
+									<div class="table-wrap">
+										<table>
+											<thead>
+												<tr>
+													<th>Assets</th>
+													<th class="text-right">Amount (₹)</th>
+												</tr>
+											</thead>
+											<tbody id="bsAssetsTbody"></tbody>
+										</table>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<!-- SUB-TAB 4: AUDIT LOG & PERIOD LOCK -->
+					<div id="accPane-audit" style="display: none">
+						<div class="card" style="border-left: 4px solid #dc2626">
+							<div class="card-header">
+								<span class="card-title" style="color: #991b1b">🔐 Financial Year &amp; Period Lock (Owner Security)</span>
+							</div>
+							<div class="form-grid">
+								<div class="form-group">
+									<label>Lock All Entries On or Before Date</label>
+									<input type="date" id="lockBeforeDateInp" class="form-control" />
+								</div>
+								<div class="form-group">
+									<label>Closed / Locked Financial Years</label>
+									<div style="display: flex; gap: 12px; flex-wrap: wrap; padding-top: 8px">
+										<label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem"><input type="checkbox" class="fy-lock-chk" value="2024-25" /> FY 2024-25</label>
+										<label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem"><input type="checkbox" class="fy-lock-chk" value="2025-26" /> FY 2025-26</label>
+										<label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem"><input type="checkbox" class="fy-lock-chk" value="2026-27" /> FY 2026-27</label>
+									</div>
+								</div>
+								<div class="form-group" style="display: flex; align-items: flex-end; gap: 8px">
+									<button type="button" class="btn btn-danger" onclick="savePeriodLockSettings()">Save Lock Settings</button>
+									<button type="button" class="btn btn-outline" onclick="clearPeriodLockSettings()">Unlock All</button>
+								</div>
+							</div>
+						</div>
+
+						<div class="card">
+							<div class="card-header" style="flex-wrap: wrap; gap: 8px">
+								<span class="card-title">📜 Immutable Audit Trail (बदलांचा इतिहास)</span>
+								<div style="display: flex; gap: 8px; flex-wrap: wrap">
+									<select id="auditActionFilter" class="form-control" style="width: 130px" onchange="renderAuditSubTab()">
+										<option value="ALL">All Actions</option>
+										<option value="CREATE">CREATE</option>
+										<option value="UPDATE">UPDATE</option>
+										<option value="DELETE">DELETE</option>
+										<option value="SETTINGS">SETTINGS</option>
+									</select>
+									<input type="text" id="auditSearchInp" class="form-control" style="width: 200px" placeholder="Search user, module, details..." oninput="renderAuditSubTab()" />
+								</div>
+							</div>
+							<div class="table-wrap">
+								<table>
+									<thead>
+										<tr>
+											<th>Date &amp; Time</th>
+											<th>User</th>
+											<th>Action</th>
+											<th>Module</th>
+											<th>Details / Summary</th>
+										</tr>
+									</thead>
+									<tbody id="auditLogsTbody"></tbody>
+								</table>
+							</div>
+						</div>
+					</div>
+				</section>
+
 				<!-- ==================== ADMIN TAB 5: MASTERS & TEAM ==================== -->
 				<section id="tab-admin-masters" class="tab-panel">
 					<div class="grid-2">
@@ -8620,6 +9104,17 @@
 			</div>
 		</div>
 
+		<!-- ==================== SUPPLIER LEDGER DRAWER MODAL ==================== -->
+		<div class="modal-backdrop" id="supplierLedgerModal">
+			<div class="modal modal-lg">
+				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px">
+					<h3 id="supLedgerModalTitle" style="margin: 0; color: var(--primary)">Supplier Ledger &amp; Statement</h3>
+					<button class="btn btn-sm" style="background: #e2e8f0" onclick="closeModal('supplierLedgerModal')">✕ Close</button>
+				</div>
+				<div id="supLedgerModalContent"></div>
+			</div>
+		</div>
+
 		<!-- Dispatch Modal (Supports Multi-Item Per-Product Dispatch) -->
 		<div class="modal-backdrop" id="dispatchModal">
 			<div class="modal" style="max-width: 560px">
@@ -10281,6 +10776,11 @@
 				purchaseBills: [],
 				salesReturns: [],
 				expenses: [],
+				suppliers: [],
+				supplierPayments: [],
+				debitNotes: [],
+				contraEntries: [],
+				auditLogs: [],
 				chatMessages: [],
 				trash: [],
 				salespersons: [],
@@ -11047,6 +11547,11 @@
 				if (!state.purchaseBills) state.purchaseBills = [];
 				if (!state.salesReturns) state.salesReturns = [];
 				if (!state.expenses) state.expenses = [];
+				if (!state.suppliers) state.suppliers = [];
+				if (!state.supplierPayments) state.supplierPayments = [];
+				if (!state.debitNotes) state.debitNotes = [];
+				if (!state.contraEntries) state.contraEntries = [];
+				if (!state.auditLogs) state.auditLogs = [];
 				if (!state.chatMessages) state.chatMessages = [];
 				if (!state.salespersons) state.salespersons = [];
 				if (!state.settings) state.settings = {};
@@ -11296,6 +11801,8 @@
 					if (typeof renderGstHub === "function") renderGstHub();
 				} else if (tabId === "admin-reports") {
 					if (typeof initReportsHub === "function") initReportsHub();
+				} else if (tabId === "admin-accounting") {
+					if (typeof renderAccountingHub === "function") renderAccountingHub();
 				} else if (tabId === "admin-masters") {
 					if (typeof renderMasterParties === "function") renderMasterParties();
 					if (typeof renderMasterSalespersons === "function") renderMasterSalespersons();
@@ -12174,11 +12681,30 @@
 					}
 				});
 
+				const purchaseReturnByProd = {};
+				(state.debitNotes || []).forEach((dn) => {
+					if (dn.reduceStock === false) return;
+					const pid =
+						dn.productId ||
+						state.products.find(
+							(p) =>
+								p.name &&
+								dn.productName &&
+								p.name.trim().toLowerCase() === dn.productName.trim().toLowerCase(),
+						)?.id;
+					if (!pid) return;
+					purchaseReturnByProd[pid] = (purchaseReturnByProd[pid] || 0) + Number(dn.qty || 0);
+				});
+
 				return state.products.map((p) => {
-					// Total Inward = Opening Stock + Inward Stock + Good Sales Returns
+					// Total Inward = Opening Stock + Inward Stock + Good Sales Returns - Purchase Returns (Debit Notes)
 					const returnedGood = goodReturnByProd[p.id] || 0;
 					const damagedReturned = damagedReturnByProd[p.id] || 0;
-					const totalIn = Number(p.openingStock || 0) + Number(p.inwardStock || 0) + returnedGood;
+					const returnedToSupplier = purchaseReturnByProd[p.id] || 0;
+					const totalIn = Math.max(
+						0,
+						Number(p.openingStock || 0) + Number(p.inwardStock || 0) + returnedGood - returnedToSupplier,
+					);
 
 					// Dispatched = Quantity already sent out of warehouse across all single & multi-item orders
 					const dispatched = dispatchedByProd[p.id] || 0;
@@ -12950,6 +13476,7 @@
 				renderMasterSalespersons();
 				if (typeof renderGstHub === "function") renderGstHub();
 				if (typeof renderExpensesTab === "function") renderExpensesTab();
+				if (typeof renderAccountingHub === "function") renderAccountingHub();
 				if (typeof syncMasterUpiInput === "function") syncMasterUpiInput();
 				if (typeof renderStaffCashTab === "function") renderStaffCashTab();
 				if (typeof renderTrash === "function") renderTrash();
@@ -18329,10 +18856,21 @@ Thank you!`;
 				const totalCashExpenses = (state.expenses || [])
 					.filter((e) => e.mode === "Cash" && (e.status === "Paid" || e.status === "Salary Advance" || !e.status))
 					.reduce((s, e) => s + Number(e.amount || 0), 0);
-				const prashikTotalReceived = spCash["PRASHIK HAJARE"] + otherCash + totalHandedToPrashikAccepted;
+				const cashOpening = Number((state.settings && state.settings.cashOpeningBalance) || 0);
+				const cashSupPayments = (state.supplierPayments || [])
+					.filter((p) => p.mode === "Cash")
+					.reduce((s, p) => s + Number(p.amount || 0), 0);
+				let contraCashIn = 0;
+				let contraCashOut = 0;
+				(state.contraEntries || []).forEach((ct) => {
+					const amt = Number(ct.amount || 0);
+					if (ct.toAccount === "CASH") contraCashIn += amt;
+					if (ct.fromAccount === "CASH") contraCashOut += amt;
+				});
+				const prashikTotalReceived = cashOpening + spCash["PRASHIK HAJARE"] + otherCash + totalHandedToPrashikAccepted + contraCashIn;
 				const prashikInHand = Math.max(
 					0,
-					prashikTotalReceived - totalBankDeposits - totalCashExpenses,
+					prashikTotalReceived - totalBankDeposits - totalCashExpenses - cashSupPayments - contraCashOut,
 				);
 
 				return {
@@ -18370,8 +18908,10 @@ Thank you!`;
 				if (!container) return;
 
 				const accTotals = {};
+				const bankOpenings = (state.settings && state.settings.bankOpeningBalances) || {};
 				COMPANY_BANK_ACCOUNTS.forEach((a) => {
-					accTotals[a.id] = { directBank: 0, clearedCheques: 0, cashDeposited: 0, expenses: 0, total: 0 };
+					const op = Number(bankOpenings[a.id] || 0);
+					accTotals[a.id] = { opening: op, directBank: 0, clearedCheques: 0, cashDeposited: 0, expenses: 0, total: op };
 				});
 
 				const defaultAccId = activeCompany === "SHIVOM" ? "ROSHAN" : "IOB";
@@ -18411,6 +18951,30 @@ Thank you!`;
 							accTotals[aid].total -= amt;
 						}
 					});
+
+				(state.supplierPayments || [])
+					.filter((p) => p.mode !== "Cash")
+					.forEach((p) => {
+						const amt = Number(p.amount || 0);
+						totalBankExpenses += amt;
+						const aid = p.bankAccount || defaultAccId;
+						if (accTotals[aid]) {
+							accTotals[aid].expenses += amt;
+							accTotals[aid].total -= amt;
+						}
+					});
+
+				(state.contraEntries || []).forEach((ct) => {
+					const amt = Number(ct.amount || 0);
+					if (ct.toAccount && ct.toAccount !== "CASH" && accTotals[ct.toAccount]) {
+						accTotals[ct.toAccount].cashDeposited += amt;
+						accTotals[ct.toAccount].total += amt;
+					}
+					if (ct.fromAccount && ct.fromAccount !== "CASH" && accTotals[ct.fromAccount]) {
+						accTotals[ct.fromAccount].expenses += amt;
+						accTotals[ct.fromAccount].total -= amt;
+					}
+				});
 
 				const coBankAccs = COMPANY_BANK_ACCOUNTS.filter((a) => a.company === activeCompany);
 				const grandTotal = coBankAccs.reduce(
@@ -22926,6 +23490,20 @@ Thank you! Your payment has been received successfully.`;
 					inTotal += Number(b.totalGst || 0);
 				});
 
+				// Deduct Purchase Return Debit Notes from Input Tax Credit (ITC)
+				const gstMonthInp = document.getElementById("gstReportMonth");
+				const gstAllTime = Boolean(document.getElementById("gstAllTimeChk")?.checked);
+				const gstSelMonth = gstMonthInp ? gstMonthInp.value : "";
+				(state.debitNotes || [])
+					.filter((dn) => gstAllTime || !gstSelMonth || String(dn.date || "").startsWith(gstSelMonth))
+					.forEach((dn) => {
+						inTaxable -= Number(dn.taxableAmt || 0);
+						inCgst -= Number(dn.cgstAmt || 0);
+						inSgst -= Number(dn.sgstAmt || 0);
+						inIgst -= Number(dn.igstAmt || 0);
+						inTotal -= Number(dn.totalGst || 0);
+					});
+
 				const netGst = netOutTotal - inTotal;
 
 				const setTxt = (id, v) => {
@@ -24800,6 +25378,11 @@ Thank you! Your payment has been received successfully.`;
 				if (!coState.purchaseBills) coState.purchaseBills = [];
 				if (!coState.salesReturns) coState.salesReturns = [];
 				if (!coState.expenses) coState.expenses = [];
+				if (!coState.suppliers) coState.suppliers = [];
+				if (!coState.supplierPayments) coState.supplierPayments = [];
+				if (!coState.debitNotes) coState.debitNotes = [];
+				if (!coState.contraEntries) coState.contraEntries = [];
+				if (!coState.auditLogs) coState.auditLogs = [];
 
 				try {
 					const res = await apiFetch(`/api/state?co=${encodeURIComponent(coCode)}`);
@@ -30036,6 +30619,927 @@ Thank you! Your payment has been received successfully.`;
 					return;
 				}
 				triggerDocumentPrint(`${activeCompany}_${lastReportTitle.replace(/\s+/g, "_")}_${getLocalTodayStr()}`);
+			}
+
+			// ==================== ACCOUNTING HUB MODULE ====================
+			let activeAccountingSubTab = "suppliers";
+
+			function switchAccountingSubTab(sub) {
+				activeAccountingSubTab = sub || "suppliers";
+				["suppliers", "bank", "statements", "audit"].forEach((k) => {
+					const btn = document.getElementById("accSubTab-" + k);
+					const pane = document.getElementById("accPane-" + k);
+					if (btn) {
+						btn.classList.toggle("active", k === activeAccountingSubTab);
+						btn.classList.toggle("inactive", k !== activeAccountingSubTab);
+					}
+					if (pane) {
+						pane.style.display = k === activeAccountingSubTab ? "block" : "none";
+					}
+				});
+				renderAccountingHub();
+			}
+
+			function renderAccountingHub() {
+				const badge = document.getElementById("accLockStatusBadge");
+				if (badge) {
+					const lb = state.settings && state.settings.lockedBeforeDate;
+					const fys = (state.settings && state.settings.lockedFinancialYears) || [];
+					const parts = [];
+					if (lb) parts.push(`🔒 Locked ≤ ${lb}`);
+					if (fys.length) parts.push(`🔐 Closed FY: ${fys.join(", ")}`);
+					badge.innerHTML = parts.length
+						? `<span class="pill pill-red">${parts.join(" | ")}</span>`
+						: `<span class="pill pill-green">🔓 Period Unlocked</span>`;
+				}
+				if (activeAccountingSubTab === "suppliers") renderSuppliersSubTab();
+				else if (activeAccountingSubTab === "bank") renderBankBookSubTab();
+				else if (activeAccountingSubTab === "statements") renderFinancialStatementsSubTab();
+				else if (activeAccountingSubTab === "audit") renderAuditSubTab();
+			}
+
+			function populateAccountingBankDropdowns() {
+				const co = activeCompany || "MADHAV";
+				const coAccs = COMPANY_BANK_ACCOUNTS.filter((a) => a.company === co);
+				const supPayBank = document.getElementById("supPayBankAcc");
+				if (supPayBank) {
+					supPayBank.innerHTML = coAccs.map((a) => `<option value="${a.id}">${a.shortName}</option>`).join("");
+				}
+				const allAccOpts = `<option value="CASH">💵 Office Cash Box</option>` +
+					coAccs.map((a) => `<option value="${a.id}">🏦 ${a.shortName}</option>`).join("");
+				const cFrom = document.getElementById("contraFromAcc");
+				const cTo = document.getElementById("contraToAcc");
+				if (cFrom && cFrom.options.length === 0) {
+					cFrom.innerHTML = allAccOpts;
+					cFrom.value = "CASH";
+				}
+				if (cTo && cTo.options.length === 0) {
+					cTo.innerHTML = allAccOpts;
+					if (coAccs[0]) cTo.value = coAccs[0].id;
+				}
+				const bbSel = document.getElementById("bankBookAccSelect");
+				if (bbSel) {
+					const prev = bbSel.value;
+					bbSel.innerHTML = allAccOpts;
+					if (prev && Array.from(bbSel.options).some((o) => o.value === prev)) bbSel.value = prev;
+					else if (coAccs[0]) bbSel.value = coAccs[0].id;
+				}
+			}
+
+			function toggleSupPayBankField() {
+				const mode = document.getElementById("supPayMode")?.value || "Bank";
+				const wrap = document.getElementById("supPayBankWrap");
+				if (wrap) wrap.style.display = mode === "Cash" ? "none" : "block";
+			}
+
+			function computeSupplierSummaries() {
+				const map = {};
+				const ensure = (name) => {
+					const clean = String(name || "").trim() || "Unknown Supplier";
+					const key = clean.toLowerCase();
+					if (!map[key]) {
+						map[key] = {
+							id: "",
+							name: clean,
+							gstin: "",
+							mobile: "",
+							address: "",
+							opening: 0,
+							purchased: 0,
+							paid: 0,
+							debitNotes: 0,
+							netPayable: 0,
+						};
+					}
+					return map[key];
+				};
+				(state.suppliers || []).forEach((s) => {
+					const row = ensure(s.name);
+					row.id = s.id || row.id;
+					row.gstin = s.gstin || row.gstin;
+					row.mobile = s.mobile || row.mobile;
+					row.address = s.address || row.address;
+					row.opening += Number(s.openingBalance || 0);
+				});
+				(state.purchaseBills || []).forEach((b) => {
+					const row = ensure(b.supplierName || b.supplier || "Direct Purchase");
+					if (!row.gstin && b.supplierGstin) row.gstin = b.supplierGstin;
+					row.purchased += Number(b.totalAmt || 0);
+				});
+				(state.supplierPayments || []).forEach((p) => {
+					const row = ensure(p.supplierName);
+					row.paid += Number(p.amount || 0);
+				});
+				(state.debitNotes || []).forEach((dn) => {
+					const row = ensure(dn.supplierName);
+					row.debitNotes += Number(dn.totalAmt || 0);
+				});
+				return Object.values(map)
+					.map((r) => ({
+						...r,
+						netPayable: Number((r.opening + r.purchased - r.paid - r.debitNotes).toFixed(2)),
+					}))
+					.sort((a, b) => b.netPayable - a.netPayable);
+			}
+
+			function renderSuppliersSubTab() {
+				populateAccountingBankDropdowns();
+				const today = getLocalTodayStr();
+				const spDate = document.getElementById("supPayDate");
+				if (spDate && !spDate.value) spDate.value = today;
+				const dnDate = document.getElementById("dnDate");
+				if (dnDate && !dnDate.value) dnDate.value = today;
+
+				const rows = computeSupplierSummaries();
+				const dl = document.getElementById("supplierDatalist");
+				if (dl) {
+					dl.innerHTML = rows.map((r) => `<option value="${escapeHtml(r.name)}">${escapeHtml(r.gstin || "")}</option>`).join("");
+				}
+
+				const totPurchased = rows.reduce((s, r) => s + r.purchased, 0);
+				const totPaid = rows.reduce((s, r) => s + r.paid, 0);
+				const totDn = rows.reduce((s, r) => s + r.debitNotes, 0);
+				const totPayable = rows.reduce((s, r) => s + r.netPayable, 0);
+
+				const setTxt = (id, v) => {
+					const el = document.getElementById(id);
+					if (el) el.textContent = v;
+				};
+				setTxt("supKpiCount", String(rows.length));
+				setTxt("supKpiPurchased", fmtINR(totPurchased));
+				setTxt("supKpiBillsCount", `${(state.purchaseBills || []).length} Purchase Bills`);
+				setTxt("supKpiSettled", fmtINR(totPaid + totDn));
+				setTxt("supKpiSettledSub", `Paid: ${fmtINR(totPaid)} | DN: ${fmtINR(totDn)}`);
+				setTxt("supKpiPayable", fmtINR(totPayable));
+
+				const q = (document.getElementById("supSearchInp")?.value || "").trim().toLowerCase();
+				const filtered = q ? rows.filter((r) => r.name.toLowerCase().includes(q) || (r.gstin || "").toLowerCase().includes(q)) : rows;
+
+				const tbody = document.getElementById("supSummaryTbody");
+				if (tbody) {
+					tbody.innerHTML = filtered.length
+						? filtered
+								.map(
+									(r) => `
+						<tr>
+							<td><strong>${escapeHtml(r.name)}</strong>${r.gstin ? `<br><span style="font-size:0.72rem;color:var(--muted);">GSTIN: ${escapeHtml(r.gstin)}</span>` : ""}</td>
+							<td class="text-right">${fmtINR(r.opening)}</td>
+							<td class="text-right">${fmtINR(r.purchased)}</td>
+							<td class="text-right" style="color:#16a34a;">${fmtINR(r.paid)}</td>
+							<td class="text-right" style="color:#0284c7;">${fmtINR(r.debitNotes)}</td>
+							<td class="text-right" style="font-weight:800;color:${r.netPayable > 0 ? "#dc2626" : "#16a34a"};">${fmtINR(r.netPayable)}</td>
+							<td class="text-center">
+								<button type="button" class="btn btn-outline btn-sm" onclick="openSupplierLedgerModal('${escapeHtml(r.name).replace(/'/g, "\\'")}')">📒 Ledger</button>
+							</td>
+						</tr>`,
+								)
+								.join("")
+						: `<tr><td colspan="7" class="text-center" style="color:var(--muted);padding:16px;">No suppliers found. Add a supplier or record a Purchase Bill.</td></tr>`;
+				}
+
+				const payBody = document.getElementById("supPaymentsTbody");
+				if (payBody) {
+					const pays = [...(state.supplierPayments || [])].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+					payBody.innerHTML = pays.length
+						? pays
+								.slice(0, 40)
+								.map(
+									(p) => `
+						<tr>
+							<td>${escapeHtml(p.date || "-")}</td>
+							<td><strong>${escapeHtml(p.supplierName || "-")}</strong></td>
+							<td>${escapeHtml(p.mode || "Bank")}${p.mode !== "Cash" && p.bankAccount ? ` (${escapeHtml(getAccShortName(p.bankAccount))})` : ""}</td>
+							<td>${escapeHtml(p.refNo || "-")}</td>
+							<td class="text-right" style="font-weight:700;color:#16a34a;">${fmtINR(p.amount || 0)}</td>
+							<td class="text-center">
+								<button type="button" class="btn btn-danger btn-sm" onclick="deleteSupplierPayment('${escapeHtml(p.id)}')">🗑️</button>
+							</td>
+						</tr>`,
+								)
+								.join("")
+						: `<tr><td colspan="6" class="text-center" style="color:var(--muted);padding:12px;">No supplier payments recorded yet.</td></tr>`;
+				}
+
+				const dnBody = document.getElementById("debitNotesTbody");
+				if (dnBody) {
+					const dns = [...(state.debitNotes || [])].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+					dnBody.innerHTML = dns.length
+						? dns
+								.slice(0, 40)
+								.map(
+									(d) => `
+						<tr>
+							<td>${escapeHtml(d.date || "-")}</td>
+							<td><strong>${escapeHtml(d.dnNo || "-")}</strong></td>
+							<td>${escapeHtml(d.supplierName || "-")}</td>
+							<td>${escapeHtml(d.productName || "-")} (${Number(d.qty || 0)})</td>
+							<td class="text-right">${fmtINR(d.taxableAmt || 0)}</td>
+							<td class="text-right">${fmtINR(d.totalGst || 0)}</td>
+							<td class="text-right" style="font-weight:700;color:#0284c7;">${fmtINR(d.totalAmt || 0)}</td>
+							<td class="text-center">
+								<button type="button" class="btn btn-danger btn-sm" onclick="deleteDebitNote('${escapeHtml(d.id)}')">🗑️</button>
+							</td>
+						</tr>`,
+								)
+								.join("")
+						: `<tr><td colspan="8" class="text-center" style="color:var(--muted);padding:12px;">No debit notes issued yet.</td></tr>`;
+				}
+			}
+
+			async function handleSaveSupplier(e) {
+				e.preventDefault();
+				const name = (document.getElementById("supName")?.value || "").trim();
+				if (!name) return;
+				const existing = (state.suppliers || []).find((s) => (s.name || "").trim().toLowerCase() === name.toLowerCase());
+				const rec = {
+					id: existing ? existing.id : "SUP_" + Date.now(),
+					name,
+					mobile: (document.getElementById("supMobile")?.value || "").trim(),
+					gstin: (document.getElementById("supGstin")?.value || "").trim().toUpperCase(),
+					openingBalance: Number(document.getElementById("supOpeningBal")?.value || 0),
+					address: (document.getElementById("supAddress")?.value || "").trim(),
+					updatedAt: new Date().toISOString(),
+				};
+				if (await saveRecord("suppliers", rec)) {
+					e.target.reset();
+					showToast(`✅ Supplier "${name}" saved!`);
+				}
+			}
+
+			async function handleSaveSupplierPayment(e) {
+				e.preventDefault();
+				const date = document.getElementById("supPayDate")?.value || getLocalTodayStr();
+				const supplierName = (document.getElementById("supPaySupplier")?.value || "").trim();
+				const amount = Number(document.getElementById("supPayAmount")?.value || 0);
+				const mode = document.getElementById("supPayMode")?.value || "Bank";
+				const bankAccount = mode === "Cash" ? "" : document.getElementById("supPayBankAcc")?.value || "";
+				const refNo = (document.getElementById("supPayRef")?.value || "").trim();
+				if (!supplierName || amount <= 0) return;
+
+				const rec = {
+					id: "SPAY_" + Date.now(),
+					date,
+					supplierName,
+					amount,
+					mode,
+					bankAccount,
+					refNo,
+					recordedBy: getCurrentActorName(),
+					createdAt: new Date().toISOString(),
+				};
+				if (await saveRecord("supplierPayments", rec)) {
+					e.target.reset();
+					document.getElementById("supPayDate").value = getLocalTodayStr();
+					showToast(`✅ Payment of ${fmtINR(amount)} to ${supplierName} recorded!`);
+				}
+			}
+
+			async function deleteSupplierPayment(id) {
+				if (!confirm("Delete this supplier payment? (It will move to Trash)")) return;
+				if (await deleteRecord("supplierPayments", id)) {
+					showToast("🗑️ Supplier payment moved to Trash.");
+				}
+			}
+
+			async function handleSaveDebitNote(e) {
+				e.preventDefault();
+				const date = document.getElementById("dnDate")?.value || getLocalTodayStr();
+				const dnNo = (document.getElementById("dnNo")?.value || "").trim();
+				const supplierName = (document.getElementById("dnSupplier")?.value || "").trim();
+				const billNo = (document.getElementById("dnBillNo")?.value || "").trim();
+				const productName = (document.getElementById("dnProduct")?.value || "").trim();
+				const qty = Number(document.getElementById("dnQty")?.value || 0);
+				const rate = Number(document.getElementById("dnRate")?.value || 0);
+				const gstPct = Number(document.getElementById("dnGstPct")?.value || 0);
+				const reason = (document.getElementById("dnReason")?.value || "").trim();
+				const reduceStock = Boolean(document.getElementById("dnReduceStock")?.checked);
+				if (!dnNo || !supplierName || !productName || qty <= 0) return;
+
+				const prod = (state.products || []).find((p) => (p.name || "").trim().toLowerCase() === productName.toLowerCase());
+				const sup = (state.suppliers || []).find((s) => (s.name || "").trim().toLowerCase() === supplierName.toLowerCase());
+				const coState = (COMPANIES[activeCompany] && COMPANIES[activeCompany].stateCode) || "27";
+				const supGstin = (sup && sup.gstin) || "";
+				const isInterState = supGstin.length >= 2 && supGstin.slice(0, 2) !== coState;
+
+				const taxableAmt = Number((qty * rate).toFixed(2));
+				const totalGst = Number(((taxableAmt * gstPct) / 100).toFixed(2));
+				const cgstAmt = isInterState ? 0 : Number((totalGst / 2).toFixed(2));
+				const sgstAmt = isInterState ? 0 : Number((totalGst - cgstAmt).toFixed(2));
+				const igstAmt = isInterState ? totalGst : 0;
+				const totalAmt = Number((taxableAmt + totalGst).toFixed(2));
+
+				const rec = {
+					id: "DN_" + Date.now(),
+					date,
+					dnNo,
+					supplierName,
+					supplierGstin: supGstin,
+					billNo,
+					productId: prod ? prod.id : "",
+					productName: prod ? prod.name : productName,
+					hsn: (prod && prod.hsn) || "85166000",
+					qty,
+					rate,
+					gstPct,
+					taxableAmt,
+					cgstAmt,
+					sgstAmt,
+					igstAmt,
+					totalGst,
+					totalAmt,
+					reason,
+					reduceStock,
+					recordedBy: getCurrentActorName(),
+					createdAt: new Date().toISOString(),
+				};
+				if (await saveRecord("debitNotes", rec)) {
+					e.target.reset();
+					document.getElementById("dnDate").value = getLocalTodayStr();
+					document.getElementById("dnReduceStock").checked = true;
+					showToast(`✅ Debit Note ${dnNo} (${fmtINR(totalAmt)}) issued!`);
+				}
+			}
+
+			async function deleteDebitNote(id) {
+				if (!confirm("Delete this Debit Note? (It will move to Trash)")) return;
+				if (await deleteRecord("debitNotes", id)) {
+					showToast("🗑️ Debit Note moved to Trash.");
+				}
+			}
+
+			function openSupplierLedgerModal(supplierName) {
+				const supKey = String(supplierName || "").trim().toLowerCase();
+				const summary = computeSupplierSummaries().find((r) => r.name.toLowerCase() === supKey);
+				const opening = summary ? summary.opening : 0;
+
+				const txns = [];
+				(state.purchaseBills || [])
+					.filter((b) => String(b.supplierName || b.supplier || "Direct Purchase").trim().toLowerCase() === supKey)
+					.forEach((b) => {
+						txns.push({
+							date: b.date || "",
+							type: "Purchase Bill",
+							ref: b.billNo || "-",
+							particulars: `${b.productName || "Stock"} (${b.qty || 0})`,
+							credit: Number(b.totalAmt || 0),
+							debit: 0,
+						});
+					});
+				(state.supplierPayments || [])
+					.filter((p) => String(p.supplierName || "").trim().toLowerCase() === supKey)
+					.forEach((p) => {
+						txns.push({
+							date: p.date || "",
+							type: `Payment (${p.mode || "Bank"})`,
+							ref: p.refNo || "-",
+							particulars: p.bankAccount ? getAccShortName(p.bankAccount) : "Cash Payment",
+							credit: 0,
+							debit: Number(p.amount || 0),
+						});
+					});
+				(state.debitNotes || [])
+					.filter((d) => String(d.supplierName || "").trim().toLowerCase() === supKey)
+					.forEach((d) => {
+						txns.push({
+							date: d.date || "",
+							type: "Debit Note (Return)",
+							ref: d.dnNo || "-",
+							particulars: `${d.productName || "Return"} (${d.qty || 0})`,
+							credit: 0,
+							debit: Number(d.totalAmt || 0),
+						});
+					});
+				txns.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+
+				let running = opening;
+				const rowsHtml = txns
+					.map((t) => {
+						running += t.credit - t.debit;
+						return `<tr>
+							<td>${escapeHtml(t.date)}</td>
+							<td>${escapeHtml(t.type)}</td>
+							<td>${escapeHtml(t.ref)}</td>
+							<td>${escapeHtml(t.particulars)}</td>
+							<td class="text-right" style="color:#dc2626;">${t.credit ? fmtINR(t.credit) : "-"}</td>
+							<td class="text-right" style="color:#16a34a;">${t.debit ? fmtINR(t.debit) : "-"}</td>
+							<td class="text-right" style="font-weight:700;">${fmtINR(running)}</td>
+						</tr>`;
+					})
+					.join("");
+
+				document.getElementById("supLedgerModalTitle").textContent = `🏭 Supplier Ledger: ${supplierName}`;
+				document.getElementById("supLedgerModalContent").innerHTML = `
+					<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding:10px;background:#f8fafc;border-radius:8px;">
+						<div>
+							<div><strong>Opening Payable:</strong> ${fmtINR(opening)}</div>
+							<div style="font-size:0.85rem;"><strong>Closing Net Payable:</strong> <span style="color:${running > 0 ? "#dc2626" : "#16a34a"};font-weight:800;">${fmtINR(running)}</span></div>
+						</div>
+						<button type="button" class="btn btn-primary btn-sm" onclick="triggerDocumentPrint('Supplier_Ledger_${escapeHtml(supplierName).replace(/\s+/g, "_")}')">🖨️ Print Ledger</button>
+					</div>
+					<div class="table-wrap">
+						<table>
+							<thead>
+								<tr>
+									<th>Date</th>
+									<th>Type</th>
+									<th>Ref / No</th>
+									<th>Particulars</th>
+									<th class="text-right">Bill / Cr (+)</th>
+									<th class="text-right">Paid / DN Dr (-)</th>
+									<th class="text-right">Balance (₹)</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr><td colspan="6"><strong>Opening Balance</strong></td><td class="text-right"><strong>${fmtINR(opening)}</strong></td></tr>
+								${rowsHtml || `<tr><td colspan="7" class="text-center" style="color:var(--muted);">No transactions recorded.</td></tr>`}
+							</tbody>
+						</table>
+					</div>
+				`;
+				openModal("supplierLedgerModal");
+			}
+
+			// ==================== BANK BOOK & CONTRA ENTRY ====================
+			function renderOpeningBalancesForm() {
+				const grid = document.getElementById("openingBalancesFormGrid");
+				if (!grid) return;
+				const coAccs = COMPANY_BANK_ACCOUNTS.filter((a) => a.company === activeCompany);
+				const cashOp = Number((state.settings && state.settings.cashOpeningBalance) || 0);
+				const bankOps = (state.settings && state.settings.bankOpeningBalances) || {};
+				grid.innerHTML =
+					`<div class="form-group">
+						<label>💵 Office Cash Opening (₹)</label>
+						<input type="number" id="opBal_CASH" class="form-control" step="0.01" value="${cashOp}" />
+					</div>` +
+					coAccs
+						.map(
+							(a) => `
+						<div class="form-group">
+							<label>🏦 ${escapeHtml(a.shortName)} Opening (₹)</label>
+							<input type="number" id="opBal_${escapeHtml(a.id)}" class="form-control" step="0.01" value="${Number(bankOps[a.id] || 0)}" />
+						</div>`,
+						)
+						.join("");
+			}
+
+			async function saveOpeningBalancesSettings() {
+				const cashOpeningBalance = Number(document.getElementById("opBal_CASH")?.value || 0);
+				const bankOpeningBalances = { ...((state.settings && state.settings.bankOpeningBalances) || {}) };
+				COMPANY_BANK_ACCOUNTS.filter((a) => a.company === activeCompany).forEach((a) => {
+					bankOpeningBalances[a.id] = Number(document.getElementById("opBal_" + a.id)?.value || 0);
+				});
+				const ok = await saveSettingsPatch({ cashOpeningBalance, bankOpeningBalances });
+				if (ok) {
+					showToast("✅ Cash & Bank Opening Balances saved!");
+					refreshAll();
+				}
+			}
+
+			async function saveSettingsPatch(patch) {
+				try {
+					const res = await apiFetch(`/api/settings?co=${encodeURIComponent(activeCompany)}`, {
+						method: "POST",
+						body: JSON.stringify(patch),
+					});
+					const data = await res.json().catch(() => null);
+					if (res.ok && data && data.ok) {
+						state.settings = data.settings || { ...(state.settings || {}), ...patch };
+						if (data.rev) state.rev = data.rev;
+						persistLocalNow();
+						return true;
+					}
+					showToast(`❌ ${data?.error || "Failed to update settings"}`);
+					return false;
+				} catch (err) {
+					showToast("⚠️ Network error saving settings.");
+					return false;
+				}
+			}
+
+			async function handleSaveContraEntry(e) {
+				e.preventDefault();
+				const date = document.getElementById("contraDate")?.value || getLocalTodayStr();
+				const fromAccount = document.getElementById("contraFromAcc")?.value || "";
+				const toAccount = document.getElementById("contraToAcc")?.value || "";
+				const amount = Number(document.getElementById("contraAmount")?.value || 0);
+				const refNo = (document.getElementById("contraRef")?.value || "").trim();
+				const notes = (document.getElementById("contraNotes")?.value || "").trim();
+				if (!fromAccount || !toAccount || fromAccount === toAccount) {
+					alert("From Account and To Account must be different.");
+					return;
+				}
+				if (amount <= 0) return;
+
+				const rec = {
+					id: "CNT_" + Date.now(),
+					date,
+					fromAccount,
+					toAccount,
+					amount,
+					refNo,
+					notes,
+					recordedBy: getCurrentActorName(),
+					createdAt: new Date().toISOString(),
+				};
+				if (await saveRecord("contraEntries", rec)) {
+					e.target.reset();
+					document.getElementById("contraDate").value = getLocalTodayStr();
+					showToast(`✅ Contra Entry of ${fmtINR(amount)} recorded!`);
+				}
+			}
+
+			async function deleteContraEntry(id) {
+				if (!confirm("Delete this Contra Entry? (It will move to Trash)")) return;
+				if (await deleteRecord("contraEntries", id)) {
+					showToast("🗑️ Contra Entry moved to Trash.");
+				}
+			}
+
+			function getBankAccountTransactions(accId) {
+				const defaultAccId = activeCompany === "SHIVOM" ? "ROSHAN" : "IOB";
+				const isCash = accId === "CASH";
+				const opening = isCash
+					? Number((state.settings && state.settings.cashOpeningBalance) || 0)
+					: Number((state.settings && state.settings.bankOpeningBalances && state.settings.bankOpeningBalances[accId]) || 0);
+
+				const txns = [];
+				(state.collections || []).forEach((c) => {
+					const amt = Number(c.amount || 0);
+					if (isCash && c.mode === "Cash") {
+						txns.push({ date: c.date || "", particulars: `${c.partyName || "Party"} (Cash Collection)`, ref: c.receiptNo || c.salespersonName || "-", inAmt: amt, outAmt: 0 });
+					} else if (!isCash) {
+						const aid = c.depositAccount || defaultAccId;
+						if (aid === accId && (c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI")) {
+							txns.push({ date: c.date || "", particulars: `${c.partyName || "Party"} (${c.mode})`, ref: c.refNo || "-", inAmt: amt, outAmt: 0 });
+						} else if (aid === accId && c.mode === "Cheque" && c.chequeStatus === "Cleared") {
+							txns.push({ date: c.clearedDate || c.date || "", particulars: `${c.partyName || "Party"} (Cheque Cleared)`, ref: c.chequeNo || "-", inAmt: amt, outAmt: 0 });
+						}
+					}
+				});
+
+				(state.bankDeposits || []).forEach((b) => {
+					const amt = Number(b.amount || 0);
+					const aid = b.depositAccount || defaultAccId;
+					if (isCash) {
+						txns.push({ date: b.date || "", particulars: `Cash Deposited to ${getAccShortName(aid)}`, ref: b.slipNo || "-", inAmt: 0, outAmt: amt });
+					} else if (aid === accId) {
+						txns.push({ date: b.date || "", particulars: `Cash Deposit from Office`, ref: b.slipNo || "-", inAmt: amt, outAmt: 0 });
+					}
+				});
+
+				(state.expenses || [])
+					.filter((e) => e.status === "Paid" || e.status === "Salary Advance" || !e.status)
+					.forEach((e) => {
+						const amt = Number(e.amount || 0);
+						if (isCash && e.mode === "Cash") {
+							txns.push({ date: e.date || "", particulars: `Expense: ${e.category || "Misc"} (${e.note || e.staff || ""})`, ref: "Cash", inAmt: 0, outAmt: amt });
+						} else if (!isCash && e.mode !== "Cash" && (e.bankAccount || defaultAccId) === accId) {
+							txns.push({ date: e.date || "", particulars: `Expense: ${e.category || "Misc"} (${e.note || e.staff || ""})`, ref: e.mode || "Bank", inAmt: 0, outAmt: amt });
+						}
+					});
+
+				(state.supplierPayments || []).forEach((p) => {
+					const amt = Number(p.amount || 0);
+					if (isCash && p.mode === "Cash") {
+						txns.push({ date: p.date || "", particulars: `Supplier Paid: ${p.supplierName || "-"}`, ref: p.refNo || "-", inAmt: 0, outAmt: amt });
+					} else if (!isCash && p.mode !== "Cash" && (p.bankAccount || defaultAccId) === accId) {
+						txns.push({ date: p.date || "", particulars: `Supplier Paid: ${p.supplierName || "-"}`, ref: p.refNo || "-", inAmt: 0, outAmt: amt });
+					}
+				});
+
+				(state.contraEntries || []).forEach((ct) => {
+					const amt = Number(ct.amount || 0);
+					if (ct.toAccount === accId) {
+						txns.push({ date: ct.date || "", particulars: `Contra In from ${ct.fromAccount === "CASH" ? "Cash Box" : getAccShortName(ct.fromAccount)}`, ref: ct.refNo || "-", inAmt: amt, outAmt: 0 });
+					}
+					if (ct.fromAccount === accId) {
+						txns.push({ date: ct.date || "", particulars: `Contra Out to ${ct.toAccount === "CASH" ? "Cash Box" : getAccShortName(ct.toAccount)}`, ref: ct.refNo || "-", inAmt: 0, outAmt: amt });
+					}
+				});
+
+				txns.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+				return { opening, txns };
+			}
+
+			function renderBankBookSubTab() {
+				populateAccountingBankDropdowns();
+				renderOpeningBalancesForm();
+				const cDate = document.getElementById("contraDate");
+				if (cDate && !cDate.value) cDate.value = getLocalTodayStr();
+
+				const contraBody = document.getElementById("contraEntriesTbody");
+				if (contraBody) {
+					const list = [...(state.contraEntries || [])].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+					contraBody.innerHTML = list.length
+						? list
+								.map(
+									(ct) => `
+						<tr>
+							<td>${escapeHtml(ct.date || "-")}</td>
+							<td>${ct.fromAccount === "CASH" ? "💵 Cash Box" : escapeHtml(getAccShortName(ct.fromAccount))}</td>
+							<td>${ct.toAccount === "CASH" ? "💵 Cash Box" : escapeHtml(getAccShortName(ct.toAccount))}</td>
+							<td>${escapeHtml([ct.refNo, ct.notes].filter(Boolean).join(" | ") || "-")}</td>
+							<td class="text-right" style="font-weight:700;">${fmtINR(ct.amount || 0)}</td>
+							<td class="text-center"><button type="button" class="btn btn-danger btn-sm" onclick="deleteContraEntry('${escapeHtml(ct.id)}')">🗑️</button></td>
+						</tr>`,
+								)
+								.join("")
+						: `<tr><td colspan="6" class="text-center" style="color:var(--muted);padding:12px;">No contra entries recorded yet.</td></tr>`;
+				}
+
+				const accId = document.getElementById("bankBookAccSelect")?.value || "CASH";
+				const fromDt = document.getElementById("bankBookFrom")?.value || "";
+				const toDt = document.getElementById("bankBookTo")?.value || "";
+				const { opening, txns } = getBankAccountTransactions(accId);
+
+				let periodOpening = opening;
+				const visibleTxns = [];
+				txns.forEach((t) => {
+					if (fromDt && t.date && t.date < fromDt) {
+						periodOpening += t.inAmt - t.outAmt;
+					} else if (toDt && t.date && t.date > toDt) {
+						// after range
+					} else {
+						visibleTxns.push(t);
+					}
+				});
+
+				let totIn = 0;
+				let totOut = 0;
+				let running = periodOpening;
+				const rowsHtml = visibleTxns
+					.map((t) => {
+						totIn += t.inAmt;
+						totOut += t.outAmt;
+						running += t.inAmt - t.outAmt;
+						return `<tr>
+							<td>${escapeHtml(t.date || "-")}</td>
+							<td>${escapeHtml(t.particulars)}</td>
+							<td>${escapeHtml(t.ref)}</td>
+							<td class="text-right" style="color:#16a34a;">${t.inAmt ? fmtINR(t.inAmt) : "-"}</td>
+							<td class="text-right" style="color:#dc2626;">${t.outAmt ? fmtINR(t.outAmt) : "-"}</td>
+							<td class="text-right" style="font-weight:700;">${fmtINR(running)}</td>
+						</tr>`;
+					})
+					.join("");
+
+				const kpiGrid = document.getElementById("bankBookKpiGrid");
+				if (kpiGrid) {
+					kpiGrid.innerHTML = `
+						<div class="kpi-card"><div class="kpi-label">Opening Balance</div><div class="kpi-val">${fmtINR(periodOpening)}</div></div>
+						<div class="kpi-card green"><div class="kpi-label">Total Deposits / In</div><div class="kpi-val">${fmtINR(totIn)}</div></div>
+						<div class="kpi-card red"><div class="kpi-label">Total Withdrawals / Out</div><div class="kpi-val">${fmtINR(totOut)}</div></div>
+						<div class="kpi-card teal"><div class="kpi-label">Closing Balance</div><div class="kpi-val">${fmtINR(running)}</div></div>
+					`;
+				}
+
+				const bbTbody = document.getElementById("bankBookTbody");
+				if (bbTbody) {
+					bbTbody.innerHTML =
+						`<tr style="background:#f8fafc;"><td colspan="5"><strong>Opening Balance</strong></td><td class="text-right"><strong>${fmtINR(periodOpening)}</strong></td></tr>` +
+						(rowsHtml || `<tr><td colspan="6" class="text-center" style="color:var(--muted);padding:12px;">No transactions in selected period.</td></tr>`);
+				}
+			}
+
+			// ==================== TRIAL BALANCE, P&L & BALANCE SHEET ====================
+			function renderFinancialStatementsSubTab() {
+				const asOfEl = document.getElementById("finStmtAsOfDate");
+				if (asOfEl && !asOfEl.value) asOfEl.value = getLocalTodayStr();
+				const asOf = asOfEl ? asOfEl.value : getLocalTodayStr();
+				const upTo = (d) => !d || String(d).slice(0, 10) <= asOf;
+
+				// 1. Sundry Debtors (Parties)
+				let totalDebtors = 0;
+				(state.parties || []).forEach((p) => {
+					let bal = Number(p.openingBalance || 0);
+					(state.orders || []).filter((o) => upTo(o.dispatchDate || o.date) && (o.partyId === p.id || (o.partyName || "").trim().toLowerCase() === (p.name || "").trim().toLowerCase())).forEach((o) => {
+						bal += getOrderDispatchedAmount(o);
+					});
+					(state.collections || []).filter((c) => upTo(c.date) && (c.partyId === p.id || (c.partyName || "").trim().toLowerCase() === (p.name || "").trim().toLowerCase()) && !(c.mode === "Cheque" && c.chequeStatus === "Bounced")).forEach((c) => {
+						bal -= Number(c.amount || 0);
+					});
+					(state.salesReturns || []).filter((r) => upTo(r.date) && (r.partyId === p.id || (r.partyName || "").trim().toLowerCase() === (p.name || "").trim().toLowerCase())).forEach((r) => {
+						bal -= Number(r.totalCreditAmt || 0);
+					});
+					totalDebtors += bal;
+				});
+
+				// 2. Sundry Creditors (Suppliers)
+				const totalCreditors = computeSupplierSummaries().reduce((s, r) => s + r.netPayable, 0);
+
+				// 3. Cash & Bank Balances
+				const cs = typeof getCashSummary === "function" ? getCashSummary() : { prashikInHand: 0, gopalPocket: 0, otherStaffPocket: 0 };
+				const cashBalance = Number(cs.prashikInHand || 0) + Number(cs.gopalPocket || 0) + Number(cs.otherStaffPocket || 0);
+
+				let bankBalance = 0;
+				COMPANY_BANK_ACCOUNTS.filter((a) => a.company === activeCompany).forEach((a) => {
+					const { opening, txns } = getBankAccountTransactions(a.id);
+					let bal = opening;
+					txns.filter((t) => upTo(t.date)).forEach((t) => {
+						bal += t.inAmt - t.outAmt;
+					});
+					bankBalance += bal;
+				});
+
+				// 4. Sales, Returns, Purchases, Debit Notes, Stock Valuation
+				let taxableSales = 0, outGst = 0;
+				(state.orders || []).filter((o) => upTo(o.dispatchDate || o.date) && getOrderDispatchedAmount(o) > 0).forEach((o) => {
+					const g = computeOrderGstBreakdown(o, { useDispatchedQty: true });
+					taxableSales += g.totalTaxable;
+					outGst += g.totalTax;
+				});
+				let retTaxable = 0, retGst = 0;
+				(state.salesReturns || []).filter((r) => upTo(r.date)).forEach((r) => {
+					retTaxable += Number(r.taxableAmt != null ? r.taxableAmt : r.totalCreditAmt || 0);
+					retGst += Number(r.totalGst || 0);
+				});
+				let purTaxable = 0, purGst = 0;
+				(state.purchaseBills || []).filter((b) => upTo(b.date)).forEach((b) => {
+					purTaxable += Number(b.taxableAmt != null ? b.taxableAmt : b.totalAmt || 0);
+					purGst += Number(b.totalGst || 0);
+				});
+				let dnTaxable = 0, dnGst = 0;
+				(state.debitNotes || []).filter((d) => upTo(d.date)).forEach((d) => {
+					dnTaxable += Number(d.taxableAmt || 0);
+					dnGst += Number(d.totalGst || 0);
+				});
+
+				const netSales = taxableSales - retTaxable;
+				const netPurchases = purTaxable - dnTaxable;
+				const netGstLiability = (outGst - retGst) - (purGst - dnGst);
+
+				// 5. Expenses & Staff Advances
+				const paidExpenses = (state.expenses || [])
+					.filter((e) => upTo(e.date) && e.status !== "Pending" && e.status !== "Salary Advance" && e.category !== "Staff Salary / Advance")
+					.reduce((s, e) => s + Number(e.amount || 0), 0);
+				const staffAdvances = (state.expenses || [])
+					.filter((e) => upTo(e.date) && (e.status === "Salary Advance" || e.category === "Staff Salary / Advance"))
+					.reduce((s, e) => s + Number(e.amount || 0), 0);
+				const pendingStaffClaims = (state.expenses || [])
+					.filter((e) => upTo(e.date) && e.status === "Pending")
+					.reduce((s, e) => s + Number(e.amount || 0), 0);
+
+				// 6. Opening & Closing Stock Valuation
+				const computedStock = getComputedStock();
+				const openingStockVal = (state.products || []).reduce((s, p) => s + Number(p.openingStock || 0) * Number(p.purchaseRate || p.costPrice || p.rate || 0), 0);
+				const closingStockVal = computedStock.reduce((s, p) => s + Number(p.totalStock || 0) * Number(p.purchaseRate || p.costPrice || p.rate || 0), 0);
+
+				const cogs = Math.max(0, openingStockVal + netPurchases - closingStockVal);
+				const grossProfit = netSales - cogs;
+				const netProfit = grossProfit - paidExpenses;
+
+				// Trial Balance Rows
+				const tbRows = [
+					{ head: "Cash-in-Hand (Office + Field)", group: "Current Assets", dr: Math.max(0, cashBalance), cr: cashBalance < 0 ? Math.abs(cashBalance) : 0 },
+					{ head: "Bank Accounts (Net)", group: "Current Assets", dr: Math.max(0, bankBalance), cr: bankBalance < 0 ? Math.abs(bankBalance) : 0 },
+					{ head: "Sundry Debtors (Parties)", group: "Current Assets", dr: Math.max(0, totalDebtors), cr: totalDebtors < 0 ? Math.abs(totalDebtors) : 0 },
+					{ head: "Staff Salary Advances", group: "Current Assets", dr: staffAdvances, cr: 0 },
+					{ head: "Opening Inventory", group: "Direct Assets", dr: openingStockVal, cr: 0 },
+					{ head: "Purchases (Net of Debit Notes)", group: "Direct Expenses", dr: Math.max(0, netPurchases), cr: 0 },
+					{ head: "Indirect Business Expenses", group: "Indirect Expenses", dr: paidExpenses, cr: 0 },
+					{ head: "Sales (Net of Credit Notes)", group: "Direct Income", dr: 0, cr: Math.max(0, netSales) },
+					{ head: "Sundry Creditors (Suppliers)", group: "Current Liabilities", dr: totalCreditors < 0 ? Math.abs(totalCreditors) : 0, cr: Math.max(0, totalCreditors) },
+					{ head: "Net GST Payable / (ITC)", group: "Duties & Taxes", dr: netGstLiability < 0 ? Math.abs(netGstLiability) : 0, cr: netGstLiability >= 0 ? netGstLiability : 0 },
+					{ head: "Pending Staff Reimbursements", group: "Current Liabilities", dr: 0, cr: pendingStaffClaims },
+				];
+				const sumDr = tbRows.reduce((s, r) => s + r.dr, 0);
+				const sumCr = tbRows.reduce((s, r) => s + r.cr, 0);
+				const capDiff = Number((sumDr - sumCr).toFixed(2));
+				tbRows.push({
+					head: "Opening Capital / Reserves (Balancing)",
+					group: "Capital Account",
+					dr: capDiff < 0 ? Math.abs(capDiff) : 0,
+					cr: capDiff >= 0 ? capDiff : 0,
+				});
+				const finalDr = tbRows.reduce((s, r) => s + r.dr, 0);
+				const finalCr = tbRows.reduce((s, r) => s + r.cr, 0);
+
+				const tbBody = document.getElementById("trialBalanceTbody");
+				const tbFoot = document.getElementById("trialBalanceTfoot");
+				const tbBadge = document.getElementById("tbStatusBadge");
+				if (tbBody) {
+					tbBody.innerHTML = tbRows
+						.map((r) => `<tr><td><strong>${escapeHtml(r.head)}</strong></td><td>${escapeHtml(r.group)}</td><td class="text-right">${r.dr ? fmtINR(r.dr) : "-"}</td><td class="text-right">${r.cr ? fmtINR(r.cr) : "-"}</td></tr>`)
+						.join("");
+				}
+				if (tbFoot) {
+					tbFoot.innerHTML = `<tr style="background:#f1f5f9;font-weight:800;"><td colspan="2">Total</td><td class="text-right">${fmtINR(finalDr)}</td><td class="text-right">${fmtINR(finalCr)}</td></tr>`;
+				}
+				if (tbBadge) {
+					tbBadge.textContent = Math.abs(finalDr - finalCr) < 1 ? "✅ Tallied (Dr = Cr)" : "⚠️ Check Difference";
+				}
+
+				const pnlBody = document.getElementById("pnlStatementTbody");
+				if (pnlBody) {
+					pnlBody.innerHTML = `
+						<tr><td>Net Sales (Taxable Sales − Credit Notes)</td><td class="text-right" style="font-weight:700;">${fmtINR(netSales)}</td></tr>
+						<tr><td>Less: Cost of Goods Sold (Opening ${fmtINR(openingStockVal)} + Net Purchases ${fmtINR(netPurchases)} − Closing Stock ${fmtINR(closingStockVal)})</td><td class="text-right" style="color:#dc2626;">-${fmtINR(cogs)}</td></tr>
+						<tr style="background:#f8fafc;"><td><strong>Gross Profit</strong></td><td class="text-right"><strong>${fmtINR(grossProfit)}</strong></td></tr>
+						<tr><td>Less: Indirect Business Expenses</td><td class="text-right" style="color:#dc2626;">-${fmtINR(paidExpenses)}</td></tr>
+						<tr style="background:${netProfit >= 0 ? "#f0fdf4" : "#fef2f2"};"><td><strong>Net Profit / (Loss)</strong></td><td class="text-right" style="font-weight:800;color:${netProfit >= 0 ? "#16a34a" : "#dc2626"};">${fmtINR(netProfit)}</td></tr>
+					`;
+				}
+
+				const capitalPlusProfit = capDiff + netProfit;
+				const liabRows = [
+					{ label: "Capital & Reserves (incl. Net Profit)", val: capitalPlusProfit },
+					{ label: "Sundry Creditors (Suppliers Payable)", val: totalCreditors },
+					{ label: "Net GST Payable", val: Math.max(0, netGstLiability) },
+					{ label: "Pending Staff Reimbursements", val: pendingStaffClaims },
+				];
+				const assetRows = [
+					{ label: "Closing Stock Valuation", val: closingStockVal },
+					{ label: "Sundry Debtors (Parties Receivable)", val: totalDebtors },
+					{ label: "Bank Accounts Balance", val: bankBalance },
+					{ label: "Cash-in-Hand", val: cashBalance },
+					{ label: "Staff Salary Advances", val: staffAdvances },
+					{ label: "Input GST Credit (if Net ITC)", val: netGstLiability < 0 ? Math.abs(netGstLiability) : 0 },
+				];
+				const totLiab = liabRows.reduce((s, r) => s + r.val, 0);
+				const totAssets = assetRows.reduce((s, r) => s + r.val, 0);
+
+				const bsLiab = document.getElementById("bsLiabilitiesTbody");
+				const bsAssets = document.getElementById("bsAssetsTbody");
+				if (bsLiab) {
+					bsLiab.innerHTML =
+						liabRows.map((r) => `<tr><td>${escapeHtml(r.label)}</td><td class="text-right">${fmtINR(r.val)}</td></tr>`).join("") +
+						`<tr style="background:#f1f5f9;font-weight:800;"><td>Total Liabilities</td><td class="text-right">${fmtINR(totLiab)}</td></tr>`;
+				}
+				if (bsAssets) {
+					bsAssets.innerHTML =
+						assetRows.map((r) => `<tr><td>${escapeHtml(r.label)}</td><td class="text-right">${fmtINR(r.val)}</td></tr>`).join("") +
+						`<tr style="background:#f1f5f9;font-weight:800;"><td>Total Assets</td><td class="text-right">${fmtINR(totAssets)}</td></tr>`;
+				}
+			}
+
+			function printFinancialStatements() {
+				triggerDocumentPrint(`${activeCompany}_Financial_Statements_${getLocalTodayStr()}`);
+			}
+
+			// ==================== AUDIT LOG & PERIOD LOCK ====================
+			async function savePeriodLockSettings() {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can lock or unlock accounting periods.");
+					return;
+				}
+				const lockedBeforeDate = (document.getElementById("lockBeforeDateInp")?.value || "").trim();
+				const lockedFinancialYears = Array.from(document.querySelectorAll(".fy-lock-chk:checked")).map((c) => c.value);
+				if (await saveSettingsPatch({ lockedBeforeDate, lockedFinancialYears })) {
+					showToast("🔐 Period Lock settings saved!");
+					renderAccountingHub();
+				}
+			}
+
+			async function clearPeriodLockSettings() {
+				if (!isAdminLoggedIn) return;
+				if (!confirm("Unlock all dates and financial years?")) return;
+				if (await saveSettingsPatch({ lockedBeforeDate: "", lockedFinancialYears: [] })) {
+					showToast("🔓 All accounting periods unlocked.");
+					renderAccountingHub();
+				}
+			}
+
+			function renderAuditSubTab() {
+				const lbInp = document.getElementById("lockBeforeDateInp");
+				if (lbInp) lbInp.value = (state.settings && state.settings.lockedBeforeDate) || "";
+				const lockedFYs = (state.settings && state.settings.lockedFinancialYears) || [];
+				document.querySelectorAll(".fy-lock-chk").forEach((chk) => {
+					chk.checked = lockedFYs.includes(chk.value);
+				});
+
+				const actFilter = document.getElementById("auditActionFilter")?.value || "ALL";
+				const q = (document.getElementById("auditSearchInp")?.value || "").trim().toLowerCase();
+				const logs = [...(state.auditLogs || [])]
+					.sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0))
+					.filter((l) => {
+						if (actFilter !== "ALL" && l.action !== actFilter) return false;
+						if (!q) return true;
+						return (
+							(l.actor || "").toLowerCase().includes(q) ||
+							(l.collection || "").toLowerCase().includes(q) ||
+							(l.summary || "").toLowerCase().includes(q)
+						);
+					});
+
+				const tbody = document.getElementById("auditLogsTbody");
+				if (tbody) {
+					const badgeColor = { CREATE: "pill-green", UPDATE: "pill-blue", DELETE: "pill-red", SETTINGS: "pill-amber", RESTORE: "pill-green" };
+					tbody.innerHTML = logs.length
+						? logs
+								.slice(0, 150)
+								.map((l) => {
+									const dt = l.ts ? new Date(Number(l.ts)).toLocaleString("en-IN") : l.date || "-";
+									return `<tr>
+										<td style="font-size:0.78rem;white-space:nowrap;">${escapeHtml(dt)}</td>
+										<td><strong>${escapeHtml(l.actor || "-")}</strong>${l.actorRole ? `<br><span style="font-size:0.7rem;color:var(--muted);">${escapeHtml(l.actorRole)}</span>` : ""}</td>
+										<td><span class="pill ${badgeColor[l.action] || "pill-blue"}">${escapeHtml(l.action || "-")}</span></td>
+										<td>${escapeHtml(l.collection || "-")}</td>
+										<td style="font-size:0.8rem;">${escapeHtml(l.summary || l.afterSummary || l.beforeSummary || "-")}</td>
+									</tr>`;
+								})
+								.join("")
+						: `<tr><td colspan="5" class="text-center" style="color:var(--muted);padding:16px;">No audit log entries recorded yet.</td></tr>`;
+				}
 			}
 		</script>
 

@@ -33,6 +33,11 @@ const ADMIN_DELETE_COLLECTIONS = new Set<CollectionName>([
 	"expenses",
 	"cashHandovers",
 	"bankDeposits",
+	"suppliers",
+	"supplierPayments",
+	"debitNotes",
+	"contraEntries",
+	"auditLogs",
 	"products",
 	"parties",
 	"trash",
@@ -462,10 +467,21 @@ export default {
 				if (!isValidCollection(col))
 					return jsonNoStore({ ok: false, error: "Invalid collection" }, 400);
 
+				if (col === "auditLogs") {
+					return jsonNoStore({ ok: false, error: "Audit logs are immutable" }, 403);
+				}
 				if ((col === "salespersons" || col === "trash") && !session.isAdmin) {
 					return jsonNoStore({ ok: false, error: "Admin permission required" }, 403);
 				}
-				if (col === "purchaseBills" && !session.isAdmin && session.role !== "Accountant") {
+				if (
+					(col === "purchaseBills" ||
+						col === "suppliers" ||
+						col === "supplierPayments" ||
+						col === "debitNotes" ||
+						col === "contraEntries") &&
+					!session.isAdmin &&
+					session.role !== "Accountant"
+				) {
 					return jsonNoStore({ ok: false, error: "Admin or Accountant permission required" }, 403);
 				}
 				if (
@@ -500,7 +516,9 @@ export default {
 					col === "collections" ||
 					col === "bankDeposits" ||
 					col === "cashHandovers" ||
-					col === "expenses"
+					col === "expenses" ||
+					col === "supplierPayments" ||
+					col === "contraEntries"
 				) {
 					const amt = Number(item.amount);
 					if (!Number.isFinite(amt) || amt <= 0) {
@@ -510,7 +528,12 @@ export default {
 						);
 					}
 				}
-				if (col === "orders" || col === "purchaseBills" || col === "salesReturns") {
+				if (
+					col === "orders" ||
+					col === "purchaseBills" ||
+					col === "salesReturns" ||
+					col === "debitNotes"
+				) {
 					const rawTotal =
 						item.totalAmt !== undefined
 							? item.totalAmt
@@ -575,6 +598,12 @@ export default {
 					session.isAdmin,
 					session.role,
 				);
+				if (result.locked) {
+					return jsonNoStore(
+						{ ok: false, error: result.error || "Period is locked by Owner" },
+						423,
+					);
+				}
 				if (col === "chatMessages") {
 					const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
 					await getLedgerStub(otherCo)
@@ -666,7 +695,12 @@ export default {
 
 				const canAccountantDelete =
 					session.role === "Accountant" &&
-					(col === "expenses" || col === "bankDeposits" || col === "purchaseBills");
+					(col === "expenses" ||
+						col === "bankDeposits" ||
+						col === "purchaseBills" ||
+						col === "supplierPayments" ||
+						col === "debitNotes" ||
+						col === "contraEntries");
 				if (ADMIN_DELETE_COLLECTIONS.has(col) && !session.isAdmin && !canAccountantDelete) {
 					return jsonNoStore(
 						{ ok: false, error: "Admin permission required to delete records" },
@@ -683,9 +717,15 @@ export default {
 					session.id,
 					session.isAdmin,
 				);
+				if (result.locked) {
+					return jsonNoStore(
+						{ ok: false, error: result.error || "Period is locked by Owner" },
+						423,
+					);
+				}
 				if (result.forbidden) {
 					return jsonNoStore(
-						{ ok: false, error: "You can only delete your own chat messages" },
+						{ ok: false, error: "Action forbidden for this record" },
 						403,
 					);
 				}

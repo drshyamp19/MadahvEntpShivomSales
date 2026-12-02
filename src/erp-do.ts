@@ -303,6 +303,13 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			purchaseBills: this.readCollection("purchaseBills"),
 			salesReturns: this.readCollection("salesReturns"),
 			expenses: this.readCollection("expenses"),
+			suppliers: this.readCollection("suppliers"),
+			supplierPayments: this.readCollection("supplierPayments"),
+			debitNotes: this.readCollection("debitNotes"),
+			contraEntries: this.readCollection("contraEntries"),
+			auditLogs: this.readCollection("auditLogs").sort(
+				(a, b) => Number(b.ts || 0) - Number(a.ts || 0),
+			),
 			chatMessages: this.readCollection("chatMessages"),
 			trash: this.readCollection("trash"),
 			settings: this.getMeta<CompanySettings>("settings", {}),
@@ -490,6 +497,125 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		};
 	}
 
+	private isFinancialCollection(collection: CollectionName): boolean {
+		return (
+			collection === "orders" ||
+			collection === "collections" ||
+			collection === "cashHandovers" ||
+			collection === "bankDeposits" ||
+			collection === "purchaseBills" ||
+			collection === "salesReturns" ||
+			collection === "expenses" ||
+			collection === "supplierPayments" ||
+			collection === "debitNotes" ||
+			collection === "contraEntries"
+		);
+	}
+
+	private getIndianFinancialYear(dateStr: string): string | null {
+		const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr || "").trim());
+		if (!m) return null;
+		const year = Number(m[1]);
+		const month = Number(m[2]);
+		const startYear = month >= 4 ? year : year - 1;
+		return `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
+	}
+
+	private checkPeriodLock(dateStr: unknown): { locked: boolean; reason?: string } {
+		const clean = String(dateStr || "").trim().slice(0, 10);
+		if (!clean || !/^\d{4}-\d{2}-\d{2}$/.test(clean)) return { locked: false };
+		const settings = this.getMeta<CompanySettings>("settings", {});
+		const lockedBefore = String(settings.lockedBeforeDate || "").trim();
+		if (lockedBefore && /^\d{4}-\d{2}-\d{2}$/.test(lockedBefore) && clean <= lockedBefore) {
+			return {
+				locked: true,
+				reason: `Period Locked: Entries on or before ${lockedBefore} are locked by Owner.`,
+			};
+		}
+		const lockedFYs = Array.isArray(settings.lockedFinancialYears)
+			? settings.lockedFinancialYears.map((x) => String(x || "").trim())
+			: [];
+		const fy = this.getIndianFinancialYear(clean);
+		if (fy && lockedFYs.includes(fy)) {
+			return {
+				locked: true,
+				reason: `Financial Year Locked: FY ${fy} is closed & locked.`,
+			};
+		}
+		return { locked: false };
+	}
+
+	private summarizeAuditRecord(collection: CollectionName, rec: ErpRecord | null): string {
+		if (!rec) return "";
+		const party = rec.partyName || rec.supplierName || rec.staff || rec.staffName || "";
+		const no = rec.orderNo || rec.billNo || rec.dnNo || rec.refNo || rec.receiptNo || "";
+		const amt =
+			rec.totalAmt ?? rec.amount ?? rec.totalCreditAmt ?? rec.total ?? rec.openingBalance ?? "";
+		const dt = rec.date || rec.dispatchDate || "";
+		const parts = [
+			no ? `#${no}` : "",
+			party ? String(party) : "",
+			amt !== "" ? `₹${amt}` : "",
+			dt ? String(dt) : "",
+		].filter(Boolean);
+		return parts.join(" | ") || `${collection}:${rec.id}`;
+	}
+
+	private appendAuditLog(
+		company: CompanyKey,
+		action: "CREATE" | "UPDATE" | "DELETE" | "RESTORE" | "SETTINGS",
+		collection: string,
+		recordId: string,
+		actor: string,
+		actorRole: string,
+		summary: string,
+		before: ErpRecord | null,
+		after: ErpRecord | null,
+	): void {
+		if (collection === "chatMessages" || collection === "auditLogs" || collection === "trash") {
+			return;
+		}
+		const now = Date.now();
+		const id = `AUD_${now}_${Math.random().toString(36).slice(2, 7)}`;
+		const logItem: ErpRecord = {
+			id,
+			ts: now,
+			date: new Date(now).toISOString().slice(0, 10),
+			action,
+			collection,
+			recordId,
+			actor: actor || "System",
+			actorRole: actorRole || "",
+			summary,
+			beforeSummary: before ? this.summarizeAuditRecord(collection as CollectionName, before) : "",
+			afterSummary: after ? this.summarizeAuditRecord(collection as CollectionName, after) : "",
+		};
+		this.ctx.storage.sql.exec(
+			`INSERT INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)`,
+			"auditLogs",
+			id,
+			JSON.stringify(logItem),
+			now,
+		);
+		// Prune auditLogs beyond 1000 newest entries to keep snapshot fast
+		this.ctx.storage.sql.exec(
+			`DELETE FROM records WHERE collection = 'auditLogs' AND id NOT IN (
+				SELECT id FROM records WHERE collection = 'auditLogs' ORDER BY updated_at DESC LIMIT 1000
+			)`,
+		);
+		const rev = this.getRev();
+		this.broadcast({
+			type: "upsert",
+			company,
+			collection: "auditLogs",
+			id,
+			item: logItem,
+			rev,
+			actor,
+			ts: now,
+		});
+	}
+
 	async upsertRecord(
 		company: CompanyKey,
 		collection: CollectionName,
@@ -497,14 +623,36 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		actor: string,
 		actorIsAdmin = false,
 		actorRole = "",
-	): Promise<{ rev: number; item: ErpRecord }> {
+	): Promise<{ rev: number; item: ErpRecord; locked?: boolean; error?: string }> {
 		this.ensureSeeded(company);
+		if (collection === "auditLogs") {
+			throw new Error("Audit logs are immutable");
+		}
 		if (!rawItem || !rawItem.id) {
 			throw new Error("Record id is required");
 		}
 
 		const item: ErpRecord = { ...rawItem };
 		const id = String(item.id);
+
+		const existingGlobalRows = this.ctx.storage.sql
+			.exec<RecordRow>("SELECT data FROM records WHERE collection = ? AND id = ?", collection, id)
+			.toArray();
+		const existingGlobal =
+			existingGlobalRows.length > 0 ? (JSON.parse(existingGlobalRows[0].data) as ErpRecord) : null;
+
+		if (this.isFinancialCollection(collection)) {
+			const incomingLock = this.checkPeriodLock(item.date || item.dispatchDate);
+			if (incomingLock.locked) {
+				return { rev: this.getRev(), item, locked: true, error: incomingLock.reason };
+			}
+			if (existingGlobal) {
+				const existingLock = this.checkPeriodLock(existingGlobal.date || existingGlobal.dispatchDate);
+				if (existingLock.locked) {
+					return { rev: this.getRev(), item, locked: true, error: existingLock.reason };
+				}
+			}
+		}
 
 		// For salespersons, hash any plaintext PIN before storing and preserve existing hashes if PIN wasn't changed
 		if (collection === "salespersons") {
@@ -640,6 +788,18 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			ts: now,
 		});
 
+		this.appendAuditLog(
+			company,
+			existingGlobal ? "UPDATE" : "CREATE",
+			collection,
+			id,
+			actor,
+			actorRole || (actorIsAdmin ? "Owner" : ""),
+			this.summarizeAuditRecord(collection, publicItem),
+			existingGlobal,
+			publicItem,
+		);
+
 		return { rev, item: publicItem };
 	}
 
@@ -668,9 +828,14 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		rev: number;
 		deleted: boolean;
 		forbidden?: boolean;
+		locked?: boolean;
+		error?: string;
 		trashedItem?: ErpRecord;
 	}> {
 		this.ensureSeeded(company);
+		if (collection === "auditLogs") {
+			return { rev: this.getRev(), deleted: false, forbidden: true };
+		}
 		const existingRows = this.ctx.storage.sql
 			.exec<RecordRow>("SELECT data FROM records WHERE collection = ? AND id = ?", collection, id)
 			.toArray();
@@ -681,6 +846,13 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				parsedExisting = JSON.parse(existingRows[0].data) as Record<string, unknown>;
 			} catch {
 				parsedExisting = null;
+			}
+		}
+
+		if (parsedExisting && this.isFinancialCollection(collection)) {
+			const lockCheck = this.checkPeriodLock(parsedExisting.date || parsedExisting.dispatchDate);
+			if (lockCheck.locked) {
+				return { rev: this.getRev(), deleted: false, locked: true, error: lockCheck.reason };
 			}
 		}
 
@@ -701,8 +873,15 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			}
 		}
 
-		// Soft-delete orders & purchaseBills into the Owner-only "trash" collection
-		if (parsedExisting && (collection === "orders" || collection === "purchaseBills")) {
+		// Soft-delete orders, purchaseBills, debitNotes, supplierPayments & contraEntries into the Owner-only "trash" collection
+		if (
+			parsedExisting &&
+			(collection === "orders" ||
+				collection === "purchaseBills" ||
+				collection === "debitNotes" ||
+				collection === "supplierPayments" ||
+				collection === "contraEntries")
+		) {
 			const trashId = `TRASH_${collection}_${id}`;
 			const trashItem: ErpRecord = {
 				id: trashId,
@@ -748,6 +927,17 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				actor,
 				ts: now,
 			});
+			this.appendAuditLog(
+				company,
+				"DELETE",
+				collection,
+				id,
+				actor,
+				actorIsAdmin ? "Owner" : "",
+				`Moved to Trash: ${this.summarizeAuditRecord(collection, parsedExisting as ErpRecord)}`,
+				parsedExisting as ErpRecord,
+				null,
+			);
 			return { rev, deleted: true, trashedItem: trashItem };
 		}
 
@@ -781,6 +971,19 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			actor,
 			ts: Date.now(),
 		});
+		if (parsedExisting) {
+			this.appendAuditLog(
+				company,
+				"DELETE",
+				collection,
+				id,
+				actor,
+				actorIsAdmin ? "Owner" : "",
+				`Deleted: ${this.summarizeAuditRecord(collection, parsedExisting as ErpRecord)}`,
+				parsedExisting as ErpRecord,
+				null,
+			);
+		}
 		return { rev, deleted: existingRows.length > 0 };
 	}
 
@@ -808,7 +1011,13 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			return { rev: this.getRev(), restored: false };
 		}
 		const origCol = parsed.originalCollection;
-		if (origCol !== "orders" && origCol !== "purchaseBills") {
+		if (
+			origCol !== "orders" &&
+			origCol !== "purchaseBills" &&
+			origCol !== "debitNotes" &&
+			origCol !== "supplierPayments" &&
+			origCol !== "contraEntries"
+		) {
 			return { rev: this.getRev(), restored: false };
 		}
 		const origData = parsed.data as ErpRecord | undefined;
@@ -872,6 +1081,17 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			actor,
 			ts: Date.now(),
 		});
+		this.appendAuditLog(
+			company,
+			"SETTINGS",
+			"settings",
+			"company_settings",
+			actor,
+			"Owner",
+			`Updated settings (${Object.keys(patch).join(", ")})`,
+			null,
+			null,
+		);
 		return { rev, settings: next };
 	}
 
