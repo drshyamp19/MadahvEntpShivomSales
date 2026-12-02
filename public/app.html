@@ -2636,6 +2636,7 @@
 						📈 Reports
 					</button>
 					<button
+						id="accountantAccountingTabBtn"
 						class="nav-tab admin-nav-item admin-only-item"
 						style="display: none"
 						data-tab="admin-accounting"
@@ -11763,7 +11764,8 @@
 						tabId === "admin-orders" ||
 						tabId === "admin-collection" ||
 						tabId === "staff-cash" ||
-						tabId === "admin-expenses");
+						tabId === "admin-expenses" ||
+						(tabId === "admin-accounting" && currentStaff.role === "Accountant"));
 				if (!isAdminLoggedIn && !isStaffAllowed) {
 					tabId = "open-stock";
 					btnEl = document.querySelector('[data-tab="open-stock"]');
@@ -12143,6 +12145,15 @@
 						}
 					} else {
 						expNavBtn.style.display = "none";
+					}
+				}
+
+				const accNavBtn = document.getElementById("accountantAccountingTabBtn");
+				if (accNavBtn) {
+					if (isAdmin || (isStaff && currentStaff && currentStaff.role === "Accountant")) {
+						accNavBtn.style.display = "inline-flex";
+					} else {
+						accNavBtn.style.display = "none";
 					}
 				}
 
@@ -30622,6 +30633,9 @@ Thank you! Your payment has been received successfully.`;
 			}
 
 			// ==================== ACCOUNTING HUB MODULE ====================
+			function getCurrentActorName() {
+				return isAdminLoggedIn ? "Owner Admin" : (currentStaff && currentStaff.name) || "Staff";
+			}
 			let activeAccountingSubTab = "suppliers";
 
 			function switchAccountingSubTab(sub) {
