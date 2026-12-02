@@ -151,6 +151,15 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    protected void onPause() {
+        super.onPause();
+        try {
+            CookieManager.getInstance().flush();
+        } catch (Exception ignored) {
+        }
+    }
+
     private void checkAndEnforceNotificationSetting() {
         NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
         if (!notificationManager.areNotificationsEnabled()) {
@@ -594,7 +603,11 @@ public class MainActivity extends AppCompatActivity {
                 getSharedPreferences("ERP_PREFS", MODE_PRIVATE)
                         .edit()
                         .putString("auth_token", token.trim())
-                        .apply();
+                        .commit();
+                try {
+                    CookieManager.getInstance().flush();
+                } catch (Exception ignored) {
+                }
             }
         }
 
@@ -608,7 +621,11 @@ public class MainActivity extends AppCompatActivity {
             getSharedPreferences("ERP_PREFS", MODE_PRIVATE)
                     .edit()
                     .remove("auth_token")
-                    .apply();
+                    .commit();
+            try {
+                CookieManager.getInstance().flush();
+            } catch (Exception ignored) {
+            }
         }
     }
 }

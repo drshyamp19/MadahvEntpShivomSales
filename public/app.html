@@ -10624,8 +10624,48 @@
 							localStorage.setItem(AUTH_TOKEN_KEY, t);
 						}
 					} catch (e) {}
+				} else if (
+					t &&
+					window.AndroidApp &&
+					typeof window.AndroidApp.getAuthToken === "function" &&
+					typeof window.AndroidApp.saveAuthToken === "function"
+				) {
+					try {
+						const nativeToken = window.AndroidApp.getAuthToken();
+						if (!nativeToken || !nativeToken.trim()) {
+							window.AndroidApp.saveAuthToken(t);
+						}
+					} catch (e) {}
 				}
 				return t;
+			}
+
+			async function handleUnauthorizedResponse() {
+				// Re-verify /api/auth/me before logging out so transient glitches never force re-login
+				try {
+					const check = await apiFetch("/api/auth/me");
+					if (check.ok) {
+						const data = await check.json().catch(() => null);
+						if (data && data.ok && data.token) {
+							setAuthToken(data.token, true);
+							return false;
+						}
+						return false;
+					}
+					if (check.status !== 401) {
+						return false;
+					}
+				} catch (e) {
+					// Offline/network error: keep user logged in
+					return false;
+				}
+				setAuthToken("", false);
+				sessionStorage.removeItem(AUTH_SESSION_KEY);
+				localStorage.removeItem(AUTH_SESSION_KEY);
+				sessionStorage.removeItem(STAFF_SESSION_KEY);
+				localStorage.removeItem(STAFF_SESSION_KEY);
+				returnToGateway();
+				return true;
 			}
 
 			function setAuthToken(token, remember = true) {
@@ -12681,7 +12721,7 @@
 			async function fetchCompanyStateFromCloud(companyKey) {
 				const res = await apiFetch(`/api/state?co=${encodeURIComponent(companyKey)}`);
 				if (res.status === 401) {
-					returnToGateway();
+					await handleUnauthorizedResponse();
 					return null;
 				}
 				if (!res.ok) throw new Error("Failed to load live state (" + res.status + ")");
@@ -12948,7 +12988,7 @@
 					persistLocalNow();
 					refreshAll();
 					showToast(`❌ ${errData?.error || `Save failed (${res.status})`}`);
-					if (res.status === 401) returnToGateway();
+					if (res.status === 401) await handleUnauthorizedResponse();
 					return false;
 				} catch (err) {
 					console.error("saveRecord sync error:", err);
@@ -12991,7 +13031,7 @@
 						refreshAll();
 					}
 					showToast(`❌ ${errData?.error || `Delete failed (${res.status})`}`);
-					if (res.status === 401) returnToGateway();
+					if (res.status === 401) await handleUnauthorizedResponse();
 					return false;
 				} catch (err) {
 					console.error("deleteRecord sync error:", err);
@@ -21588,7 +21628,7 @@ Thank you! Your payment has been received successfully.`;
 					const data = await res.json().catch(() => null);
 					if (!res.ok || !data || !data.ok) {
 						showToast(`❌ ${data?.error || "Restore failed"}`);
-						if (res.status === 401) returnToGateway();
+						if (res.status === 401) await handleUnauthorizedResponse();
 						return;
 					}
 					if (data.rev) state.rev = data.rev;
