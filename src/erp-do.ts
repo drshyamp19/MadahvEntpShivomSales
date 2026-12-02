@@ -453,7 +453,8 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				(idLower === "gopal" && upName.includes("GOPAL")) ||
 				((idLower === "vikram" || idLower === "vikaram") &&
 					(upName.includes("VIKRAM") || upName.includes("VIKARAM"))) ||
-				(idLower === "dhanshyam" && upName.includes("DHANSHYAM"))
+				((idLower === "dipali" || idLower === "dhanshyam") &&
+					(upName.includes("DIPALI") || upName.includes("DHANSHYAM")))
 			);
 		});
 
@@ -595,6 +596,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				(!actorRole &&
 					(upActor.includes("SHYAM") ||
 						upActor.includes("ROSHAN") ||
+						upActor.includes("DIPALI") ||
 						upActor.includes("DHANSHYAM") ||
 						upActor.includes("ACCOUNTANT") ||
 						upActor.includes("OWNER") ||

@@ -7151,7 +7151,7 @@ export const SEED_DATA: Record<Lowercase<CompanyKey>, ErpSeedData> = {
 			},
 			{
 				id: "SP05",
-				name: "DHANSHYAM",
+				name: "DIPALI",
 				role: "Accountant",
 				mobile: "9960376719",
 				area: "Accounts & Audit H.O.",
@@ -9753,7 +9753,7 @@ export const SEED_DATA: Record<Lowercase<CompanyKey>, ErpSeedData> = {
 			},
 			{
 				id: "SP05",
-				name: "DHANSHYAM",
+				name: "DIPALI",
 				role: "Accountant",
 				mobile: "9960376719",
 				area: "Accounts & Audit H.O.",

@@ -12416,7 +12416,7 @@
 				const isAccountant = currentStaff && currentStaff.role === "Accountant";
 				const isAdmin = !!isAdminLoggedIn;
 				if (!isPrashik && !isAdmin && !isAccountant) {
-					alert("Only Manager (Prashik Hajare), Accountant (Dhanshyam), or Owner can receive physical cheques at office.");
+					alert("Only Manager (Prashik Hajare), Accountant (Dipali), or Owner can receive physical cheques at office.");
 					return;
 				}
 				const c = (state.collections || []).find((x) => x.id === colId);
@@ -12449,7 +12449,7 @@
 				const isAccountant = currentStaff && currentStaff.role === "Accountant";
 				const isAdmin = !!isAdminLoggedIn;
 				if (!isPrashik && !isAdmin && !isAccountant) {
-					alert("Only Manager (Prashik Hajare), Accountant (Dhanshyam), or Owner can receive physical cheques at office.");
+					alert("Only Manager (Prashik Hajare), Accountant (Dipali), or Owner can receive physical cheques at office.");
 					return;
 				}
 				const sName = (staffName || "").trim().toUpperCase();
@@ -12781,7 +12781,7 @@
 				const isAccountant = currentStaff && currentStaff.role === "Accountant";
 				const isAdmin = !!isAdminLoggedIn;
 				if (!isAdmin && !isAccountant) {
-					alert("Security Rule: Only Owner or Accountant (Dhanshyam) can mark cheque as deposited into bank.");
+					alert("Security Rule: Only Owner or Accountant (Dipali) can mark cheque as deposited into bank.");
 					return;
 				}
 				const c = (state.collections || []).find((x) => x.id === colId);
@@ -12834,7 +12834,7 @@
 				const isAccountant = currentStaff && currentStaff.role === "Accountant";
 				const isAdmin = !!isAdminLoggedIn;
 				if (!isAdmin && !isAccountant) {
-					alert("Security Rule: Only Owner or Accountant (Dhanshyam) can mark cheque as Cleared or Bounced.");
+					alert("Security Rule: Only Owner or Accountant (Dipali) can mark cheque as Cleared or Bounced.");
 					return;
 				}
 				const c = (state.collections || []).find((x) => x.id === colId);

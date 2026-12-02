@@ -68,7 +68,7 @@ export const BASE_STAFF_CREDENTIALS: StaffMember[] = [
 	},
 	{
 		id: "SP05",
-		name: "DHANSHYAM",
+		name: "DIPALI",
 		mobile: "9960376719",
 		role: "Accountant",
 		area: "Accounts & Audit H.O.",
@@ -249,11 +249,18 @@ export function mergeStaffDirectory(dynamicStaff: StaffMember[]): StaffMember[] 
 
 		const isPrashik = upName.includes("PRASHIK");
 		const isRoshan = s.id === "SP04" || sMobile === "9372376310" || upName.includes("ROSHAN");
+		const isDipali =
+			s.id === "SP05" ||
+			sMobile === "9960376719" ||
+			upName.includes("DHANSHYAM") ||
+			upName === "DIPALI";
 		const existingKey = isPrashik
 			? BASE_STAFF_CREDENTIALS[1].mobile
 			: isRoshan
 				? BASE_STAFF_CREDENTIALS[4].mobile
-				: sMobile;
+				: isDipali
+					? BASE_STAFF_CREDENTIALS[5].mobile
+					: sMobile;
 		const existing = map.get(existingKey);
 		const isVikram = upName.includes("VIKRAM") || upName.includes("VIKARAM");
 		if (existing) {
@@ -261,7 +268,9 @@ export function mergeStaffDirectory(dynamicStaff: StaffMember[]): StaffMember[] 
 				? BASE_STAFF_CREDENTIALS[1].mobile
 				: isRoshan
 					? BASE_STAFF_CREDENTIALS[4].mobile
-					: sMobile;
+					: isDipali
+						? BASE_STAFF_CREDENTIALS[5].mobile
+						: sMobile;
 			map.set(existingKey, {
 				...existing,
 				...s,
@@ -269,12 +278,16 @@ export function mergeStaffDirectory(dynamicStaff: StaffMember[]): StaffMember[] 
 					? BASE_STAFF_CREDENTIALS[1].id
 					: isRoshan
 						? BASE_STAFF_CREDENTIALS[4].id
-						: s.id || existing.id,
+						: isDipali
+							? BASE_STAFF_CREDENTIALS[5].id
+							: s.id || existing.id,
 				name: isPrashik
 					? BASE_STAFF_CREDENTIALS[1].name
 					: isRoshan
 						? BASE_STAFF_CREDENTIALS[4].name
-						: s.name || existing.name,
+						: isDipali
+							? BASE_STAFF_CREDENTIALS[5].name
+							: s.name || existing.name,
 				mobile: mergedMobile,
 				role: isRoshan ? s.role || "Owner" : s.role || existing.role,
 				allowCash:
