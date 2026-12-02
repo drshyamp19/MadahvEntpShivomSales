@@ -8247,7 +8247,7 @@
 						>
 						<select id="rcStaffSelect" class="form-control font-bold" required>
 							<option value="GOPAL AMBAGADE">👤 Gopal Ambagade</option>
-							<option value="VIKARAM SING THAKUR">👤 Vikram Singh Thakur</option>
+							<option value="VIKRAM SINGH CHOUHAN">👤 Vikram Singh Chouhan</option>
 						</select>
 					</div>
 
@@ -10112,7 +10112,7 @@
 					: `(Order booking memo for dealer confirmation — Official Tax Invoice will be issued upon dispatch)`;
 
 				const staffBookedBy =
-					ord.salespersonName || (isShivom ? "Roshan Thakre" : "Vikram Sing Thakur");
+					ord.salespersonName || (isShivom ? "Roshan Thakre" : "Vikram Singh Chouhan");
 
 				return `
         <div class="inv-top">
@@ -12586,7 +12586,7 @@
 						const dUpper = defaultStaff.toUpperCase();
 						staffSel.value =
 							dUpper.includes("VIKRAM") || dUpper.includes("VIKARAM")
-								? "VIKARAM SING THAKUR"
+								? "VIKRAM SINGH CHOUHAN"
 								: "GOPAL AMBAGADE";
 					} else {
 						staffSel.value = "GOPAL AMBAGADE";
@@ -18009,7 +18009,7 @@ Thank you!`;
 
 				const qrImg = getCompanyQrImage(activeCompany);
 				const staffName =
-					col.salespersonName || (isShivom ? "Roshan Thakre" : "Vikram Sing Thakur");
+					col.salespersonName || (isShivom ? "Roshan Thakre" : "Vikram Singh Chouhan");
 
 				document.getElementById("receiptPrintArea").innerHTML = `
         <div style="border:2px solid ${themeColor};padding:16px;border-radius:10px;background:#ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.06);box-sizing:border-box;width:100%;">
@@ -18093,17 +18093,17 @@ Thank you!`;
 				const spCash = {
 					"PRASHIK HAJARE": 0,
 					"GOPAL AMBAGADE": 0,
-					"VIKARAM SING THAKUR": 0,
+					"VIKRAM SINGH CHOUHAN": 0,
 				};
 				const spOnline = {
 					"PRASHIK HAJARE": 0,
 					"GOPAL AMBAGADE": 0,
-					"VIKARAM SING THAKUR": 0,
+					"VIKRAM SINGH CHOUHAN": 0,
 				};
 				const spCheques = {
 					"PRASHIK HAJARE": [],
 					"GOPAL AMBAGADE": [],
-					"VIKARAM SING THAKUR": [],
+					"VIKRAM SINGH CHOUHAN": [],
 				};
 
 				let otherCash = 0;
@@ -18113,7 +18113,7 @@ Thank you!`;
 					let target = "";
 					if (spName.includes("GOPAL")) target = "GOPAL AMBAGADE";
 					else if (spName.includes("VIKARAM") || spName.includes("VIKRAM"))
-						target = "VIKARAM SING THAKUR";
+						target = "VIKRAM SINGH CHOUHAN";
 					else if (spName.includes("PRASHIK")) target = "PRASHIK HAJARE";
 
 					if (c.mode === "Cash") {
@@ -18128,11 +18128,11 @@ Thank you!`;
 
 				const handoversAccepted = {
 					"GOPAL AMBAGADE": 0,
-					"VIKARAM SING THAKUR": 0,
+					"VIKRAM SINGH CHOUHAN": 0,
 				};
 				const handoversPending = {
 					"GOPAL AMBAGADE": 0,
-					"VIKARAM SING THAKUR": 0,
+					"VIKRAM SINGH CHOUHAN": 0,
 				};
 
 				let totalHandedToPrashikAccepted = 0;
@@ -18148,8 +18148,8 @@ Thank you!`;
 						if (isAccepted) handoversAccepted["GOPAL AMBAGADE"] += amt;
 						else if (isPending) handoversPending["GOPAL AMBAGADE"] += amt;
 					} else if (from.includes("VIKARAM") || from.includes("VIKRAM")) {
-						if (isAccepted) handoversAccepted["VIKARAM SING THAKUR"] += amt;
-						else if (isPending) handoversPending["VIKARAM SING THAKUR"] += amt;
+						if (isAccepted) handoversAccepted["VIKRAM SINGH CHOUHAN"] += amt;
+						else if (isPending) handoversPending["VIKRAM SINGH CHOUHAN"] += amt;
 					}
 
 					if (isAccepted) totalHandedToPrashikAccepted += amt;
@@ -18182,9 +18182,9 @@ Thank you!`;
 				const gopalChequesInHand = spCheques["GOPAL AMBAGADE"].filter(isChequeInStaffHand);
 				const gopalChequesHanded = spCheques["GOPAL AMBAGADE"].filter(isChequeHandedToPrashik);
 
-				const vikramChequesInHand = spCheques["VIKARAM SING THAKUR"].filter(isChequeInStaffHand);
+				const vikramChequesInHand = spCheques["VIKRAM SINGH CHOUHAN"].filter(isChequeInStaffHand);
 				const vikramChequesHanded =
-					spCheques["VIKARAM SING THAKUR"].filter(isChequeHandedToPrashik);
+					spCheques["VIKRAM SINGH CHOUHAN"].filter(isChequeHandedToPrashik);
 
 				const allCheques = (state.collections || []).filter((c) => c.mode === "Cheque");
 				const chequesInOffice = allCheques.filter(
@@ -18369,7 +18369,7 @@ Thank you!`;
 						0,
 					);
 
-					const vikramChequeSum = cs.spCheques["VIKARAM SING THAKUR"].reduce(
+					const vikramChequeSum = cs.spCheques["VIKRAM SINGH CHOUHAN"].reduce(
 						(s, c) => s + Number(c.amount || 0),
 						0,
 					);
@@ -18438,7 +18438,7 @@ Thank you!`;
           <tr style="background:#fff;">
             <td>
               <div style="font-weight:700;color:var(--text);display:flex;align-items:center;gap:6px;">
-                <span>👤 Vikram Singh Thakur</span>
+                <span>👤 Vikram Singh Chouhan</span>
                 <span class="pill pill-green" style="font-size:0.7rem;padding:2px 6px;">Sales</span>
               </div>
               <small style="color:#b91c1c;font-weight:600;">🚫 Cash Prohibited | Online &amp; Cheque Only</small>
@@ -18451,11 +18451,11 @@ Thank you!`;
               <span class="pill pill-green" style="font-weight:700;">✓ ₹0.00</span>
             </td>
             <td class="text-right font-bold" style="color:#0f766e;">
-              ${fmtINR(cs.spOnline["VIKARAM SING THAKUR"])}
+              ${fmtINR(cs.spOnline["VIKRAM SINGH CHOUHAN"])}
               <br><small style="color:var(--muted);font-weight:normal;">Direct Bank</small>
             </td>
             <td class="text-center font-bold">
-              ${cs.spCheques["VIKARAM SING THAKUR"].length} <small style="color:var(--muted);">(${fmtINR(vikramChequeSum)})</small>
+              ${cs.spCheques["VIKRAM SINGH CHOUHAN"].length} <small style="color:var(--muted);">(${fmtINR(vikramChequeSum)})</small>
             </td>
             <td class="text-center font-bold" style="color:#15803d;">
               ${cs.vikramChequesHanded.length} <small style="color:var(--muted);">(${fmtINR(vikramHandedSum)})</small>
@@ -18466,14 +18466,14 @@ Thank you!`;
 									? `<div>
                      <span class="pill pill-yellow" style="font-weight:700;">⚠️ ${cs.vikramChequesInHand.length} (${fmtINR(vikramInHandSum)})</span>
                      <div style="margin-top:4px;">
-                       <button class="btn btn-sm btn-teal" onclick="receiveAllStaffCheques('VIKARAM SING THAKUR')" style="font-size:0.73rem;padding:3px 8px;font-weight:700;white-space:nowrap;">
+                       <button class="btn btn-sm btn-teal" onclick="receiveAllStaffCheques('VIKRAM SINGH CHOUHAN')" style="font-size:0.73rem;padding:3px 8px;font-weight:700;white-space:nowrap;">
                          📥 Receive Cheques (${cs.vikramChequesInHand.length})
                        </button>
                      </div>
                    </div>`
 									: `<div style="display:flex;flex-direction:column;align-items:center;gap:2px;">
                      <span style="color:#16a34a;font-weight:600;">✓ 0</span>
-                     <button class="btn btn-sm btn-outline" onclick="openNewChequeFromStaffModal('VIKARAM SING THAKUR')" style="font-size:0.7rem;padding:2px 6px;margin-top:2px;" title="Receive Cheque brought by Vikram">+ Cheque</button>
+                     <button class="btn btn-sm btn-outline" onclick="openNewChequeFromStaffModal('VIKRAM SINGH CHOUHAN')" style="font-size:0.7rem;padding:2px 6px;margin-top:2px;" title="Receive Cheque brought by Vikram">+ Cheque</button>
                    </div>`
 							}
             </td>
@@ -18611,7 +18611,7 @@ Thank you!`;
                   </div>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;">
                     ${cs.gopalChequesInHand.length > 0 ? `<button class="btn btn-sm btn-teal" onclick="receiveAllStaffCheques('GOPAL AMBAGADE')" style="font-weight:700;padding:6px 12px;">📥 Receive All from Gopal (${cs.gopalChequesInHand.length})</button>` : ""}
-                    ${cs.vikramChequesInHand.length > 0 ? `<button class="btn btn-sm btn-teal" onclick="receiveAllStaffCheques('VIKARAM SING THAKUR')" style="font-weight:700;padding:6px 12px;">📥 Receive All from Vikram (${cs.vikramChequesInHand.length})</button>` : ""}
+                    ${cs.vikramChequesInHand.length > 0 ? `<button class="btn btn-sm btn-teal" onclick="receiveAllStaffCheques('VIKRAM SINGH CHOUHAN')" style="font-weight:700;padding:6px 12px;">📥 Receive All from Vikram (${cs.vikramChequesInHand.length})</button>` : ""}
                   </div>
                 </div>
                 <div style="display:grid;gap:10px;">
@@ -18837,7 +18837,7 @@ Thank you!`;
 							totalSalesChequesInHand > 0
 								? `<div style="display:flex;gap:4px;margin-top:6px;">
                    ${cs.gopalChequesInHand.length > 0 ? `<button class="btn btn-sm btn-teal" style="flex:1;font-size:0.72rem;padding:4px;" onclick="receiveAllStaffCheques('GOPAL AMBAGADE')">📥 Recv Gopal (${cs.gopalChequesInHand.length})</button>` : ""}
-                   ${cs.vikramChequesInHand.length > 0 ? `<button class="btn btn-sm btn-teal" style="flex:1;font-size:0.72rem;padding:4px;" onclick="receiveAllStaffCheques('VIKARAM SING THAKUR')">📥 Recv Vikram (${cs.vikramChequesInHand.length})</button>` : ""}
+                   ${cs.vikramChequesInHand.length > 0 ? `<button class="btn btn-sm btn-teal" style="flex:1;font-size:0.72rem;padding:4px;" onclick="receiveAllStaffCheques('VIKRAM SINGH CHOUHAN')">📥 Recv Vikram (${cs.vikramChequesInHand.length})</button>` : ""}
                  </div>`
 								: `<button class="btn btn-sm btn-outline" style="margin-top:6px;width:100%;font-size:0.73rem;font-weight:700;padding:4px;" onclick="openNewChequeFromStaffModal()">+ Receive Cheque</button>`
 						}
@@ -18884,7 +18884,7 @@ Thank you!`;
 				} else if (isSalesperson) {
 					const myName = currentStaff.name.toUpperCase();
 					const isGopal = myName.includes("GOPAL");
-					const myKey = isGopal ? "GOPAL AMBAGADE" : "VIKARAM SING THAKUR";
+					const myKey = isGopal ? "GOPAL AMBAGADE" : "VIKRAM SINGH CHOUHAN";
 					const myPocket = isGopal ? cs.gopalPocket : cs.vikramPocket;
 					const myPending = cs.handoversPending[myKey] || 0;
 					const myAccepted = cs.handoversAccepted[myKey] || 0;
@@ -18988,7 +18988,7 @@ Thank you!`;
 							cs.gopalChequesInHand.length + cs.vikramChequesInHand.length > 0
 								? `<div style="display:flex;gap:4px;margin-top:6px;">
                    ${cs.gopalChequesInHand.length > 0 ? `<button class="btn btn-sm btn-teal" style="flex:1;font-size:0.72rem;padding:4px;" onclick="receiveAllStaffCheques('GOPAL AMBAGADE')">📥 Recv Gopal (${cs.gopalChequesInHand.length})</button>` : ""}
-                   ${cs.vikramChequesInHand.length > 0 ? `<button class="btn btn-sm btn-teal" style="flex:1;font-size:0.72rem;padding:4px;" onclick="receiveAllStaffCheques('VIKARAM SING THAKUR')">📥 Recv Vikram (${cs.vikramChequesInHand.length})</button>` : ""}
+                   ${cs.vikramChequesInHand.length > 0 ? `<button class="btn btn-sm btn-teal" style="flex:1;font-size:0.72rem;padding:4px;" onclick="receiveAllStaffCheques('VIKRAM SINGH CHOUHAN')">📥 Recv Vikram (${cs.vikramChequesInHand.length})</button>` : ""}
                  </div>`
 								: `<button class="btn btn-sm btn-outline" style="margin-top:6px;width:100%;font-size:0.73rem;font-weight:700;padding:4px;" onclick="openNewChequeFromStaffModal()">+ Receive Cheque</button>`
 						}

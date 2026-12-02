@@ -46,7 +46,7 @@ export const BASE_STAFF_CREDENTIALS: StaffMember[] = [
 	},
 	{
 		id: "SP03",
-		name: "VIKARAM SING THAKUR",
+		name: "VIKRAM SINGH CHOUHAN",
 		mobile: "7028287698",
 		role: "Salesperson",
 		area: "Field Route",
@@ -263,6 +263,7 @@ export function mergeStaffDirectory(dynamicStaff: StaffMember[]): StaffMember[] 
 					: sMobile;
 		const existing = map.get(existingKey);
 		const isVikram = upName.includes("VIKRAM") || upName.includes("VIKARAM");
+		const isVikramOldName = isVikram && (upName.includes("THAKUR") || upName.includes("VIKARAM"));
 		if (existing) {
 			const mergedMobile = isPrashik
 				? BASE_STAFF_CREDENTIALS[1].mobile
@@ -287,7 +288,9 @@ export function mergeStaffDirectory(dynamicStaff: StaffMember[]): StaffMember[] 
 						? BASE_STAFF_CREDENTIALS[4].name
 						: isDipali
 							? BASE_STAFF_CREDENTIALS[5].name
-							: s.name || existing.name,
+							: isVikramOldName
+								? BASE_STAFF_CREDENTIALS[3].name
+								: s.name || existing.name,
 				mobile: mergedMobile,
 				role: isRoshan ? s.role || "Owner" : s.role || existing.role,
 				allowCash:
