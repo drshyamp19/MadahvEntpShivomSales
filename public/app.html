@@ -2878,15 +2878,22 @@
 								<select
 									id="openDueFilter"
 									class="form-control"
-									style="width: 215px"
+									style="
+										width: 215px;
+										font-weight: 700;
+										border: 2px solid var(--primary);
+										background: #f0f9ff;
+										color: var(--primary);
+										box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+									"
 									onchange="renderOpenDealers()"
 								>
-									<option value="DUE_ONLY">Pending Dues (> ₹0)</option>
+									<option value="ALL" selected>📋 All Parties</option>
+									<option value="DUE_ONLY">⏳ Pending Dues (> ₹0)</option>
 									<option value="Red">🔴 Red Alert (≥60 Days / > ₹20k)</option>
 									<option value="Yellow">🟡 Yellow Alert (30-60 Days / ₹10-20k)</option>
 									<option value="Green">🟢 Safe / Active (&lt; 30 Days / &lt; ₹10k)</option>
 									<option value="Settled">⚪ Settled Balances (₹0)</option>
-									<option value="ALL">All Parties</option>
 								</select>
 								<input
 									type="text"
@@ -2927,7 +2934,16 @@
 							<select
 								id="openAreaSelect"
 								class="form-control"
-								style="flex: 1; min-width: 220px; max-width: 380px; font-weight: 600"
+								style="
+									flex: 1;
+									min-width: 220px;
+									max-width: 380px;
+									font-weight: 700;
+									border: 1.5px solid var(--accent);
+									background: #f0fdfa;
+									color: #0f172a;
+									box-shadow: 0 2px 5px rgba(15, 23, 42, 0.06);
+								"
 								onchange="setOpenAreaDropdown(this.value)"
 							>
 								<option value="ALL">📍 All Areas / Routes</option>
