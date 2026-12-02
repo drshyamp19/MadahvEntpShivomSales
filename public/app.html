@@ -5212,10 +5212,14 @@
 							</div>
 							<div class="form-group">
 								<label>Payment Mode *</label>
-								<select id="expMode" class="form-control" required>
+								<select id="expMode" class="form-control" onchange="toggleExpBankAccount()" required>
 									<option value="Cash">💵 Cash (Counter / Pocket)</option>
 									<option value="Bank">🏦 Bank / Online UPI</option>
 								</select>
+							</div>
+							<div class="form-group" id="expBankAccountGroup" style="display: none">
+								<label>Paid From Bank Account</label>
+								<select id="expBankAccount" class="form-control"></select>
 							</div>
 							<div class="form-group" id="expStatusGroup">
 								<label>Claim / Settlement Status *</label>
@@ -10414,11 +10418,39 @@
 					updateBankDepAccountHint();
 				}
 
+				const expBank = document.getElementById("expBankAccount");
+				if (expBank) {
+					expBank.innerHTML = coAccs
+						.map((a) => `<option value="${a.id}">${a.name}</option>`)
+						.join("");
+					expBank.value = isMadhav ? "IOB" : (coAccs[0] ? coAccs[0].id : "ROSHAN");
+				}
+
 				updateColQrBanner();
 			}
 
+			function toggleExpBankAccount() {
+				const mode = document.getElementById("expMode")?.value || "Cash";
+				const grp = document.getElementById("expBankAccountGroup");
+				if (grp) grp.style.display = mode !== "Cash" ? "block" : "none";
+			}
+
 			function handleColDepositAccountChange() {
+				const expBank = document.getElementById("expBankAccount");
+				if (expBank) {
+					expBank.innerHTML = coAccs
+						.map((a) => `<option value="${a.id}">${a.name}</option>`)
+						.join("");
+					expBank.value = isMadhav ? "IOB" : (coAccs[0] ? coAccs[0].id : "ROSHAN");
+				}
+
 				updateColQrBanner();
+			}
+
+			function toggleExpBankAccount() {
+				const mode = document.getElementById("expMode")?.value || "Cash";
+				const grp = document.getElementById("expBankAccountGroup");
+				if (grp) grp.style.display = mode !== "Cash" ? "block" : "none";
 			}
 
 			function updateColQrBanner() {
@@ -10503,7 +10535,21 @@
 						}
 					}
 				}
+				const expBank = document.getElementById("expBankAccount");
+				if (expBank) {
+					expBank.innerHTML = coAccs
+						.map((a) => `<option value="${a.id}">${a.name}</option>`)
+						.join("");
+					expBank.value = isMadhav ? "IOB" : (coAccs[0] ? coAccs[0].id : "ROSHAN");
+				}
+
 				updateColQrBanner();
+			}
+
+			function toggleExpBankAccount() {
+				const mode = document.getElementById("expMode")?.value || "Cash";
+				const grp = document.getElementById("expBankAccountGroup");
+				if (grp) grp.style.display = mode !== "Cash" ? "block" : "none";
 			}
 
 			function toggleEditColDepositAccount() {
@@ -17858,7 +17904,9 @@ Thank you!`;
 					newMode === "Bank"
 						? document.getElementById("editColDepositAccount").value ||
 							(activeCompany === "MADHAV" ? "MADHAV_QR" : "ROSHAN")
-						: null;
+						: newMode === "Cheque"
+							? col.depositAccount || (activeCompany === "MADHAV" ? "IOB" : "ROSHAN")
+							: null;
 
 				// Strict Company Separation Validation
 				if (
@@ -18301,7 +18349,7 @@ Thank you!`;
 
 				const accTotals = {};
 				COMPANY_BANK_ACCOUNTS.forEach((a) => {
-					accTotals[a.id] = { directBank: 0, clearedCheques: 0, cashDeposited: 0, total: 0 };
+					accTotals[a.id] = { directBank: 0, clearedCheques: 0, cashDeposited: 0, expenses: 0, total: 0 };
 				});
 
 				const defaultAccId = activeCompany === "SHIVOM" ? "ROSHAN" : "IOB";
@@ -18329,14 +18377,24 @@ Thank you!`;
 					}
 				});
 
+				let totalBankExpenses = 0;
+				(state.expenses || [])
+					.filter((e) => e.mode !== "Cash" && (e.status === "Paid" || e.status === "Salary Advance" || !e.status))
+					.forEach((e) => {
+						const amt = Number(e.amount || 0);
+						totalBankExpenses += amt;
+						const aid = e.bankAccount || defaultAccId;
+						if (accTotals[aid]) {
+							accTotals[aid].expenses += amt;
+							accTotals[aid].total -= amt;
+						}
+					});
+
 				const coBankAccs = COMPANY_BANK_ACCOUNTS.filter((a) => a.company === activeCompany);
 				const grandTotal = coBankAccs.reduce(
 					(sum, a) => sum + ((accTotals[a.id] && accTotals[a.id].total) || 0),
 					0,
 				);
-				const totalBankExpenses = (state.expenses || [])
-					.filter((e) => e.mode !== "Cash" && (e.status === "Paid" || e.status === "Salary Advance" || !e.status))
-					.reduce((s, e) => s + Number(e.amount || 0), 0);
 
 				const colors = {
 					IOB: "#0f766e",
@@ -18352,6 +18410,7 @@ Thank you!`;
 								directBank: 0,
 								clearedCheques: 0,
 								cashDeposited: 0,
+								expenses: 0,
 								total: 0,
 							};
 							const col = colors[a.id] || "#0f766e";
@@ -18364,6 +18423,7 @@ Thank you!`;
               <span>UPI/Direct: <strong>${fmtINR(t.directBank)}</strong></span>
               <span>Chq Clr: <strong>${fmtINR(t.clearedCheques)}</strong></span>
               <span>Cash Dep: <strong>${fmtINR(t.cashDeposited)}</strong></span>
+              ${t.expenses > 0 ? `<span style="color:#dc2626;">Exp: <strong>-${fmtINR(t.expenses)}</strong></span>` : ""}
             </div>
           </div>
         `;
@@ -18372,9 +18432,9 @@ Thank you!`;
 					`
         <div class="kpi-card teal" style="background:#f0fdf4;border-top:4px solid #16a34a;">
           <div style="font-size:0.72rem;font-weight:700;color:#16a34a;text-transform:uppercase;margin-bottom:4px;">Grand Total (${coBankAccs.length} ${activeCompany} Accounts)</div>
-          <div class="kpi-label" style="font-weight:700;color:var(--text);font-size:0.83rem;">Total Deposited (${activeCompany})</div>
+          <div class="kpi-label" style="font-weight:700;color:var(--text);font-size:0.83rem;">Net Bank Balance (${activeCompany})</div>
           <div class="kpi-val" style="color:#16a34a;font-size:1.3rem;margin:6px 0;">${fmtINR(grandTotal)}</div>
-          <div class="kpi-sub" style="color:#15803d;">Direct + Cleared Chq + Cash Dep${totalBankExpenses > 0 ? ` | Bank Exp: -${fmtINR(totalBankExpenses)} (Net: ${fmtINR(grandTotal - totalBankExpenses)})` : ""}</div>
+          <div class="kpi-sub" style="color:#15803d;">Direct + Cleared Chq + Cash Dep${totalBankExpenses > 0 ? ` | Bank Exp: -${fmtINR(totalBankExpenses)}` : ""}</div>
         </div>
       `;
 			}
@@ -20302,15 +20362,29 @@ Thank you! Your payment has been received successfully.`;
 				}
 				const bill = (state.purchaseBills || []).find((b) => b.id === billId);
 				if (!bill) return;
+				const linkedProd = (state.products || []).find(
+					(p) =>
+						(bill.productId && p.id === bill.productId) ||
+						(bill.productName && p.name && p.name.trim().toLowerCase() === bill.productName.trim().toLowerCase()),
+				);
+				const billQty = Number(bill.qty || 0);
+				const stockNote =
+					linkedProd && billQty > 0
+						? `Warehouse inward stock for ${linkedProd.name} will be reduced by ${billQty} units.`
+						: "Warehouse stock count remains unchanged.";
 				if (
 					!confirm(
-						`Move Purchase ITC Bill #${bill.billNo} (${bill.supplierName} - ${fmtINR(bill.totalAmt)}) to Trash?\n\nOwner can restore it later from the Trash tab. Warehouse stock count remains unchanged.`,
+						`Move Purchase ITC Bill #${bill.billNo} (${bill.supplierName} - ${fmtINR(bill.totalAmt)}) to Trash?\n\nOwner can restore it later from the Trash tab. ${stockNote}`,
 					)
 				) {
 					return;
 				}
 				const ok = await deleteRecord("purchaseBills", billId);
 				if (ok) {
+					if (linkedProd && billQty > 0) {
+						linkedProd.inwardStock = Math.max(0, Number(linkedProd.inwardStock || 0) - billQty);
+						await saveRecord("products", linkedProd);
+					}
 					showToast(`🗑️ Purchase ITC Bill #${bill.billNo} moved to Trash.`);
 				}
 			}
@@ -20598,18 +20672,46 @@ Thank you! Your payment has been received successfully.`;
 				if (!ord) return;
 
 				let totalDispatchedNow = 0;
+				const stockSnapshot = typeof getComputedStock === "function" ? getComputedStock() : [];
+				const stockWarnings = [];
 
 				if (
 					Array.isArray(ord.items) &&
 					ord.items.length > 0 &&
 					document.getElementById("dispatchItemQty_0")
 				) {
+					const plannedAdds = [];
 					ord.items.forEach((it, idx) => {
 						const el = document.getElementById(`dispatchItemQty_${idx}`);
 						if (!el || el.disabled) return;
 						const addQty = Math.max(0, Number(el.value || 0));
 						const maxAdd = Math.max(0, Number(it.qty || 0) - Number(it.dispatchedQty || 0));
 						const safeAdd = Math.min(addQty, maxAdd);
+						if (safeAdd > 0) {
+							const prodStock = stockSnapshot.find(
+								(p) =>
+									p.id === it.productId ||
+									(p.name && it.productName && p.name.trim().toLowerCase() === it.productName.trim().toLowerCase()),
+							);
+							if (prodStock && safeAdd > Number(prodStock.physical || 0)) {
+								stockWarnings.push(
+									`${it.productName}: Dispatching ${safeAdd}, Physical Stock is ${prodStock.physical}`,
+								);
+							}
+						}
+						plannedAdds.push({ it, safeAdd });
+					});
+
+					if (
+						stockWarnings.length > 0 &&
+						!confirm(
+							`⚠️ Low Physical Stock Warning:\n\n${stockWarnings.join("\n")}\n\nDo you still want to proceed with dispatch?`,
+						)
+					) {
+						return;
+					}
+
+					plannedAdds.forEach(({ it, safeAdd }) => {
 						it.dispatchedQty = Number(it.dispatchedQty || 0) + safeAdd;
 						totalDispatchedNow += safeAdd;
 					});
@@ -20625,6 +20727,20 @@ Thank you! Your payment has been received successfully.`;
 					const safeQty = Math.min(qty, maxAdd);
 					if (safeQty <= 0) {
 						alert("Please enter a valid dispatch quantity (order may already be fully dispatched).");
+						return;
+					}
+					const prodStock = stockSnapshot.find(
+						(p) =>
+							p.id === ord.productId ||
+							(p.name && ord.productName && p.name.trim().toLowerCase() === ord.productName.trim().toLowerCase()),
+					);
+					if (
+						prodStock &&
+						safeQty > Number(prodStock.physical || 0) &&
+						!confirm(
+							`⚠️ Low Physical Stock Warning:\n\n${ord.productName}: Dispatching ${safeQty}, Physical Stock is ${prodStock.physical}\n\nDo you still want to proceed with dispatch?`,
+						)
+					) {
 						return;
 					}
 					ord.dispatchedQty = Number(ord.dispatchedQty || 0) + safeQty;
@@ -23706,11 +23822,18 @@ Thank you! Your payment has been received successfully.`;
 					return;
 				}
 
+				const bankAccount =
+					mode !== "Cash"
+						? document.getElementById("expBankAccount")?.value ||
+							(activeCompany === "SHIVOM" ? "ROSHAN" : "IOB")
+						: null;
+
 				const expRec = {
 					id: "EXP_" + Date.now(),
 					date: dateVal,
 					category,
 					mode,
+					bankAccount,
 					amount: Number(amount.toFixed(2)),
 					staff,
 					note,
