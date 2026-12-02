@@ -1749,7 +1749,7 @@
     /* Mobile Bottom Navigation Bar & Slide-Up More Drawer */
     body:not(.app-authenticated) #mobileBottomNav,
     body:not(.app-authenticated) #mobileMoreOverlay,
-    body:not(.app-authenticated) #floatingTeamChatBtn {
+    body:not(.app-authenticated) #headerChatBtn {
       display: none !important;
     }
     .mobile-bottom-nav {
@@ -1910,11 +1910,27 @@
         justify-content: center;
         padding: 10px;
       }
-      .floating-chat-btn {
-        bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
-        right: 16px !important;
-        width: 52px !important;
-        height: 52px !important;
+      .header-chat-btn {
+        padding: 5px 9px !important;
+        font-size: 0.78rem !important;
+      }
+      .header-chat-label {
+        display: none;
+      }
+      .chat-tab-shell {
+        height: calc(100dvh - 148px) !important;
+        min-height: 380px !important;
+        max-height: none !important;
+        border-radius: 12px !important;
+      }
+      .chat-header {
+        padding: 10px 12px !important;
+        flex-wrap: wrap;
+        gap: 8px !important;
+      }
+      .chat-header-btn {
+        padding: 5px 8px !important;
+        font-size: 0.72rem !important;
       }
     }
 
@@ -2079,55 +2095,95 @@
 				display: none !important;
 			}
 
-			/* WhatsApp-Style In-App Team Chat */
-			.floating-chat-btn {
-				position: fixed;
-				bottom: 24px;
-				right: 24px;
-				width: 58px;
-				height: 58px;
-				border-radius: 50%;
+			/* WhatsApp-Style In-App Team Chat (Dedicated Tab + Header Shortcut) */
+			.header-chat-btn {
+				position: relative;
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+				padding: 6px 11px;
+				border-radius: 999px;
 				background: linear-gradient(135deg, #25D366, #128C7E);
 				color: #ffffff;
-				box-shadow: 0 4px 18px rgba(18, 140, 126, 0.45);
-				display: flex;
-				align-items: center;
-				justify-content: center;
+				border: none;
+				font-size: 0.8rem;
+				font-weight: 700;
 				cursor: pointer;
-				z-index: 9999;
-				transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
+				box-shadow: 0 2px 8px rgba(18, 140, 126, 0.3);
+				transition: transform 0.15s, box-shadow 0.15s;
 			}
-			.floating-chat-btn:hover {
-				transform: scale(1.1);
-				box-shadow: 0 6px 22px rgba(18, 140, 126, 0.65);
+			.header-chat-btn:hover {
+				transform: translateY(-1px);
+				box-shadow: 0 4px 12px rgba(18, 140, 126, 0.45);
 			}
-			.floating-chat-badge {
-				position: absolute;
-				top: -4px;
-				right: -4px;
-				background: #e53e3e;
+			.header-chat-badge {
+				background: #ef4444;
 				color: #fff;
-				border-radius: 12px;
-				padding: 2px 7px;
-				font-size: 0.72rem;
+				border-radius: 999px;
+				padding: 1px 6px;
+				font-size: 0.68rem;
 				font-weight: 800;
-				border: 2px solid #fff;
-				box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+				line-height: 1.3;
+				border: 1.5px solid #fff;
 			}
 
-			/* Chat Modal & Shell */
-			.chat-modal-shell {
+			/* Chat Tab Shell */
+			.chat-tab-shell {
 				width: 100%;
-				max-width: 680px;
-				height: 84vh;
-				max-height: 740px;
+				max-width: 960px;
+				margin: 0 auto;
+				height: calc(100dvh - 210px);
+				min-height: 460px;
+				max-height: 780px;
 				display: flex;
 				flex-direction: column;
 				background: #efeae2;
-				border-radius: 16px;
+				border-radius: 14px;
 				overflow: hidden;
-				box-shadow: 0 12px 48px rgba(0,0,0,0.35);
+				box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+				border: 1px solid #cbd5e1;
 				position: relative;
+			}
+			.chat-header-btn {
+				background: rgba(255, 255, 255, 0.18);
+				border: none;
+				color: #fff;
+				padding: 6px 10px;
+				border-radius: 8px;
+				cursor: pointer;
+				font-size: 0.78rem;
+				font-weight: 600;
+				transition: background 0.15s;
+			}
+			.chat-header-btn:hover {
+				background: rgba(255, 255, 255, 0.28);
+			}
+			.chat-filter-bar {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				padding: 6px 12px;
+				background: #e9edef;
+				border-bottom: 1px solid #d1d7db;
+				flex-shrink: 0;
+				overflow-x: auto;
+			}
+			.chat-filter-pill {
+				border: 1px solid #cbd5e1;
+				background: #ffffff;
+				color: #475569;
+				padding: 4px 11px;
+				border-radius: 999px;
+				font-size: 0.75rem;
+				font-weight: 700;
+				cursor: pointer;
+				white-space: nowrap;
+				transition: all 0.15s;
+			}
+			.chat-filter-pill.active {
+				background: #075e54;
+				color: #ffffff;
+				border-color: #075e54;
 			}
 			.chat-header {
 				background: #075e54;
@@ -2641,6 +2697,18 @@
 					</span>
 					<button
 						type="button"
+						id="headerChatBtn"
+						class="header-chat-btn admin-or-staff-item"
+						style="display: none"
+						onclick="openTeamChat()"
+						title="Open Team Chat"
+					>
+						<span>💬</span>
+						<span class="header-chat-label">Team Chat</span>
+						<span id="headerChatBadge" class="header-chat-badge" style="display: none">0</span>
+					</button>
+					<button
+						type="button"
 						class="btn btn-sm btn-refresh-header mobile-hide-header-btn"
 						onclick="forceAppRefresh()"
 						title="Force Refresh & Update Cache"
@@ -2773,6 +2841,16 @@
 					>
 						💸 Expenses
 					</button>
+					<button
+						class="nav-tab admin-or-staff-item"
+						id="navTeamChatTabBtn"
+						style="display: none"
+						data-tab="team-chat"
+						onclick="switchTab('team-chat', this)"
+					>
+						💬 Team Chat
+						<span id="navChatBadge" class="badge" style="display: none; background: #ef4444; color: #fff; margin-left: 4px; font-size: 0.72rem; padding: 1px 6px; border-radius: 999px;">0</span>
+					</button>
 
 				</div>
 
@@ -2848,6 +2926,140 @@
 			</nav>
 
 			<main class="container">
+				<!-- ==================== TEAM CHAT & ERP BOT TAB ==================== -->
+				<section id="tab-team-chat" class="tab-panel">
+					<div class="chat-tab-shell">
+						<!-- Header -->
+						<div class="chat-header">
+							<div class="chat-header-left">
+								<div class="chat-header-avatar">💬</div>
+								<div>
+									<div style="font-weight: 700; font-size: 1rem; display: flex; align-items: center; gap: 8px;">
+										<span id="chatHeaderChannelTitle">🏢 Madhav Enterprises Team</span>
+									</div>
+									<div style="font-size: 0.73rem; opacity: 0.9; display: flex; align-items: center; gap: 6px;">
+										<span style="display:inline-block; width:8px; height:8px; background:#25D366; border-radius:50%; box-shadow:0 0 6px #25D366;"></span>
+										<span id="chatActiveUserCount">Active Team &bull; Instant Delivery</span>
+									</div>
+								</div>
+							</div>
+							<div style="display: flex; align-items: center; gap: 6px;">
+								<button
+									type="button"
+									id="chatSoundToggleBtn"
+									class="chat-header-btn"
+									onclick="toggleChatSound()"
+									title="Toggle Sound Alert"
+								>
+									🔔 Sound: ON
+								</button>
+								<button
+									type="button"
+									class="chat-header-btn"
+									onclick="requestChatNotificationPermission()"
+									title="Enable Push Notifications"
+								>
+									📲 Push Alerts
+								</button>
+							</div>
+						</div>
+
+						<!-- Channel Tabs: Madhav Team / Shivom Team / All Team -->
+						<div class="chat-channel-tabs">
+							<button
+								type="button"
+								id="chatTabBtn_MADHAV"
+								class="chat-channel-tab active"
+								onclick="switchChatChannel('MADHAV')"
+							>
+								🏢 Madhav Team
+							</button>
+							<button
+								type="button"
+								id="chatTabBtn_SHIVOM"
+								class="chat-channel-tab"
+								onclick="switchChatChannel('SHIVOM')"
+							>
+								🏢 Shivom Team
+							</button>
+							<button
+								type="button"
+								id="chatTabBtn_ALL"
+								class="chat-channel-tab"
+								onclick="switchChatChannel('ALL')"
+							>
+								🌐 All Team
+							</button>
+						</div>
+
+						<!-- Message Filter Pills: All / Team / ERP Bot -->
+						<div class="chat-filter-bar">
+							<button
+								type="button"
+								id="chatFilterBtn_ALL"
+								class="chat-filter-pill active"
+								onclick="setChatFilter('ALL')"
+							>
+								All Messages
+							</button>
+							<button
+								type="button"
+								id="chatFilterBtn_TEAM"
+								class="chat-filter-pill"
+								onclick="setChatFilter('TEAM')"
+							>
+								💬 Team Chat Only
+							</button>
+							<button
+								type="button"
+								id="chatFilterBtn_BOT"
+								class="chat-filter-pill"
+								onclick="setChatFilter('BOT')"
+							>
+								🤖 ERP Bot Alerts
+							</button>
+						</div>
+
+						<!-- Chat Message Scrollable Body -->
+						<div class="chat-body-scroll" id="chatBodyScroll">
+							<!-- Dynamically rendered messages -->
+						</div>
+
+						<!-- Input Bar -->
+						<div class="chat-input-bar">
+							<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+								<div style="display: flex; align-items: center; gap: 6px; flex: 1;">
+									<select
+										id="chatOrderTagSelect"
+										style="font-size: 0.78rem; padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; color: #334155; width: 100%; max-width: 320px;"
+									>
+										<option value="">📎 Tag Order for Discussion (Optional)</option>
+									</select>
+								</div>
+								<span class="mobile-hide-header-btn" style="font-size: 0.72rem; color: #64748b;">Press Enter or ➤ to send</span>
+							</div>
+							<div class="chat-input-row">
+								<input
+									type="text"
+									id="chatTextInput"
+									class="chat-text-input"
+									placeholder="Type a team message or order note..."
+									autocomplete="off"
+									onkeydown="if(event.key === 'Enter') { event.preventDefault(); sendChatMessage(); }"
+								/>
+								<button
+									type="button"
+									class="chat-send-btn"
+									onclick="sendChatMessage()"
+									title="Send Message"
+								>
+									➤
+								</button>
+							</div>
+						</div>
+					</div>
+				</section>
+
 				<!-- ==================== OPEN TAB 1: LIVE STOCK & RATES (READ-ONLY) ==================== -->
 				<section id="tab-open-stock" class="tab-panel active">
 					<div class="card">
@@ -11806,7 +12018,7 @@
 				const mobNav = document.getElementById("mobileBottomNav");
 				if (mobNav) mobNav.classList.remove("visible");
 				if (typeof closeMobileMoreDrawer === "function") closeMobileMoreDrawer();
-				const chatBtn = document.getElementById("floatingTeamChatBtn");
+				const chatBtn = document.getElementById("headerChatBtn");
 				if (chatBtn) chatBtn.style.display = "none";
 				document.getElementById("gatewayScreen").style.display = "flex";
 				document.getElementById("appShell").style.display = "none";
@@ -12114,6 +12326,7 @@
 						tabId === "admin-collection" ||
 						tabId === "staff-cash" ||
 						tabId === "admin-expenses" ||
+						tabId === "team-chat" ||
 						(tabId === "admin-accounting" && currentStaff.role === "Accountant"));
 				if (!isAdminLoggedIn && !isStaffAllowed) {
 					tabId = "open-stock";
@@ -12163,6 +12376,11 @@
 					if (typeof renderMasterSalespersons === "function") renderMasterSalespersons();
 				} else if (tabId === "admin-trash") {
 					if (typeof renderTrash === "function") renderTrash();
+				} else if (tabId === "team-chat") {
+					if (typeof onTeamChatTabActivated === "function") onTeamChatTabActivated();
+				}
+				if (tabId !== "team-chat") {
+					isChatModalOpen = false;
 				}
 				window.scrollTo({ top: 0, behavior: "smooth" });
 			}
@@ -12448,8 +12666,8 @@
 					el.style.display = isLoggedIn ? "inline-flex" : "none";
 				});
 
-				const floatChatBtn = document.getElementById("floatingTeamChatBtn");
-				if (floatChatBtn) floatChatBtn.style.display = isLoggedIn ? "flex" : "none";
+				const headerChatBtn = document.getElementById("headerChatBtn");
+				if (headerChatBtn) headerChatBtn.style.display = isLoggedIn ? "inline-flex" : "none";
 				if (typeof renderMobileBottomNav === "function") renderMobileBottomNav();
 
 				const adminNavRow = document.getElementById("adminNavRow");
@@ -12566,6 +12784,7 @@
 									{ id: "open-stock", icon: "📦", label: "Live Stock & Rates" },
 									{ id: "staff-cash", icon: "🤝", label: "Cash & Bank" },
 									{ id: "admin-stock", icon: "📥", label: "Add Purchase Stock" },
+									{ id: "team-chat", icon: "💬", label: "Team Chat" },
 								],
 							},
 							{
@@ -12605,6 +12824,7 @@
 									{ id: "open-stock", icon: "📦", label: "Live Stock & Rates" },
 									{ id: "admin-orders", icon: "🛒", label: "Book Order" },
 									{ id: "admin-collection", icon: "💵", label: "Record Collection" },
+									{ id: "team-chat", icon: "💬", label: "Team Chat" },
 								],
 							},
 						],
@@ -12625,6 +12845,7 @@
 								items: [
 									{ id: "staff-cash", icon: "🤝", label: "Cash Handover & Bank" },
 									{ id: "admin-expenses", icon: "💸", label: "Daily Expenses" },
+									{ id: "team-chat", icon: "💬", label: "Team Chat" },
 								],
 							},
 						],
@@ -12644,6 +12865,7 @@
 							items: [
 								{ id: "staff-cash", icon: "🤝", label: "Cash Handover & Bank" },
 								{ id: "admin-expenses", icon: "💸", label: "Field Expenses" },
+								{ id: "team-chat", icon: "💬", label: "Team Chat" },
 							],
 						},
 					],
@@ -12953,8 +13175,9 @@
 							}
 						}
 						if (typeof isChatModalOpen !== "undefined" && isChatModalOpen) {
+							const shouldScroll = typeof isChatNearBottom === "function" ? isChatNearBottom() : true;
 							if (typeof renderChatMessages === "function") renderChatMessages();
-							if (typeof scrollChatToBottom === "function") scrollChatToBottom();
+							if (shouldScroll && typeof scrollChatToBottom === "function") scrollChatToBottom(true);
 						}
 					}
 					persistLocal();
@@ -29611,6 +29834,7 @@ Thank you! Your payment has been received successfully.`;
 
 			// ==================== WHATSAPP-STYLE IN-APP TEAM CHAT ENGINE ====================
 			let currentChatChannel = "MADHAV";
+			let currentChatFilter = "ALL";
 			let chatUnreadCount = 0;
 			let chatNotificationSoundEnabled = true;
 			let isChatModalOpen = false;
@@ -29745,11 +29969,9 @@ Thank you! Your payment has been received successfully.`;
 				};
 			}
 
-			function openTeamChat(channel) {
+			function onTeamChatTabActivated() {
 				isChatModalOpen = true;
-				if (channel) {
-					currentChatChannel = channel;
-				} else if (!currentChatChannel) {
+				if (!currentChatChannel) {
 					currentChatChannel = (typeof activeCompany !== "undefined" && activeCompany) || "MADHAV";
 				}
 
@@ -29758,37 +29980,55 @@ Thank you! Your payment has been received successfully.`;
 				}
 
 				renderChatChannelTabs();
+				renderChatFilterPills();
 				populateChatOrderPicker();
 				renderChatMessages();
-
-				const modal = document.getElementById("teamChatModal");
-				if (modal) {
-					modal.style.display = "flex";
-				}
 
 				chatUnreadCount = 0;
 				updateChatBadgeUI();
 
 				setTimeout(() => {
-					scrollChatToBottom();
-					const inp = document.getElementById("chatTextInput");
-					if (inp) inp.focus();
-				}, 100);
+					scrollChatToBottom(true);
+				}, 80);
+			}
+
+			function openTeamChat(channel) {
+				if (channel) {
+					currentChatChannel = channel;
+				}
+				const navBtn = document.querySelector('.nav-tab[data-tab="team-chat"]');
+				if (typeof switchTab === "function") {
+					switchTab("team-chat", navBtn);
+				} else {
+					onTeamChatTabActivated();
+				}
 			}
 
 			function closeTeamChat() {
 				isChatModalOpen = false;
-				const modal = document.getElementById("teamChatModal");
-				if (modal) {
-					modal.style.display = "none";
-				}
+			}
+
+			function setChatFilter(filter) {
+				currentChatFilter = filter || "ALL";
+				renderChatFilterPills();
+				renderChatMessages();
+				setTimeout(() => scrollChatToBottom(true), 60);
+			}
+
+			function renderChatFilterPills() {
+				["ALL", "TEAM", "BOT"].forEach((f) => {
+					const el = document.getElementById(`chatFilterBtn_${f}`);
+					if (el) {
+						el.classList.toggle("active", currentChatFilter === f);
+					}
+				});
 			}
 
 			function switchChatChannel(ch) {
 				currentChatChannel = ch;
 				renderChatChannelTabs();
 				renderChatMessages();
-				setTimeout(scrollChatToBottom, 60);
+				setTimeout(() => scrollChatToBottom(true), 60);
 			}
 
 			function renderChatChannelTabs() {
@@ -29808,9 +30048,16 @@ Thank you! Your payment has been received successfully.`;
 				}
 			}
 
-			function scrollChatToBottom() {
+			function isChatNearBottom() {
 				const body = document.getElementById("chatBodyScroll");
-				if (body) {
+				if (!body) return true;
+				return body.scrollHeight - body.scrollTop - body.clientHeight < 100;
+			}
+
+			function scrollChatToBottom(force) {
+				const body = document.getElementById("chatBodyScroll");
+				if (!body) return;
+				if (force || isChatNearBottom()) {
 					body.scrollTop = body.scrollHeight;
 				}
 			}
@@ -29841,8 +30088,12 @@ Thank you! Your payment has been received successfully.`;
 
 				const filtered = allMsgs.filter((m) => {
 					if (!m) return false;
-					if (currentChatChannel === "ALL") return true;
-					return m.channel === currentChatChannel || m.channel === "ALL";
+					const matchesChannel = currentChatChannel === "ALL" || m.channel === currentChatChannel || m.channel === "ALL";
+					if (!matchesChannel) return false;
+					const isBot = Boolean(m.isBot || m.senderId === "ERP_BOT");
+					if (currentChatFilter === "TEAM") return !isBot;
+					if (currentChatFilter === "BOT") return isBot;
+					return true;
 				});
 
 				if (filtered.length === 0) {
@@ -29971,7 +30222,7 @@ Thank you! Your payment has been received successfully.`;
 				if (!Array.isArray(state.chatMessages)) state.chatMessages = [];
 				state.chatMessages.push(msgItem);
 				renderChatMessages();
-				scrollChatToBottom();
+				scrollChatToBottom(true);
 				input.value = "";
 				if (tagSelect) tagSelect.value = "";
 
@@ -30037,20 +30288,20 @@ Thank you! Your payment has been received successfully.`;
 			}
 
 			function updateChatBadgeUI() {
-				const floatBadge = document.getElementById("floatingChatBadge");
+				const headerBadge = document.getElementById("headerChatBadge");
 				const navBadge = document.getElementById("navChatBadge");
 				if (chatUnreadCount > 0) {
 					const display = chatUnreadCount > 99 ? "99+" : String(chatUnreadCount);
-					if (floatBadge) {
-						floatBadge.textContent = display;
-						floatBadge.style.display = "block";
+					if (headerBadge) {
+						headerBadge.textContent = display;
+						headerBadge.style.display = "inline-block";
 					}
 					if (navBadge) {
 						navBadge.textContent = display;
 						navBadge.style.display = "inline-block";
 					}
 				} else {
-					if (floatBadge) floatBadge.style.display = "none";
+					if (headerBadge) headerBadge.style.display = "none";
 					if (navBadge) navBadge.style.display = "none";
 				}
 			}
@@ -33207,124 +33458,6 @@ Thank you! Your payment has been received successfully.`;
 			"
 		></div>
 
-		<!-- ==================== WHATSAPP-STYLE IN-APP TEAM CHAT MODAL ==================== -->
-		<div
-			class="modal-backdrop"
-			id="teamChatModal"
-			style="display: none; z-index: 999999; align-items: center; justify-content: center; padding: 10px;"
-			onclick="closeTeamChat()"
-		>
-			<div class="chat-modal-shell" onclick="event.stopPropagation()">
-				<!-- Header -->
-				<div class="chat-header">
-					<div class="chat-header-left">
-						<div class="chat-header-avatar">💬</div>
-						<div>
-							<div style="font-weight: 700; font-size: 1rem; display: flex; align-items: center; gap: 8px;">
-								<span id="chatHeaderChannelTitle">🏢 Madhav Enterprises Team</span>
-							</div>
-							<div style="font-size: 0.73rem; opacity: 0.9; display: flex; align-items: center; gap: 6px;">
-								<span style="display:inline-block; width:8px; height:8px; background:#25D366; border-radius:50%; box-shadow:0 0 6px #25D366;"></span>
-								<span id="chatActiveUserCount">Active Team &bull; Instant Delivery</span>
-							</div>
-						</div>
-					</div>
-					<div style="display: flex; align-items: center; gap: 8px;">
-						<button
-							type="button"
-							id="chatSoundToggleBtn"
-							onclick="toggleChatSound()"
-							title="Toggle Sound Alert"
-							style="background: rgba(255,255,255,0.18); border: none; color: #fff; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight:600;"
-						>
-							🔔 Sound: ON
-						</button>
-						<button
-							type="button"
-							onclick="requestChatNotificationPermission()"
-							title="Enable Push Notifications"
-							style="background: rgba(255,255,255,0.18); border: none; color: #fff; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight:600;"
-						>
-							📲 Push Alerts
-						</button>
-						<button
-							type="button"
-							onclick="closeTeamChat()"
-							style="background: rgba(255,255,255,0.18); border: none; color: #fff; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; justify-content: center;"
-						>
-							✕
-						</button>
-					</div>
-				</div>
-
-				<!-- Channel Tabs: Madhav Team / Shivom Team / All Team -->
-				<div class="chat-channel-tabs">
-					<button
-						type="button"
-						id="chatTabBtn_MADHAV"
-						class="chat-channel-tab active"
-						onclick="switchChatChannel('MADHAV')"
-					>
-						🏢 Madhav Team
-					</button>
-					<button
-						type="button"
-						id="chatTabBtn_SHIVOM"
-						class="chat-channel-tab"
-						onclick="switchChatChannel('SHIVOM')"
-					>
-						🏢 Shivom Team
-					</button>
-					<button
-						type="button"
-						id="chatTabBtn_ALL"
-						class="chat-channel-tab"
-						onclick="switchChatChannel('ALL')"
-					>
-						🌐 All Team
-					</button>
-				</div>
-
-				<!-- Chat Message Scrollable Body -->
-				<div class="chat-body-scroll" id="chatBodyScroll">
-					<!-- Dynamically rendered messages -->
-				</div>
-
-				<!-- Input Bar -->
-				<div class="chat-input-bar">
-					<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-						<div style="display: flex; align-items: center; gap: 6px; flex: 1;">
-							<select
-								id="chatOrderTagSelect"
-								style="font-size: 0.78rem; padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; color: #334155; width: 100%; max-width: 320px;"
-							>
-								<option value="">📎 Tag Order for Discussion (Optional)</option>
-							</select>
-						</div>
-						<span style="font-size: 0.72rem; color: #64748b;">Press Enter or ➤ to send</span>
-					</div>
-					<div class="chat-input-row">
-						<input
-							type="text"
-							id="chatTextInput"
-							class="chat-text-input"
-							placeholder="Type a team message or order note..."
-							autocomplete="off"
-							onkeydown="if(event.key === 'Enter') { event.preventDefault(); sendChatMessage(); }"
-						/>
-						<button
-							type="button"
-							class="chat-send-btn"
-							onclick="sendChatMessage()"
-							title="Send Message"
-						>
-							➤
-						</button>
-					</div>
-				</div>
-			</div>
-		</div>
-
 		<!-- My Profile & Password/PIN Change Modal -->
 		<div class="modal-backdrop" id="myProfileModal" onclick="if (event.target === this) closeModal('myProfileModal');">
 			<div class="modal" style="max-width: 440px;">
@@ -33401,18 +33534,6 @@ Thank you! Your payment has been received successfully.`;
 					<button type="button" class="btn btn-danger btn-sm" id="mobileMoreLogoutBtn" style="flex: 1 1 100%;" onclick="closeMobileMoreDrawer(); handleMobileLogout();">🚪 Logout</button>
 				</div>
 			</div>
-		</div>
-
-		<!-- Floating Team Chat Button -->
-		<div
-			id="floatingTeamChatBtn"
-			class="floating-chat-btn"
-			onclick="openTeamChat()"
-			title="Open Internal Team Chat"
-			style="display: none;"
-		>
-			<span style="font-size: 1.6rem; line-height: 1;">💬</span>
-			<span id="floatingChatBadge" class="floating-chat-badge" style="display: none;">0</span>
 		</div>
 	</body>
 </html>
