@@ -2505,10 +2505,12 @@
 			.chat-input-row {
 				display: flex;
 				align-items: center;
-				gap: 10px;
+				gap: 8px;
+				width: 100%;
 			}
 			.chat-text-input {
 				flex: 1;
+				min-width: 0;
 				background: #fff;
 				border: 1px solid #e2e8f0;
 				border-radius: 20px;
@@ -2520,6 +2522,7 @@
 				border-color: #25D366;
 			}
 			.chat-send-btn {
+				flex-shrink: 0;
 				background: #25D366;
 				border: none;
 				border-radius: 50%;
@@ -3186,14 +3189,6 @@
 								</button>
 							</div>
 							<div class="chat-input-row">
-								<button
-									type="button"
-									class="chat-at-btn"
-									onclick="toggleChatMentionPicker()"
-									title="Tag Team Member or Party (@)"
-								>
-									@
-								</button>
 								<input
 									type="text"
 									id="chatTextInput"
