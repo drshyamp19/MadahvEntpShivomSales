@@ -19273,7 +19273,12 @@ Thank you!`;
 						(otherHandoversPending[name] || 0);
 					return sum + Math.max(0, rem);
 				}, 0);
-				const vikramPocket = 0; // Vikram is strictly prohibited from collecting cash
+				const vikramPocket = Math.max(
+					0,
+					spCash["VIKRAM SINGH CHOUHAN"] -
+						handoversAccepted["VIKRAM SINGH CHOUHAN"] -
+						handoversPending["VIKRAM SINGH CHOUHAN"],
+				);
 
 				// Cheque breakdown by Salesperson
 				const isChequeInStaffHand = (c) =>
@@ -19330,10 +19335,17 @@ Thank you!`;
 					if (ct.fromAccount === "CASH") contraCashOut += amt;
 				});
 				const prashikTotalReceived = cashOpening + spCash["PRASHIK HAJARE"] + otherCash + totalHandedToPrashikAccepted + contraCashIn;
-				const prashikInHand = Math.max(
-					0,
-					prashikTotalReceived - totalBankDeposits - totalCashExpenses - cashSupPayments - contraCashOut,
-				);
+				const rawPrashikInHand =
+					prashikTotalReceived - totalBankDeposits - totalCashExpenses - cashSupPayments - contraCashOut;
+				const prashikInHand = Math.max(0, rawPrashikInHand);
+				const totalMarketCash =
+					spCash["PRASHIK HAJARE"] +
+					spCash["GOPAL AMBAGADE"] +
+					spCash["VIKRAM SINGH CHOUHAN"] +
+					otherCash +
+					Object.values(otherStaffCash).reduce((s, v) => s + v, 0);
+				const rawCashBalance =
+					cashOpening + totalMarketCash + contraCashIn - totalBankDeposits - totalCashExpenses - cashSupPayments - contraCashOut;
 
 				return {
 					spCash,
@@ -19345,7 +19357,7 @@ Thank you!`;
 					totalHandedToPrashikAccepted,
 					gopalPocket,
 					otherStaffPocket,
-					fieldPocket: gopalPocket + otherStaffPocket,
+					fieldPocket: gopalPocket + vikramPocket + otherStaffPocket,
 					vikramPocket,
 					otherCash,
 					gopalChequesInHand,
@@ -19355,13 +19367,11 @@ Thank you!`;
 					chequesInOffice,
 					chequesInBank,
 					prashikInHand,
+					rawPrashikInHand,
+					rawCashBalance,
 					totalBankDeposits,
 					totalCashExpenses,
-					totalMarketCash:
-						spCash["PRASHIK HAJARE"] +
-						spCash["GOPAL AMBAGADE"] +
-						otherCash +
-						Object.values(otherStaffCash).reduce((s, v) => s + v, 0),
+					totalMarketCash,
 				};
 			}
 
@@ -31870,9 +31880,12 @@ Thank you! Your payment has been received successfully.`;
 				// 2. Sundry Creditors (Suppliers)
 				const totalCreditors = computeSupplierSummaries().reduce((s, r) => s + r.netPayable, 0);
 
-				// 3. Cash & Bank Balances
-				const cs = typeof getCashSummary === "function" ? getCashSummary() : { prashikInHand: 0, gopalPocket: 0, otherStaffPocket: 0 };
-				const cashBalance = Number(cs.prashikInHand || 0) + Number(cs.gopalPocket || 0) + Number(cs.otherStaffPocket || 0);
+				// 3. Cash & Bank Balances (As Of Date, aligned with Cash & Bank Book)
+				const cashLedger = getBankAccountTransactions("CASH");
+				let cashBalance = cashLedger.opening;
+				cashLedger.txns.filter((t) => upTo(t.date)).forEach((t) => {
+					cashBalance += t.inAmt - t.outAmt;
+				});
 
 				let bankBalance = 0;
 				COMPANY_BANK_ACCOUNTS.filter((a) => a.company === activeCompany).forEach((a) => {
