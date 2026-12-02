@@ -88,7 +88,7 @@
 				flex-direction: column;
 				align-items: center;
 				justify-content: center;
-				padding: 24px;
+				padding: max(32px, env(safe-area-inset-top, 32px)) 20px max(32px, env(safe-area-inset-bottom, 32px));
 				background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #0f766e 100%);
 				color: #fff;
 			}
@@ -1737,6 +1737,11 @@
     }
 
     /* Mobile Bottom Navigation Bar & Slide-Up More Drawer */
+    body:not(.app-authenticated) #mobileBottomNav,
+    body:not(.app-authenticated) #mobileMoreOverlay,
+    body:not(.app-authenticated) #floatingTeamChatBtn {
+      display: none !important;
+    }
     .mobile-bottom-nav {
       display: none;
     }
@@ -11618,6 +11623,7 @@
 				activeCompany = coKey;
 				localStorage.setItem(ACTIVE_CO_KEY, coKey);
 				document.body.setAttribute("data-company", coKey);
+				document.body.classList.add("app-authenticated");
 
 				document.getElementById("gatewayScreen").style.display = "none";
 				document.getElementById("appShell").style.display = "block";
@@ -11661,6 +11667,12 @@
 			function returnToGateway() {
 				localStorage.removeItem(ACTIVE_CO_KEY);
 				disconnectCloudSync();
+				document.body.classList.remove("app-authenticated");
+				const mobNav = document.getElementById("mobileBottomNav");
+				if (mobNav) mobNav.classList.remove("visible");
+				if (typeof closeMobileMoreDrawer === "function") closeMobileMoreDrawer();
+				const chatBtn = document.getElementById("floatingTeamChatBtn");
+				if (chatBtn) chatBtn.style.display = "none";
 				document.getElementById("gatewayScreen").style.display = "flex";
 				document.getElementById("appShell").style.display = "none";
 			}
