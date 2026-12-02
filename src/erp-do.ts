@@ -186,6 +186,11 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		if (collection === "chatMessages") {
 			out.sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0));
 		}
+		if (collection === "trash") {
+			out.sort((a, b) =>
+				String(b.deletedAt || "").localeCompare(String(a.deletedAt || "")),
+			);
+		}
 		return out;
 	}
 
@@ -299,6 +304,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			salesReturns: this.readCollection("salesReturns"),
 			expenses: this.readCollection("expenses"),
 			chatMessages: this.readCollection("chatMessages"),
+			trash: this.readCollection("trash"),
 			settings: this.getMeta<CompanySettings>("settings", {}),
 			system: this.getMeta<SystemMeta>("system", {}),
 		};
@@ -635,6 +641,20 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		return { rev, item: publicItem };
 	}
 
+	private collectMediaIds(record: Record<string, unknown>, out: Set<string>): void {
+		for (const key of ["proofMediaId", "chequePhotoMediaId", "photoMediaId", "mediaId"]) {
+			const val = record[key];
+			if (typeof val === "string" && val.trim()) out.add(val.trim());
+		}
+		for (const key of ["proofPhoto", "chequePhoto", "photoUrl", "mediaUrl", "proofUrl"]) {
+			const val = record[key];
+			if (typeof val === "string") {
+				const match = val.match(/\/api\/media\/([^?&#]+)/);
+				if (match && match[1]) out.add(decodeURIComponent(match[1]));
+			}
+		}
+	}
+
 	async deleteRecord(
 		company: CompanyKey,
 		collection: CollectionName,
@@ -642,49 +662,108 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		actor: string,
 		actorId?: string,
 		actorIsAdmin = true,
-	): Promise<{ rev: number; deleted: boolean; forbidden?: boolean }> {
+	): Promise<{
+		rev: number;
+		deleted: boolean;
+		forbidden?: boolean;
+		trashedItem?: ErpRecord;
+	}> {
 		this.ensureSeeded(company);
 		const existingRows = this.ctx.storage.sql
 			.exec<RecordRow>("SELECT data FROM records WHERE collection = ? AND id = ?", collection, id)
 			.toArray();
+
+		let parsedExisting: Record<string, unknown> | null = null;
 		if (existingRows.length > 0) {
 			try {
-				const parsed = JSON.parse(existingRows[0].data) as Record<string, unknown>;
-				if (collection === "chatMessages") {
-					const senderId = String(parsed.senderId || "");
-					const isBotMsg = parsed.isBot === true || senderId === "ERP_BOT";
-					if (isBotMsg) {
-						// System / ERP Bot messages can strictly ONLY be deleted by Owner (Shyam or Roshan)
-						const actorUpper = String(actor || "").toUpperCase();
-						const isOwner = actorIsAdmin || actorUpper.includes("SHYAM") || actorUpper.includes("ROSHAN");
-						if (!isOwner) {
-							return { rev: this.getRev(), deleted: false, forbidden: true };
-						}
-					} else if (!actorIsAdmin) {
-						if (!actorId || senderId !== actorId) {
-							return { rev: this.getRev(), deleted: false, forbidden: true };
-						}
-					}
-				}
-				const mediaIds = new Set<string>();
-				for (const key of ["proofMediaId", "chequePhotoMediaId", "photoMediaId", "mediaId"]) {
-					const val = parsed[key];
-					if (typeof val === "string" && val.trim()) mediaIds.add(val.trim());
-				}
-				for (const key of ["proofPhoto", "chequePhoto", "photoUrl", "mediaUrl", "proofUrl"]) {
-					const val = parsed[key];
-					if (typeof val === "string") {
-						const match = val.match(/\/api\/media\/([^?&#]+)/);
-						if (match && match[1]) mediaIds.add(decodeURIComponent(match[1]));
-					}
-				}
-				for (const mId of mediaIds) {
-					this.ctx.storage.sql.exec("DELETE FROM media WHERE id = ?", mId);
-				}
+				parsedExisting = JSON.parse(existingRows[0].data) as Record<string, unknown>;
 			} catch {
-				// ignore malformed JSON
+				parsedExisting = null;
 			}
 		}
+
+		if (parsedExisting && collection === "chatMessages") {
+			const senderId = String(parsedExisting.senderId || "");
+			const isBotMsg = parsedExisting.isBot === true || senderId === "ERP_BOT";
+			if (isBotMsg) {
+				// System / ERP Bot messages can strictly ONLY be deleted by Owner (Shyam or Roshan)
+				const actorUpper = String(actor || "").toUpperCase();
+				const isOwner = actorIsAdmin || actorUpper.includes("SHYAM") || actorUpper.includes("ROSHAN");
+				if (!isOwner) {
+					return { rev: this.getRev(), deleted: false, forbidden: true };
+				}
+			} else if (!actorIsAdmin) {
+				if (!actorId || senderId !== actorId) {
+					return { rev: this.getRev(), deleted: false, forbidden: true };
+				}
+			}
+		}
+
+		// Soft-delete orders & purchaseBills into the Owner-only "trash" collection
+		if (parsedExisting && (collection === "orders" || collection === "purchaseBills")) {
+			const trashId = `TRASH_${collection}_${id}`;
+			const trashItem: ErpRecord = {
+				id: trashId,
+				originalCollection: collection,
+				originalId: id,
+				deletedAt: new Date().toISOString(),
+				deletedBy: actor,
+				deletedById: actorId || "",
+				data: parsedExisting as unknown as ErpRecord[string],
+			};
+			const now = Date.now();
+			this.ctx.storage.sql.exec(
+				`INSERT INTO records (collection, id, data, updated_at)
+				 VALUES (?, ?, ?, ?)
+				 ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+				"trash",
+				trashId,
+				JSON.stringify(trashItem),
+				now,
+			);
+			this.ctx.storage.sql.exec(
+				"DELETE FROM records WHERE collection = ? AND id = ?",
+				collection,
+				id,
+			);
+			const rev = this.bumpRev();
+			this.broadcast({
+				type: "upsert",
+				company,
+				collection: "trash",
+				id: trashId,
+				item: trashItem,
+				rev,
+				actor,
+				ts: now,
+			});
+			this.broadcast({
+				type: "delete",
+				company,
+				collection,
+				id,
+				rev,
+				actor,
+				ts: now,
+			});
+			return { rev, deleted: true, trashedItem: trashItem };
+		}
+
+		if (parsedExisting) {
+			const mediaIds = new Set<string>();
+			this.collectMediaIds(parsedExisting, mediaIds);
+			if (
+				collection === "trash" &&
+				parsedExisting.data &&
+				typeof parsedExisting.data === "object"
+			) {
+				this.collectMediaIds(parsedExisting.data as Record<string, unknown>, mediaIds);
+			}
+			for (const mId of mediaIds) {
+				this.ctx.storage.sql.exec("DELETE FROM media WHERE id = ?", mId);
+			}
+		}
+
 		this.ctx.storage.sql.exec(
 			"DELETE FROM records WHERE collection = ? AND id = ?",
 			collection,
@@ -701,6 +780,76 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			ts: Date.now(),
 		});
 		return { rev, deleted: existingRows.length > 0 };
+	}
+
+	async restoreFromTrash(
+		company: CompanyKey,
+		trashId: string,
+		actor: string,
+	): Promise<{
+		rev: number;
+		restored: boolean;
+		collection?: CollectionName;
+		item?: ErpRecord;
+	}> {
+		this.ensureSeeded(company);
+		const rows = this.ctx.storage.sql
+			.exec<RecordRow>("SELECT data FROM records WHERE collection = 'trash' AND id = ?", trashId)
+			.toArray();
+		if (rows.length === 0) {
+			return { rev: this.getRev(), restored: false };
+		}
+		let parsed: Record<string, unknown>;
+		try {
+			parsed = JSON.parse(rows[0].data) as Record<string, unknown>;
+		} catch {
+			return { rev: this.getRev(), restored: false };
+		}
+		const origCol = parsed.originalCollection;
+		if (origCol !== "orders" && origCol !== "purchaseBills") {
+			return { rev: this.getRev(), restored: false };
+		}
+		const origData = parsed.data as ErpRecord | undefined;
+		if (!origData || typeof origData !== "object") {
+			return { rev: this.getRev(), restored: false };
+		}
+		const origId = String(origData.id || parsed.originalId || "").trim();
+		if (!origId) {
+			return { rev: this.getRev(), restored: false };
+		}
+		const restoredItem: ErpRecord = { ...origData, id: origId };
+		const now = Date.now();
+		this.ctx.storage.sql.exec(
+			`INSERT INTO records (collection, id, data, updated_at)
+			 VALUES (?, ?, ?, ?)
+			 ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+			origCol,
+			origId,
+			JSON.stringify(restoredItem),
+			now,
+		);
+		this.ctx.storage.sql.exec("DELETE FROM records WHERE collection = 'trash' AND id = ?", trashId);
+		const rev = this.bumpRev();
+		this.broadcast({
+			type: "upsert",
+			company,
+			collection: origCol,
+			id: origId,
+			item: restoredItem,
+			rev,
+			actor,
+			ts: now,
+		});
+		this.broadcast({
+			type: "delete",
+			company,
+			collection: "trash",
+			id: trashId,
+			rev,
+			actor,
+			ts: now,
+		});
+		return { rev, restored: true, collection: origCol, item: restoredItem };
 	}
 
 	async updateSettings(

@@ -2643,6 +2643,15 @@
 					>
 						👥 Masters &amp; Team
 					</button>
+					<button
+						class="nav-tab admin-nav-item admin-only-item"
+						id="navTrashTabBtn"
+						style="display: none"
+						data-tab="admin-trash"
+						onclick="switchTab('admin-trash', this)"
+					>
+						🗑️ Trash <span id="trashTabBadge" class="badge" style="display: none; background: #ef4444; color: #fff; margin-left: 4px; font-size: 0.72rem; padding: 1px 6px; border-radius: 999px;">0</span>
+					</button>
 				</div>
 			</nav>
 
@@ -6260,6 +6269,57 @@
 									🗑️ Clear All Data
 								</button>
 							</div>
+						</div>
+					</div>
+				</section>
+
+				<!-- ==================== ADMIN TAB: TRASH / RECYCLE BIN (OWNER ONLY) ==================== -->
+				<section id="tab-admin-trash" class="tab-panel">
+					<div class="card">
+						<div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+							<div>
+								<span class="card-title">🗑️ Recycle Bin / Trash (Owner Only)</span>
+								<p class="text-muted" style="margin: 4px 0 0; font-size: 0.85rem;">
+									Deleted Orders, Dispatched Bills, and Purchase Bills are stored safely here. They do not affect active stock, ledger, or reports until restored.
+								</p>
+							</div>
+							<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+								<select id="trashTypeFilter" class="form-control" style="width: 170px;" onchange="renderTrash()">
+									<option value="ALL">All Deleted Items</option>
+									<option value="orders">Orders &amp; Bills</option>
+									<option value="purchaseBills">Purchase Bills</option>
+								</select>
+								<input
+									type="text"
+									id="trashSearchInput"
+									class="form-control"
+									style="width: 220px;"
+									placeholder="Search OB / Bill No / Party..."
+									oninput="renderTrash()"
+								/>
+							</div>
+						</div>
+						<div class="table-responsive" style="margin-top: 12px;">
+							<table class="data-table">
+								<thead>
+									<tr>
+										<th>Type</th>
+										<th>Order / Bill No</th>
+										<th>Party / Supplier</th>
+										<th>Original Date</th>
+										<th>Amount</th>
+										<th>Deleted By &amp; Time</th>
+										<th style="text-align: right;">Actions</th>
+									</tr>
+								</thead>
+								<tbody id="trashTableBody">
+									<tr>
+										<td colspan="7" style="text-align: center; padding: 24px; color: var(--text-muted);">
+											Trash is empty.
+										</td>
+									</tr>
+								</tbody>
+							</table>
 						</div>
 					</div>
 				</section>
@@ -10218,6 +10278,7 @@
 				salesReturns: [],
 				expenses: [],
 				chatMessages: [],
+				trash: [],
 				salespersons: [],
 				settings: {},
 				rev: 0,
@@ -11192,6 +11253,8 @@
 				} else if (tabId === "admin-masters") {
 					if (typeof renderMasterParties === "function") renderMasterParties();
 					if (typeof renderMasterSalespersons === "function") renderMasterSalespersons();
+				} else if (tabId === "admin-trash") {
+					if (typeof renderTrash === "function") renderTrash();
 				}
 				window.scrollTo({ top: 0, behavior: "smooth" });
 			}
@@ -11629,6 +11692,7 @@
 						salesReturns: snap.salesReturns || [],
 						expenses: snap.expenses || [],
 						chatMessages: snap.chatMessages || [],
+						trash: snap.trash || [],
 						settings: snap.settings || {},
 						system: snap.system || {},
 					};
@@ -11641,6 +11705,7 @@
 
 			function applySyncEvent(ev) {
 				if (!ev || isResetInProgress) return;
+				if (ev.collection === "trash" && !isAdminLoggedIn) return;
 				if (ev.collection !== "chatMessages" && ev.company !== activeCompany) return;
 				if (ev.rev) state.rev = ev.rev;
 
@@ -11887,7 +11952,14 @@
 					if (res.ok) {
 						const data = await res.json().catch(() => null);
 						if (data && data.rev) state.rev = data.rev;
+						if (data && data.trashedItem && isAdminLoggedIn) {
+							if (!Array.isArray(state.trash)) state.trash = [];
+							const idx = state.trash.findIndex((x) => x && x.id === data.trashedItem.id);
+							if (idx >= 0) state.trash[idx] = data.trashedItem;
+							else state.trash.unshift(data.trashedItem);
+						}
 						persistLocalNow();
+						refreshAll();
 						return true;
 					}
 					const errData = await res.json().catch(() => null);
@@ -12812,6 +12884,7 @@
 				if (typeof renderExpensesTab === "function") renderExpensesTab();
 				if (typeof syncMasterUpiInput === "function") syncMasterUpiInput();
 				if (typeof renderStaffCashTab === "function") renderStaffCashTab();
+				if (typeof renderTrash === "function") renderTrash();
 			}
 
 			function populateDropdowns() {
@@ -14674,6 +14747,15 @@
 						if (m) {
 							const n = parseInt(m[1], 10);
 							if (!isNaN(n) && n > maxOrderNum) maxOrderNum = n;
+						}
+					});
+					(state.trash || []).forEach((t) => {
+						if (t && t.originalCollection === "orders" && t.data) {
+							const m = String(t.data.memoNo || t.data.orderNo || "").match(/(\d+)$/);
+							if (m) {
+								const n = parseInt(m[1], 10);
+								if (!isNaN(n) && n > maxOrderNum) maxOrderNum = n;
+							}
 						}
 					});
 					const nextNum = maxOrderNum + 1;
@@ -17220,15 +17302,16 @@ Thank you!`;
 				const memoDisplayNo = ord.memoNo ? ord.memoNo : `OB-${ord.orderNo}`;
 				if (
 					!confirm(
-						`Are you sure you want to permanently delete Order Memo #${memoDisplayNo} (${ord.partyName} - ${fmtINR(ord.totalAmt)})?`,
+						`Move Order Memo #${memoDisplayNo} (${ord.partyName} - ${fmtINR(ord.totalAmt)}) to Trash?\n\nOwner can restore it later from the Trash tab.`,
 					)
 				) {
 					return;
 				}
 
-				await deleteRecord("orders", orderId);
-
-				showToast(`🗑️ Order Memo #${memoDisplayNo} deleted successfully.`);
+				const ok = await deleteRecord("orders", orderId);
+				if (ok) {
+					showToast(`🗑️ Order Memo #${memoDisplayNo} moved to Trash.`);
+				}
 			}
 
 			function populateColSalespersonFilter() {
@@ -20163,13 +20246,193 @@ Thank you! Your payment has been received successfully.`;
 				if (!bill) return;
 				if (
 					!confirm(
-						`Delete Purchase ITC Bill #${bill.billNo} (${bill.supplierName} - ${fmtINR(bill.totalAmt)})?\n\nNote: This removes the ITC record only; warehouse stock count will remain unchanged.`,
+						`Move Purchase ITC Bill #${bill.billNo} (${bill.supplierName} - ${fmtINR(bill.totalAmt)}) to Trash?\n\nOwner can restore it later from the Trash tab. Warehouse stock count remains unchanged.`,
 					)
 				) {
 					return;
 				}
-				await deleteRecord("purchaseBills", billId);
-				showToast(`🗑️ Deleted Purchase ITC Bill #${bill.billNo}`);
+				const ok = await deleteRecord("purchaseBills", billId);
+				if (ok) {
+					showToast(`🗑️ Purchase ITC Bill #${bill.billNo} moved to Trash.`);
+				}
+			}
+
+			function getTrashDisplayMeta(item) {
+				const orig = (item && item.data) || {};
+				const isOrder = item && item.originalCollection === "orders";
+				if (isOrder) {
+					const isDispatched = Number(orig.dispatchedQty || 0) > 0;
+					const orderRef = orig.memoNo ? orig.memoNo : `OB-${orig.orderNo || ""}`;
+					const billRef = orig.billNo ? ` / Bill #${orig.billNo}` : "";
+					return {
+						typeLabel: isDispatched ? "Dispatched Bill" : "Order Memo",
+						badgeStyle: isDispatched
+							? "background: #dbeafe; color: #1e40af;"
+							: "background: #fef3c7; color: #92400e;",
+						refNo: `${orderRef}${billRef}`,
+						partyOrSupplier: orig.partyName || "-",
+						origDate: orig.dispatchDate || orig.date || "",
+						amount: Number(orig.dispatchedAmt || orig.totalAmt || 0),
+					};
+				}
+				return {
+					typeLabel: "Purchase Bill",
+					badgeStyle: "background: #ede9fe; color: #5b21b6;",
+					refNo: `#${orig.billNo || orig.id || "-"}`,
+					partyOrSupplier: orig.supplierName || "-",
+					origDate: orig.date || orig.billDate || "",
+					amount: Number(orig.totalAmt || 0),
+				};
+			}
+
+			function renderTrash() {
+				const badgeEl = document.getElementById("trashTabBadge");
+				const allTrash = isAdminLoggedIn && Array.isArray(state.trash) ? state.trash : [];
+				if (badgeEl) {
+					if (isAdminLoggedIn && allTrash.length > 0) {
+						badgeEl.textContent = String(allTrash.length);
+						badgeEl.style.display = "inline-block";
+					} else {
+						badgeEl.style.display = "none";
+					}
+				}
+
+				const tbody = document.getElementById("trashTableBody");
+				if (!tbody) return;
+				if (!isAdminLoggedIn) {
+					tbody.innerHTML = "";
+					return;
+				}
+
+				const typeFilter = document.getElementById("trashTypeFilter")?.value || "ALL";
+				const searchVal = (document.getElementById("trashSearchInput")?.value || "").trim().toLowerCase();
+
+				const filtered = allTrash.filter((item) => {
+					if (!item) return false;
+					if (typeFilter !== "ALL" && item.originalCollection !== typeFilter) return false;
+					if (searchVal) {
+						const meta = getTrashDisplayMeta(item);
+						const hay = `${meta.typeLabel} ${meta.refNo} ${meta.partyOrSupplier} ${item.deletedBy || ""}`.toLowerCase();
+						if (!hay.includes(searchVal)) return false;
+					}
+					return true;
+				});
+
+				if (filtered.length === 0) {
+					tbody.innerHTML = `
+						<tr>
+							<td colspan="7" style="text-align: center; padding: 24px; color: var(--text-muted);">
+								${allTrash.length === 0 ? "Trash is empty." : "No matching deleted items found."}
+							</td>
+						</tr>
+					`;
+					return;
+				}
+
+				tbody.innerHTML = filtered
+					.map((item) => {
+						const meta = getTrashDisplayMeta(item);
+						const deletedAtText = item.deletedAt
+							? new Date(item.deletedAt).toLocaleString("en-IN", {
+									dateStyle: "medium",
+									timeStyle: "short",
+								})
+							: "-";
+						const safeId = escapeHtml(item.id);
+						return `
+							<tr>
+								<td>
+									<span style="${meta.badgeStyle} padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 600;">
+										${escapeHtml(meta.typeLabel)}
+									</span>
+								</td>
+								<td><strong>${escapeHtml(meta.refNo)}</strong></td>
+								<td>${escapeHtml(meta.partyOrSupplier)}</td>
+								<td>${meta.origDate ? escapeHtml(fmtDate(meta.origDate)) : "-"}</td>
+								<td><strong>${fmtINR(meta.amount)}</strong></td>
+								<td>
+									<div style="font-size: 0.85rem;">${escapeHtml(item.deletedBy || "Owner")}</div>
+									<div style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(deletedAtText)}</div>
+								</td>
+								<td style="text-align: right; white-space: nowrap;">
+									<button type="button" class="btn btn-teal btn-sm" onclick="restoreTrashItem('${safeId}')" style="margin-right: 4px;">
+										♻️ Restore
+									</button>
+									<button type="button" class="btn btn-danger btn-sm" onclick="permanentDeleteTrashItem('${safeId}')">
+										🗑️ Delete Forever
+									</button>
+								</td>
+							</tr>
+						`;
+					})
+					.join("");
+			}
+
+			async function restoreTrashItem(trashId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner can restore items from Trash.");
+					return;
+				}
+				const item = (state.trash || []).find((t) => t && t.id === trashId);
+				if (!item) return;
+				const meta = getTrashDisplayMeta(item);
+				if (!confirm(`Restore ${meta.typeLabel} ${meta.refNo} (${meta.partyOrSupplier}) back to active records?`)) {
+					return;
+				}
+				try {
+					const res = await apiFetch(
+						`/api/trash/restore?co=${encodeURIComponent(activeCompany)}`,
+						{
+							method: "POST",
+							headers: { "Content-Type": "application/json" },
+							body: JSON.stringify({ id: trashId }),
+						},
+					);
+					const data = await res.json().catch(() => null);
+					if (!res.ok || !data || !data.ok) {
+						showToast(`❌ ${data?.error || "Restore failed"}`);
+						if (res.status === 401) returnToGateway();
+						return;
+					}
+					if (data.rev) state.rev = data.rev;
+					state.trash = (state.trash || []).filter((t) => t && t.id !== trashId);
+					if (data.collection && data.item) {
+						if (!Array.isArray(state[data.collection])) state[data.collection] = [];
+						const idx = state[data.collection].findIndex((x) => x && x.id === data.item.id);
+						if (idx >= 0) state[data.collection][idx] = data.item;
+						else state[data.collection].unshift(data.item);
+						if (data.collection === "orders") {
+							state.orders.sort((a, b) => Number(b.orderNo || 0) - Number(a.orderNo || 0));
+						}
+					}
+					persistLocalNow();
+					refreshAll();
+					showToast(`♻️ Restored ${meta.typeLabel} ${meta.refNo} successfully!`);
+				} catch (err) {
+					console.error("restoreTrashItem error:", err);
+					showToast("⚠️ Network error: could not restore item.");
+				}
+			}
+
+			async function permanentDeleteTrashItem(trashId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner can permanently delete items from Trash.");
+					return;
+				}
+				const item = (state.trash || []).find((t) => t && t.id === trashId);
+				if (!item) return;
+				const meta = getTrashDisplayMeta(item);
+				if (
+					!confirm(
+						`Permanently delete ${meta.typeLabel} ${meta.refNo} (${meta.partyOrSupplier})?\n\nThis action CANNOT be undone.`,
+					)
+				) {
+					return;
+				}
+				const ok = await deleteRecord("trash", trashId);
+				if (ok) {
+					showToast(`🗑️ Permanently deleted ${meta.typeLabel} ${meta.refNo}.`);
+				}
 			}
 
 			function openDispatchModal(orderId) {

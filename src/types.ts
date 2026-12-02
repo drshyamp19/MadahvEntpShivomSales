@@ -12,6 +12,7 @@ export const COLLECTION_NAMES = [
 	"salesReturns",
 	"expenses",
 	"chatMessages",
+	"trash",
 ] as const;
 
 export type CollectionName = (typeof COLLECTION_NAMES)[number];
@@ -120,6 +121,7 @@ export interface ErpStateSnapshot {
 	salesReturns: ErpRecord[];
 	expenses: ErpRecord[];
 	chatMessages: ErpRecord[];
+	trash: ErpRecord[];
 	settings: CompanySettings;
 	system: SystemMeta;
 }

@@ -35,6 +35,7 @@ const ADMIN_DELETE_COLLECTIONS = new Set<CollectionName>([
 	"bankDeposits",
 	"products",
 	"parties",
+	"trash",
 ]);
 
 function isValidCollection(col: string): col is CollectionName {
@@ -445,7 +446,12 @@ export default {
 				const mergedChatMessages = Array.from(mergedChatMap.values()).sort(
 					(a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0),
 				);
-				return jsonNoStore({ ok: true, ...snapshot, chatMessages: mergedChatMessages });
+				return jsonNoStore({
+					ok: true,
+					...snapshot,
+					trash: session.isAdmin ? snapshot.trash || [] : [],
+					chatMessages: mergedChatMessages,
+				});
 			}
 
 			if (pathname.startsWith("/api/records/") && request.method === "POST") {
@@ -456,7 +462,7 @@ export default {
 				if (!isValidCollection(col))
 					return jsonNoStore({ ok: false, error: "Invalid collection" }, 400);
 
-				if (col === "salespersons" && !session.isAdmin) {
+				if ((col === "salespersons" || col === "trash") && !session.isAdmin) {
 					return jsonNoStore({ ok: false, error: "Admin permission required" }, 403);
 				}
 				if (col === "purchaseBills" && !session.isAdmin && session.role !== "Accountant") {
@@ -611,6 +617,26 @@ export default {
 					} else {
 						await pushPromise;
 					}
+				}
+				return jsonNoStore({ ok: true, ...result });
+			}
+
+			if (pathname === "/api/trash/restore" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin) {
+					return jsonNoStore(
+						{ ok: false, error: "Only Owner can restore items from Trash" },
+						403,
+					);
+				}
+				const body = (await request.json().catch(() => null)) as { id?: string } | null;
+				const id = String(body?.id || "").trim();
+				if (!id) return jsonNoStore({ ok: false, error: "Missing trash record id" }, 400);
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const result = await getLedgerStub(co).restoreFromTrash(co, id, session.name);
+				if (!result.restored) {
+					return jsonNoStore({ ok: false, error: "Trash item not found" }, 404);
 				}
 				return jsonNoStore({ ok: true, ...result });
 			}
