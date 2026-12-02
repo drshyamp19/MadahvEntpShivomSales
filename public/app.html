@@ -21504,12 +21504,15 @@ Thank you! Your payment has been received successfully.`;
 			function generateNextGstInvoiceNo(companyKey, dispatchDate, excludeOrderId) {
 				const co = COMPANIES[companyKey || activeCompany] || COMPANIES.MADHAV;
 				const prefix = co.invPrefix || "ME";
-				const d = dispatchDate || getLocalTodayStr();
-				const parts = d.split("-");
-				const yr = Number(parts[0]) || new Date().getFullYear();
-				const mo = Number(parts[1]) || new Date().getMonth() + 1;
-				const fyStart = mo >= 4 ? yr : yr - 1;
-				const fyLabel = `${String(fyStart).slice(-2)}-${String(fyStart + 1).slice(-2)}`;
+				const getFyLabel = (dateStr) => {
+					const d = dateStr || getLocalTodayStr();
+					const parts = String(d).split("-");
+					const yr = Number(parts[0]) || new Date().getFullYear();
+					const mo = Number(parts[1]) || new Date().getMonth() + 1;
+					const fyStart = mo >= 4 ? yr : yr - 1;
+					return `${String(fyStart).slice(-2)}-${String(fyStart + 1).slice(-2)}`;
+				};
+				const fyLabel = getFyLabel(dispatchDate);
 
 				const allOrders = state.orders || [];
 				let maxNum = 0;
@@ -21520,13 +21523,19 @@ Thank you! Your payment has been received successfully.`;
 						return;
 					}
 					if (o.gstInvoiceNo) {
-						const m = String(o.gstInvoiceNo).match(/(\d+)$/);
+						const invStr = String(o.gstInvoiceNo);
+						const fyMatch = invStr.match(/\/(\d{2}-\d{2})\//);
+						const oFy = fyMatch ? fyMatch[1] : getFyLabel(o.dispatchDate || o.date);
+						if (oFy !== fyLabel) return;
+						const m = invStr.match(/(\d+)$/);
 						if (m) {
 							const n = parseInt(m[1], 10);
 							if (!isNaN(n) && n > maxNum) maxNum = n;
 						}
 					} else if (Number(o.dispatchedQty || 0) > 0 && o.orderNo) {
-						// Fallback only for legacy dispatched orders with no invoice prefix
+						// Fallback only for legacy dispatched orders in the same FY with no invoice prefix
+						const oFy = getFyLabel(o.dispatchDate || o.date);
+						if (oFy !== fyLabel) return;
 						const n = parseInt(o.orderNo, 10);
 						if (!isNaN(n) && n > maxNum) maxNum = n;
 					}
