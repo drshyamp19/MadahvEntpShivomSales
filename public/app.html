@@ -2308,6 +2308,122 @@
 				position: relative;
 				word-break: break-word;
 				box-shadow: 0 1px 2px rgba(0,0,0,0.13);
+				user-select: text;
+				-webkit-user-select: text;
+			}
+			.chat-reply-quote {
+				background: rgba(0, 0, 0, 0.06);
+				border-left: 3px solid #0f766e;
+				border-radius: 6px;
+				padding: 5px 8px;
+				margin-bottom: 6px;
+				font-size: 0.76rem;
+				cursor: pointer;
+			}
+			.chat-reply-quote-sender {
+				font-weight: 800;
+				color: #0f766e;
+				margin-bottom: 2px;
+			}
+			.chat-reply-quote-text {
+				color: #475569;
+				display: -webkit-box;
+				-webkit-line-clamp: 2;
+				-webkit-box-orient: vertical;
+				overflow: hidden;
+			}
+			.chat-action-btn {
+				background: rgba(15, 23, 42, 0.06);
+				border: none;
+				color: #475569;
+				cursor: pointer;
+				font-size: 0.72rem;
+				padding: 2px 6px;
+				border-radius: 6px;
+				display: inline-flex;
+				align-items: center;
+				gap: 2px;
+				transition: background 0.15s;
+			}
+			.chat-action-btn:hover {
+				background: rgba(15, 23, 42, 0.14);
+			}
+			.chat-mention-tag {
+				background: #dbeafe;
+				color: #1d4ed8;
+				font-weight: 700;
+				padding: 0 4px;
+				border-radius: 4px;
+			}
+			.chat-reply-preview {
+				display: none;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+				background: #ffffff;
+				border-left: 4px solid #0f766e;
+				border-radius: 8px;
+				padding: 6px 10px;
+				box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+			}
+			.chat-mention-dropdown {
+				display: none;
+				position: absolute;
+				left: 10px;
+				right: 10px;
+				bottom: 68px;
+				max-height: 220px;
+				overflow-y: auto;
+				background: #ffffff;
+				border: 1px solid #cbd5e1;
+				border-radius: 12px;
+				box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+				z-index: 30;
+				padding: 4px;
+			}
+			.chat-mention-section {
+				font-size: 0.68rem;
+				font-weight: 800;
+				color: #64748b;
+				text-transform: uppercase;
+				padding: 6px 10px 3px;
+			}
+			.chat-mention-item {
+				width: 100%;
+				text-align: left;
+				background: transparent;
+				border: none;
+				padding: 8px 10px;
+				border-radius: 8px;
+				cursor: pointer;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+				font-size: 0.84rem;
+				color: #0f172a;
+			}
+			.chat-mention-item:hover {
+				background: #f1f5f9;
+			}
+			.chat-at-btn {
+				width: 38px;
+				height: 38px;
+				border-radius: 50%;
+				border: 1px solid #cbd5e1;
+				background: #ffffff;
+				color: #0f766e;
+				font-weight: 800;
+				font-size: 1rem;
+				cursor: pointer;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				flex-shrink: 0;
+			}
+			.chat-at-btn:hover {
+				background: #f0fdfa;
+				border-color: #0f766e;
 			}
 			.chat-bubble.me {
 				background: #dcf8c6;
@@ -3050,26 +3166,41 @@
 							<!-- Dynamically rendered messages -->
 						</div>
 
+						<!-- @Mention Picker Dropdown -->
+						<div id="chatMentionDropdown" class="chat-mention-dropdown"></div>
+
 						<!-- Input Bar -->
 						<div class="chat-input-bar">
-							<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-								<div style="display: flex; align-items: center; gap: 6px; flex: 1;">
-									<select
-										id="chatOrderTagSelect"
-										style="font-size: 0.78rem; padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; color: #334155; width: 100%; max-width: 320px;"
-									>
-										<option value="">📎 Tag Order for Discussion (Optional)</option>
-									</select>
+							<div id="chatReplyPreview" class="chat-reply-preview">
+								<div style="min-width: 0; flex: 1;">
+									<div id="chatReplyPreviewSender" style="font-size: 0.74rem; font-weight: 800; color: #0f766e;"></div>
+									<div id="chatReplyPreviewText" style="font-size: 0.76rem; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
 								</div>
-								<span class="mobile-hide-header-btn" style="font-size: 0.72rem; color: #64748b;">Press Enter or ➤ to send</span>
+								<button
+									type="button"
+									onclick="cancelChatReply()"
+									style="background: #f1f5f9; border: none; color: #475569; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-weight: 700; flex-shrink: 0;"
+									title="Cancel Reply"
+								>
+									✕
+								</button>
 							</div>
 							<div class="chat-input-row">
+								<button
+									type="button"
+									class="chat-at-btn"
+									onclick="toggleChatMentionPicker()"
+									title="Tag Team Member or Party (@)"
+								>
+									@
+								</button>
 								<input
 									type="text"
 									id="chatTextInput"
 									class="chat-text-input"
-									placeholder="Type a team message or order note..."
+									placeholder="Type message or @ to tag team / party..."
 									autocomplete="off"
+									oninput="handleChatInputForMention()"
 									onkeydown="if(event.key === 'Enter') { event.preventDefault(); sendChatMessage(); }"
 								/>
 								<button
@@ -29865,6 +29996,8 @@ Thank you! Your payment has been received successfully.`;
 			let chatUnreadCount = 0;
 			let chatNotificationSoundEnabled = true;
 			let isChatModalOpen = false;
+			let activeChatReply = null;
+			let chatMentionTriggerIdx = -1;
 			let chatAudioCtx = null;
 
 			function toggleChatSound() {
@@ -30088,23 +30221,199 @@ Thank you! Your payment has been received successfully.`;
 				}
 			}
 
-			function populateChatOrderPicker() {
-				const sel = document.getElementById("chatOrderTagSelect");
-				if (!sel) return;
-				sel.innerHTML = '<option value="">📎 Tag Order for Discussion (Optional)</option>';
-				const orders = Array.isArray(state.orders) ? state.orders.slice(0, 50) : [];
-				orders.forEach((o) => {
-					if (!o) return;
-					const opt = document.createElement("option");
-					opt.value = JSON.stringify({
-						orderNo: o.orderNo || o.id,
-						partyName: o.partyName || "",
-						id: o.id,
+			function copyChatMessage(msgId) {
+				const targetMsg = (state.chatMessages || []).find((m) => m && m.id === msgId);
+				if (!targetMsg || !targetMsg.text) return;
+				const text = String(targetMsg.text);
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(text).then(() => {
+						showToast("📋 Message copied!");
+					}).catch(() => fallbackCopyText(text));
+				} else {
+					fallbackCopyText(text);
+				}
+			}
+
+			function fallbackCopyText(text) {
+				try {
+					const ta = document.createElement("textarea");
+					ta.value = text;
+					ta.style.position = "fixed";
+					ta.style.opacity = "0";
+					document.body.appendChild(ta);
+					ta.select();
+					document.execCommand("copy");
+					document.body.removeChild(ta);
+					showToast("📋 Message copied!");
+				} catch (e) {
+					showToast("⚠️ Could not copy text");
+				}
+			}
+
+			function replyToChatMessage(msgId) {
+				const targetMsg = (state.chatMessages || []).find((m) => m && m.id === msgId);
+				if (!targetMsg) return;
+				activeChatReply = {
+					id: targetMsg.id,
+					senderName: targetMsg.senderName || "Team",
+					text: String(targetMsg.text || "").replace(/\s+/g, " ").trim().slice(0, 140),
+				};
+				const prev = document.getElementById("chatReplyPreview");
+				const senderEl = document.getElementById("chatReplyPreviewSender");
+				const textEl = document.getElementById("chatReplyPreviewText");
+				if (senderEl) senderEl.textContent = "↩️ Replying to " + activeChatReply.senderName;
+				if (textEl) textEl.textContent = activeChatReply.text;
+				if (prev) prev.style.display = "flex";
+				const inp = document.getElementById("chatTextInput");
+				if (inp) inp.focus();
+			}
+
+			function cancelChatReply() {
+				activeChatReply = null;
+				const prev = document.getElementById("chatReplyPreview");
+				if (prev) prev.style.display = "none";
+			}
+
+			function scrollToChatMessage(msgId) {
+				const row = document.getElementById("chatMsgRow_" + msgId);
+				if (!row) return;
+				row.scrollIntoView({ behavior: "smooth", block: "center" });
+				row.style.transition = "background 0.3s";
+				row.style.background = "rgba(37, 211, 102, 0.22)";
+				row.style.borderRadius = "10px";
+				setTimeout(() => {
+					row.style.background = "";
+				}, 1200);
+			}
+
+			function getChatMentionCandidates(query) {
+				const q = String(query || "").trim().toLowerCase();
+				const team = [
+					{ name: "SHYAM PIMPLKAR", sub: "Owner", type: "TEAM" },
+					{ name: "ROSHAN THAKRE", sub: "Co-Owner", type: "TEAM" },
+				];
+				const seenTeam = new Set(team.map((t) => t.name.toUpperCase()));
+				if (state && Array.isArray(state.salespersons)) {
+					state.salespersons.forEach((s) => {
+						if (!s || !s.name) return;
+						const up = String(s.name).trim().toUpperCase();
+						if (!seenTeam.has(up)) {
+							seenTeam.add(up);
+							team.push({ name: String(s.name).trim(), sub: s.role || "Staff", type: "TEAM" });
+						}
 					});
-					const amtStr = o.totalAmt ? ` (₹${fmtINR(o.totalAmt)})` : "";
-					opt.textContent = `#${o.orderNo || o.id} - ${o.partyName || "Party"}${amtStr}`;
-					sel.appendChild(opt);
-				});
+				}
+				const parties = [];
+				const seenParties = new Set();
+				if (state && Array.isArray(state.parties)) {
+					state.parties.forEach((p) => {
+						if (!p || !p.name) return;
+						const up = String(p.name).trim().toUpperCase();
+						if (!seenParties.has(up)) {
+							seenParties.add(up);
+							parties.push({ name: String(p.name).trim(), sub: p.city || p.phone || "Party", type: "PARTY" });
+						}
+					});
+				}
+				const matchFn = (item) => !q || item.name.toLowerCase().includes(q) || String(item.sub || "").toLowerCase().includes(q);
+				return {
+					team: team.filter(matchFn).slice(0, 6),
+					parties: parties.filter(matchFn).slice(0, 8),
+				};
+			}
+
+			function renderChatMentionDropdown(query) {
+				const dd = document.getElementById("chatMentionDropdown");
+				if (!dd) return;
+				const { team, parties } = getChatMentionCandidates(query);
+				if (team.length === 0 && parties.length === 0) {
+					dd.style.display = "none";
+					return;
+				}
+				let html = "";
+				if (team.length > 0) {
+					html += `<div class="chat-mention-section">👥 Team / Salespersons</div>`;
+					html += team.map((t) => `
+						<button type="button" class="chat-mention-item" onclick="selectChatMention('${escapeHtml(t.name.replace(/'/g, "\\'"))}')">
+							<span style="font-weight:700;">@${escapeHtml(t.name)}</span>
+							<span style="font-size:0.72rem; color:#64748b;">${escapeHtml(t.sub)}</span>
+						</button>
+					`).join("");
+				}
+				if (parties.length > 0) {
+					html += `<div class="chat-mention-section">🏪 Parties / Dealers</div>`;
+					html += parties.map((p) => `
+						<button type="button" class="chat-mention-item" onclick="selectChatMention('${escapeHtml(p.name.replace(/'/g, "\\'"))}')">
+							<span style="font-weight:700;">@${escapeHtml(p.name)}</span>
+							<span style="font-size:0.72rem; color:#64748b;">${escapeHtml(p.sub)}</span>
+						</button>
+					`).join("");
+				}
+				dd.innerHTML = html;
+				dd.style.display = "block";
+			}
+
+			function hideChatMentionPicker() {
+				chatMentionTriggerIdx = -1;
+				const dd = document.getElementById("chatMentionDropdown");
+				if (dd) dd.style.display = "none";
+			}
+
+			function handleChatInputForMention() {
+				const inp = document.getElementById("chatTextInput");
+				if (!inp) return;
+				const val = inp.value || "";
+				const pos = typeof inp.selectionStart === "number" ? inp.selectionStart : val.length;
+				const beforeCursor = val.slice(0, pos);
+				const match = beforeCursor.match(/(^|\s)@([^\s@]{0,24})$/);
+				if (match) {
+					chatMentionTriggerIdx = beforeCursor.lastIndexOf("@");
+					renderChatMentionDropdown(match[2] || "");
+				} else {
+					hideChatMentionPicker();
+				}
+			}
+
+			function toggleChatMentionPicker() {
+				const dd = document.getElementById("chatMentionDropdown");
+				const inp = document.getElementById("chatTextInput");
+				if (!dd || !inp) return;
+				if (dd.style.display === "block") {
+					hideChatMentionPicker();
+					return;
+				}
+				const val = inp.value || "";
+				if (!val.endsWith("@")) {
+					inp.value = val + (val && !val.endsWith(" ") ? " @" : "@");
+				}
+				chatMentionTriggerIdx = inp.value.lastIndexOf("@");
+				renderChatMentionDropdown("");
+				inp.focus();
+			}
+
+			function selectChatMention(name) {
+				const inp = document.getElementById("chatTextInput");
+				if (!inp) return;
+				const val = inp.value || "";
+				const pos = typeof inp.selectionStart === "number" ? inp.selectionStart : val.length;
+				if (chatMentionTriggerIdx >= 0 && chatMentionTriggerIdx <= pos) {
+					const before = val.slice(0, chatMentionTriggerIdx);
+					const after = val.slice(pos);
+					inp.value = `${before}@${name} ${after.replace(/^\s+/, "")}`;
+				} else {
+					inp.value = val + (val && !val.endsWith(" ") ? " " : "") + `@${name} `;
+				}
+				hideChatMentionPicker();
+				inp.focus();
+			}
+
+			function formatChatMessageText(text) {
+				const escaped = escapeHtml(text || "");
+				return escaped.replace(/(^|\s)(@[A-Za-z0-9_.-]+(?:\s+[A-Z][A-Za-z0-9_.-]+)?)/g, '$1<span class="chat-mention-tag">$2</span>');
+			}
+
+			function populateChatOrderPicker() {
+				// Deprecated: Order Tag dropdown removed for cleaner input bar
 			}
 
 			function renderChatMessages() {
@@ -30177,15 +30486,22 @@ Thank you! Your payment has been received successfully.`;
 					// System Bot messages can strictly ONLY be deleted by Owner (Shyam or Roshan)
 					const canDelete = isBot ? isOwner : (isMe || isOwner);
 					const deleteBtn = canDelete ? `
-						<button onclick="deleteChatMessage('${escapeHtml(m.id)}')" title="Delete Message" style="background:none; border:none; color:#a0aec0; cursor:pointer; font-size:0.75rem; padding:0 2px; margin-left:6px;">
+						<button type="button" class="chat-action-btn" onclick="deleteChatMessage('${escapeHtml(m.id)}')" title="Delete Message" style="color:#dc2626;">
 							🗑️
 						</button>
+					` : "";
+					const replyQuoteHtml = m.replyToText ? `
+						<div class="chat-reply-quote" onclick="scrollToChatMessage('${escapeHtml(m.replyToId || "")}')">
+							<div class="chat-reply-quote-sender">↩️ ${escapeHtml(m.replyToSender || "Message")}</div>
+							<div class="chat-reply-quote-text">${escapeHtml(m.replyToText)}</div>
+						</div>
 					` : "";
 
 					const bubbleClass = isMe ? "me" : (isBot ? "bot" : "other");
 					html += `
-						<div class="chat-bubble-row ${isMe ? "me" : "other"}">
+						<div id="chatMsgRow_${escapeHtml(m.id)}" class="chat-bubble-row ${isMe ? "me" : "other"}">
 							<div class="chat-bubble ${bubbleClass}">
+								${replyQuoteHtml}
 								${!isMe ? `
 									<div class="chat-sender-name">
 										<span>${escapeHtml(m.senderName || "Team Member")}</span>
@@ -30196,11 +30512,17 @@ Thank you! Your payment has been received successfully.`;
 									${m.channel === "ALL" ? `<div style="font-size:0.65rem; color:#075e54; font-weight:700; margin-bottom:2px;">[Broadcast to All Companies]</div>` : ""}
 								`}
 								${orderTagHtml}
-								<div style="white-space: pre-wrap; font-size: 0.9rem;">${escapeHtml(m.text || "")}</div>
+								<div style="white-space: pre-wrap; font-size: 0.9rem;">${formatChatMessageText(m.text || "")}</div>
 								<div class="chat-meta">
-									<span>${timeStr}</span>
-									${isMe ? `<span style="color:#53bdeb; font-size:0.75rem;">✓✓</span>` : ""}
+									<button type="button" class="chat-action-btn" onclick="replyToChatMessage('${escapeHtml(m.id)}')" title="Reply / Mark">
+										↩️ Reply
+									</button>
+									<button type="button" class="chat-action-btn" onclick="copyChatMessage('${escapeHtml(m.id)}')" title="Copy Message">
+										📋 Copy
+									</button>
 									${deleteBtn}
+									<span style="margin-left:auto;">${timeStr}</span>
+									${isMe ? `<span style="color:#53bdeb; font-size:0.75rem;">✓✓</span>` : ""}
 								</div>
 							</div>
 						</div>
@@ -30216,19 +30538,6 @@ Thank you! Your payment has been received successfully.`;
 				const text = String(input.value || "").trim();
 				if (!text) return;
 
-				let orderRef = "";
-				let partyName = "";
-				let orderId = "";
-				const tagSelect = document.getElementById("chatOrderTagSelect");
-				if (tagSelect && tagSelect.value) {
-					try {
-						const parsed = JSON.parse(tagSelect.value);
-						orderRef = String(parsed.orderNo || "");
-						partyName = String(parsed.partyName || "");
-						orderId = String(parsed.id || "");
-					} catch (e) {}
-				}
-
 				const curUser = getChatCurrentUser();
 				const newId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 				const msgItem = {
@@ -30238,19 +30547,20 @@ Thank you! Your payment has been received successfully.`;
 					senderName: curUser.name,
 					senderRole: curUser.role,
 					text: text,
-					orderRef: orderRef || undefined,
-					orderId: orderId || undefined,
-					partyName: partyName || undefined,
+					replyToId: activeChatReply ? activeChatReply.id : undefined,
+					replyToSender: activeChatReply ? activeChatReply.senderName : undefined,
+					replyToText: activeChatReply ? activeChatReply.text : undefined,
 					createdAt: new Date().toISOString(),
 					timestamp: Date.now(),
 				};
 
 				if (!Array.isArray(state.chatMessages)) state.chatMessages = [];
 				state.chatMessages.push(msgItem);
+				cancelChatReply();
+				hideChatMentionPicker();
 				renderChatMessages();
 				scrollChatToBottom(true);
 				input.value = "";
-				if (tagSelect) tagSelect.value = "";
 
 				try {
 					const targetCo = currentChatChannel === "SHIVOM" ? "SHIVOM" : (currentChatChannel === "MADHAV" ? "MADHAV" : activeCompany);
