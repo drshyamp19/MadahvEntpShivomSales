@@ -11839,6 +11839,15 @@
 					company: "MADHAV",
 				},
 				{
+					id: "SAVITA",
+					name: "👤 SAVITA CHOUDHARI / THAKRE (Personal A/c / UPI)",
+					shortName: "Savita Choudhari A/c",
+					holder: "SAVITA CHOUDHARI / THAKRE",
+					type: "Personal / UPI",
+					details: "UPI / Scanner / Personal Account",
+					company: "SHIVOM",
+				},
+				{
 					id: "ROSHAN",
 					name: "👤 ROSHAN THAKRE (Personal A/c / QR)",
 					shortName: "Roshan Thakre A/c",
@@ -11854,15 +11863,6 @@
 					holder: "PRASHIK HAJARE",
 					type: "Personal / PhonePe",
 					details: "PhonePe: 7499477581 / UPI",
-					company: "SHIVOM",
-				},
-				{
-					id: "SAVITA",
-					name: "👤 SAVITA CHOUDHARI / THAKRE (Personal A/c / UPI)",
-					shortName: "Savita Choudhari A/c",
-					holder: "SAVITA CHOUDHARI / THAKRE",
-					type: "Personal / UPI",
-					details: "UPI / Scanner / Personal Account",
 					company: "SHIVOM",
 				},
 			];
@@ -11895,7 +11895,7 @@
 					colChqDep.innerHTML = chqAccs
 						.map((a) => `<option value="${a.id}">${a.name}</option>`)
 						.join("");
-					colChqDep.value = chqAccs[0] ? chqAccs[0].id : isMadhav ? "IOB" : "ROSHAN";
+					colChqDep.value = chqAccs[0] ? chqAccs[0].id : isMadhav ? "IOB" : "SAVITA";
 				}
 
 				const editDep = document.getElementById("editColDepositAccount");
@@ -11919,7 +11919,7 @@
 					expBank.innerHTML = coAccs
 						.map((a) => `<option value="${a.id}">${a.name}</option>`)
 						.join("");
-					expBank.value = isMadhav ? "IOB" : (coAccs[0] ? coAccs[0].id : "ROSHAN");
+					expBank.value = isMadhav ? "IOB" : (coAccs[0] ? coAccs[0].id : "SAVITA");
 				}
 
 				updateColQrBanner();
@@ -11937,7 +11937,7 @@
 					expBank.innerHTML = coAccs
 						.map((a) => `<option value="${a.id}">${a.name}</option>`)
 						.join("");
-					expBank.value = isMadhav ? "IOB" : (coAccs[0] ? coAccs[0].id : "ROSHAN");
+					expBank.value = isMadhav ? "IOB" : (coAccs[0] ? coAccs[0].id : "SAVITA");
 				}
 
 				updateColQrBanner();
@@ -12043,7 +12043,7 @@
 					expBank.innerHTML = coAccs
 						.map((a) => `<option value="${a.id}">${a.name}</option>`)
 						.join("");
-					expBank.value = isMadhav ? "IOB" : (coAccs[0] ? coAccs[0].id : "ROSHAN");
+					expBank.value = isMadhav ? "IOB" : (coAccs[0] ? coAccs[0].id : "SAVITA");
 				}
 
 				updateColQrBanner();
@@ -19977,9 +19977,9 @@ Thank you!`;
 				const depositAccountVal =
 					newMode === "Bank"
 						? document.getElementById("editColDepositAccount").value ||
-							(activeCompany === "MADHAV" ? "MADHAV_QR" : "ROSHAN")
+							(activeCompany === "MADHAV" ? "MADHAV_QR" : "SAVITA")
 						: newMode === "Cheque"
-							? col.depositAccount || (activeCompany === "MADHAV" ? "IOB" : "ROSHAN")
+							? col.depositAccount || (activeCompany === "MADHAV" ? "IOB" : "SAVITA")
 							: null;
 
 				// Strict Company Separation Validation
@@ -23012,7 +23012,7 @@ ${closingNote}`;
 				if (colModeVal === "Bank") {
 					depositAccountVal =
 						document.getElementById("colDepositAccount").value ||
-						(activeCompany === "MADHAV" ? "MADHAV_QR" : "ROSHAN");
+						(activeCompany === "MADHAV" ? "MADHAV_QR" : "SAVITA");
 				} else if (colModeVal === "Cheque") {
 					chequeNo =
 						(document.getElementById("colChequeNo")
@@ -23031,7 +23031,7 @@ ${closingNote}`;
 							? document.getElementById("colChequeDepositAccount").value
 							: activeCompany === "MADHAV"
 								? "IOB"
-								: "ROSHAN") || (activeCompany === "MADHAV" ? "IOB" : "ROSHAN");
+								: "SAVITA") || (activeCompany === "MADHAV" ? "IOB" : "SAVITA");
 					chequeStatus = "Pending";
 					bankRef = `Chq #${chequeNo} (${chequeBank}) - In Hand / Pending Clearing`;
 				}
