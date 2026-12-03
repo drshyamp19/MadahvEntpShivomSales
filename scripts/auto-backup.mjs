@@ -108,6 +108,9 @@ async function main() {
 
 	fs.mkdirSync(OUT_DIR, { recursive: true });
 
+	const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+	const driveTasks = [];
+
 	for (const coCode of ["MADHAV", "SHIVOM"]) {
 		const companyData = payload.companies[coCode];
 		if (!companyData) continue;
@@ -143,16 +146,41 @@ async function main() {
 			`Generated ${coCode} backup files: ${jsonFileName} (${jsonGzBuffer.length} bytes), ${xlsxFileName} (${xlsxBuffer.length} bytes)`,
 		);
 
-		await uploadToGoogleDrive(jsonFileName, "application/gzip", jsonGzBuffer, coCode);
-		await uploadToGoogleDrive(
-			xlsxFileName,
-			"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-			xlsxBuffer,
-			coCode,
+		driveTasks.push(
+			{
+				fileName: jsonFileName,
+				mimeType: "application/gzip",
+				buffer: jsonGzBuffer,
+				coCode,
+			},
+			{
+				fileName: xlsxFileName,
+				mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+				buffer: xlsxBuffer,
+				coCode,
+			},
 		);
 	}
 
-	console.log("Separate MADHAV & SHIVOM auto-backup completed successfully.");
+	let driveFailures = 0;
+	for (let i = 0; i < driveTasks.length; i++) {
+		const task = driveTasks[i];
+		if (i > 0) await sleep(1500);
+		try {
+			await uploadToGoogleDrive(task.fileName, task.mimeType, task.buffer, task.coCode);
+		} catch (err) {
+			driveFailures++;
+			console.warn(`::warning::Google Drive upload failed for ${task.fileName}: ${err.message}`);
+		}
+	}
+
+	if (driveFailures > 0) {
+		console.warn(
+			`Completed with ${driveFailures} Google Drive upload warning(s); GitHub backup files are ready.`,
+		);
+	} else {
+		console.log("Separate MADHAV & SHIVOM auto-backup completed successfully.");
+	}
 }
 
 main().catch((err) => {
