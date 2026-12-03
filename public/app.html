@@ -21808,9 +21808,35 @@ Thank you!`;
 				const remBal = computedParty ? Number(computedParty.netBalance || 0) : 0;
 				const paidAmt = Number(col.amount || 0);
 				const prevBal = remBal + paidAmt;
+				const isCheque = col.mode === "Cheque";
+				const chqSt = col.chequeStatus || "Pending";
+				const isPendingCheque = isCheque && chqSt === "Pending";
+				const isBouncedCheque = isCheque && chqSt === "Bounced";
+				const expectedBal = Number((remBal - paidAmt).toFixed(2));
 				const coName = COMPANIES[activeCompany]
 					? COMPANIES[activeCompany].name
 					: "MADHAV ENTERPRISES";
+
+				let balanceBlock = `💰 *BALANCE DETAILS:*
+• *Previous Balance:* ${fmtINR(prevBal)}
+• *Amount Paid:* -${fmtINR(paidAmt)}
+• *Current Balance Due:* ${fmtINR(remBal)}`;
+				let closingNote = "Thank you! Your payment has been received successfully.";
+
+				if (isPendingCheque) {
+					balanceBlock = `💰 *BALANCE DETAILS:*
+• *Current Balance:* ${fmtINR(remBal)}
+• *Cheque Amount (Pending):* ${fmtINR(paidAmt)}
+• *Expected Balance After Clearance:* ${fmtINR(expectedBal)}
+ℹ️ _(Balance will be deducted after cheque clearance)_`;
+					closingNote = "Thank you! Your cheque payment has been recorded (Subject to clearance).";
+				} else if (isBouncedCheque) {
+					balanceBlock = `💰 *BALANCE DETAILS:*
+• *Cheque Amount (Bounced):* ${fmtINR(paidAmt)}
+• *Current Balance Due:* ${fmtINR(remBal)}
+⚠️ _(Cheque bounced; balance remains due)_`;
+					closingNote = "Note: This cheque was bounced; please arrange replacement payment.";
+				}
 
 				return `*${coName}*
 🧾 *Payment Receipt*
@@ -21821,15 +21847,12 @@ Thank you!`;
 *Amount Received:* ${fmtINR(paidAmt)} (${formatCollectionModeLabel(col)})
 *Received By:* ${col.salespersonName || "-"}
 -----------------------------
-💰 *BALANCE DETAILS:*
-• *Previous Balance:* ${fmtINR(prevBal)}
-• *Amount Paid:* -${fmtINR(paidAmt)}
-• *Current Balance Due:* ${fmtINR(remBal)}
+${balanceBlock}
 -----------------------------
 🧾 *View / Download Payment Receipt PDF:*
 ${getPublicDocUrl("receipt", col.id, activeCompany)}
 
-Thank you! Your payment has been received successfully.`;
+${closingNote}`;
 			}
 
 			function shareCollectionFromSuccessModal() {
@@ -21906,9 +21929,24 @@ Thank you! Your payment has been received successfully.`;
 				const computed = getComputedParties().find(
 					(p) => p.id === newCol.partyId || p.name === newCol.partyName,
 				);
-				const remBal = computed ? computed.netBalance : 0;
+				const remBal = computed ? Number(computed.netBalance || 0) : 0;
 				const paidAmt = Number(newCol.amount || 0);
 				const prevBal = remBal + paidAmt;
+				const isCheque = newCol.mode === "Cheque";
+				const chqSt = newCol.chequeStatus || "Pending";
+				const isPendingCheque = isCheque && chqSt === "Pending";
+				const isBouncedCheque = isCheque && chqSt === "Bounced";
+				const expectedBal = Number((remBal - paidAmt).toFixed(2));
+
+				const balanceHtml = isPendingCheque
+					? `<div style="font-size:0.78rem;color:var(--muted);">Current Balance: <strong>${fmtINR(remBal)}</strong></div>
+          <div><strong>Expected Balance After Clearance:</strong> <span style="font-weight:700;color:#b45309;">${fmtINR(expectedBal)}</span></div>
+          <div style="font-size:0.72rem;color:#64748b;margin-top:2px;">ℹ️ Balance will be deducted after cheque clearance.</div>`
+					: isBouncedCheque
+						? `<div><strong>Current Balance Due:</strong> <span style="font-weight:700;color:#dc2626;">${fmtINR(remBal)}</span></div>
+          <div style="font-size:0.72rem;color:#dc2626;margin-top:2px;">⚠️ Cheque bounced; balance remains due.</div>`
+						: `<div style="font-size:0.78rem;color:var(--muted);">Previous Balance: <strong>${fmtINR(prevBal)}</strong></div>
+          <div><strong>Remaining Balance:</strong> <span style="font-weight:700;color:#dc2626;">${fmtINR(remBal)}</span></div>`;
 
 				document.getElementById("succColNo").textContent = "#" + newCol.receiptNo;
 				document.getElementById("succColDetails").innerHTML = `
@@ -21916,8 +21954,7 @@ Thank you! Your payment has been received successfully.`;
         <div><strong>Amount Received:</strong> <span style="font-size:1.05rem;color:#15803d;font-weight:800;">${fmtINR(newCol.amount)}</span> (${formatCollectionModeLabel(newCol)})</div>
         <div><strong>Collected By:</strong> ${newCol.salespersonName}</div>
         <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;">
-          <div style="font-size:0.78rem;color:var(--muted);">Previous Balance: <strong>${fmtINR(prevBal)}</strong></div>
-          <div><strong>Remaining Balance:</strong> <span style="font-weight:700;color:#dc2626;">${fmtINR(remBal)}</span></div>
+          ${balanceHtml}
         </div>
       `;
 
