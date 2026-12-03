@@ -51,7 +51,7 @@ jobs:
           fi
 
           mkdir -p backups
-          cp -f backups-out/* backups/
+          cp -rf backups-out/* backups/
           rm -rf backups-out
 
           git add backups/

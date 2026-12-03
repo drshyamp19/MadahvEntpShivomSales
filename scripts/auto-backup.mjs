@@ -64,7 +64,7 @@ async function fetchBackupPayload() {
 	return exportRes.json();
 }
 
-async function uploadToGoogleDrive(fileName, mimeType, buffer) {
+async function uploadToGoogleDrive(fileName, mimeType, buffer, company = "") {
 	if (!GDRIVE_WEBHOOK_URL || !GDRIVE_TOKEN) {
 		console.log(`Skipping Google Drive upload for ${fileName} (GDRIVE_WEBHOOK_URL or GDRIVE_TOKEN not set).`);
 		return null;
@@ -76,6 +76,7 @@ async function uploadToGoogleDrive(fileName, mimeType, buffer) {
 		redirect: "follow",
 		body: JSON.stringify({
 			token: GDRIVE_TOKEN,
+			company,
 			fileName,
 			mimeType,
 			base64Data: buffer.toString("base64"),
@@ -107,27 +108,51 @@ async function main() {
 
 	fs.mkdirSync(OUT_DIR, { recursive: true });
 
-	const jsonFileName = `erp-backup-${dateStr}.json.gz`;
-	const xlsxFileName = `erp-backup-${dateStr}.xlsx`;
+	for (const coCode of ["MADHAV", "SHIVOM"]) {
+		const companyData = payload.companies[coCode];
+		if (!companyData) continue;
 
-	const jsonGzBuffer = zlib.gzipSync(Buffer.from(JSON.stringify(payload), "utf8"), { level: 9 });
-	fs.writeFileSync(path.join(OUT_DIR, jsonFileName), jsonGzBuffer);
+		const coSlug = coCode.toLowerCase();
+		const coDir = path.join(OUT_DIR, coSlug);
+		fs.mkdirSync(coDir, { recursive: true });
 
-	const xlsxBuffer = Buffer.from(buildBackupWorkbook(payload));
-	fs.writeFileSync(path.join(OUT_DIR, xlsxFileName), xlsxBuffer);
+		const singlePayload = {
+			ok: true,
+			version: payload.version || "31",
+			appName: payload.appName || "MADHAV & SHIVOM ENTERPRISES DUAL ERP",
+			exportDate: payload.exportDate || new Date().toISOString(),
+			includesMedia: Boolean(payload.includesMedia),
+			company: coCode,
+			companies: {
+				[coCode]: companyData,
+			},
+		};
 
-	console.log(
-		`Generated local backup files: ${jsonFileName} (${jsonGzBuffer.length} bytes), ${xlsxFileName} (${xlsxBuffer.length} bytes)`,
-	);
+		const jsonFileName = `${coSlug}-backup-${dateStr}.json.gz`;
+		const xlsxFileName = `${coSlug}-backup-${dateStr}.xlsx`;
 
-	await uploadToGoogleDrive(jsonFileName, "application/gzip", jsonGzBuffer);
-	await uploadToGoogleDrive(
-		xlsxFileName,
-		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-		xlsxBuffer,
-	);
+		const jsonGzBuffer = zlib.gzipSync(Buffer.from(JSON.stringify(singlePayload), "utf8"), {
+			level: 9,
+		});
+		fs.writeFileSync(path.join(coDir, jsonFileName), jsonGzBuffer);
 
-	console.log("Auto-backup completed successfully.");
+		const xlsxBuffer = Buffer.from(buildBackupWorkbook(singlePayload));
+		fs.writeFileSync(path.join(coDir, xlsxFileName), xlsxBuffer);
+
+		console.log(
+			`Generated ${coCode} backup files: ${jsonFileName} (${jsonGzBuffer.length} bytes), ${xlsxFileName} (${xlsxBuffer.length} bytes)`,
+		);
+
+		await uploadToGoogleDrive(jsonFileName, "application/gzip", jsonGzBuffer, coCode);
+		await uploadToGoogleDrive(
+			xlsxFileName,
+			"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+			xlsxBuffer,
+			coCode,
+		);
+	}
+
+	console.log("Separate MADHAV & SHIVOM auto-backup completed successfully.");
 }
 
 main().catch((err) => {

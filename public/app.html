@@ -30725,34 +30725,46 @@ Thank you! Your payment has been received successfully.`;
 					alert("Only Owner Admin can export database backup.");
 					return;
 				}
-				showToast("⏳ Generating Full JSON Backup (MADHAV + SHIVOM + Media)...");
+				const sel = document.querySelector('input[name="excelExportCo"]:checked');
+				const coScope = sel ? sel.value : "ALL";
+				const scopeLabel =
+					coScope === "MADHAV" ? "MADHAV ONLY" : coScope === "SHIVOM" ? "SHIVOM ONLY" : "MADHAV + SHIVOM";
+				showToast(`⏳ Generating Full JSON Backup (${scopeLabel} + Media)...`);
 
 				let backupData = null;
 				try {
-					const res = await apiFetch("/api/backup/export?co=ALL");
+					const res = await apiFetch(`/api/backup/export?co=${encodeURIComponent(coScope)}`);
 					if (res && res.ok) {
 						backupData = await res.json();
 					}
 				} catch (_err) {}
 
 				if (!backupData || !backupData.companies) {
-					const madhavState = await loadCompanySnapshotForExcel("MADHAV");
-					const shivomState = await loadCompanySnapshotForExcel("SHIVOM");
+					const companies = {};
+					if (coScope === "ALL" || coScope === "MADHAV") {
+						companies.MADHAV = await loadCompanySnapshotForExcel("MADHAV");
+					}
+					if (coScope === "ALL" || coScope === "SHIVOM") {
+						companies.SHIVOM = await loadCompanySnapshotForExcel("SHIVOM");
+					}
 					backupData = {
 						version: "30",
 						appName: "MADHAV & SHIVOM ENTERPRISES DUAL ERP",
 						exportDate: new Date().toISOString(),
-						companies: {
-							MADHAV: madhavState,
-							SHIVOM: shivomState,
-						},
+						companies,
 					};
 				}
 
 				const jsonStr = JSON.stringify(backupData, null, 2);
 				const blob = new Blob([jsonStr], { type: "application/json" });
 				const ts = getLocalTodayStr();
-				const filename = `MADHAV_SHIVOM_ERP_FULL_BACKUP_${ts}.json`;
+				const filePrefix =
+					coScope === "MADHAV"
+						? "MADHAV_ERP_FULL_BACKUP"
+						: coScope === "SHIVOM"
+							? "SHIVOM_ERP_FULL_BACKUP"
+							: "MADHAV_SHIVOM_ERP_FULL_BACKUP";
+				const filename = `${filePrefix}_${ts}.json`;
 
 				const url = URL.createObjectURL(blob);
 				const a = document.createElement("a");
