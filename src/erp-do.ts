@@ -364,7 +364,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			user: {
 				id: dynamicOwner?.id || "SP00",
 				name: dynamicOwner?.name || "SHYAM PIMPLKAR",
-				role: "Owner",
+				role: "Admin",
 				mobile: dynamicOwner?.mobile || "9309543825",
 				area: dynamicOwner?.area || "Nagpur & Vidarbha H.O.",
 				allowCash: true,
@@ -439,6 +439,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			return (
 				u.id !== "SP00" &&
 				u.id !== "SP04" &&
+				u.role !== "Admin" &&
 				u.role !== "Owner" &&
 				u.role !== "Co-Owner" &&
 				(!upName.includes("SHYAM") || upName.includes("DHANSHYAM")) &&

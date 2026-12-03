@@ -7138,7 +7138,7 @@ export const SEED_DATA: Record<Lowercase<CompanyKey>, ErpSeedData> = {
 			{
 				id: "SP00",
 				name: "SHYAM PIMPLKAR",
-				role: "Owner",
+				role: "Admin",
 				mobile: "9309543825",
 				area: "Nagpur & Vidarbha H.O.",
 			},
@@ -9740,7 +9740,7 @@ export const SEED_DATA: Record<Lowercase<CompanyKey>, ErpSeedData> = {
 			{
 				id: "SP00",
 				name: "SHYAM PIMPLKAR",
-				role: "Owner",
+				role: "Admin",
 				mobile: "9309543825",
 				area: "Nagpur & Vidarbha H.O.",
 			},

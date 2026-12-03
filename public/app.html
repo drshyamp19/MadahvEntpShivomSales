@@ -11707,6 +11707,7 @@
 							(s.name || "").toUpperCase().includes("VIKARAM");
 						map.set(key, {
 							...s,
+							role: isMasterShyam ? "Admin" : s.role,
 							allowCash: typeof s.allowCash !== "undefined" ? Boolean(s.allowCash) : !isVikram,
 							active: s.active !== false,
 						});
@@ -11717,7 +11718,7 @@
 						id: "SP00",
 						name: "SHYAM PIMPLKAR",
 						mobile: "9309543825",
-						role: "Owner",
+						role: "Admin",
 						area: "Nagpur & Vidarbha H.O.",
 						allowCash: true,
 						active: true,
@@ -14429,7 +14430,7 @@
 
 				const canManageCheque =
 					isAdminLoggedIn ||
-					(currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Owner" || currentStaff.role === "Accountant"));
+					(currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Owner" || currentStaff.role === "Admin" || currentStaff.role === "Accountant"));
 
 				tbody.innerHTML = cheques
 					.map((c) => {
@@ -19563,7 +19564,7 @@ Thank you!`;
 				const isSalesperson = currentStaff && currentStaff.role === "Salesperson";
 				const isAdmin =
 					!!isAdminLoggedIn ||
-					(currentStaff && (currentStaff.role === "Owner" || currentStaff.role === "Co-Owner"));
+					(currentStaff && (currentStaff.role === "Owner" || currentStaff.role === "Co-Owner" || currentStaff.role === "Admin"));
 
 				// 1. Manage Salesperson Filter visibility
 				const spFilterEl = document.getElementById("colSalespersonFilter");
@@ -19926,7 +19927,7 @@ Thank you!`;
 				if (spSelect) {
 					const isAdminEditor =
 						!!isAdminLoggedIn ||
-						(currentStaff && (currentStaff.role === "Owner" || currentStaff.role === "Co-Owner"));
+						(currentStaff && (currentStaff.role === "Owner" || currentStaff.role === "Co-Owner" || currentStaff.role === "Admin"));
 					const origSp = String(col.salespersonName || "").trim();
 					if (isAdminEditor || !currentStaff) {
 						spSelect.disabled = false;
@@ -21679,7 +21680,7 @@ Thank you!`;
 			async function deleteCashHandover(id) {
 				const isAdmin =
 					!!isAdminLoggedIn ||
-					(currentStaff && (currentStaff.role === "Owner" || currentStaff.role === "Co-Owner"));
+					(currentStaff && (currentStaff.role === "Owner" || currentStaff.role === "Co-Owner" || currentStaff.role === "Admin"));
 				if (!isAdmin) {
 					alert("⚠️ Security Rule: Only Owner / Admin can delete cash handover records. Staff and Managers are strictly prohibited from deleting cash handover records.");
 					return;
@@ -22042,14 +22043,14 @@ ${closingNote}`;
 				const allMembers = getAllStaffMembers();
 				tbody.innerHTML = allMembers
 					.map((s) => {
-						const isOwner = s.role === "Owner" || s.role === "Co-Owner";
+						const isOwner = s.role === "Owner" || s.role === "Co-Owner" || s.role === "Admin";
 						const isMgr = s.role === "Manager";
 						const isCashAllowed =
 							typeof s.allowCash !== "undefined"
 								? s.allowCash
 								: !s.name.toUpperCase().includes("VIKRAM");
 						const rolePill = isOwner
-							? s.role === "Owner"
+							? s.role === "Owner" || s.role === "Admin"
 								? "pill-red"
 								: "pill-yellow"
 							: isMgr
@@ -22062,6 +22063,7 @@ ${closingNote}`;
 
 						const isPrimaryOwner =
 							s.role === "Owner" ||
+							s.role === "Admin" ||
 							s.id === "SP00" ||
 							(s.name &&
 								(s.name.toUpperCase().includes("SHYAM") ||
@@ -22196,7 +22198,7 @@ ${closingNote}`;
 				const areaVal = document.getElementById("staffUserAreaInput").value.trim() || "Field Route";
 				const pinVal = document.getElementById("staffUserPinInput").value.trim();
 				const allowCashVal =
-					roleVal === "Co-Owner" || roleVal === "Owner"
+					roleVal === "Co-Owner" || roleVal === "Owner" || roleVal === "Admin"
 						? true
 						: document.getElementById("staffCashPermAllowed").checked === true;
 
@@ -22213,6 +22215,7 @@ ${closingNote}`;
 				const isOwnerEdit =
 					idVal === "SP00" ||
 					roleVal === "Owner" ||
+					roleVal === "Admin" ||
 					nameVal.includes("SHYAM") ||
 					nameVal.includes("ROSHAN");
 
@@ -22277,6 +22280,7 @@ ${closingNote}`;
 
 				if (
 					member.role === "Owner" ||
+					member.role === "Admin" ||
 					member.id === "SP00" ||
 					(member.name &&
 						(member.name.toUpperCase().includes("SHYAM") ||
@@ -31200,7 +31204,7 @@ ${closingNote}`;
 					return {
 						id: "SP00",
 						name: "SHYAM PIMPLKAR",
-						role: "Owner",
+						role: "Admin",
 						isAdmin: true,
 					};
 				}
@@ -31372,8 +31376,8 @@ ${closingNote}`;
 			function getChatMentionCandidates(query) {
 				const q = String(query || "").trim().toLowerCase();
 				const team = [
-					{ name: "SHYAM PIMPLKAR", sub: "Owner", type: "TEAM" },
-					{ name: "ROSHAN THAKRE", sub: "Co-Owner", type: "TEAM" },
+					{ name: "SHYAM PIMPLKAR", sub: "Admin", type: "TEAM" },
+					{ name: "ROSHAN THAKRE", sub: "Owner", type: "TEAM" },
 				];
 				const seenTeam = new Set(team.map((t) => t.name.toUpperCase()));
 				if (state && Array.isArray(state.salespersons)) {
