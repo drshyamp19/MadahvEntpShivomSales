@@ -17,6 +17,15 @@
 					if (params.has("view")) {
 						document.documentElement.classList.add("doc-viewer-mode");
 					}
+					var hasTok =
+						sessionStorage.getItem("madhav_shivom_cf_token_v1") ||
+						localStorage.getItem("madhav_shivom_cf_token_v1") ||
+						(window.AndroidApp &&
+							typeof window.AndroidApp.getAuthToken === "function" &&
+							window.AndroidApp.getAuthToken());
+					if (hasTok && String(hasTok).trim()) {
+						document.documentElement.classList.add("auth-boot-pending");
+					}
 				} catch (e) {}
 			})();
 		</script>
@@ -79,7 +88,8 @@
 			}
 
 			/* Gateway Screen */
-			html.doc-viewer-mode #gatewayScreen {
+			html.doc-viewer-mode #gatewayScreen,
+			html.auth-boot-pending #gatewayScreen {
 				display: none !important;
 			}
 			#gatewayScreen {
@@ -12542,6 +12552,7 @@
 
 				document.getElementById("gatewayScreen").style.display = "none";
 				document.getElementById("appShell").style.display = "block";
+				document.documentElement.classList.remove("auth-boot-pending");
 
 				const co = COMPANIES[coKey];
 				document.getElementById("headerTitle").textContent = co.name;
@@ -12586,6 +12597,7 @@
 			}
 
 			function returnToGateway() {
+				document.documentElement.classList.remove("auth-boot-pending");
 				localStorage.removeItem(ACTIVE_CO_KEY);
 				disconnectCloudSync();
 				document.body.classList.remove("app-authenticated");
