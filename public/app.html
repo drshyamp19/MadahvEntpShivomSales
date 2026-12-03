@@ -14404,13 +14404,17 @@
 
 				let cheques = (state.collections || []).filter((c) => c.mode === "Cheque");
 				const isSalesperson = currentStaff && currentStaff.role === "Salesperson";
-				if (isSalesperson) {
-					const myName = (currentStaff.name || "").toUpperCase();
-					cheques = cheques.filter((c) =>
-						(c.salespersonName || "")
-							.toUpperCase()
-							.includes(myName.includes("GOPAL") ? "GOPAL" : "VIK"),
-					);
+				if (isSalesperson && currentStaff && currentStaff.name) {
+					const myName = currentStaff.name.toUpperCase();
+					const isGopal = myName.includes("GOPAL");
+					const isVikram = myName.includes("VIKARAM") || myName.includes("VIKRAM");
+					cheques = cheques.filter((c) => {
+						const sp = (c.salespersonName || "").toUpperCase();
+						if (isGopal) return sp.includes("GOPAL");
+						if (isVikram) return sp.includes("VIKARAM") || sp.includes("VIKRAM");
+						const firstName = myName.split(" ")[0];
+						return sp === myName || (firstName.length >= 3 && sp.includes(firstName));
+					});
 				}
 				if (cheques.length === 0) {
 					card.style.display = "none";
