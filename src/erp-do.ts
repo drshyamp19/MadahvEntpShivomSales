@@ -1500,4 +1500,135 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		const tokensMap = this.getMeta<Record<string, { staff: string; updated: number }>>("fcm_tokens", {});
 		return Object.keys(tokensMap);
 	}
+
+	async exportFullBackup(company: CompanyKey): Promise<{
+		company: CompanyKey;
+		exportedAt: string;
+		rev: number;
+		collections: Record<CollectionName, ErpRecord[]>;
+		meta: Array<{ key: string; value: string; updated_at: number }>;
+		media: Array<{ id: string; mime_type: string; size: number; created_at: number; base64: string }>;
+	}> {
+		this.ensureSeeded(company);
+		const collections = {} as Record<CollectionName, ErpRecord[]>;
+		for (const col of COLLECTION_NAMES) {
+			const rows = this.readCollection(col);
+			collections[col] =
+				col === "collections" ? rows.filter((c) => !isTrialVikramCashRecord(c)) : rows;
+		}
+
+		const metaRows = this.ctx.storage.sql
+			.exec<MetaRow>("SELECT key, value, updated_at FROM meta")
+			.toArray()
+			.map((r) => ({ key: r.key, value: r.value, updated_at: r.updated_at }));
+
+		const mediaRows = this.ctx.storage.sql
+			.exec<MediaRow>("SELECT id, mime_type, data, size, created_at FROM media")
+			.toArray()
+			.map((r) => {
+				const bytes = new Uint8Array(r.data);
+				let binary = "";
+				const chunkSize = 8192;
+				for (let i = 0; i < bytes.length; i += chunkSize) {
+					binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+				}
+				return {
+					id: r.id,
+					mime_type: r.mime_type,
+					size: r.size,
+					created_at: r.created_at,
+					base64: btoa(binary),
+				};
+			});
+
+		return {
+			company,
+			exportedAt: new Date().toISOString(),
+			rev: this.getRev(),
+			collections,
+			meta: metaRows,
+			media: mediaRows,
+		};
+	}
+
+	async restoreFullBackup(
+		company: CompanyKey,
+		backup: {
+			collections?: Partial<Record<CollectionName, ErpRecord[]>>;
+			meta?: Array<{ key: string; value: string; updated_at?: number }>;
+			media?: Array<{
+				id: string;
+				mime_type?: string;
+				created_at?: number;
+				base64?: string;
+			}>;
+		} & Partial<Record<CollectionName, ErpRecord[]>>,
+		actor: string,
+	): Promise<{ rev: number; restoredCollections: number; restoredMedia: number }> {
+		this.ensureSeeded(company);
+		const now = Date.now();
+		const sourceCols: Partial<Record<CollectionName, ErpRecord[]>> =
+			backup.collections && typeof backup.collections === "object" ? backup.collections : backup;
+
+		let restoredCollections = 0;
+		let restoredMedia = 0;
+		let rev = 1;
+
+		this.ctx.storage.transactionSync(() => {
+			for (const col of COLLECTION_NAMES) {
+				const items = sourceCols[col];
+				if (!Array.isArray(items)) continue;
+				this.ctx.storage.sql.exec("DELETE FROM records WHERE collection = ?", col);
+				for (const raw of items) {
+					if (!raw || !raw.id) continue;
+					this.ctx.storage.sql.exec(
+						"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
+						col,
+						String(raw.id),
+						JSON.stringify(raw),
+						now,
+					);
+				}
+				restoredCollections++;
+			}
+
+			if (Array.isArray(backup.meta)) {
+				for (const m of backup.meta) {
+					if (!m || !m.key || m.key === "rev") continue;
+					this.ctx.storage.sql.exec(
+						"INSERT OR REPLACE INTO meta (key, value, updated_at) VALUES (?, ?, ?)",
+						m.key,
+						String(m.value ?? "{}"),
+						Number(m.updated_at || now),
+					);
+				}
+			}
+
+			if (Array.isArray(backup.media)) {
+				this.ctx.storage.sql.exec("DELETE FROM media");
+				for (const med of backup.media) {
+					if (!med || !med.id || !med.base64) continue;
+					const binary = atob(med.base64);
+					const bytes = new Uint8Array(binary.length);
+					for (let i = 0; i < binary.length; i++) {
+						bytes[i] = binary.charCodeAt(i);
+					}
+					this.ctx.storage.sql.exec(
+						"INSERT OR REPLACE INTO media (id, mime_type, data, size, created_at) VALUES (?, ?, ?, ?, ?)",
+						med.id,
+						med.mime_type || "image/jpeg",
+						bytes,
+						bytes.byteLength,
+						Number(med.created_at || now),
+					);
+					restoredMedia++;
+				}
+			}
+
+			rev = this.bumpRev();
+		});
+
+		this.broadcast({ type: "reload", company, rev, actor, ts: now });
+		return { rev, restoredCollections, restoredMedia };
+	}
 }

@@ -30725,20 +30725,29 @@ Thank you! Your payment has been received successfully.`;
 					alert("Only Owner Admin can export database backup.");
 					return;
 				}
-				showToast("⏳ Generating Full JSON Backup (MADHAV + SHIVOM)...");
+				showToast("⏳ Generating Full JSON Backup (MADHAV + SHIVOM + Media)...");
 
-				const madhavState = await loadCompanySnapshotForExcel("MADHAV");
-				const shivomState = await loadCompanySnapshotForExcel("SHIVOM");
+				let backupData = null;
+				try {
+					const res = await apiFetch("/api/backup/export?co=ALL");
+					if (res && res.ok) {
+						backupData = await res.json();
+					}
+				} catch (_err) {}
 
-				const backupData = {
-					version: "30",
-					appName: "MADHAV & SHIVOM ENTERPRISES DUAL ERP",
-					exportDate: new Date().toISOString(),
-					companies: {
-						MADHAV: madhavState,
-						SHIVOM: shivomState,
-					},
-				};
+				if (!backupData || !backupData.companies) {
+					const madhavState = await loadCompanySnapshotForExcel("MADHAV");
+					const shivomState = await loadCompanySnapshotForExcel("SHIVOM");
+					backupData = {
+						version: "30",
+						appName: "MADHAV & SHIVOM ENTERPRISES DUAL ERP",
+						exportDate: new Date().toISOString(),
+						companies: {
+							MADHAV: madhavState,
+							SHIVOM: shivomState,
+						},
+					};
+				}
 
 				const jsonStr = JSON.stringify(backupData, null, 2);
 				const blob = new Blob([jsonStr], { type: "application/json" });
@@ -30788,21 +30797,31 @@ Thank you! Your payment has been received successfully.`;
 							return;
 						}
 						pendingRestoreData = data;
-						const mOrders = data.companies.MADHAV ? (data.companies.MADHAV.orders || []).length : 0;
-						const mCols = data.companies.MADHAV
-							? (data.companies.MADHAV.collections || []).length
-							: 0;
-						const sOrders = data.companies.SHIVOM ? (data.companies.SHIVOM.orders || []).length : 0;
-						const sCols = data.companies.SHIVOM
-							? (data.companies.SHIVOM.collections || []).length
-							: 0;
+						const getCols = (coObj) =>
+							coObj && coObj.collections && !Array.isArray(coObj.collections)
+								? coObj.collections
+								: coObj || {};
+						const mColsObj = getCols(data.companies.MADHAV);
+						const sColsObj = getCols(data.companies.SHIVOM);
+						const mOrders = (mColsObj.orders || []).length;
+						const mCols = (mColsObj.collections || []).length;
+						const mMedia =
+							data.companies.MADHAV && Array.isArray(data.companies.MADHAV.media)
+								? data.companies.MADHAV.media.length
+								: 0;
+						const sOrders = (sColsObj.orders || []).length;
+						const sCols = (sColsObj.collections || []).length;
+						const sMedia =
+							data.companies.SHIVOM && Array.isArray(data.companies.SHIVOM.media)
+								? data.companies.SHIVOM.media.length
+								: 0;
 
 						const box = document.getElementById("jsonRestorePreviewBox");
 						box.innerHTML = `
             <strong>Backup Summary:</strong><br/>
             Exported On: ${fmtDate(data.exportDate ? data.exportDate.split("T")[0] : "-")}<br/>
-            • <strong>MADHAV:</strong> ${mOrders} Orders, ${mCols} Collections<br/>
-            • <strong>SHIVOM:</strong> ${sOrders} Orders, ${sCols} Collections<br/>
+            • <strong>MADHAV:</strong> ${mOrders} Orders, ${mCols} Collections${mMedia ? `, ${mMedia} Media Files` : ""}<br/>
+            • <strong>SHIVOM:</strong> ${sOrders} Orders, ${sCols} Collections${sMedia ? `, ${sMedia} Media Files` : ""}<br/>
             <span style="color:#dc2626;font-weight:700;">⚠️ Warning: This will restore records into both companies and sync to Cloudflare Durable Objects!</span>
           `;
 						box.style.display = "block";
@@ -30830,42 +30849,59 @@ Thank you! Your payment has been received successfully.`;
 				btn.textContent = "Restoring...";
 
 				try {
-					for (const coCode of ["MADHAV", "SHIVOM"]) {
-						if (pendingRestoreData.companies && pendingRestoreData.companies[coCode]) {
-							const coData = pendingRestoreData.companies[coCode];
-							const storeKey = STORAGE_KEY + "_" + coCode.toLowerCase();
-							localStorage.setItem(storeKey, JSON.stringify(coData));
-							// Clean up any legacy keys to avoid conflicts
-							getLegacyStorageKeys(coCode).forEach((pk) => {
-								if (pk !== storeKey) localStorage.removeItem(pk);
-							});
+					const hasFullV31 =
+						pendingRestoreData.includesMedia ||
+						(pendingRestoreData.companies.MADHAV &&
+							pendingRestoreData.companies.MADHAV.collections &&
+							!Array.isArray(pendingRestoreData.companies.MADHAV.collections)) ||
+						(pendingRestoreData.companies.SHIVOM &&
+							pendingRestoreData.companies.SHIVOM.collections &&
+							!Array.isArray(pendingRestoreData.companies.SHIVOM.collections));
 
-							const colsPayload = {};
-							for (const col of [
-								"orders",
-								"collections",
-								"products",
-								"parties",
-								"expenses",
-								"cashHandovers",
-								"bankDeposits",
-								"salesReturns",
-								"purchaseBills",
-								"salespersons",
-								"suppliers",
-								"supplierPayments",
-								"debitNotes",
-								"contraEntries",
-							]) {
-								if (Array.isArray(coData[col])) {
-									colsPayload[col] = coData[col];
+					if (hasFullV31) {
+						const res = await apiFetch("/api/backup/restore", {
+							method: "POST",
+							body: JSON.stringify({ companies: pendingRestoreData.companies }),
+						});
+						if (!res.ok) throw new Error("Full cloud backup restore failed");
+					} else {
+						for (const coCode of ["MADHAV", "SHIVOM"]) {
+							if (pendingRestoreData.companies && pendingRestoreData.companies[coCode]) {
+								const coData = pendingRestoreData.companies[coCode];
+								const storeKey = STORAGE_KEY + "_" + coCode.toLowerCase();
+								localStorage.setItem(storeKey, JSON.stringify(coData));
+								// Clean up any legacy keys to avoid conflicts
+								getLegacyStorageKeys(coCode).forEach((pk) => {
+									if (pk !== storeKey) localStorage.removeItem(pk);
+								});
+
+								const colsPayload = {};
+								for (const col of [
+									"orders",
+									"collections",
+									"products",
+									"parties",
+									"expenses",
+									"cashHandovers",
+									"bankDeposits",
+									"salesReturns",
+									"purchaseBills",
+									"salespersons",
+									"suppliers",
+									"supplierPayments",
+									"debitNotes",
+									"contraEntries",
+								]) {
+									if (Array.isArray(coData[col])) {
+										colsPayload[col] = coData[col];
+									}
 								}
+								const res = await apiFetch(`/api/restore?co=${encodeURIComponent(coCode)}`, {
+									method: "POST",
+									body: JSON.stringify({ collections: colsPayload }),
+								});
+								if (!res.ok) throw new Error("Cloud restore failed for " + coCode);
 							}
-							const res = await apiFetch(`/api/restore?co=${encodeURIComponent(coCode)}`, {
-								method: "POST",
-								body: JSON.stringify({ collections: colsPayload }),
-							});
-							if (!res.ok) throw new Error("Cloud restore failed for " + coCode);
 						}
 					}
 

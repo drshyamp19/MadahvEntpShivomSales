@@ -1,0 +1,63 @@
+name: Daily ERP Auto Backup (GitHub + Google Drive)
+
+on:
+  schedule:
+    # Runs daily at 18:30 UTC (12:00 AM IST)
+    - cron: "30 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backup:
+    name: Backup ERP to GitHub & Google Drive
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout main repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ERP Backup & Upload to Google Drive
+        run: node scripts/auto-backup.mjs
+        env:
+          ERP_URL: https://madhav-enterprises.mserp.workers.dev
+          BACKUP_SECRET: ${{ secrets.BACKUP_SECRET }}
+          OWNER_PIN: ${{ secrets.OWNER_PIN }}
+          GDRIVE_WEBHOOK_URL: ${{ secrets.GDRIVE_WEBHOOK_URL }}
+          GDRIVE_TOKEN: ${{ secrets.GDRIVE_TOKEN }}
+          BACKUP_OUT_DIR: backups-out
+
+      - name: Commit Backup Files to 'backups' Branch
+        run: |
+          git config user.name "ERP Auto Backup Bot"
+          git config user.email "actions@github.com"
+
+          if git ls-remote --exit-code --heads origin backups >/dev/null 2>&1; then
+            git fetch origin backups
+            git checkout -B backups origin/backups
+          else
+            git checkout --orphan backups
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          mkdir -p backups
+          cp -f backups-out/* backups/
+          rm -rf backups-out
+
+          git add backups/
+          if git diff --cached --quiet; then
+            echo "No changes in backup files."
+          else
+            git commit -m "chore(backup): automated ERP backup $(date -u +%Y-%m-%d)"
+            git push origin backups
+          fi

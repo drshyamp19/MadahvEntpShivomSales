@@ -859,6 +859,73 @@ export default {
 				return jsonNoStore({ ok: true, ...result });
 			}
 
+			if (pathname === "/api/backup/export" && request.method === "GET") {
+				const backupSecretHeader = request.headers.get("X-Backup-Secret")?.trim() || "";
+				const rawBackupSecret = (env as unknown as { BACKUP_SECRET?: string }).BACKUP_SECRET;
+				const configuredSecret =
+					typeof rawBackupSecret === "string" ? rawBackupSecret.trim() : "";
+				const hasValidBackupSecret =
+					configuredSecret.length >= 8 && backupSecretHeader === configuredSecret;
+
+				if (!hasValidBackupSecret) {
+					const session = await requireSession(request);
+					if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+					if (!session.isAdmin)
+						return jsonNoStore({ ok: false, error: "Admin permission required" }, 403);
+				}
+
+				const rawCo = (url.searchParams.get("co") || "ALL").toUpperCase();
+				const targets: CompanyKey[] =
+					rawCo === "MADHAV"
+						? ["MADHAV"]
+						: rawCo === "SHIVOM"
+							? ["SHIVOM"]
+							: ["MADHAV", "SHIVOM"];
+
+				const companies: Partial<Record<CompanyKey, unknown>> = {};
+				await Promise.all(
+					targets.map(async (co) => {
+						companies[co] = await getLedgerStub(co).exportFullBackup(co);
+					}),
+				);
+
+				return jsonNoStore({
+					ok: true,
+					version: "31",
+					appName: "MADHAV & SHIVOM ENTERPRISES DUAL ERP",
+					exportDate: new Date().toISOString(),
+					includesMedia: true,
+					companies,
+				});
+			}
+
+			if (pathname === "/api/backup/restore" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin)
+					return jsonNoStore({ ok: false, error: "Admin permission required" }, 403);
+
+				const body = (await request.json().catch(() => null)) as {
+					companies?: Partial<Record<CompanyKey, Record<string, unknown>>>;
+				} | null;
+				if (!body || !body.companies || (!body.companies.MADHAV && !body.companies.SHIVOM)) {
+					return jsonNoStore({ ok: false, error: "Invalid backup payload: missing companies" }, 400);
+				}
+
+				const results: Partial<Record<CompanyKey, unknown>> = {};
+				for (const co of ["MADHAV", "SHIVOM"] as const) {
+					const companyData = body.companies[co];
+					if (!companyData || typeof companyData !== "object") continue;
+					results[co] = await getLedgerStub(co).restoreFullBackup(
+						co,
+						companyData as Parameters<ErpLedgerDO["restoreFullBackup"]>[1],
+						session.name,
+					);
+				}
+
+				return jsonNoStore({ ok: true, results });
+			}
+
 			if (pathname === "/api/restore" && request.method === "POST") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
