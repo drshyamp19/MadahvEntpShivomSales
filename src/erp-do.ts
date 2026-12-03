@@ -1374,6 +1374,23 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			return { found: true, company, viewType, settings, order: ord, party };
 		}
 
+		const getPartyLedgerRecords = (party: ErpRecord) => {
+			const pUpper = String(party.name || "")
+				.trim()
+				.toUpperCase();
+			const matchParty = (r: ErpRecord) =>
+				r.partyId === party.id ||
+				String(r.partyName || "")
+					.trim()
+					.toUpperCase() === pUpper;
+			const salesReturns = this.readCollection("salesReturns");
+			return {
+				partyOrders: orders.filter(matchParty),
+				partyCollections: collections.filter(matchParty),
+				partyReturns: salesReturns.filter(matchParty),
+			};
+		};
+
 		if (viewType === "receipt") {
 			const col = collections.find((c) => c.id === id || c.receiptNo === id);
 			if (!col) {
@@ -1388,7 +1405,8 @@ export class ErpLedgerDO extends DurableObject<Env> {
 								.trim()
 								.toUpperCase() === String(col.partyName).trim().toUpperCase()),
 				) || undefined;
-			return { found: true, company, viewType, settings, collection: col, party };
+			const ledgerData = party ? getPartyLedgerRecords(party) : {};
+			return { found: true, company, viewType, settings, collection: col, party, ...ledgerData };
 		}
 
 		if (viewType === "statement") {
@@ -1406,40 +1424,13 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			if (!party) {
 				return { found: false, company, viewType, settings };
 			}
-			const pUpper = String(party.name || "")
-				.trim()
-				.toUpperCase();
-			const partyOrders = orders.filter(
-				(o) =>
-					o.partyId === party.id ||
-					String(o.partyName || "")
-						.trim()
-						.toUpperCase() === pUpper,
-			);
-			const partyCollections = collections.filter(
-				(c) =>
-					c.partyId === party.id ||
-					String(c.partyName || "")
-						.trim()
-						.toUpperCase() === pUpper,
-			);
-			const salesReturns = this.readCollection("salesReturns");
-			const partyReturns = salesReturns.filter(
-				(r) =>
-					r.partyId === party.id ||
-					String(r.partyName || "")
-						.trim()
-						.toUpperCase() === pUpper,
-			);
 			return {
 				found: true,
 				company,
 				viewType,
 				settings,
 				party,
-				partyOrders,
-				partyCollections,
-				partyReturns,
+				...getPartyLedgerRecords(party),
 			};
 		}
 

@@ -23986,10 +23986,10 @@ ${closingNote}`;
 						company: activeCompany,
 						products: [],
 						parties: data.party ? [data.party] : data.summaryParties || [],
-						orders: data.order ? [data.order] : data.partyOrders || data.summaryOrders || [],
-						collections: data.collection
-							? [data.collection]
-							: data.partyCollections || data.summaryCollections || [],
+						orders: data.partyOrders || (data.order ? [data.order] : data.summaryOrders || []),
+						collections:
+							data.partyCollections ||
+							(data.collection ? [data.collection] : data.summaryCollections || []),
 						salesReturns: data.partyReturns || [],
 						expenses: data.summaryExpenses || [],
 						cashHandovers: [],
