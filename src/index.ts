@@ -241,10 +241,10 @@ export default {
 			if (pathname === "/api/app-version" && request.method === "GET") {
 				return jsonNoStore({
 					ok: true,
-					versionCode: 33,
-					versionName: "3.3",
+					versionCode: 34,
+					versionName: "3.4",
 					apkUrl: "/MadhavShivomERP.apk",
-					releaseNotes: "Permanent login persistence, session hardening, and in-app update support.",
+					releaseNotes: "Permanent login persistence (v3.4): Android CookieManager sync, IndexedDB vault, and Remember Me default.",
 				});
 			}
 
