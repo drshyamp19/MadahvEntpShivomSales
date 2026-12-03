@@ -12361,6 +12361,30 @@
 				// Restore & verify session against Worker HMAC token (or HttpOnly erp_session cookie)
 				isAdminLoggedIn = false;
 				currentStaff = null;
+				const decodeUserFromToken = (token) => {
+					try {
+						if (!token || !token.includes(".")) return null;
+						const b64 = token.split(".")[0].replace(/-/g, "+").replace(/_/g, "/");
+						const padded = b64 + "===".slice((b64.length + 3) % 4);
+						const bin = atob(padded);
+						const bytes = new Uint8Array(bin.length);
+						for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+						const payload = JSON.parse(new TextDecoder().decode(bytes));
+						if (payload && payload.id && payload.name) {
+							return {
+								id: payload.id,
+								name: payload.name,
+								mobile: payload.mobile || "",
+								role: payload.role || "Staff",
+								area: payload.area || "",
+								allowCash: payload.allowCash !== false,
+								isAdmin: Boolean(payload.isAdmin),
+							};
+						}
+					} catch (e) {}
+					return null;
+				};
+
 				const restoreOfflineSession = () => {
 					const savedStaff =
 						sessionStorage.getItem(STAFF_SESSION_KEY) || localStorage.getItem(STAFF_SESSION_KEY);
@@ -12368,6 +12392,24 @@
 						try {
 							currentStaff = JSON.parse(savedStaff);
 						} catch (e) {}
+					}
+					if (!currentStaff) {
+						const tok = getAuthToken();
+						if (tok) {
+							const decoded = decodeUserFromToken(tok);
+							if (decoded) {
+								currentStaff = decoded;
+								try {
+									const s = JSON.stringify(decoded);
+									sessionStorage.setItem(STAFF_SESSION_KEY, s);
+									localStorage.setItem(STAFF_SESSION_KEY, s);
+									if (decoded.isAdmin) {
+										sessionStorage.setItem(AUTH_SESSION_KEY, "true");
+										localStorage.setItem(AUTH_SESSION_KEY, "true");
+									}
+								} catch (e) {}
+							}
+						}
 					}
 					isAdminLoggedIn =
 						sessionStorage.getItem(AUTH_SESSION_KEY) === "true" ||
