@@ -15523,6 +15523,7 @@
 					recentBills ? `\n*Recent Bills:*\n${recentBills}` : "",
 					recentPays ? `\n*Recent Payments:*\n${recentPays}` : "",
 					recentCns ? `\n*Credit Notes:*\n${recentCns}` : "",
+					`\n📄 *View / Download Account Statement PDF:*\n${getPartyStatementPublicUrl(p.id, activeCompany)}`,
 					`\n*Payment Details:*`,
 					activeCompany === "MADHAV"
 						? `UPI ID: ${upiId}\nBank: Indian Overseas Bank, Bhadravati (MADHAV ENTERPRISES)\nA/c: 308202000000378 | IFSC: IOBA0003082`
