@@ -5512,7 +5512,7 @@
 										type="button"
 										class="btn btn-sm btn-outline"
 										onclick="resetColFilters()"
-										style="padding: 4px 8px; font-size: 0.75rem; font-weight: 700"
+										style="padding: 4px 8px; font-size: 0.75rem; font-weight: 700; background: #fff; color: #475569; border: 1px solid #cbd5e1;"
 										title="Reset collection filters"
 									>
 										↺ Reset
@@ -19670,6 +19670,19 @@ Thank you!`;
 					);
 				}
 
+				// 7. Sort Newest First (latest date & latest receipt number on top)
+				list = [...list].sort((a, b) => {
+					const dateCmp = String(b.date || "").localeCompare(String(a.date || ""));
+					if (dateCmp !== 0) return dateCmp;
+					const numA = parseInt(String(a.receiptNo || "").replace(/\D+/g, ""), 10) || 0;
+					const numB = parseInt(String(b.receiptNo || "").replace(/\D+/g, ""), 10) || 0;
+					if (numB !== numA) return numB - numA;
+					const tsA = Number(a.createdAt || 0) || Date.parse(a.createdAt || "") || 0;
+					const tsB = Number(b.createdAt || 0) || Date.parse(b.createdAt || "") || 0;
+					if (tsB !== tsA) return tsB - tsA;
+					return String(b.receiptNo || b.id || "").localeCompare(String(a.receiptNo || a.id || ""));
+				});
+
 				const tbody = document.getElementById("collectionTableBody");
 				const cardsGridEl = document.getElementById("colCardsGrid");
 				const tableWrapEl = document.getElementById("colTableWrap");
@@ -19911,17 +19924,31 @@ Thank you!`;
 
 				const spSelect = document.getElementById("editColSalesperson");
 				if (spSelect) {
-					if (currentStaff) {
-						spSelect.innerHTML = `<option value="${currentStaff.name}" selected>${currentStaff.name} (${currentStaff.role})</option>`;
-						spSelect.disabled = true;
-					} else {
+					const isAdminEditor =
+						!!isAdminLoggedIn ||
+						(currentStaff && (currentStaff.role === "Owner" || currentStaff.role === "Co-Owner"));
+					const origSp = String(col.salespersonName || "").trim();
+					if (isAdminEditor || !currentStaff) {
 						spSelect.disabled = false;
-						spSelect.innerHTML = state.salespersons
-							.map(
-								(s) =>
-									`<option value="${s.name}" ${s.name === col.salespersonName ? "selected" : ""}>${s.name} (${s.role})</option>`,
-							)
-							.join("");
+						const hasOrigInList = (state.salespersons || []).some(
+							(s) => String(s.name || "").trim().toUpperCase() === origSp.toUpperCase(),
+						);
+						const extraOrigOpt =
+							origSp && !hasOrigInList
+								? `<option value="${escapeHtml(origSp)}" selected>${escapeHtml(origSp)}</option>`
+								: "";
+						spSelect.innerHTML =
+							extraOrigOpt +
+							(state.salespersons || [])
+								.map((s) => {
+									const isSel = String(s.name || "").trim().toUpperCase() === origSp.toUpperCase();
+									return `<option value="${escapeHtml(s.name)}" ${isSel ? "selected" : ""}>${escapeHtml(s.name)} (${escapeHtml(s.role)})</option>`;
+								})
+								.join("");
+					} else {
+						const keepSp = origSp || currentStaff.name;
+						spSelect.innerHTML = `<option value="${escapeHtml(keepSp)}" selected>${escapeHtml(keepSp)}</option>`;
+						spSelect.disabled = true;
 					}
 				}
 
