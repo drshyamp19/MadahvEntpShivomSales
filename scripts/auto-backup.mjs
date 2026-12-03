@@ -8,6 +8,7 @@ const ERP_URL = (process.env.ERP_URL || "https://madhav-enterprises.mserp.worker
 	"",
 );
 const BACKUP_SECRET = (process.env.BACKUP_SECRET || "").trim();
+const OWNER_IDENTIFIER = (process.env.OWNER_IDENTIFIER || "9309543825").trim();
 const OWNER_PIN = (process.env.OWNER_PIN || "").trim();
 const GDRIVE_WEBHOOK_URL = (process.env.GDRIVE_WEBHOOK_URL || "").trim();
 const GDRIVE_TOKEN = (process.env.GDRIVE_TOKEN || "").trim();
@@ -42,7 +43,7 @@ async function fetchBackupPayload() {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({
-			identifier: "",
+			identifier: OWNER_IDENTIFIER,
 			password: OWNER_PIN,
 			mode: "owner",
 			rememberMe: false,
