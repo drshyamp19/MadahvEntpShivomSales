@@ -20110,7 +20110,18 @@ Thank you!`;
 				const computed = getComputedParties().find(
 					(p) => p.id === col.partyId || p.name === col.partyName,
 				);
-				const remBal = computed ? computed.netBalance : 0;
+				const remBal = computed ? Number(computed.netBalance || 0) : 0;
+				const paidAmt = Number(col.amount || 0);
+				const isCheque = col.mode === "Cheque";
+				const chqSt = col.chequeStatus || "Pending";
+				const isPendingCheque = isCheque && chqSt === "Pending";
+				const isBouncedCheque = isCheque && chqSt === "Bounced";
+				const expectedBal = Number((remBal - paidAmt).toFixed(2));
+				const amountBoxTitle = isPendingCheque
+					? "Cheque Received (Pending Clearance):"
+					: isBouncedCheque
+						? "Cheque Received (Bounced):"
+						: "Amount Received:";
 				const co = COMPANIES[activeCompany] || {
 					name: "MADHAV ENTERPRISES",
 					sub: "Wholesale Home & Kitchen Appliances",
@@ -20165,7 +20176,7 @@ Thank you!`;
           </div>
 
           <div style="background:#f0fdf4;border:2px dashed #86efac;border-radius:8px;padding:16px;text-align:center;margin-bottom:16px;">
-            <div style="font-size:0.8rem;color:#166534;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Amount Received:</div>
+            <div style="font-size:0.8rem;color:#166534;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">${amountBoxTitle}</div>
             <div style="font-size:2.2rem;font-weight:900;color:#15803d;margin:4px 0;">${fmtINR(col.amount)}</div>
             <div style="font-size:0.88rem;font-weight:700;color:#334155;font-style:italic;">"${numberToWordsINR(col.amount)}"</div>
           </div>
@@ -20176,6 +20187,7 @@ Thank you!`;
               <div style="margin-top:2px;">
                 Remaining Balance Due: <strong style="font-size:1.15rem;color:${remBal > 0 ? "#dc2626" : "#16a34a"};">${fmtINR(remBal)}</strong>
               </div>
+              ${isPendingCheque ? `<div style="margin-top:3px;font-size:0.82rem;">Expected Balance After Clearance: <strong style="color:#b45309;">${fmtINR(expectedBal)}</strong> <span style="font-size:0.72rem;color:#64748b;">(Deducted after clearance)</span></div>` : ""}
               <div style="font-size:0.75rem;color:#64748b;margin-top:2px;">Payment Recorded by: <strong>${staffName}</strong></div>
             </div>
             <div style="text-align:center;padding:4px 8px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;display:flex;align-items:center;gap:8px;">
@@ -21826,17 +21838,19 @@ Thank you!`;
 				if (isPendingCheque) {
 					balanceBlock = `💰 *BALANCE DETAILS:*
 • *Current Balance:* ${fmtINR(remBal)}
-• *Cheque Amount (Pending):* ${fmtINR(paidAmt)}
+• *Cheque Received (Pending):* ${fmtINR(paidAmt)}
 • *Expected Balance After Clearance:* ${fmtINR(expectedBal)}
 ℹ️ _(Balance will be deducted after cheque clearance)_`;
 					closingNote = "Thank you! Your cheque payment has been recorded (Subject to clearance).";
 				} else if (isBouncedCheque) {
 					balanceBlock = `💰 *BALANCE DETAILS:*
-• *Cheque Amount (Bounced):* ${fmtINR(paidAmt)}
+• *Cheque Received (Bounced):* ${fmtINR(paidAmt)}
 • *Current Balance Due:* ${fmtINR(remBal)}
 ⚠️ _(Cheque bounced; balance remains due)_`;
 					closingNote = "Note: This cheque was bounced; please arrange replacement payment.";
 				}
+
+				const receivedLabel = isCheque ? "Cheque Received" : "Amount Received";
 
 				return `*${coName}*
 🧾 *Payment Receipt*
@@ -21844,7 +21858,7 @@ Thank you!`;
 *Receipt No:* #${col.receiptNo}
 *Date:* ${fmtDate(col.date)}
 *Received From:* ${col.partyName}
-*Amount Received:* ${fmtINR(paidAmt)} (${formatCollectionModeLabel(col)})
+*${receivedLabel}:* ${fmtINR(paidAmt)} (${formatCollectionModeLabel(col)})
 *Received By:* ${col.salespersonName || "-"}
 -----------------------------
 ${balanceBlock}
@@ -21948,10 +21962,11 @@ ${closingNote}`;
 						: `<div style="font-size:0.78rem;color:var(--muted);">Previous Balance: <strong>${fmtINR(prevBal)}</strong></div>
           <div><strong>Remaining Balance:</strong> <span style="font-weight:700;color:#dc2626;">${fmtINR(remBal)}</span></div>`;
 
+				const receivedTitle = isCheque ? "Cheque Received" : "Amount Received";
 				document.getElementById("succColNo").textContent = "#" + newCol.receiptNo;
 				document.getElementById("succColDetails").innerHTML = `
         <div><strong>Dealer:</strong> ${newCol.partyName}</div>
-        <div><strong>Amount Received:</strong> <span style="font-size:1.05rem;color:#15803d;font-weight:800;">${fmtINR(newCol.amount)}</span> (${formatCollectionModeLabel(newCol)})</div>
+        <div><strong>${receivedTitle}:</strong> <span style="font-size:1.05rem;color:#15803d;font-weight:800;">${fmtINR(newCol.amount)}</span> (${formatCollectionModeLabel(newCol)})</div>
         <div><strong>Collected By:</strong> ${newCol.salespersonName}</div>
         <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;">
           ${balanceHtml}
