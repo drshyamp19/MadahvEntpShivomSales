@@ -19746,7 +19746,7 @@ Thank you!`;
 								</div>
 								<div style="text-align:right;white-space:nowrap;">
 									<div style="font-weight:800;font-size:1.15rem;color:#15803d;">${fmtINR(c.amount)}</div>
-									<div style="font-size:0.62rem;color:#64748b;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">AMOUNT RECEIVED</div>
+									<div style="font-size:0.62rem;color:#64748b;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">${c.mode === "Cheque" ? "CHEQUE RECEIVED" : "AMOUNT RECEIVED"}</div>
 								</div>
 							</div>
 

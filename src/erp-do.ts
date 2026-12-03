@@ -1355,25 +1355,6 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			(c) => !isTrialVikramCashRecord(c),
 		);
 
-		if (viewType === "invoice" || viewType === "memo" || viewType === "challan") {
-			const ord = orders.find(
-				(o) => o.id === id || String(o.orderNo) === String(id) || o.memoNo === id,
-			);
-			if (!ord) {
-				return { found: false, company, viewType, settings };
-			}
-			const party =
-				parties.find(
-					(p) =>
-						p.id === ord.partyId ||
-						(ord.partyName &&
-							String(p.name || "")
-								.trim()
-								.toUpperCase() === String(ord.partyName).trim().toUpperCase()),
-				) || undefined;
-			return { found: true, company, viewType, settings, order: ord, party };
-		}
-
 		const getPartyLedgerRecords = (party: ErpRecord) => {
 			const pUpper = String(party.name || "")
 				.trim()
@@ -1390,6 +1371,26 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				partyReturns: salesReturns.filter(matchParty),
 			};
 		};
+
+		if (viewType === "invoice" || viewType === "memo" || viewType === "challan") {
+			const ord = orders.find(
+				(o) => o.id === id || String(o.orderNo) === String(id) || o.memoNo === id,
+			);
+			if (!ord) {
+				return { found: false, company, viewType, settings };
+			}
+			const party =
+				parties.find(
+					(p) =>
+						p.id === ord.partyId ||
+						(ord.partyName &&
+							String(p.name || "")
+								.trim()
+								.toUpperCase() === String(ord.partyName).trim().toUpperCase()),
+				) || undefined;
+			const ledgerData = party ? getPartyLedgerRecords(party) : {};
+			return { found: true, company, viewType, settings, order: ord, party, ...ledgerData };
+		}
 
 		if (viewType === "receipt") {
 			const col = collections.find((c) => c.id === id || c.receiptNo === id);
