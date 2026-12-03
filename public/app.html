@@ -11265,6 +11265,76 @@
 				);
 			}
 
+			const IDB_AUTH_DB = "madhav_erp_auth_vault";
+			const IDB_AUTH_STORE = "auth";
+
+			function openAuthVaultDb() {
+				return new Promise((resolve, reject) => {
+					if (typeof indexedDB === "undefined") {
+						reject(new Error("IndexedDB unavailable"));
+						return;
+					}
+					const req = indexedDB.open(IDB_AUTH_DB, 1);
+					req.onupgradeneeded = () => {
+						const db = req.result;
+						if (!db.objectStoreNames.contains(IDB_AUTH_STORE)) {
+							db.createObjectStore(IDB_AUTH_STORE);
+						}
+					};
+					req.onsuccess = () => resolve(req.result);
+					req.onerror = () => reject(req.error || new Error("IDB open error"));
+				});
+			}
+
+			async function saveAuthTokenToIdb(token) {
+				try {
+					const db = await openAuthVaultDb();
+					await new Promise((resolve, reject) => {
+						const tx = db.transaction(IDB_AUTH_STORE, "readwrite");
+						tx.objectStore(IDB_AUTH_STORE).put(token, "token");
+						tx.oncomplete = () => resolve();
+						tx.onerror = () => reject(tx.error);
+					});
+					db.close();
+				} catch (e) {}
+			}
+
+			async function clearAuthTokenFromIdb() {
+				try {
+					const db = await openAuthVaultDb();
+					await new Promise((resolve, reject) => {
+						const tx = db.transaction(IDB_AUTH_STORE, "readwrite");
+						tx.objectStore(IDB_AUTH_STORE).delete("token");
+						tx.oncomplete = () => resolve();
+						tx.onerror = () => reject(tx.error);
+					});
+					db.close();
+				} catch (e) {}
+			}
+
+			async function readAuthTokenFromIdb() {
+				try {
+					const db = await openAuthVaultDb();
+					const val = await new Promise((resolve) => {
+						const timer = setTimeout(() => resolve(""), 800);
+						const tx = db.transaction(IDB_AUTH_STORE, "readonly");
+						const req = tx.objectStore(IDB_AUTH_STORE).get("token");
+						req.onsuccess = () => {
+							clearTimeout(timer);
+							resolve(typeof req.result === "string" ? req.result.trim() : "");
+						};
+						req.onerror = () => {
+							clearTimeout(timer);
+							resolve("");
+						};
+					});
+					db.close();
+					return val || "";
+				} catch (e) {
+					return "";
+				}
+			}
+
 			function getAuthToken() {
 				let t = sessionStorage.getItem(AUTH_TOKEN_KEY) || localStorage.getItem(AUTH_TOKEN_KEY) || "";
 				if (!t && window.AndroidApp && typeof window.AndroidApp.getAuthToken === "function") {
@@ -11297,18 +11367,21 @@
 				try {
 					const sentToken = getAuthToken();
 					let check = await apiFetch("/api/auth/me");
-					if (
-						check.status === 401 &&
-						window.AndroidApp &&
-						typeof window.AndroidApp.getAuthToken === "function"
-					) {
-						try {
-							const nativeToken = String(window.AndroidApp.getAuthToken() || "").trim();
-							if (nativeToken && nativeToken !== sentToken) {
-								setAuthToken(nativeToken, true);
-								check = await apiFetch("/api/auth/me");
-							}
-						} catch (e) {}
+					if (check.status === 401) {
+						let backupToken = "";
+						if (window.AndroidApp && typeof window.AndroidApp.getAuthToken === "function") {
+							try {
+								backupToken = String(window.AndroidApp.getAuthToken() || "").trim();
+							} catch (e) {}
+						}
+						if (!backupToken || backupToken === sentToken) {
+							const idbToken = await readAuthTokenFromIdb();
+							if (idbToken && idbToken !== sentToken) backupToken = idbToken;
+						}
+						if (backupToken && backupToken !== sentToken) {
+							setAuthToken(backupToken, true);
+							check = await apiFetch("/api/auth/me");
+						}
 					}
 					if (check.ok) {
 						const data = await check.json().catch(() => null);
@@ -11338,6 +11411,7 @@
 				if (!token) {
 					sessionStorage.removeItem(AUTH_TOKEN_KEY);
 					localStorage.removeItem(AUTH_TOKEN_KEY);
+					clearAuthTokenFromIdb();
 					if (window.AndroidApp && typeof window.AndroidApp.clearAuthToken === "function") {
 						try {
 							window.AndroidApp.clearAuthToken();
@@ -11346,8 +11420,9 @@
 					return;
 				}
 				sessionStorage.setItem(AUTH_TOKEN_KEY, token);
-				// Always persist permanently in localStorage & native Android SharedPreferences
+				// Always persist permanently in localStorage, IndexedDB & native Android SharedPreferences
 				localStorage.setItem(AUTH_TOKEN_KEY, token);
+				saveAuthTokenToIdb(token);
 				if (window.AndroidApp && typeof window.AndroidApp.saveAuthToken === "function") {
 					try {
 						window.AndroidApp.saveAuthToken(token);
@@ -12301,20 +12376,30 @@
 				};
 
 				try {
-					const initialToken = getAuthToken();
+					let initialToken = getAuthToken();
+					if (!initialToken) {
+						const idbToken = await readAuthTokenFromIdb();
+						if (idbToken) {
+							initialToken = idbToken;
+							setAuthToken(idbToken, true);
+						}
+					}
 					let res = await apiFetch("/api/auth/me");
-					if (
-						res.status === 401 &&
-						window.AndroidApp &&
-						typeof window.AndroidApp.getAuthToken === "function"
-					) {
-						try {
-							const nativeToken = String(window.AndroidApp.getAuthToken() || "").trim();
-							if (nativeToken && nativeToken !== initialToken) {
-								setAuthToken(nativeToken, true);
-								res = await apiFetch("/api/auth/me");
-							}
-						} catch (e) {}
+					if (res.status === 401) {
+						let backupToken = "";
+						if (window.AndroidApp && typeof window.AndroidApp.getAuthToken === "function") {
+							try {
+								backupToken = String(window.AndroidApp.getAuthToken() || "").trim();
+							} catch (e) {}
+						}
+						if (!backupToken || backupToken === initialToken) {
+							const idbToken = await readAuthTokenFromIdb();
+							if (idbToken && idbToken !== initialToken) backupToken = idbToken;
+						}
+						if (backupToken && backupToken !== initialToken) {
+							setAuthToken(backupToken, true);
+							res = await apiFetch("/api/auth/me");
+						}
 					}
 					if (res.ok) {
 						const data = await res.json();
