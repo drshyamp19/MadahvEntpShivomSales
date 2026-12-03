@@ -2687,6 +2687,7 @@
 							<input
 								type="checkbox"
 								id="unifiedLoginRememberMe"
+								checked
 								style="width: 16px; height: 16px; cursor: pointer; accent-color: #0284c7"
 							/>
 							<span>Remember Me</span>
@@ -11294,7 +11295,21 @@
 			async function handleUnauthorizedResponse() {
 				// Re-verify /api/auth/me before logging out so transient glitches never force re-login
 				try {
-					const check = await apiFetch("/api/auth/me");
+					const sentToken = getAuthToken();
+					let check = await apiFetch("/api/auth/me");
+					if (
+						check.status === 401 &&
+						window.AndroidApp &&
+						typeof window.AndroidApp.getAuthToken === "function"
+					) {
+						try {
+							const nativeToken = String(window.AndroidApp.getAuthToken() || "").trim();
+							if (nativeToken && nativeToken !== sentToken) {
+								setAuthToken(nativeToken, true);
+								check = await apiFetch("/api/auth/me");
+							}
+						} catch (e) {}
+					}
 					if (check.ok) {
 						const data = await check.json().catch(() => null);
 						if (data && data.ok && data.token) {
@@ -12286,7 +12301,21 @@
 				};
 
 				try {
-					const res = await apiFetch("/api/auth/me");
+					const initialToken = getAuthToken();
+					let res = await apiFetch("/api/auth/me");
+					if (
+						res.status === 401 &&
+						window.AndroidApp &&
+						typeof window.AndroidApp.getAuthToken === "function"
+					) {
+						try {
+							const nativeToken = String(window.AndroidApp.getAuthToken() || "").trim();
+							if (nativeToken && nativeToken !== initialToken) {
+								setAuthToken(nativeToken, true);
+								res = await apiFetch("/api/auth/me");
+							}
+						} catch (e) {}
+					}
 					if (res.ok) {
 						const data = await res.json();
 						if (data && data.ok && data.user) {
@@ -12309,7 +12338,9 @@
 							}
 						}
 					} else if (res.status === 401) {
-						setAuthToken("", false);
+						if (getAuthToken()) {
+							setAuthToken("", false);
+						}
 						sessionStorage.removeItem(AUTH_SESSION_KEY);
 						localStorage.removeItem(AUTH_SESSION_KEY);
 						sessionStorage.removeItem(STAFF_SESSION_KEY);

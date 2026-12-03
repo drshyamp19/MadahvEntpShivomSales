@@ -160,6 +160,30 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    protected void onStop() {
+        super.onStop();
+        try {
+            CookieManager.getInstance().flush();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void syncAuthCookieFromPrefs(String token) {
+        try {
+            CookieManager cookieManager = CookieManager.getInstance();
+            cookieManager.setAcceptCookie(true);
+            String clean = token != null ? token.trim() : "";
+            String cookieValue = clean.isEmpty()
+                    ? "erp_session=; Path=/; Max-Age=0; Secure; SameSite=Lax"
+                    : "erp_session=" + Uri.encode(clean) + "; Path=/; Max-Age=315360000; Secure; SameSite=Lax";
+            cookieManager.setCookie("https://" + ERP_HOST, cookieValue);
+            cookieManager.setCookie("https://" + ERP_HOST_ALT, cookieValue);
+            cookieManager.flush();
+        } catch (Exception ignored) {
+        }
+    }
+
     private void checkAndEnforceNotificationSetting() {
         NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
         if (!notificationManager.areNotificationsEnabled()) {
@@ -211,6 +235,11 @@ public class MainActivity extends AppCompatActivity {
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
         cookieManager.setAcceptThirdPartyCookies(webView, true);
+
+        String savedAuthToken = getSharedPreferences("ERP_PREFS", MODE_PRIVATE).getString("auth_token", "");
+        if (savedAuthToken != null && !savedAuthToken.trim().isEmpty()) {
+            syncAuthCookieFromPrefs(savedAuthToken);
+        }
 
         webView.addJavascriptInterface(new AndroidBridge(), "AndroidApp");
 
@@ -607,14 +636,12 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void saveAuthToken(final String token) {
             if (token != null && !token.trim().isEmpty()) {
+                String clean = token.trim();
                 getSharedPreferences("ERP_PREFS", MODE_PRIVATE)
                         .edit()
-                        .putString("auth_token", token.trim())
+                        .putString("auth_token", clean)
                         .commit();
-                try {
-                    CookieManager.getInstance().flush();
-                } catch (Exception ignored) {
-                }
+                syncAuthCookieFromPrefs(clean);
             }
         }
 
@@ -629,10 +656,7 @@ public class MainActivity extends AppCompatActivity {
                     .edit()
                     .remove("auth_token")
                     .commit();
-            try {
-                CookieManager.getInstance().flush();
-            } catch (Exception ignored) {
-            }
+            syncAuthCookieFromPrefs("");
         }
 
         @JavascriptInterface
