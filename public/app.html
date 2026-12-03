@@ -12375,16 +12375,39 @@
 						Boolean(currentStaff && currentStaff.isAdmin);
 				};
 
-				try {
-					let initialToken = getAuthToken();
-					if (!initialToken) {
-						const idbToken = await readAuthTokenFromIdb();
-						if (idbToken) {
-							initialToken = idbToken;
-							setAuthToken(idbToken, true);
+				let initialToken = getAuthToken();
+				if (!initialToken) {
+					const idbToken = await readAuthTokenFromIdb();
+					if (idbToken) {
+						initialToken = idbToken;
+						setAuthToken(idbToken, true);
+					}
+				}
+
+				// Instant UI restore when a local token & cached user exist so field users never see a login-screen flash
+				if (initialToken) {
+					restoreOfflineSession();
+					if (isAdminLoggedIn || currentStaff) {
+						const savedCo = localStorage.getItem(ACTIVE_CO_KEY);
+						const defaultCo = bCfg.defaultBrand || "MADHAV";
+						await selectCompany(savedCo && COMPANIES[savedCo] ? savedCo : defaultCo);
+						updateAdminUI();
+						if (isAdminLoggedIn) {
+							switchTab("dashboard", document.querySelector("[data-tab=dashboard]"));
+						} else {
+							switchTab("open-stock", document.querySelector('[data-tab="open-stock"]'));
 						}
 					}
-					let res = await apiFetch("/api/auth/me");
+				}
+
+				try {
+					const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+					const timeoutId = controller ? setTimeout(() => controller.abort(), 7000) : null;
+					let res = await apiFetch(
+						"/api/auth/me",
+						controller ? { signal: controller.signal } : {},
+					);
+					if (timeoutId) clearTimeout(timeoutId);
 					if (res.status === 401) {
 						let backupToken = "";
 						if (window.AndroidApp && typeof window.AndroidApp.getAuthToken === "function") {
@@ -12404,6 +12427,7 @@
 					if (res.ok) {
 						const data = await res.json();
 						if (data && data.ok && data.user) {
+							const hadSessionAlready = isAdminLoggedIn || Boolean(currentStaff);
 							if (data.token) {
 								setAuthToken(data.token, true);
 							}
@@ -12421,8 +12445,23 @@
 								sessionStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(data.user));
 								localStorage.setItem(STAFF_SESSION_KEY, JSON.stringify(data.user));
 							}
+							if (!hadSessionAlready) {
+								const savedCo = localStorage.getItem(ACTIVE_CO_KEY);
+								const defaultCo = bCfg.defaultBrand || "MADHAV";
+								await selectCompany(savedCo && COMPANIES[savedCo] ? savedCo : defaultCo);
+								updateAdminUI();
+								if (isAdminLoggedIn) {
+									switchTab("dashboard", document.querySelector("[data-tab=dashboard]"));
+								} else {
+									switchTab("open-stock", document.querySelector('[data-tab="open-stock"]'));
+								}
+							} else {
+								updateAdminUI();
+							}
 						}
 					} else if (res.status === 401) {
+						isAdminLoggedIn = false;
+						currentStaff = null;
 						if (getAuthToken()) {
 							setAuthToken("", false);
 						}
@@ -12430,6 +12469,7 @@
 						localStorage.removeItem(AUTH_SESSION_KEY);
 						sessionStorage.removeItem(STAFF_SESSION_KEY);
 						localStorage.removeItem(STAFF_SESSION_KEY);
+						returnToGateway();
 					} else {
 						// Transient server error (5xx) - keep user logged in from local cache
 						restoreOfflineSession();
@@ -12443,17 +12483,7 @@
 				updateInstallButtonsVisibility();
 				checkForAppUpdate(false);
 
-				if (isAdminLoggedIn || currentStaff) {
-					const savedCo = localStorage.getItem(ACTIVE_CO_KEY);
-					const defaultCo = bCfg.defaultBrand || "MADHAV";
-					await selectCompany(savedCo && COMPANIES[savedCo] ? savedCo : defaultCo);
-					updateAdminUI();
-					if (isAdminLoggedIn) {
-						switchTab("dashboard", document.querySelector("[data-tab=dashboard]"));
-					} else {
-						switchTab("open-stock", document.querySelector('[data-tab="open-stock"]'));
-					}
-				} else {
+				if (!isAdminLoggedIn && !currentStaff) {
 					returnToGateway();
 				}
 			}
