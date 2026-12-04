@@ -6000,6 +6000,7 @@
 									<option value="Tea / Office Misc">☕ Tea / Daily Misc</option>
 									<option value="Other">📝 Other Expense</option>
 									<option value="Staff Salary / Advance" class="exp-admin-mgr-opt">👤 Staff Salary / Advance (उचल)</option>
+									<option value="Staff Final Salary" class="exp-admin-mgr-opt">💼 Staff Final Salary</option>
 									<option value="Godown Rent & Electricity" class="exp-admin-only-opt">
 										🏭 Godown Rent &amp; Electricity
 									</option>
@@ -6087,6 +6088,7 @@
 										<option value="Transport / Tempo Freight">Transport / Tempo Freight</option>
 										<option value="Hamali / Loading">Hamali / Loading</option>
 										<option value="Staff Salary / Advance">Staff Salary / Advance</option>
+										<option value="Staff Final Salary">Staff Final Salary</option>
 										<option value="Godown Rent & Electricity">Godown Rent &amp; Electricity</option>
 										<option value="Tea / Office Misc">Tea / Office Misc</option>
 										<option value="Repair / Warranty">Repair / Warranty</option>
@@ -32667,6 +32669,7 @@ ${closingNote}`;
 					// STRICT CONFIDENTIALITY: Salary Advance must NEVER be posted to public group
 					if (
 						exp.category === "Staff Salary / Advance" || 
+						exp.category === "Staff Final Salary" ||
 						exp.status === "Salary Advance" || 
 						(exp.note && exp.note.toLowerCase().includes("salary advance")) ||
 						(exp.note && exp.note.includes("उचल"))
