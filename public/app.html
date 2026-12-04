@@ -13249,8 +13249,11 @@
 					if (staffBadgeWrap) staffBadgeWrap.style.display = "inline-flex";
 					if (staffLoginBtn) staffLoginBtn.style.display = "none";
 					if (ownerLoginBtn) ownerLoginBtn.style.display = "none";
-					if (staffNameEl)
-						staffNameEl.textContent = `👤 ${currentStaff.name} (${currentStaff.role})`;
+					if (staffNameEl) {
+						const r = currentStaff.role || "Salesperson";
+						const rIcon = r === "Owner" ? "👑 " : r === "Admin" ? "" : r === "Accountant" ? "📊 " : r === "Manager" ? "👔 " : "👤 ";
+						staffNameEl.textContent = `${rIcon}${currentStaff.name} (${r})`;
+					}
 				} else {
 					if (staffBadgeWrap) staffBadgeWrap.style.display = "none";
 					if (staffLoginBtn) staffLoginBtn.style.display = isAdmin ? "none" : "inline-block";
@@ -24349,6 +24352,16 @@ ${closingNote}`;
 				const container = document.getElementById("dailySummaryPrintArea");
 				if (!container) return;
 
+				const staffRole = !isAdminLoggedIn && currentStaff ? currentStaff.role || "Salesperson" : "Owner";
+				const reportTitleBar =
+					staffRole === "Accountant"
+						? `DAILY ACCOUNTS & CLOSING REPORT (${currentStaff.name})`
+						: staffRole === "Manager"
+							? `DAILY OFFICE & CLOSING REPORT (${currentStaff.name})`
+							: isSalesperson
+								? `DAILY SALESPERSON CLOSING REPORT (${currentStaff.name})`
+								: "DAILY BUSINESS CLOSING AUDIT REPORT";
+
 				container.innerHTML = `
         <div class="inv-top">
           ${logoHtml}
@@ -24361,7 +24374,7 @@ ${closingNote}`;
         </div>
 
         <div class="inv-title-bar" style="background:#0f766e;color:#fff;text-align:center;padding:7px;font-weight:800;font-size:13.5px;letter-spacing:1px;margin:10px 0;border-radius:4px;">
-          ${isSalesperson ? `DAILY SALESPERSON CLOSING REPORT (${currentStaff.name})` : "DAILY BUSINESS CLOSING AUDIT REPORT"} — ${fmtDate(selDate).toUpperCase()}
+          ${reportTitleBar} — ${fmtDate(selDate).toUpperCase()}
         </div>
 
         <!-- 4-KPI Grid -->
@@ -32161,9 +32174,31 @@ ${closingNote}`;
 
 					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 
+					const activeRole = isAdminLoggedIn
+						? "Owner"
+						: (currentStaff && currentStaff.role) || "Salesperson";
+					const botReportHeader =
+						activeRole === "Accountant"
+							? "🤖 ERP BOT • Daily Accounts & Closing Report"
+							: activeRole === "Manager"
+								? "🤖 ERP BOT • Daily Office & Closing Report"
+								: activeRole === "Owner" || activeRole === "Admin"
+									? "🤖 ERP BOT • Daily Business Closing Report"
+									: "🤖 ERP BOT • Daily Market Closing Report";
+					const botRoleLine =
+						activeRole === "Admin"
+							? `Admin: ${targetStaff}`
+							: activeRole === "Owner"
+								? `👑 Owner: ${targetStaff}`
+								: activeRole === "Accountant"
+									? `📊 Accountant: ${targetStaff}`
+									: activeRole === "Manager"
+										? `👔 Manager: ${targetStaff}`
+										: `👤 Salesperson: ${targetStaff}`;
+
 					const text = [
-						`🤖 ERP BOT • Daily Market Closing Report`,
-						`👤 Salesperson: ${targetStaff}`,
+						botReportHeader,
+						botRoleLine,
 						`🏢 Company: ${coName} • 📅 Date: ${fmtDate(dateStr)}`,
 						`=========================================`,
 						`🛒 Orders Booked Today (${staffOrders.length} Bills):`,
