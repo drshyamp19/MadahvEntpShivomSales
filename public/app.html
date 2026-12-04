@@ -4971,6 +4971,7 @@
 						</button>
 					</div>
 					<div id="colFormWrap">
+						<div id="colTopPendingChequesBar" style="display: none; margin-bottom: 14px"></div>
 						<div class="card">
 							<div class="card-header">
 								<span class="card-title">Record Payment Collection (Cash / Bank)</span>
@@ -5358,7 +5359,7 @@
 								</div>
 								<div class="form-group">
 									<label>&nbsp;</label>
-									<button type="submit" class="btn btn-success" style="width: 100%">
+									<button type="submit" id="colSaveSubmitBtn" class="btn btn-success" style="width: 100%">
 										+ Save Receipt
 									</button>
 								</div>
@@ -9277,16 +9278,20 @@
 		</div>
 
 		<!-- ==================== COLLECTION SUCCESS & WHATSAPP MODAL ==================== -->
-		<div class="modal-backdrop" id="colSuccessModal">
+		<div class="modal-backdrop" id="colSuccessModal" style="z-index: 10050; padding: 10px;">
 			<div
 				class="modal"
 				style="
-					max-width: 480px;
+					width: min(94vw, 540px);
+					max-width: 540px;
 					text-align: center;
 					position: relative;
-					max-height: 88vh;
+					max-height: 90dvh;
 					overflow-y: auto;
-					padding: 18px 14px;
+					-webkit-overflow-scrolling: touch;
+					padding: 18px 14px 16px;
+					margin: auto;
+					box-sizing: border-box;
 				"
 			>
 				<button
@@ -9299,8 +9304,8 @@
 						background: #f1f5f9;
 						border: 1px solid #cbd5e1;
 						border-radius: 50%;
-						width: 32px;
-						height: 32px;
+						width: 34px;
+						height: 34px;
 						font-size: 16px;
 						font-weight: 700;
 						color: #64748b;
@@ -9314,26 +9319,26 @@
 				>
 					✕
 				</button>
-				<div style="font-size: 2.2rem; margin-bottom: 4px">💵</div>
-				<h3 style="color: #15803d; margin-bottom: 2px; font-size: 1.18rem">
+				<div id="succColIcon" style="font-size: 2.3rem; margin-bottom: 4px; line-height: 1.1">💵</div>
+				<h3 id="succColTitle" style="color: #15803d; margin: 0 0 4px; font-size: 1.24rem; font-weight: 800">
 					Payment Receipt Saved!
 				</h3>
-				<p style="font-size: 0.82rem; color: var(--muted); margin-bottom: 6px">
+				<p style="font-size: 0.86rem; color: var(--muted); margin: 0 0 10px">
 					Receipt No: <strong id="succColNo" style="color: var(--primary)">#REC-1050</strong>
+					<span id="succColDate" style="margin-left: 6px; font-weight: 600"></span>
 				</p>
 				<div
 					id="succColDetails"
 					style="
 						background: #f8fafc;
-						padding: 10px 12px;
-						border-radius: 8px;
-						font-size: 0.82rem;
+						padding: 12px;
+						border-radius: 10px;
+						font-size: 0.86rem;
 						line-height: 1.5;
-						margin: 8px 0;
+						margin: 8px 0 10px;
 						text-align: left;
 						border: 1px solid var(--border);
-						max-height: 190px;
-						overflow-y: auto;
+						box-sizing: border-box;
 					"
 				></div>
 				<div
@@ -14417,16 +14422,74 @@
 						return sp === myName || (firstName.length >= 3 && sp.includes(firstName));
 					});
 				}
+				const topBar = document.getElementById("colTopPendingChequesBar");
 				if (cheques.length === 0) {
 					card.style.display = "none";
+					if (topBar) {
+						topBar.style.display = "none";
+						topBar.innerHTML = "";
+					}
 					return;
 				}
 
 				card.style.display = "block";
-				const pendingCount = cheques.filter(
+				const pendingCheques = cheques.filter(
 					(c) => (c.chequeStatus || "Pending") === "Pending",
-				).length;
+				);
+				const pendingCount = pendingCheques.length;
 				if (badge) badge.textContent = `${pendingCount} In Hand / Pending`;
+
+				if (topBar) {
+					if (pendingCount === 0) {
+						topBar.style.display = "none";
+						topBar.innerHTML = "";
+					} else {
+						const topItemsHtml = pendingCheques
+							.slice(0, 5)
+							.map((c) => {
+								const loc =
+									c.chequeLocation ||
+									(c.chequeHandedToPrashik ? "AT_OFFICE" : "WITH_SALESPERSON");
+								const locText =
+									loc === "AT_OFFICE"
+										? "🏢 At Office"
+										: loc === "DEPOSITED_BANK"
+											? "🏦 In Bank"
+											: `🚶 With ${c.salespersonName || "Staff"}`;
+								return `
+									<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;background:#ffffff;border:1px solid #bae6fd;border-radius:8px;font-size:0.8rem;flex-wrap:wrap;">
+										<div style="min-width:0;flex:1;">
+											<div style="font-weight:800;color:#0f172a;word-break:break-word;">${c.partyName}</div>
+											<div style="font-size:0.74rem;color:#475569;">
+												Chq <strong>#${c.chequeNo || "-"}</strong> • ${c.chequeBank || "Bank"} • ${fmtDate(c.chequeDate || c.date)}
+											</div>
+										</div>
+										<div style="text-align:right;flex-shrink:0;">
+											<div style="font-weight:800;color:#0369a1;">${fmtINR(c.amount)}</div>
+											<div style="font-size:0.7rem;color:#64748b;font-weight:600;">${locText}</div>
+										</div>
+									</div>
+								`;
+							})
+							.join("");
+						topBar.style.display = "block";
+						topBar.innerHTML = `
+							<div class="card" style="background:#f0f9ff;border:1.5px solid #7dd3fc;margin-bottom:0;padding:12px;">
+								<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+									<div style="font-weight:800;color:#0369a1;font-size:0.88rem;display:flex;align-items:center;gap:6px;">
+										<span>📝</span> Pending / Saved Cheques (${pendingCount})
+									</div>
+									<button type="button" class="btn btn-sm" onclick="switchColSubTab('ledger')" style="background:#0284c7;color:#fff;font-weight:700;padding:4px 10px;font-size:0.74rem;border-radius:6px;border:none;cursor:pointer;">
+										📜 Manage in Cheque Hub
+									</button>
+								</div>
+								<div style="display:flex;flex-direction:column;gap:6px;">
+									${topItemsHtml}
+								</div>
+							</div>
+						`;
+					}
+				}
 
 				const canManageCheque =
 					isAdminLoggedIn ||
@@ -14865,6 +14928,7 @@
 				if (typeof renderStaffCashTab === "function") renderStaffCashTab();
 				if (typeof renderChequeRegister === "function") renderChequeRegister();
 				if (typeof renderCollectionTable === "function") renderCollectionTable();
+				showCollectionSuccessModal(newCol, party);
 			}
 
 			async function depositChequeInBank(colId) {
@@ -20132,7 +20196,7 @@ Thank you!`;
 				return `Bank / UPI (${getAccShortName(col.depositAccount)})`;
 			}
 
-			function openPaymentReceipt(colId) {
+			function openPaymentReceipt(colId, silent = false) {
 				const col = state.collections.find((c) => c.id === colId || c.receiptNo === colId);
 				if (!col) return;
 				lastActiveColId = col.id;
@@ -20249,7 +20313,9 @@ Thank you!`;
         </div>
       `;
 
-				openModal("paymentReceiptModal");
+				if (!silent) {
+					openModal("paymentReceiptModal");
+				}
 			}
 
 			function getCashSummary() {
@@ -21980,28 +22046,88 @@ ${closingNote}`;
 				const paidAmt = Number(newCol.amount || 0);
 				const prevBal = remBal + paidAmt;
 				const isCheque = newCol.mode === "Cheque";
+				const isBank = newCol.mode === "Bank";
 				const chqSt = newCol.chequeStatus || "Pending";
 				const isPendingCheque = isCheque && chqSt === "Pending";
 				const isBouncedCheque = isCheque && chqSt === "Bounced";
 				const expectedBal = Number((remBal - paidAmt).toFixed(2));
 
-				const balanceHtml = isPendingCheque
-					? `<div style="font-size:0.78rem;color:var(--muted);">Current Balance: <strong>${fmtINR(remBal)}</strong></div>
-          <div><strong>Expected Balance After Clearance:</strong> <span style="font-weight:700;color:#b45309;">${fmtINR(expectedBal)}</span></div>
-          <div style="font-size:0.72rem;color:#64748b;margin-top:2px;">ℹ️ Balance will be deducted after cheque clearance.</div>`
-					: isBouncedCheque
-						? `<div><strong>Current Balance Due:</strong> <span style="font-weight:700;color:#dc2626;">${fmtINR(remBal)}</span></div>
-          <div style="font-size:0.72rem;color:#dc2626;margin-top:2px;">⚠️ Cheque bounced; balance remains due.</div>`
-						: `<div style="font-size:0.78rem;color:var(--muted);">Previous Balance: <strong>${fmtINR(prevBal)}</strong></div>
-          <div><strong>Remaining Balance:</strong> <span style="font-weight:700;color:#dc2626;">${fmtINR(remBal)}</span></div>`;
+				const iconEl = document.getElementById("succColIcon");
+				const titleEl = document.getElementById("succColTitle");
+				const dateEl = document.getElementById("succColDate");
+				if (iconEl) iconEl.textContent = isCheque ? "📝" : isBank ? "🏦" : "💵";
+				if (titleEl) {
+					titleEl.textContent = isCheque ? "Cheque Receipt Saved!" : "Payment Receipt Saved!";
+					titleEl.style.color = isCheque ? "#0369a1" : "#15803d";
+				}
+				if (dateEl) {
+					dateEl.textContent = newCol.date ? `• ${fmtDate(newCol.date)}` : "";
+				}
 
-				const receivedTitle = isCheque ? "Cheque Received" : "Amount Received";
+				const modeBadgeHtml = isCheque
+					? `<span style="display:inline-block;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:3px 10px;border-radius:999px;font-size:0.78rem;font-weight:700;">📝 Cheque (${chqSt})</span>`
+					: isBank
+						? `<span style="display:inline-block;background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe;padding:3px 10px;border-radius:999px;font-size:0.78rem;font-weight:700;">🏦 Bank / UPI</span>`
+						: `<span style="display:inline-block;background:#dcfce7;color:#15803d;border:1px solid #bbf7d0;padding:3px 10px;border-radius:999px;font-size:0.78rem;font-weight:700;">💵 Cash</span>`;
+
+				const chequeDetailsHtml = isCheque
+					? `<div style="margin-top:8px;padding:9px 10px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;">
+            <div style="font-size:0.75rem;font-weight:800;color:#0369a1;margin-bottom:4px;text-transform:uppercase;">Cheque Details</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:0.8rem;">
+              <div><span style="color:#64748b;">Cheque No:</span> <strong>${newCol.chequeNo || "-"}</strong></div>
+              <div><span style="color:#64748b;">Bank:</span> <strong>${newCol.chequeBank || "-"}</strong></div>
+              <div><span style="color:#64748b;">Cheque Date:</span> <strong>${newCol.chequeDate ? fmtDate(newCol.chequeDate) : "-"}</strong></div>
+              <div><span style="color:#64748b;">Deposit A/c:</span> <strong>${getAccShortName(newCol.depositAccount)}</strong></div>
+            </div>
+          </div>`
+					: isBank
+						? `<div style="margin-top:6px;font-size:0.82rem;color:#334155;">
+              <strong>Deposit A/c:</strong> ${getAccShortName(newCol.depositAccount)}
+              ${newCol.bankRef ? `<div style="margin-top:2px;"><strong>Ref / Remark:</strong> ${newCol.bankRef}</div>` : ""}
+            </div>`
+						: newCol.bankRef
+							? `<div style="margin-top:4px;font-size:0.82rem;color:#334155;"><strong>Remark:</strong> ${newCol.bankRef}</div>`
+							: "";
+
+				const balanceHtml = isPendingCheque
+					? `<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;color:#475569;">
+              <span>Current Balance:</span>
+              <strong>${fmtINR(remBal)}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.88rem;margin-top:3px;">
+              <strong>Expected After Clearance:</strong>
+              <strong style="color:#b45309;font-size:0.95rem;">${fmtINR(expectedBal)}</strong>
+            </div>
+            <div style="font-size:0.74rem;color:#64748b;margin-top:4px;">ℹ️ Balance will be deducted after cheque clearance.</div>`
+					: isBouncedCheque
+						? `<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.88rem;">
+                <strong>Current Balance Due:</strong>
+                <strong style="color:#dc2626;font-size:0.95rem;">${fmtINR(remBal)}</strong>
+              </div>
+              <div style="font-size:0.74rem;color:#dc2626;margin-top:4px;">⚠️ Cheque bounced; balance remains due.</div>`
+						: `<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;color:#475569;">
+                <span>Previous Balance:</span>
+                <strong>${fmtINR(prevBal)}</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.9rem;margin-top:4px;">
+                <strong>Remaining Balance:</strong>
+                <strong style="color:${remBal > 0 ? "#dc2626" : "#15803d"};font-size:1rem;">${fmtINR(remBal)}</strong>
+              </div>`;
+
+				const receivedTitle = isCheque ? "Cheque Amount" : "Amount Received";
 				document.getElementById("succColNo").textContent = "#" + newCol.receiptNo;
 				document.getElementById("succColDetails").innerHTML = `
-        <div><strong>Dealer:</strong> ${newCol.partyName}</div>
-        <div><strong>${receivedTitle}:</strong> <span style="font-size:1.05rem;color:#15803d;font-weight:800;">${fmtINR(newCol.amount)}</span> (${formatCollectionModeLabel(newCol)})</div>
-        <div><strong>Collected By:</strong> ${newCol.salespersonName}</div>
-        <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1;">
+        <div style="text-align:center;background:#f0fdf4;border:1.5px solid #86efac;border-radius:8px;padding:10px 8px;margin-bottom:10px;">
+          <div style="font-size:0.74rem;font-weight:700;color:#166534;text-transform:uppercase;letter-spacing:0.4px;">${receivedTitle}</div>
+          <div style="font-size:1.65rem;font-weight:900;color:#15803d;line-height:1.2;margin:2px 0 6px;">${fmtINR(newCol.amount)}</div>
+          ${modeBadgeHtml}
+        </div>
+        <div style="word-break:break-word;font-size:0.85rem;">
+          <div style="margin-bottom:3px;"><strong>Dealer / Party:</strong> ${newCol.partyName}</div>
+          <div><strong>Collected By:</strong> ${newCol.salespersonName || "-"}</div>
+          ${chequeDetailsHtml}
+        </div>
+        <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1;">
           ${balanceHtml}
         </div>
       `;
@@ -23096,43 +23222,57 @@ ${closingNote}`;
 					proofUrl: null,
 				};
 
-				if (currentProofBase64) {
-					const mediaUrl = await uploadProofToCloudflare(currentProofBase64, newCol.id);
-					if (mediaUrl) newCol.proofUrl = mediaUrl;
-					else newCol.proofImg = currentProofBase64;
+				const submitBtn = document.getElementById("colSaveSubmitBtn");
+				const origBtnHtml = submitBtn ? submitBtn.innerHTML : "";
+				if (submitBtn) {
+					submitBtn.disabled = true;
+					submitBtn.innerHTML = "⏳ Saving Receipt...";
 				}
+				try {
+					if (currentProofBase64) {
+						const mediaUrl = await uploadProofToCloudflare(currentProofBase64, newCol.id);
+						if (mediaUrl) newCol.proofUrl = mediaUrl;
+						else newCol.proofImg = currentProofBase64;
+					}
 
-				const compParty = (typeof getComputedParties === "function" ? getComputedParties() : (state.parties || [])).find(
-					(p) => p.id === party.id || (p.name && party.name && p.name.trim().toUpperCase() === party.name.trim().toUpperCase())
-				);
-				const beforeBal = compParty ? Number(compParty.netBalance || 0) : Number(party.openingBalance || 0);
+					const compParty = (typeof getComputedParties === "function" ? getComputedParties() : (state.parties || [])).find(
+						(p) => p.id === party.id || (p.name && party.name && p.name.trim().toUpperCase() === party.name.trim().toUpperCase())
+					);
+					const beforeBal = compParty ? Number(compParty.netBalance || 0) : Number(party.openingBalance || 0);
 
-				await saveRecord("collections", newCol);
-				if (typeof notifyPaymentCollectionBot === "function") {
-					notifyPaymentCollectionBot(newCol, party, beforeBal);
+					await saveRecord("collections", newCol);
+					if (typeof notifyPaymentCollectionBot === "function") {
+						notifyPaymentCollectionBot(newCol, party, beforeBal);
+					}
+					clearProofImage();
+					document.getElementById("colAmount").value = "";
+					document.getElementById("colMode").value = "Cash";
+					toggleColDepositAccount();
+					document.getElementById("colRef").value = "";
+					document.getElementById("colPartyInput").value = "";
+					if (document.getElementById("colChequeNo"))
+						document.getElementById("colChequeNo").value = "";
+					if (document.getElementById("colChequeBank"))
+						document.getElementById("colChequeBank").value = "";
+
+					const colDepGrp = document.getElementById("colDepositAccountGroup");
+					if (colDepGrp) colDepGrp.style.display = "none";
+					const colChqGrp = document.getElementById("colChequeFieldsGroup");
+					if (colChqGrp) colChqGrp.style.display = "none";
+					const alertEl = document.getElementById("colPartyDueAlert");
+					if (alertEl) alertEl.innerHTML = "";
+
+					showToast(
+						`Collection Receipt #${newCol.receiptNo} (${fmtINR(newCol.amount)}) saved successfully!`,
+					);
+					if (typeof renderChequeRegister === "function") renderChequeRegister();
+					showCollectionSuccessModal(newCol, party);
+				} finally {
+					if (submitBtn) {
+						submitBtn.disabled = false;
+						submitBtn.innerHTML = origBtnHtml || "+ Save Receipt";
+					}
 				}
-				clearProofImage();
-				document.getElementById("colAmount").value = "";
-				document.getElementById("colMode").value = "Cash";
-				toggleColDepositAccount();
-				document.getElementById("colRef").value = "";
-				document.getElementById("colPartyInput").value = "";
-				if (document.getElementById("colChequeNo"))
-					document.getElementById("colChequeNo").value = "";
-				if (document.getElementById("colChequeBank"))
-					document.getElementById("colChequeBank").value = "";
-
-				const colDepGrp = document.getElementById("colDepositAccountGroup");
-				if (colDepGrp) colDepGrp.style.display = "none";
-				const colChqGrp = document.getElementById("colChequeFieldsGroup");
-				if (colChqGrp) colChqGrp.style.display = "none";
-				const alertEl = document.getElementById("colPartyDueAlert");
-				if (alertEl) alertEl.innerHTML = "";
-
-				showToast(
-					`Collection Receipt #${newCol.receiptNo} (${fmtINR(newCol.amount)}) saved successfully!`,
-				);
-				showCollectionSuccessModal(newCol, party);
 			}
 
 			async function handleAddProduct(e) {
@@ -29563,6 +29703,7 @@ ${closingNote}`;
 						btnLedger.classList.remove("active");
 						btnLedger.classList.add("inactive");
 					}
+					if (typeof renderChequeRegister === "function") renderChequeRegister();
 				}
 				updateSubTabBadges();
 			}
@@ -29875,7 +30016,7 @@ ${closingNote}`;
 					const col = state.collections.find((c) => c.id === colId || c.receiptNo === colId);
 					if (!col) return;
 					const fileName = `Payment_Receipt_${col.receiptNo}.pdf`;
-					openPaymentReceipt(col.id);
+					openPaymentReceipt(col.id, true);
 					const element = document.getElementById("receiptPrintArea");
 					if (element && window.html2pdf) {
 						const pdfBlob = await exportCleanPdf(element, fileName, "blob", [8, 8, 8, 8], 2);
