@@ -13351,7 +13351,10 @@
 							curTab === "admin-orders" ||
 							curTab === "admin-collection" ||
 							curTab === "staff-cash" ||
-							curTab === "admin-expenses");
+							curTab === "return-requests" ||
+							curTab === "team-chat" ||
+							curTab === "admin-expenses" ||
+							(curTab === "admin-accounting" && currentStaff.role === "Accountant"));
 					if (!isAdmin && !isAllowedForStaff) {
 						switchTab("open-stock", document.querySelector('[data-tab="open-stock"]'));
 					}
@@ -24216,6 +24219,118 @@ ${closingNote}`;
 			}
 
 			// ==================== DAILY BUSINESS CLOSING SUMMARY REPORT ====================
+			function matchesSalespersonName(recordSpName, staffName) {
+				const myName = String(staffName || "").toUpperCase().trim();
+				const sp = String(recordSpName || "").toUpperCase().trim();
+				if (!myName) return false;
+				if (myName.includes("GOPAL")) return sp.includes("GOPAL");
+				if (myName.includes("VIKARAM") || myName.includes("VIKRAM")) {
+					return sp.includes("VIKARAM") || sp.includes("VIKRAM");
+				}
+				const firstName = myName.split(" ")[0];
+				return sp === myName || (firstName.length >= 3 && sp.includes(firstName));
+			}
+
+			function getDailyReportSnapshot(selDate, forceStaffName = null) {
+				const dateStr = selDate || getLocalTodayStr();
+				const isSalespersonRole =
+					!isAdminLoggedIn && currentStaff && currentStaff.role === "Salesperson";
+				const filterBySpName =
+					isSalespersonRole && currentStaff && currentStaff.name
+						? currentStaff.name
+						: forceStaffName &&
+							  !["ADMIN", "OWNER", "MANAGER", "ACCOUNTANT"].includes(
+									String(forceStaffName).toUpperCase(),
+							  ) &&
+							  !(currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"))
+							? forceStaffName
+							: null;
+
+				let dayOrders = (state.orders || []).filter(
+					(o) => o && o.date === dateStr && o.status !== "CANCELLED",
+				);
+				if (filterBySpName) {
+					dayOrders = dayOrders.filter((o) =>
+						matchesSalespersonName(o.salespersonName, filterBySpName),
+					);
+				}
+				const bookedOrdersAmt = dayOrders.reduce((s, o) => s + getOrderTotalAmount(o), 0);
+				const dispatchedOrders = dayOrders.filter(
+					(o) => Number(o.dispatchedQty || 0) > 0 || o.status === "DISPATCHED",
+				);
+				const dispatchedAmt = dispatchedOrders.reduce(
+					(s, o) => s + getOrderDispatchedAmount(o),
+					0,
+				);
+
+				let dayCols = (state.collections || []).filter((c) => c && c.date === dateStr);
+				if (filterBySpName) {
+					dayCols = dayCols.filter((c) =>
+						matchesSalespersonName(c.salespersonName, filterBySpName),
+					);
+				}
+				const cashCols = dayCols.filter((c) => c.mode === "Cash");
+				const bankCols = dayCols.filter(
+					(c) =>
+						c.mode === "Bank" ||
+						c.mode === "Online" ||
+						c.mode === "UPI" ||
+						(c.mode === "Cheque" && c.chequeStatus === "Cleared"),
+				);
+				const pendingChqCols = dayCols.filter(
+					(c) => c.mode === "Cheque" && (c.chequeStatus || "Pending") === "Pending",
+				);
+				const totalCashAmt = cashCols.reduce((s, c) => s + Number(c.amount || 0), 0);
+				const totalBankAmt = bankCols.reduce((s, c) => s + Number(c.amount || 0), 0);
+				const dayChqPending = pendingChqCols.reduce((s, c) => s + Number(c.amount || 0), 0);
+				const totalColAmt = totalCashAmt + totalBankAmt;
+
+				const dayExps = isSalespersonRole
+					? []
+					: (state.expenses || []).filter((e) => e && e.date === dateStr);
+				const cashExps = dayExps.filter(
+					(e) =>
+						e.mode === "Cash" &&
+						(e.status === "Paid" || e.status === "Salary Advance" || !e.status),
+				);
+				const totalCashExpAmt = cashExps.reduce((s, e) => s + Number(e.amount || 0), 0);
+				const totalExpAmt = dayExps.reduce((s, e) => s + Number(e.amount || 0), 0);
+				const netCashBalance = totalCashAmt - totalCashExpAmt;
+
+				const parties =
+					typeof getComputedParties === "function" ? getComputedParties() : state.parties || [];
+				const totalMarketDue = parties.reduce((s, p) => s + Math.max(0, p.netBalance || 0), 0);
+
+				return {
+					dateStr,
+					isSalespersonRole,
+					dayOrders,
+					bookedOrdersAmt,
+					dispatchedOrders,
+					dispatchedAmt,
+					dayCols,
+					totalCashAmt,
+					totalBankAmt,
+					dayChqPending,
+					totalColAmt,
+					dayExps,
+					totalCashExpAmt,
+					totalExpAmt,
+					netCashBalance,
+					parties,
+					totalMarketDue,
+				};
+			}
+
+			function formatDailyColModeLabel(c) {
+				if (!c || c.mode === "Cash") return "Cash";
+				if (c.mode === "Cheque") {
+					const st = c.chequeStatus || "Pending";
+					return `Cheque - ${st}`;
+				}
+				return "Bank/UPI";
+			}
+
 			function openDailySummaryReportModal(targetDate) {
 				const todayStr = getLocalTodayStr();
 				const selDate = targetDate || todayStr;
@@ -24241,72 +24356,24 @@ ${closingNote}`;
            </div>`
 					: `<div style="font-size:2rem;">${isShivom ? "⚡" : "🏢"}</div>`;
 
-				const isSalesperson = currentStaff && currentStaff.role === "Salesperson";
-
-				// 1. Filter Orders (Salespersons only see their personal bookings/dispatches)
-				let dayOrders = (state.orders || []).filter((o) => o.date === selDate);
-				if (isSalesperson && currentStaff && currentStaff.name) {
-					const myName = currentStaff.name.toUpperCase();
-					const isGopal = myName.includes("GOPAL");
-					const isVikram = myName.includes("VIKARAM") || myName.includes("VIKRAM");
-					dayOrders = dayOrders.filter((o) => {
-						const sp = (o.salespersonName || "").toUpperCase();
-						if (isGopal) return sp.includes("GOPAL");
-						if (isVikram) return sp.includes("VIKARAM") || sp.includes("VIKRAM");
-						const firstName = myName.split(" ")[0];
-						return sp === myName || (firstName.length >= 3 && sp.includes(firstName));
-					});
-				}
-				const bookedOrdersAmt = dayOrders.reduce((s, o) => s + getOrderTotalAmount(o), 0);
-				const dispatchedOrders = dayOrders.filter(
-					(o) => Number(o.dispatchedQty || 0) > 0 || o.status === "DISPATCHED",
-				);
-				const dispatchedAmt = dispatchedOrders.reduce((s, o) => s + getOrderDispatchedAmount(o), 0);
-
-				// 2. Filter Collections (Salespersons only see their personal receipts)
-				let dayCols = (state.collections || []).filter((c) => c.date === selDate);
-				if (isSalesperson && currentStaff && currentStaff.name) {
-					const myName = currentStaff.name.toUpperCase();
-					const isGopal = myName.includes("GOPAL");
-					const isVikram = myName.includes("VIKARAM") || myName.includes("VIKRAM");
-					dayCols = dayCols.filter((c) => {
-						const sp = (c.salespersonName || "").toUpperCase();
-						if (isGopal) return sp.includes("GOPAL");
-						if (isVikram) return sp.includes("VIKARAM") || sp.includes("VIKRAM");
-						const firstName = myName.split(" ")[0];
-						return sp === myName || (firstName.length >= 3 && sp.includes(firstName));
-					});
-				}
-				const cashCols = dayCols.filter((c) => c.mode === "Cash");
-				const bankCols = dayCols.filter(
-					(c) =>
-						c.mode === "Bank" ||
-						c.mode === "Online" ||
-						c.mode === "UPI" ||
-						(c.mode === "Cheque" && c.chequeStatus === "Cleared"),
-				);
-				const dayChqPending = dayCols
-					.filter((c) => c.mode === "Cheque" && (c.chequeStatus || "Pending") === "Pending")
-					.reduce((s, c) => s + Number(c.amount || 0), 0);
-				const totalCashAmt = cashCols.reduce((s, c) => s + Number(c.amount || 0), 0);
-				const totalBankAmt = bankCols.reduce((s, c) => s + Number(c.amount || 0), 0);
-				const totalColAmt = totalCashAmt + totalBankAmt;
-
-				// 3. Filter Expenses (Salespersons do not manage company expenses)
-				const dayExps = isSalesperson ? [] : (state.expenses || []).filter((e) => e.date === selDate);
-				const cashExps = dayExps.filter(
-					(e) => e.mode === "Cash" && (e.status === "Paid" || e.status === "Salary Advance" || !e.status),
-				);
-				const totalCashExpAmt = cashExps.reduce((s, e) => s + Number(e.amount || 0), 0);
-				const totalExpAmt = dayExps.reduce((s, e) => s + Number(e.amount || 0), 0);
-
-				// 4. Net Cash Closing
-				const netCashBalance = totalCashAmt - totalCashExpAmt;
-
-				// 5. Total Market Dues
-				const parties =
-					typeof getComputedParties === "function" ? getComputedParties() : state.parties || [];
-				const totalMarketDue = parties.reduce((s, p) => s + Math.max(0, p.netBalance || 0), 0);
+				const snap = getDailyReportSnapshot(selDate);
+				const isSalesperson = snap.isSalespersonRole;
+				const {
+					dayOrders,
+					bookedOrdersAmt,
+					dispatchedOrders,
+					dispatchedAmt,
+					dayCols,
+					totalCashAmt,
+					totalBankAmt,
+					dayChqPending,
+					totalColAmt,
+					dayExps,
+					totalCashExpAmt,
+					totalExpAmt,
+					netCashBalance,
+					totalMarketDue,
+				} = snap;
 
 				// Tables HTML
 				let orderRowsHtml =
@@ -24335,15 +24402,45 @@ ${closingNote}`;
 					dayCols.length === 0
 						? '<tr><td colspan="6" class="text-center" style="padding:10px;color:var(--muted);">No payment collections recorded on this date.</td></tr>'
 						: dayCols
-								.map(
-									(c, idx) => `
+								.map((c, idx) => {
+									const isChq = c.mode === "Cheque";
+									const chqSt = c.chequeStatus || "Pending";
+									const modeLabel = isChq ? `Cheque (${chqSt})` : c.mode;
+									const pillCls =
+										c.mode === "Cash"
+											? "pill-green"
+											: isChq
+												? chqSt === "Cleared"
+													? "pill-green"
+													: chqSt === "Bounced"
+														? "pill-red"
+														: "pill-yellow"
+												: "pill-teal";
+									return `
             <tr>
               <td class="text-center" style="padding:6px;">${idx + 1}</td>
               <td style="padding:6px;"><strong>#${c.receiptNo}</strong></td>
               <td style="padding:6px;"><strong>${c.partyName}</strong></td>
-              <td style="padding:6px;"><span class="pill ${c.mode === "Cash" ? "pill-green" : "pill-teal"}" style="font-size:9.5px;">${c.mode}</span></td>
+              <td style="padding:6px;"><span class="pill ${pillCls}" style="font-size:9.5px;">${modeLabel}</span></td>
               <td style="padding:6px;font-size:10px;color:#475569;">${c.salespersonName || "-"}</td>
               <td class="text-right font-bold" style="padding:6px;color:#15803d;">${fmtINR(c.amount)}</td>
+            </tr>
+          `;
+								})
+								.join("");
+
+				let expRowsHtml =
+					dayExps.length === 0
+						? '<tr><td colspan="5" class="text-center" style="padding:10px;color:var(--muted);">No expenses recorded on this date.</td></tr>'
+						: dayExps
+								.map(
+									(ex, idx) => `
+            <tr>
+              <td class="text-center" style="padding:6px;">${idx + 1}</td>
+              <td style="padding:6px;"><strong>${ex.category || ex.title || "Expense"}</strong></td>
+              <td style="padding:6px;"><span class="pill ${ex.mode === "Cash" ? "pill-yellow" : "pill-teal"}" style="font-size:9.5px;">${ex.mode || "Cash"}</span></td>
+              <td style="padding:6px;font-size:10px;color:#475569;">${ex.note || ex.remark || ex.staffName || "-"}</td>
+              <td class="text-right font-bold" style="padding:6px;color:#dc2626;">${fmtINR(ex.amount)}</td>
             </tr>
           `,
 								)
@@ -24446,6 +24543,32 @@ ${closingNote}`;
           </table>
         </div>
 
+        <!-- Section: Today's Expenses -->
+        ${
+					!isSalesperson
+						? `<div style="font-size:12px;font-weight:700;margin:14px 0 6px;color:#dc2626;display:flex;justify-content:space-between;align-items:center;">
+          <span>💸 Expenses Today (${dayExps.length} Entries)</span>
+          <span style="font-weight:800;">Total: ${fmtINR(totalExpAmt)} (Cash: ${fmtINR(totalCashExpAmt)})</span>
+        </div>
+        <div class="inv-table-wrap" style="margin-bottom:14px;">
+          <table class="inv-table" style="width:100%;border-collapse:collapse;font-size:11px;">
+            <thead>
+              <tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;">
+                <th class="text-center" style="padding:6px;width:35px;">#</th>
+                <th style="padding:6px;">Category / Title</th>
+                <th style="padding:6px;width:75px;">Mode</th>
+                <th style="padding:6px;">Note / Staff</th>
+                <th class="text-right" style="padding:6px;width:95px;">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${expRowsHtml}
+            </tbody>
+          </table>
+        </div>`
+						: ""
+				}
+
         <!-- Section: Cash in Hand & Net Movement -->
         <div style="padding:10px 14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;font-size:11.5px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;">
           <div>
@@ -24547,31 +24670,28 @@ ${closingNote}`;
 				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
 
 				if (typeof notifySalespersonDailyReportBot === "function") {
-					const targetStaff = (!isAdminLoggedIn && currentStaff) ? currentStaff.name : (isAdminLoggedIn ? "Admin" : "Prashik Hajare");
+					const targetStaff = (!isAdminLoggedIn && currentStaff) ? currentStaff.name : (isAdminLoggedIn ? "Owner" : "Prashik Hajare");
 					notifySalespersonDailyReportBot(targetStaff, selectedDate);
 				}
 
-				const dayOrders = (state.orders || []).filter((o) => o.date === selectedDate);
-				const totalOrdersAmt = dayOrders.reduce((s, o) => s + getOrderTotalAmount(o), 0);
+				const snap = getDailyReportSnapshot(selectedDate);
+				const dayOrders = snap.dayOrders;
+				const totalOrdersAmt = snap.bookedOrdersAmt;
+				const dayCols = snap.dayCols;
+				const totalCash = snap.totalCashAmt;
+				const totalBank = snap.totalBankAmt;
+				const totalCols = snap.totalColAmt;
+				const dayChqPending = snap.dayChqPending;
+				const totalMarketDue = snap.totalMarketDue;
 
-				const dayCols = (state.collections || []).filter((c) => c.date === selectedDate);
-				const totalCash = dayCols
-					.filter((c) => c.mode === "Cash")
-					.reduce((s, c) => s + Number(c.amount || 0), 0);
-				const totalBank = dayCols
-					.filter(
-						(c) =>
-							c.mode === "Bank" ||
-							c.mode === "Online" ||
-							c.mode === "UPI" ||
-							(c.mode === "Cheque" && c.chequeStatus === "Cleared"),
-					)
-					.reduce((s, c) => s + Number(c.amount || 0), 0);
-				const totalCols = totalCash + totalBank;
+				const paidPartiesLines =
+					dayCols.length > 0
+						? dayCols.map(
+								(c, i) =>
+									`   ${i + 1}. ${c.partyName || "Party"} — ${fmtINR(c.amount)} (${formatDailyColModeLabel(c)})`,
+							)
+						: ["   • No payments received today"];
 
-				const totalMarketDue = (
-					typeof getComputedParties === "function" ? getComputedParties() : state.parties || []
-				).reduce((s, p) => s + Math.max(0, p.netBalance || 0), 0);
 				const appOrigin = getAppBaseUrl();
 				const summaryUrl = `${appOrigin}/?view=summary&date=${selectedDate}&co=${activeCompany}`;
 
@@ -24580,9 +24700,16 @@ ${closingNote}`;
 					`Date: *${fmtDate(selectedDate)}*`,
 					`--------------------------------`,
 					`🛒 *New Orders Booked:* ${dayOrders.length} Orders (${fmtINR(totalOrdersAmt)})`,
-					`💵 *Total Collections:* ${fmtINR(totalCols)}`,
+					`💵 *Realized Collections:* ${fmtINR(totalCols)}`,
 					`   • Cash: ${fmtINR(totalCash)}`,
-					`   • Bank / UPI: ${fmtINR(totalBank)}`,
+					`   • Bank / UPI / Cleared Chq: ${fmtINR(totalBank)}`,
+					...(dayChqPending > 0
+						? [`📝 *Pending Cheques Today:* ${fmtINR(dayChqPending)}`]
+						: []),
+					`--------------------------------`,
+					`👥 *Payments Received Parties (${dayCols.length}):*`,
+					...paidPartiesLines,
+					`--------------------------------`,
 					`🔴 *Total Market Dues:* ${fmtINR(totalMarketDue)}`,
 					`--------------------------------`,
 					`📄 *Open Detailed Closing Report PDF:*\n👉 ${summaryUrl}`,
@@ -31177,33 +31304,28 @@ ${closingNote}`;
 				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
 
 				if (typeof notifySalespersonDailyReportBot === "function") {
-					const targetStaff = (!isAdminLoggedIn && currentStaff) ? currentStaff.name : (isAdminLoggedIn ? "Admin" : "Prashik Hajare");
+					const targetStaff = (!isAdminLoggedIn && currentStaff) ? currentStaff.name : (isAdminLoggedIn ? "Owner" : "Prashik Hajare");
 					notifySalespersonDailyReportBot(targetStaff, todayStr);
 				}
 
-				const todayOrders = state.orders.filter((o) => o.date === todayStr);
-				const todayOrderAmt = todayOrders.reduce((s, o) => s + getOrderTotalAmount(o), 0);
+				const snap = getDailyReportSnapshot(todayStr);
+				const todayOrders = snap.dayOrders;
+				const todayOrderAmt = snap.bookedOrdersAmt;
+				const todayCols = snap.dayCols;
+				const todayCashCol = snap.totalCashAmt;
+				const todayBankCol = snap.totalBankAmt;
+				const todayPendingChq = snap.dayChqPending;
+				const todayExp = snap.totalExpAmt;
+				const parties = snap.parties;
+				const totalMarketDue = snap.totalMarketDue;
 
-				const todayCols = state.collections.filter((c) => c.date === todayStr);
-				const todayCashCol = todayCols
-					.filter((c) => c.mode === "Cash")
-					.reduce((s, c) => s + Number(c.amount || 0), 0);
-				const todayBankCol = todayCols
-					.filter(
-						(c) =>
-							c.mode === "Bank" ||
-							c.mode === "Online" ||
-							c.mode === "UPI" ||
-							(c.mode === "Cheque" && c.chequeStatus === "Cleared"),
-					)
-					.reduce((s, c) => s + Number(c.amount || 0), 0);
-
-				const todayExp = (state.expenses || [])
-					.filter((e) => e.date === todayStr)
-					.reduce((s, e) => s + Number(e.amount || 0), 0);
-
-				const parties = getComputedParties();
-				const totalMarketDue = parties.reduce((s, p) => s + Math.max(0, p.netBalance || 0), 0);
+				const paidPartiesLines =
+					todayCols.length > 0
+						? todayCols.map(
+								(c, i) =>
+									`   ${i + 1}. ${c.partyName || "Party"} — ${fmtINR(c.amount)} (${formatDailyColModeLabel(c)})`,
+							)
+						: ["   • No payments received today"];
 
 				const cs = typeof getCashSummary === "function" ? getCashSummary() : null;
 				const cashInHand = cs ? cs.prashikInHand : 0;
@@ -31215,9 +31337,15 @@ ${closingNote}`;
 					`--------------------------------`,
 					`📦 *Today's Orders:* ${todayOrders.length} Bills (${fmtINR(todayOrderAmt)})`,
 					`💵 *Today's Cash Collection:* ${fmtINR(todayCashCol)}`,
-					`📱 *Today's Bank/UPI Collection:* ${fmtINR(todayBankCol)}`,
+					`📱 *Today's Bank/UPI/Cleared Chq:* ${fmtINR(todayBankCol)}`,
+					...(todayPendingChq > 0
+						? [`📝 *Pending Cheques Today:* ${fmtINR(todayPendingChq)}`]
+						: []),
 					`💸 *Today's Expenses:* ${fmtINR(todayExp)}`,
 					`💼 *Est. Cash in Hand:* ${fmtINR(cashInHand)}`,
+					`--------------------------------`,
+					`👥 *Payments Received Parties (${todayCols.length}):*`,
+					...paidPartiesLines,
 					`--------------------------------`,
 					`🔴 *Total Market Dues:* ${fmtINR(totalMarketDue)} (${parties.length} Parties)`,
 					`--------------------------------`,
@@ -32147,27 +32275,29 @@ ${closingNote}`;
 					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
 					const coName = co === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
 
-					const staffOrders = (state.orders || []).filter((o) => o.date === dateStr && (o.salespersonName || "").toUpperCase() === targetStaff.toUpperCase());
-					const totalOrderAmt = staffOrders.reduce((s, o) => s + getOrderTotalAmount(o), 0);
-
-					const staffCols = (state.collections || []).filter((c) => c.date === dateStr && (c.salespersonName || "").toUpperCase() === targetStaff.toUpperCase());
-					const cashCol = staffCols.filter((c) => c.mode === "Cash").reduce((s, c) => s + Number(c.amount || 0), 0);
-					const onlineCol = staffCols.filter((c) => c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI").reduce((s, c) => s + Number(c.amount || 0), 0);
-					const chqCol = staffCols.filter((c) => c.mode === "Cheque").reduce((s, c) => s + Number(c.amount || 0), 0);
-					const totalCol = cashCol + onlineCol + chqCol;
+					const snap = getDailyReportSnapshot(dateStr, targetStaff);
+					const staffOrders = snap.dayOrders;
+					const totalOrderAmt = snap.bookedOrdersAmt;
+					const staffCols = snap.dayCols;
+					const cashCol = snap.totalCashAmt;
+					const onlineCol = snap.totalBankAmt;
+					const chqCol = snap.dayChqPending;
+					const totalCol = snap.totalColAmt;
 
 					let ordListStr = "";
 					if (staffOrders.length > 0) {
-						ordListStr = staffOrders.slice(0, 8).map((o) => `• ${o.partyName || "Party"} — ₹${fmtINR(getOrderTotalAmount(o))}`).join("\n");
-						if (staffOrders.length > 8) ordListStr += `\n• ...plus ${staffOrders.length - 8} more orders`;
+						ordListStr = staffOrders
+							.map((o, idx) => `${idx + 1}. ${o.partyName || "Party"} — ${fmtINR(getOrderTotalAmount(o))}`)
+							.join("\n");
 					} else {
 						ordListStr = `• No orders booked today`;
 					}
 
 					let colListStr = "";
 					if (staffCols.length > 0) {
-						colListStr = staffCols.slice(0, 8).map((c) => `• ${c.partyName || "Party"} — ₹${fmtINR(c.amount)} (${c.mode})`).join("\n");
-						if (staffCols.length > 8) colListStr += `\n• ...plus ${staffCols.length - 8} more receipts`;
+						colListStr = staffCols
+							.map((c, idx) => `${idx + 1}. ${c.partyName || "Party"} — ${fmtINR(c.amount)} (${formatDailyColModeLabel(c)})`)
+							.join("\n");
 					} else {
 						colListStr = `• No collections received today`;
 					}
@@ -32203,12 +32333,12 @@ ${closingNote}`;
 						`=========================================`,
 						`🛒 Orders Booked Today (${staffOrders.length} Bills):`,
 						ordListStr,
-						`📦 Total Orders Booked: ₹${fmtINR(totalOrderAmt)}`,
+						`📦 Total Orders Booked: ${fmtINR(totalOrderAmt)}`,
 						`-----------------------------------------`,
 						`💰 Collections Received Today (${staffCols.length} Receipts):`,
 						colListStr,
-						`💵 Total Collection: ₹${fmtINR(totalCol)}`,
-						`(Cash: ₹${fmtINR(cashCol)} | Online/UPI: ₹${fmtINR(onlineCol)} | Cheque: ₹${fmtINR(chqCol)})`,
+						`💵 Realized Collection: ${fmtINR(totalCol)}`,
+						`(Cash: ${fmtINR(cashCol)} | Bank/UPI/Clr Chq: ${fmtINR(onlineCol)}${chqCol > 0 ? ` | Pending Chq: ${fmtINR(chqCol)}` : ""})`,
 						`-----------------------------------------`,
 						`📌 Market Status: Market Completed & Day Closed ✅`,
 						`🕒 Report Submitted at: ${timeStr}`,
