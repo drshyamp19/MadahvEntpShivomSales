@@ -9475,7 +9475,7 @@
 
 		<!-- ==================== BANK DEPOSIT MODAL ==================== -->
 		<div class="modal-backdrop" id="bankDepositModal">
-			<div class="modal" style="max-width: 450px">
+			<div class="modal" style="max-width: 450px; max-height: 92vh; overflow-y: auto">
 				<div
 					style="
 						display: flex;
@@ -9542,7 +9542,7 @@
 							required
 						/>
 					</div>
-					<div class="form-group" style="margin-bottom: 16px">
+					<div class="form-group" style="margin-bottom: 12px">
 						<label style="font-size: 0.75rem; font-weight: 700; color: var(--muted)"
 							>Bank Challan / Slip No / UTR / Reference</label
 						>
@@ -9554,8 +9554,99 @@
 							required
 						/>
 					</div>
+					<div class="form-group" style="margin-bottom: 16px">
+						<label
+							style="
+								font-size: 0.75rem;
+								font-weight: 700;
+								color: var(--muted);
+								display: block;
+								margin-bottom: 6px;
+							"
+							>📸 Attach Deposit Slip / Screenshot Proof (Optional)</label
+						>
+						<input
+							type="file"
+							id="bankDepProofFile"
+							accept="image/*"
+							onchange="handleBankDepProofImageSelect(event)"
+							style="position: fixed; top: -1000px; left: -1000px; width: 1px; height: 1px; opacity: 0;"
+						/>
+						<input
+							type="file"
+							id="bankDepProofCameraFile"
+							accept="image/*"
+							capture="environment"
+							onchange="handleBankDepProofImageSelect(event)"
+							style="position: fixed; top: -1000px; left: -1000px; width: 1px; height: 1px; opacity: 0;"
+						/>
+						<div style="display: flex; gap: 8px; flex-wrap: wrap;">
+							<button
+								type="button"
+								class="btn btn-sm"
+								onclick="startCameraCapture('bankDep')"
+								style="
+									background: #ecfdf5;
+									border: 1.5px solid #10b981;
+									color: #047857;
+									font-weight: 700;
+									flex: 1;
+									min-width: 120px;
+									padding: 8px 12px;
+									justify-content: center;
+									gap: 6px;
+									display: inline-flex;
+									align-items: center;
+									cursor: pointer;
+									user-select: none;
+								"
+							>
+								<span>📸 Open In-App Camera</span>
+							</button>
+							<label
+								for="bankDepProofFile"
+								class="btn btn-sm"
+								onclick="triggerNativeGallery('bankDep', event)"
+								style="
+									background: #f8fafc;
+									border: 1.5px solid #94a3b8;
+									color: #1e293b;
+									font-weight: 700;
+									flex: 1;
+									min-width: 120px;
+									padding: 8px 12px;
+									justify-content: center;
+									gap: 6px;
+									display: inline-flex;
+									align-items: center;
+									cursor: pointer;
+									user-select: none;
+								"
+							>
+								<span id="bankDepProofBtnText">🖼️ Gallery</span>
+							</label>
+						</div>
+						<div id="bankDepProofPreview" style="display: none; margin-top: 8px; text-align: center">
+							<img
+								id="bankDepProofImgTag"
+								src=""
+								alt="Bank Deposit Proof Preview"
+								style="max-height: 120px; border-radius: 6px; border: 1px solid #cbd5e1"
+							/>
+							<br />
+							<button
+								type="button"
+								class="btn btn-sm btn-danger"
+								style="margin-top: 4px; padding: 2px 8px; font-size: 0.72rem"
+								onclick="clearBankDepProofImage()"
+							>
+								✕ Remove Photo
+							</button>
+						</div>
+					</div>
 					<button
 						type="submit"
+						id="bankDepSubmitBtn"
 						class="btn btn-success"
 						style="width: 100%; justify-content: center; font-weight: 700; padding: 10px"
 					>
@@ -21423,10 +21514,14 @@ Thank you!`;
 						depTbody.innerHTML = state.bankDeposits
 							.map((b) => {
 								const accName = b.bankName || getAccShortName(b.depositAccount);
+								const proofBtn =
+									b.proofUrl || b.proofImg
+										? `<br/><button type="button" onclick="openBankDepositProofModal('${b.id}')" class="btn btn-sm" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;padding:2px 6px;font-size:0.7rem;font-weight:700;display:inline-flex;align-items:center;gap:2px;margin-top:3px;cursor:pointer;" title="View Deposit Proof">📷 Proof</button>`
+										: "";
 								return `
               <tr>
                 <td>${fmtDate(b.date)}</td>
-                <td class="font-bold">#${b.challanNo}</td>
+                <td class="font-bold">#${b.challanNo}${proofBtn}</td>
                 <td><strong>${accName}</strong></td>
                 <td class="text-right font-bold" style="color:#0f766e;">${fmtINR(b.amount)}</td>
                 <td>${b.depositedBy}</td>
@@ -21848,10 +21943,41 @@ Thank you!`;
 				window.open(url, "_blank");
 			}
 
+			let bankDepProofBase64 = "";
+
+			function handleBankDepProofImageSelect(e) {
+				const file = e.target.files && e.target.files[0];
+				if (!file) return;
+				if (typeof showToast === "function") showToast("⏳ Loading deposit proof...");
+				const reader = new FileReader();
+				reader.onload = function (evt) {
+					processImageDataUrl(evt.target.result, "bankDep");
+				};
+				reader.onerror = function () {
+					alert("Could not read selected photo file. Please try again.");
+				};
+				reader.readAsDataURL(file);
+			}
+
+			function clearBankDepProofImage() {
+				bankDepProofBase64 = "";
+				const fileInp = document.getElementById("bankDepProofFile");
+				if (fileInp) fileInp.value = "";
+				const camInp = document.getElementById("bankDepProofCameraFile");
+				if (camInp) camInp.value = "";
+				const prevWrap = document.getElementById("bankDepProofPreview");
+				const imgTag = document.getElementById("bankDepProofImgTag");
+				const btnText = document.getElementById("bankDepProofBtnText");
+				if (imgTag) imgTag.src = "";
+				if (prevWrap) prevWrap.style.display = "none";
+				if (btnText) btnText.innerHTML = "🖼️ Gallery";
+			}
+
 			function openBankDepositModal(suggestedAmt) {
 				document.getElementById("bankDepDate").value = getLocalTodayStr();
 				document.getElementById("bankDepAmt").value = Number(suggestedAmt || 0);
 				document.getElementById("bankDepChallan").value = "";
+				clearBankDepProofImage();
 				updateBankDepAccountHint();
 				openModal("bankDepositModal");
 			}
@@ -21880,31 +22006,53 @@ Thank you!`;
 					}
 				}
 
-				const record = {
-					id: "DEP_" + Date.now(),
-					date: date,
-					challanNo: challan,
-					depositAccount: accObj.id,
-					bankName: accObj.shortName,
-					amount: amt,
-					depositedBy: currentStaff
-						? currentStaff.name
-						: isAdminLoggedIn
-							? "OWNER"
-							: "PRASHIK HAJARE",
-				};
-
-				if (!state.bankDeposits) state.bankDeposits = [];
-				await saveRecord("bankDeposits", record);
-				const remainingCashInHand = Math.max(0, (cs ? cs.prashikInHand : 0) - amt);
-				if (typeof notifyBankDepositBot === "function") {
-					notifyBankDepositBot(record, remainingCashInHand);
+				const submitBtn = document.getElementById("bankDepSubmitBtn");
+				const origBtnHtml = submitBtn ? submitBtn.innerHTML : "";
+				if (submitBtn) {
+					submitBtn.disabled = true;
+					submitBtn.innerHTML = "⏳ Saving Deposit...";
 				}
-				closeModal("bankDepositModal");
-				showToast(
-					`✅ Success: Deposited ${fmtINR(amt)} into ${accObj.shortName} (Challan #${challan})!`,
-				);
-				renderStaffCashTab();
+
+				try {
+					const record = {
+						id: "DEP_" + Date.now(),
+						date: date,
+						challanNo: challan,
+						depositAccount: accObj.id,
+						bankName: accObj.shortName,
+						amount: amt,
+						depositedBy: currentStaff
+							? currentStaff.name
+							: isAdminLoggedIn
+								? "OWNER"
+								: "PRASHIK HAJARE",
+						proofUrl: null,
+					};
+
+					if (bankDepProofBase64) {
+						const mediaUrl = await uploadProofToCloudflare(bankDepProofBase64, record.id);
+						if (mediaUrl) record.proofUrl = mediaUrl;
+						else record.proofImg = bankDepProofBase64;
+					}
+
+					if (!state.bankDeposits) state.bankDeposits = [];
+					await saveRecord("bankDeposits", record);
+					const remainingCashInHand = Math.max(0, (cs ? cs.prashikInHand : 0) - amt);
+					if (typeof notifyBankDepositBot === "function") {
+						notifyBankDepositBot(record, remainingCashInHand);
+					}
+					clearBankDepProofImage();
+					closeModal("bankDepositModal");
+					showToast(
+						`✅ Success: Deposited ${fmtINR(amt)} into ${accObj.shortName} (Challan #${challan})!`,
+					);
+					renderStaffCashTab();
+				} finally {
+					if (submitBtn) {
+						submitBtn.disabled = false;
+						submitBtn.innerHTML = origBtnHtml || "✓ Confirm Bank Deposit";
+					}
+				}
 			}
 
 			// Legacy single-item showOrderSuccessModal removed; handled by multi-item modal above
@@ -30738,7 +30886,13 @@ ${closingNote}`;
 			let currentProofBase64 = "";
 			let liveCameraStream = null;
 			let currentCameraFacing = "environment";
-			let currentCameraTarget = "col"; // 'col' or 'rc'
+			let currentCameraTarget = "col"; // 'col', 'rc', or 'bankDep'
+
+			function getProofInputIds(target) {
+				if (target === "rc") return { file: "rcProofFile", cam: "rcProofCameraFile" };
+				if (target === "bankDep") return { file: "bankDepProofFile", cam: "bankDepProofCameraFile" };
+				return { file: "colProofFile", cam: "colProofCameraFile" };
+			}
 
 			function processImageDataUrl(dataUrl, target) {
 				const img = new Image();
@@ -30771,6 +30925,14 @@ ${closingNote}`;
 							if (imgTag) imgTag.src = rcProofBase64;
 							if (prevWrap) prevWrap.style.display = "block";
 							if (btnText) btnText.innerHTML = "🔄 Change Cheque Photo";
+						} else if (target === "bankDep") {
+							bankDepProofBase64 = compressedBase64;
+							const prevWrap = document.getElementById("bankDepProofPreview");
+							const imgTag = document.getElementById("bankDepProofImgTag");
+							const btnText = document.getElementById("bankDepProofBtnText");
+							if (imgTag) imgTag.src = bankDepProofBase64;
+							if (prevWrap) prevWrap.style.display = "block";
+							if (btnText) btnText.innerHTML = "🔄 Change Proof";
 						} else {
 							currentProofBase64 = compressedBase64;
 							const prevWrap = document.getElementById("colProofPreview");
@@ -30978,8 +31140,8 @@ ${closingNote}`;
 				}
 
 				// 2. Standard input trigger
-				const isRc = target === "rc";
-				const cam = isRc ? document.getElementById("rcProofCameraFile") : document.getElementById("colProofCameraFile");
+				const ids = getProofInputIds(target);
+				const cam = document.getElementById(ids.cam);
 				if (cam) {
 					try {
 						cam.click();
@@ -30991,8 +31153,8 @@ ${closingNote}`;
 
 			function triggerNativeGallery(target = "col", event) {
 				currentCameraTarget = target;
-				const isRc = target === "rc";
-				const gal = isRc ? document.getElementById("rcProofFile") : document.getElementById("colProofFile");
+				const ids = getProofInputIds(target);
+				const gal = document.getElementById(ids.file);
 				if (gal) {
 					try {
 						gal.click();
@@ -31003,19 +31165,18 @@ ${closingNote}`;
 			}
 
 			function fallbackToDeviceCamera() {
-				const isRc = currentCameraTarget === "rc";
+				const target = currentCameraTarget || "col";
 				closeLiveCameraModal();
 				if (window.AndroidApp && typeof window.AndroidApp.takeCameraPhoto === "function") {
 					try {
-						window.AndroidApp.takeCameraPhoto(isRc ? "rc" : "col");
+						window.AndroidApp.takeCameraPhoto(target);
 						return;
 					} catch (e) {
 						console.warn("AndroidApp.takeCameraPhoto fallback failed:", e);
 					}
 				}
-				const cam = isRc
-					? (document.getElementById("rcProofCameraFile") || document.getElementById("rcProofFile"))
-					: (document.getElementById("colProofCameraFile") || document.getElementById("colProofFile"));
+				const ids = getProofInputIds(target);
+				const cam = document.getElementById(ids.cam) || document.getElementById(ids.file);
 				if (cam) {
 					try {
 						cam.click();
@@ -31026,10 +31187,8 @@ ${closingNote}`;
 			}
 
 			function fallbackToGallery() {
-				const isRc = currentCameraTarget === "rc";
-				const gal = isRc
-					? (document.getElementById("rcProofFile") || document.getElementById("rcProofCameraFile"))
-					: (document.getElementById("colProofFile") || document.getElementById("colProofCameraFile"));
+				const ids = getProofInputIds(currentCameraTarget);
+				const gal = document.getElementById(ids.file) || document.getElementById(ids.cam);
 				closeLiveCameraModal();
 				if (gal) {
 					try {
@@ -31074,6 +31233,24 @@ ${closingNote}`;
 				document.getElementById("proofModalImg").src = proofSrc;
 				document.getElementById("proofModalMeta").textContent =
 					`${fmtDate(col.date)} | ${fmtINR(col.amount)} (${col.mode}) | Collected By: ${col.salespersonName}`;
+				openModal("proofModal");
+			}
+
+			function openBankDepositProofModal(depId) {
+				const dep = (state.bankDeposits || []).find((b) => b.id === depId);
+				if (!dep) return;
+				const proofSrc = dep.proofUrl || dep.proofImg;
+				if (!proofSrc) {
+					showToast("⚠️ No proof photo found for this bank deposit.");
+					return;
+				}
+				activeProofColId = depId;
+				const accName = dep.bankName || getAccShortName(dep.depositAccount);
+				document.getElementById("proofModalTitle").textContent =
+					`Deposit Proof: #${dep.challanNo || "-"} — ${accName}`;
+				document.getElementById("proofModalImg").src = proofSrc;
+				document.getElementById("proofModalMeta").textContent =
+					`${fmtDate(dep.date)} | ${fmtINR(dep.amount)} | Deposited By: ${dep.depositedBy || "-"}`;
 				openModal("proofModal");
 			}
 
