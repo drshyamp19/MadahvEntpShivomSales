@@ -456,6 +456,64 @@ export default {
 				});
 			}
 
+			// 6b. Temporary PDF Download Relay (allows Android WebView -> Chrome Download Manager to save PDFs)
+			if (pathname.startsWith("/api/pdf-temp/") && request.method === "GET") {
+				const pdfId = decodeURIComponent(pathname.slice("/api/pdf-temp/".length));
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const rawFn = (url.searchParams.get("fn") || "Document.pdf").replace(/[^a-zA-Z0-9._-]/g, "_");
+				const fileName = rawFn.toLowerCase().endsWith(".pdf") ? rawFn : `${rawFn}.pdf`;
+				const media = await getLedgerStub(co).getMedia(co, pdfId);
+				if (!media) {
+					return new Response("Not Found", { status: 404 });
+				}
+				return new Response(media.data, {
+					status: 200,
+					headers: {
+						"Content-Type": "application/pdf",
+						"Content-Disposition": `attachment; filename="${fileName}"`,
+						"Cache-Control": "no-store",
+					},
+				});
+			}
+
+			if (pathname === "/api/pdf-temp" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const body = (await request.json().catch(() => null)) as {
+					fileName?: string;
+					base64?: string;
+				} | null;
+
+				if (!body || !body.base64) {
+					return jsonNoStore({ ok: false, error: "Missing PDF base64 payload" }, 400);
+				}
+
+				const cleanB64 = body.base64.includes(",") ? body.base64.split(",")[1] : body.base64;
+				let bytes: Uint8Array;
+				try {
+					const binStr = atob(cleanB64);
+					bytes = new Uint8Array(binStr.length);
+					for (let i = 0; i < binStr.length; i++) {
+						bytes[i] = binStr.charCodeAt(i);
+					}
+				} catch {
+					return jsonNoStore({ ok: false, error: "Invalid base64 PDF payload" }, 400);
+				}
+
+				const pdfId = `pdf_${Date.now()}_${crypto.randomUUID()}`;
+				const rawFn = (body.fileName || "Document.pdf").replace(/[^a-zA-Z0-9._-]/g, "_");
+				const safeFn = rawFn.toLowerCase().endsWith(".pdf") ? rawFn : `${rawFn}.pdf`;
+				await getLedgerStub(co).saveMedia(co, pdfId, "application/pdf", bytes);
+
+				return jsonNoStore({
+					ok: true,
+					id: pdfId,
+					downloadUrl: `/api/pdf-temp/${encodeURIComponent(pdfId)}?co=${co}&fn=${encodeURIComponent(safeFn)}`,
+				});
+			}
+
 			// 7. WebSocket Real-Time Live Sync (Hibernation API inside Durable Object)
 			if (pathname === "/api/ws") {
 				const session = await requireSession(request);
