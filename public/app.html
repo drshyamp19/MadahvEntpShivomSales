@@ -11583,13 +11583,13 @@
 			function getPublicDocUrl(docType, id, companyKey) {
 				const co = (companyKey || activeCompany || "MADHAV").toUpperCase();
 				const base = getAppBaseUrl(co);
-				return `${base}/?view=${encodeURIComponent(docType)}&id=${encodeURIComponent(id)}&co=${co}`;
+				return `${base}/?view=${encodeURIComponent(docType)}&id=${encodeURIComponent(id)}&co=${co}&download=1`;
 			}
 
 			function getPartyStatementPublicUrl(partyId, companyKey) {
 				const co = (companyKey || activeCompany || "MADHAV").toUpperCase();
 				const base = getAppBaseUrl(co);
-				return `${base}/?view=statement&partyId=${encodeURIComponent(partyId)}&co=${co}`;
+				return `${base}/?view=statement&partyId=${encodeURIComponent(partyId)}&co=${co}&download=1`;
 			}
 
 			function getCompanyLogo(companyKey) {
