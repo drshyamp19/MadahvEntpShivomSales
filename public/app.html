@@ -12896,7 +12896,7 @@
 				const opt = {
 					margin: customMargin || [8, 8, 8, 8],
 					filename: fileName,
-					image: { type: "jpeg", quality: 0.9 },
+					image: { type: "jpeg", quality: 0.82 },
 					html2canvas: {
 						scale: scale,
 						useCORS: true,
@@ -12924,8 +12924,8 @@
 						modalBackdrop.style.setProperty("overflow", "visible", "important");
 					}
 
-					// Allow 60ms for reflow
-					await new Promise((r) => setTimeout(r, 60));
+					// Allow 15ms for reflow
+					await new Promise((r) => setTimeout(r, 15));
 
 					if (action === "blob") {
 						return await html2pdf().set(opt).from(targetEl).outputPdf("blob");
@@ -30486,7 +30486,7 @@ ${closingNote}`;
 
 				try {
 					if (window.html2pdf) {
-						await exportCleanPdf(element, fileName, "save", [8, 8, 8, 8], 1.5);
+						await exportCleanPdf(element, fileName, "save", [8, 8, 8, 8], 1.2);
 						const isNativeApk = Boolean(window.AndroidApp);
 						showToast(
 							isNativeApk ? "✅ Download Started in Browser / Downloads!" : "✅ Download Successfully!"
