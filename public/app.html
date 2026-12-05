@@ -12929,6 +12929,20 @@
 
 					if (action === "blob") {
 						return await html2pdf().set(opt).from(targetEl).outputPdf("blob");
+					} else if (window.AndroidApp && typeof window.AndroidApp.savePdfBase64 === "function") {
+						const blob = await html2pdf().set(opt).from(targetEl).outputPdf("blob");
+						const base64 = await new Promise((resolve, reject) => {
+							const reader = new FileReader();
+							reader.onloadend = () => {
+								const res = String(reader.result || "");
+								const idx = res.indexOf(",");
+								resolve(idx >= 0 ? res.slice(idx + 1) : res);
+							};
+							reader.onerror = reject;
+							reader.readAsDataURL(blob);
+						});
+						window.AndroidApp.savePdfBase64(fileName, base64);
+						return true;
 					} else {
 						await html2pdf().set(opt).from(targetEl).save();
 						return true;
@@ -30455,7 +30469,11 @@ ${closingNote}`;
 				try {
 					if (window.html2pdf) {
 						await exportCleanPdf(element, fileName, "save", [8, 8, 8, 8], 1.5);
-						showToast("✅ Download Successfully!");
+						const isNativeSave =
+							window.AndroidApp && typeof window.AndroidApp.savePdfBase64 === "function";
+						showToast(
+							isNativeSave ? "✅ Saved to Downloads!" : "✅ Download Successfully!"
+						);
 						if (btn) {
 							btn.innerHTML = "✅ Download Successfully";
 							setTimeout(() => {
