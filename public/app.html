@@ -1273,7 +1273,7 @@
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 100;
+      z-index: 10000;
       padding: 16px;
     }
     .modal-backdrop.open { display: flex; }
@@ -8720,9 +8720,9 @@
 								cursor: pointer;
 							"
 							onclick="openReceiptPdfBlob(lastActiveColId)"
-							title="Open Fullscreen PDF in viewer"
+							title="Download Payment Receipt PDF"
 						>
-							👁️ View PDF
+							⬇️ Download PDF
 						</button>
 						<button
 							type="button"
@@ -10221,9 +10221,9 @@
 								cursor: pointer;
 							"
 							onclick="openInvoicePdfBlob(currentPreviewInvoiceOrderId || lastActiveMemoOrderId)"
-							title="Open Fullscreen PDF in viewer"
+							title="Download Invoice PDF"
 						>
-							👁️ View PDF
+							⬇️ Download PDF
 						</button>
 						<button
 							id="invoicePrintBtn"
@@ -10304,9 +10304,9 @@
 								cursor: pointer;
 							"
 							onclick="openStatementPdfBlob()"
-							title="Open Fullscreen Statement PDF in viewer"
+							title="Download Statement PDF"
 						>
-							👁️ View PDF
+							⬇️ Download PDF
 						</button>
 						<button
 							class="btn btn-primary btn-sm"
@@ -12896,7 +12896,7 @@
 				const opt = {
 					margin: customMargin || [8, 8, 8, 8],
 					filename: fileName,
-					image: { type: "jpeg", quality: 0.98 },
+					image: { type: "jpeg", quality: 0.9 },
 					html2canvas: {
 						scale: scale,
 						useCORS: true,
@@ -15620,6 +15620,9 @@
           <button type="button" class="btn btn-whatsapp btn-sm" style="font-weight:700;" onclick="shareDealerLedgerWhatsApp('${computed.id}')">
             💬 Share Full Statement on WhatsApp
           </button>
+          <button type="button" class="btn btn-outline btn-sm" style="border-color:#cbd5e1;font-weight:700;" onclick="copyDealerLedgerText('${computed.id}')">
+            📋 Copy Message
+          </button>
           <button type="button" class="btn btn-primary btn-sm" style="font-weight:700;" onclick="printDealerStatement('${computed.id}')">
             🖨️ Print / PDF Statement
           </button>
@@ -15650,9 +15653,9 @@
 				openModal("dealerLedgerModal");
 			}
 
-			async function shareDealerLedgerWhatsApp(partyId) {
+			function buildDealerLedgerText(partyId) {
 				const p = getComputedParties().find((x) => x.id === partyId);
-				if (!p) return;
+				if (!p) return null;
 				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
 				const upiId = getCompanyUpiId();
 
@@ -15672,7 +15675,7 @@
 					.map((r) => `• ${r.cnNo} (${fmtDate(r.date)}): -${fmtINR(r.totalCreditAmt)}`)
 					.join("\n");
 
-				const lines = [
+				const text = [
 					`*ACCOUNT STATEMENT — ${co.name}*`,
 					`Party: *${p.name}* (${p.area || "Nagpur"})`,
 					p.gstin ? `GSTIN: ${p.gstin}` : "",
@@ -15696,6 +15699,41 @@
 				]
 					.filter(Boolean)
 					.join("\n");
+
+				return { party: p, text };
+			}
+
+			function copyDealerLedgerText(partyId) {
+				const built = buildDealerLedgerText(partyId);
+				if (!built || !built.text) {
+					showToast("⚠️ Statement text not available.");
+					return;
+				}
+				const fallbackCopy = () => {
+					const ta = document.createElement("textarea");
+					ta.value = built.text;
+					ta.style.position = "fixed";
+					ta.style.opacity = "0";
+					document.body.appendChild(ta);
+					ta.select();
+					document.execCommand("copy");
+					document.body.removeChild(ta);
+					showToast("📋 Statement message copied!");
+				};
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard
+						.writeText(built.text)
+						.then(() => showToast("📋 Statement message copied to clipboard!"))
+						.catch(fallbackCopy);
+				} else {
+					fallbackCopy();
+				}
+			}
+
+			async function shareDealerLedgerWhatsApp(partyId) {
+				const built = buildDealerLedgerText(partyId);
+				if (!built) return;
+				const { party: p, text: lines } = built;
 
 				const cleanPhone = (p.mobile || "").replace(/\D/g, "");
 				const waUrl =
@@ -30404,6 +30442,45 @@ ${closingNote}`;
 				await downloadCurrentStatementPdf();
 			}
 
+			async function downloadCleanPdfWithStatus(element, fileName, btnId) {
+				const btn = btnId ? document.getElementById(btnId) : null;
+				const origHtml = btn ? btn.innerHTML : "⬇️ Download PDF";
+				if (btn) {
+					btn.disabled = true;
+					btn.innerHTML = "⏳ Download Processing...";
+				}
+				showToast("⏳ Download Processing...");
+				await new Promise((r) => setTimeout(r, 30));
+
+				try {
+					if (window.html2pdf) {
+						await exportCleanPdf(element, fileName, "save", [8, 8, 8, 8], 1.5);
+						showToast("✅ Download Successfully!");
+						if (btn) {
+							btn.innerHTML = "✅ Download Successfully";
+							setTimeout(() => {
+								btn.innerHTML = origHtml;
+								btn.disabled = false;
+							}, 2000);
+						}
+					} else {
+						if (btn) {
+							btn.innerHTML = origHtml;
+							btn.disabled = false;
+						}
+						window.print();
+					}
+				} catch (e) {
+					console.error("Download PDF error:", e);
+					showToast("⚠️ PDF download failed, opening print...");
+					if (btn) {
+						btn.innerHTML = origHtml;
+						btn.disabled = false;
+					}
+					window.print();
+				}
+			}
+
 			async function openInvoicePdfBlob(orderId) {
 				const targetId =
 					orderId ||
@@ -30428,44 +30505,8 @@ ${closingNote}`;
 
 				const element = document.getElementById("invoicePrintArea");
 				if (!element) return;
-				showToast("⏳ Opening Fullscreen PDF in viewer...");
-
-				let viewerWin = null;
-				try {
-					viewerWin = window.open("", "_blank");
-					if (viewerWin && viewerWin.document) {
-						viewerWin.document.write(
-							"<!DOCTYPE html><html><head><title>Loading PDF...</title></head><body style='font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:90vh;margin:0;'><div style='text-align:center;'><h2>⏳ Loading PDF Viewer...</h2><p>Please wait while your document is being prepared.</p></div></body></html>"
-						);
-					}
-				} catch (winErr) {
-					console.warn("Sync window open notice:", winErr);
-				}
-
-				try {
-					if (window.html2pdf) {
-						const blob = await exportCleanPdf(
-							element,
-							`${isDispatched ? "Tax_Invoice" : "Booking_Memo"}_${ord.memoNo || ord.orderNo}.pdf`,
-							"blob",
-							[8, 8, 8, 8],
-							2
-						);
-						const blobUrl = URL.createObjectURL(blob);
-						if (viewerWin && !viewerWin.closed) {
-							viewerWin.location.href = blobUrl;
-						} else {
-							window.open(blobUrl, "_blank");
-						}
-					} else {
-						if (viewerWin && !viewerWin.closed) viewerWin.close();
-						window.print();
-					}
-				} catch (e) {
-					if (viewerWin && !viewerWin.closed) viewerWin.close();
-					console.error("Open PDF error:", e);
-					window.print();
-				}
+				const fileName = `${isDispatched ? "Tax_Invoice" : "Booking_Memo"}_${ord.memoNo || ord.orderNo}.pdf`;
+				await downloadCleanPdfWithStatus(element, fileName, "invoiceViewPdfBtn");
 			}
 
 			async function openReceiptPdfBlob(colId) {
@@ -30477,38 +30518,7 @@ ${closingNote}`;
 				openPaymentReceipt(targetId);
 				const element = document.getElementById("receiptPrintArea");
 				if (!element) return;
-				showToast("⏳ Opening Fullscreen Receipt in viewer...");
-
-				let viewerWin = null;
-				try {
-					viewerWin = window.open("", "_blank");
-					if (viewerWin && viewerWin.document) {
-						viewerWin.document.write(
-							"<!DOCTYPE html><html><head><title>Loading Receipt...</title></head><body style='font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:90vh;margin:0;'><div style='text-align:center;'><h2>⏳ Loading Receipt Viewer...</h2><p>Please wait while your receipt is being prepared.</p></div></body></html>"
-						);
-					}
-				} catch (winErr) {
-					console.warn("Sync window open notice:", winErr);
-				}
-
-				try {
-					if (window.html2pdf) {
-						const blob = await exportCleanPdf(element, `Receipt_${targetId}.pdf`, "blob", [8, 8, 8, 8], 2);
-						const blobUrl = URL.createObjectURL(blob);
-						if (viewerWin && !viewerWin.closed) {
-							viewerWin.location.href = blobUrl;
-						} else {
-							window.open(blobUrl, "_blank");
-						}
-					} else {
-						if (viewerWin && !viewerWin.closed) viewerWin.close();
-						window.print();
-					}
-				} catch (e) {
-					if (viewerWin && !viewerWin.closed) viewerWin.close();
-					console.error("Open Receipt PDF error:", e);
-					window.print();
-				}
+				await downloadCleanPdfWithStatus(element, `Receipt_${targetId}.pdf`, "receiptViewPdfBtn");
 			}
 
 			async function openStatementPdfBlob() {
@@ -30521,39 +30531,7 @@ ${closingNote}`;
 				const fileName = `Statement_${p.name.replace(/[^a-zA-Z0-9]/g, "_")}.pdf`;
 				const element = document.getElementById("statementPrintArea");
 				if (!element) return;
-
-				showToast("⏳ Opening Fullscreen Statement in viewer...");
-
-				let viewerWin = null;
-				try {
-					viewerWin = window.open("", "_blank");
-					if (viewerWin && viewerWin.document) {
-						viewerWin.document.write(
-							"<!DOCTYPE html><html><head><title>Loading Statement...</title></head><body style='font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:90vh;margin:0;'><div style='text-align:center;'><h2>⏳ Loading Statement Viewer...</h2><p>Please wait while your statement is being prepared.</p></div></body></html>"
-						);
-					}
-				} catch (winErr) {
-					console.warn("Sync window open notice:", winErr);
-				}
-
-				try {
-					if (window.html2pdf) {
-						const blob = await exportCleanPdf(element, fileName, "blob", [8, 8, 8, 8], 2);
-						const blobUrl = URL.createObjectURL(blob);
-						if (viewerWin && !viewerWin.closed) {
-							viewerWin.location.href = blobUrl;
-						} else {
-							window.open(blobUrl, "_blank");
-						}
-					} else {
-						if (viewerWin && !viewerWin.closed) viewerWin.close();
-						window.print();
-					}
-				} catch (e) {
-					if (viewerWin && !viewerWin.closed) viewerWin.close();
-					console.error("Open Statement PDF error:", e);
-					window.print();
-				}
+				await downloadCleanPdfWithStatus(element, fileName, "stmtViewPdfBtn");
 			}
 
 			let currentStatementPartyId = null;
