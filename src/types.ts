@@ -84,6 +84,7 @@ export interface CompanySettings {
 	cashOpeningBalance?: number;
 	lockedBeforeDate?: string;
 	lockedFinancialYears?: string[];
+	numberHighWater?: Record<string, ErpLeafValue>;
 	[key: string]: ErpFieldValue;
 }
 

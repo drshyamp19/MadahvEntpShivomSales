@@ -22,6 +22,24 @@ import {
 	type SystemMeta,
 } from "./types.ts";
 
+const TRASHABLE_COLLECTIONS = new Set<CollectionName>([
+	"orders",
+	"purchaseBills",
+	"debitNotes",
+	"supplierPayments",
+	"contraEntries",
+	"collections",
+	"cashHandovers",
+	"bankDeposits",
+	"salesReturns",
+	"returnRequests",
+	"expenses",
+	"products",
+	"parties",
+	"suppliers",
+	"salespersons",
+]);
+
 interface RecordRow extends Record<string, SqlStorageValue> {
 	collection: string;
 	id: string;
@@ -825,6 +843,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			now,
 		);
 		const rev = this.bumpRev();
+		this.bumpNumberHighWater(company, collection, item, rev, actor, now);
 
 		const publicItem =
 			collection === "salespersons"
@@ -854,6 +873,84 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		);
 
 		return { rev, item: publicItem };
+	}
+
+	private bumpNumberHighWater(
+		company: CompanyKey,
+		collection: CollectionName,
+		record: Record<string, unknown>,
+		rev: number,
+		actor: string,
+		ts: number,
+	): void {
+		if (!record) return;
+		const updates: Record<string, number> = {};
+		const parseTrailingNum = (val: unknown): number => {
+			const m = String(val || "").trim().match(/(\d+)$/);
+			if (!m) return 0;
+			const n = parseInt(m[1], 10);
+			return Number.isFinite(n) && n > 0 ? n : 0;
+		};
+
+		if (collection === "orders") {
+			const ordNum = parseTrailingNum(record.memoNo || record.orderNo);
+			if (ordNum > 0) updates.orderNo = ordNum;
+			if (record.gstInvoiceNo) {
+				const invStr = String(record.gstInvoiceNo).trim();
+				const fyMatch = invStr.match(/\/(\d{2}-\d{2})\//);
+				const invNum = parseTrailingNum(invStr);
+				if (fyMatch && invNum > 0) {
+					updates[`gstInv_${fyMatch[1]}`] = invNum;
+				}
+			}
+		} else if (collection === "purchaseBills") {
+			const billStr = String(record.billNo || "").trim();
+			if (/^PUR-\d+$/i.test(billStr)) {
+				const purNum = parseTrailingNum(billStr);
+				if (purNum > 0) updates.purNo = purNum;
+			}
+		} else if (collection === "collections") {
+			const rcpStr = String(record.receiptNo || "").trim();
+			if (/^RCP-\d+$/i.test(rcpStr)) {
+				const rcpNum = parseTrailingNum(rcpStr);
+				if (rcpNum > 0) updates.rcpNo = rcpNum;
+			}
+		} else if (collection === "debitNotes") {
+			const dnStr = String(record.dnNo || "").trim();
+			if (/^DN-\d+$/i.test(dnStr)) {
+				const dnNum = parseTrailingNum(dnStr);
+				if (dnNum > 0) updates.dnNo = dnNum;
+			}
+		}
+
+		const entries = Object.entries(updates);
+		if (entries.length === 0) return;
+
+		const currentSettings = this.getMeta<CompanySettings>("settings", {});
+		const currentHw = { ...(currentSettings.numberHighWater || {}) };
+		let changed = false;
+		for (const [k, v] of entries) {
+			const prev = Number(currentHw[k] || 0);
+			if (v > prev) {
+				currentHw[k] = v;
+				changed = true;
+			}
+		}
+		if (!changed) return;
+
+		const nextSettings: CompanySettings = {
+			...currentSettings,
+			numberHighWater: currentHw,
+		};
+		this.setMeta("settings", nextSettings);
+		this.broadcast({
+			type: "settings",
+			company,
+			settings: nextSettings,
+			rev,
+			actor,
+			ts,
+		});
 	}
 
 	private collectMediaIds(record: Record<string, unknown>, out: Set<string>): void {
@@ -926,15 +1023,8 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			}
 		}
 
-		// Soft-delete orders, purchaseBills, debitNotes, supplierPayments & contraEntries into the Owner-only "trash" collection
-		if (
-			parsedExisting &&
-			(collection === "orders" ||
-				collection === "purchaseBills" ||
-				collection === "debitNotes" ||
-				collection === "supplierPayments" ||
-				collection === "contraEntries")
-		) {
+		// Soft-delete all business, financial, and master records into the Owner-only "trash" collection
+		if (parsedExisting && TRASHABLE_COLLECTIONS.has(collection)) {
 			const trashId = `TRASH_${collection}_${id}`;
 			const trashItem: ErpRecord = {
 				id: trashId,
@@ -961,6 +1051,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				id,
 			);
 			const rev = this.bumpRev();
+			this.bumpNumberHighWater(company, collection, parsedExisting, rev, actor, now);
 			this.broadcast({
 				type: "upsert",
 				company,
@@ -1063,14 +1154,8 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		} catch {
 			return { rev: this.getRev(), restored: false };
 		}
-		const origCol = parsed.originalCollection;
-		if (
-			origCol !== "orders" &&
-			origCol !== "purchaseBills" &&
-			origCol !== "debitNotes" &&
-			origCol !== "supplierPayments" &&
-			origCol !== "contraEntries"
-		) {
+		const origCol = parsed.originalCollection as CollectionName;
+		if (!TRASHABLE_COLLECTIONS.has(origCol)) {
 			return { rev: this.getRev(), restored: false };
 		}
 		const origData = parsed.data as ErpRecord | undefined;
@@ -1082,6 +1167,10 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			return { rev: this.getRev(), restored: false };
 		}
 		const restoredItem: ErpRecord = { ...origData, id: origId };
+		const publicRestored: ErpRecord =
+			origCol === "salespersons"
+				? (sanitizeStaffMember(restoredItem as StaffMember) as unknown as ErpRecord)
+				: restoredItem;
 		const now = Date.now();
 		this.ctx.storage.sql.exec(
 			`INSERT INTO records (collection, id, data, updated_at)
@@ -1099,7 +1188,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			company,
 			collection: origCol,
 			id: origId,
-			item: restoredItem,
+			item: publicRestored,
 			rev,
 			actor,
 			ts: now,
@@ -1113,7 +1202,18 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			actor,
 			ts: now,
 		});
-		return { rev, restored: true, collection: origCol, item: restoredItem };
+		this.appendAuditLog(
+			company,
+			"RESTORE",
+			origCol,
+			origId,
+			actor,
+			"Owner",
+			`Restored from Trash: ${this.summarizeAuditRecord(origCol, publicRestored)}`,
+			null,
+			publicRestored,
+		);
+		return { rev, restored: true, collection: origCol, item: publicRestored };
 	}
 
 	async updateSettings(

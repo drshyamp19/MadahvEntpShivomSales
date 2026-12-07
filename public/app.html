@@ -7678,17 +7678,27 @@
 							<div>
 								<span class="card-title">🗑️ Recycle Bin / Trash (Owner Only)</span>
 								<p class="text-muted" style="margin: 4px 0 0; font-size: 0.85rem;">
-									Deleted Orders, Dispatched Bills, and Purchase Bills are stored safely here. They do not affect active stock, ledger, or reports until restored.
+									All deleted app entries (Orders, Bills, Collections, Expenses, Returns, Cash/Bank, &amp; Masters) are stored safely here. They do not affect active stock, ledger, or reports until restored.
 								</p>
 							</div>
 							<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-								<select id="trashTypeFilter" class="form-control" style="width: 170px;" onchange="renderTrash()">
+								<select id="trashTypeFilter" class="form-control" style="width: 190px;" onchange="renderTrash()">
 									<option value="ALL">All Deleted Items</option>
 									<option value="orders">Orders &amp; Bills</option>
+									<option value="collections">Dealer Collections</option>
+									<option value="expenses">Expenses</option>
 									<option value="purchaseBills">Purchase Bills</option>
+									<option value="salesReturns">Sales Returns / Credit Notes</option>
+									<option value="returnRequests">Return Requests</option>
+									<option value="cashHandovers">Cash Handovers</option>
+									<option value="bankDeposits">Bank Deposits</option>
 									<option value="debitNotes">Debit Notes</option>
 									<option value="supplierPayments">Supplier Payments</option>
 									<option value="contraEntries">Contra Entries</option>
+									<option value="parties">Parties / Dealers</option>
+									<option value="products">Products</option>
+									<option value="suppliers">Suppliers</option>
+									<option value="salespersons">Staff / Team</option>
 								</select>
 								<input
 									type="text"
@@ -15113,18 +15123,29 @@
 						? "OWNER"
 						: "PRASHIK HAJARE";
 
-				let maxRcpNum = 99;
-				(state.collections || []).forEach((c) => {
-					const m = String(c.receiptNo || "").match(/(\d+)$/);
-					if (m) {
-						const n = parseInt(m[1], 10);
-						if (!isNaN(n) && n > maxRcpNum) maxRcpNum = n;
-					}
-				});
+				function getNextReceiptNo() {
+					let maxRcpNum = 99;
+					const scanRcp = (val) => {
+						const s = String(val || "").trim();
+						if (!/^RCP-\d+$/i.test(s)) return;
+						const m = s.match(/(\d+)$/);
+						if (m) {
+							const n = parseInt(m[1], 10);
+							if (!isNaN(n) && n > maxRcpNum) maxRcpNum = n;
+						}
+					};
+					(state.collections || []).forEach((c) => scanRcp(c && c.receiptNo));
+					(state.trash || []).forEach((t) => {
+						if (t && t.originalCollection === "collections" && t.data) scanRcp(t.data.receiptNo);
+					});
+					const hwRcp = Number(state.settings?.numberHighWater?.rcpNo || 0);
+					if (hwRcp > maxRcpNum) maxRcpNum = hwRcp;
+					return "RCP-" + String(maxRcpNum + 1);
+				}
 
 				const newCol = {
 					id: "COL_" + Date.now(),
-					receiptNo: "RCP-" + String(maxRcpNum + 1),
+					receiptNo: getNextReceiptNo(),
 					date: today,
 					partyId: party.id,
 					partyName: party.name,
@@ -17223,6 +17244,8 @@
 							}
 						}
 					});
+					const hwOrder = Number(state.settings?.numberHighWater?.orderNo || 0);
+					if (hwOrder > maxOrderNum) maxOrderNum = hwOrder;
 					const nextNum = maxOrderNum + 1;
 					const memoNo = "OB-" + nextNum;
 					const gstPricingMode = document.getElementById("ordGstMode")?.value || "inclusive";
@@ -23115,13 +23138,21 @@ ${closingNote}`;
 					const billTotal = Number((taxableAmt + totalGst).toFixed(2));
 
 					let maxPurNum = 99;
-					(state.purchaseBills || []).forEach((b) => {
-						const m = String(b.billNo || "").match(/(\d+)$/);
+					const scanPur = (val) => {
+						const s = String(val || "").trim();
+						if (!/^PUR-\d+$/i.test(s)) return;
+						const m = s.match(/(\d+)$/);
 						if (m) {
 							const n = parseInt(m[1], 10);
 							if (!isNaN(n) && n > maxPurNum) maxPurNum = n;
 						}
+					};
+					(state.purchaseBills || []).forEach((b) => scanPur(b && b.billNo));
+					(state.trash || []).forEach((t) => {
+						if (t && t.originalCollection === "purchaseBills" && t.data) scanPur(t.data.billNo);
 					});
+					const hwPur = Number(state.settings?.numberHighWater?.purNo || 0);
+					if (hwPur > maxPurNum) maxPurNum = hwPur;
 					const autoPurNo = "PUR-" + String(maxPurNum + 1);
 
 					const billRec = {
@@ -23196,8 +23227,8 @@ ${closingNote}`;
 
 			function getTrashDisplayMeta(item) {
 				const orig = (item && item.data) || {};
-				const isOrder = item && item.originalCollection === "orders";
-				if (isOrder) {
+				const col = item && item.originalCollection;
+				if (col === "orders") {
 					const isDispatched = Number(orig.dispatchedQty || 0) > 0;
 					const orderRef = orig.memoNo ? orig.memoNo : `OB-${orig.orderNo || ""}`;
 					const billRef = orig.billNo ? ` / Bill #${orig.billNo}` : "";
@@ -23210,6 +23241,136 @@ ${closingNote}`;
 						partyOrSupplier: orig.partyName || "-",
 						origDate: orig.dispatchDate || orig.date || "",
 						amount: Number(orig.dispatchedAmt || orig.totalAmt || 0),
+					};
+				}
+				if (col === "collections") {
+					return {
+						typeLabel: "Dealer Collection",
+						badgeStyle: "background: #dcfce7; color: #166534;",
+						refNo: orig.receiptNo || orig.id || "-",
+						partyOrSupplier: `${orig.partyName || "-"} (${orig.mode || "Cash"})`,
+						origDate: orig.date || "",
+						amount: Number(orig.amount || 0),
+					};
+				}
+				if (col === "expenses") {
+					return {
+						typeLabel: "Expense",
+						badgeStyle: "background: #fee2e2; color: #991b1b;",
+						refNo: orig.category || orig.id || "-",
+						partyOrSupplier: orig.description || orig.paidBy || orig.staffName || "-",
+						origDate: orig.date || "",
+						amount: Number(orig.amount || 0),
+					};
+				}
+				if (col === "salesReturns") {
+					return {
+						typeLabel: "Sales Return / CN",
+						badgeStyle: "background: #ffedd5; color: #9a3412;",
+						refNo: orig.creditNoteNo || orig.billNo || orig.id || "-",
+						partyOrSupplier: orig.partyName || "-",
+						origDate: orig.date || "",
+						amount: Number(orig.totalAmt || orig.amount || 0),
+					};
+				}
+				if (col === "returnRequests") {
+					return {
+						typeLabel: "Return Request",
+						badgeStyle: "background: #fef9c3; color: #854d0e;",
+						refNo: orig.orderRef || orig.id || "-",
+						partyOrSupplier: `${orig.partyName || "-"} (${orig.productName || ""})`,
+						origDate: orig.date || "",
+						amount: Number(orig.qty || 0),
+					};
+				}
+				if (col === "cashHandovers") {
+					return {
+						typeLabel: "Cash Handover",
+						badgeStyle: "background: #e0f2fe; color: #075985;",
+						refNo: orig.id || "-",
+						partyOrSupplier: `${orig.fromStaff || orig.salespersonName || "-"} → ${orig.toStaff || "Office"}`,
+						origDate: orig.date || "",
+						amount: Number(orig.amount || 0),
+					};
+				}
+				if (col === "bankDeposits") {
+					return {
+						typeLabel: "Bank Deposit",
+						badgeStyle: "background: #cffafe; color: #155e75;",
+						refNo: orig.bankName || orig.id || "-",
+						partyOrSupplier: orig.depositedBy || orig.remarks || "-",
+						origDate: orig.date || "",
+						amount: Number(orig.amount || 0),
+					};
+				}
+				if (col === "debitNotes") {
+					return {
+						typeLabel: "Debit Note",
+						badgeStyle: "background: #fce7f3; color: #9d174d;",
+						refNo: orig.dnNo || orig.id || "-",
+						partyOrSupplier: orig.supplierName || "-",
+						origDate: orig.date || "",
+						amount: Number(orig.amount || orig.totalAmt || 0),
+					};
+				}
+				if (col === "supplierPayments") {
+					return {
+						typeLabel: "Supplier Payment",
+						badgeStyle: "background: #f3e8ff; color: #6b21a8;",
+						refNo: orig.mode || orig.id || "-",
+						partyOrSupplier: orig.supplierName || "-",
+						origDate: orig.date || "",
+						amount: Number(orig.amount || 0),
+					};
+				}
+				if (col === "contraEntries") {
+					return {
+						typeLabel: "Contra Entry",
+						badgeStyle: "background: #e2e8f0; color: #334155;",
+						refNo: orig.id || "-",
+						partyOrSupplier: `${orig.fromAccount || "-"} → ${orig.toAccount || "-"}`,
+						origDate: orig.date || "",
+						amount: Number(orig.amount || 0),
+					};
+				}
+				if (col === "parties") {
+					return {
+						typeLabel: "Party / Dealer",
+						badgeStyle: "background: #dcfce7; color: #166534;",
+						refNo: orig.gstin || orig.phone || orig.id || "-",
+						partyOrSupplier: orig.name || "-",
+						origDate: "",
+						amount: Number(orig.openingBalance || 0),
+					};
+				}
+				if (col === "products") {
+					return {
+						typeLabel: "Product",
+						badgeStyle: "background: #e0e7ff; color: #3730a3;",
+						refNo: orig.code || orig.hsn || orig.id || "-",
+						partyOrSupplier: orig.name || "-",
+						origDate: "",
+						amount: Number(orig.baseRate || orig.rate || 0),
+					};
+				}
+				if (col === "suppliers") {
+					return {
+						typeLabel: "Supplier",
+						badgeStyle: "background: #fae8ff; color: #86198f;",
+						refNo: orig.gstin || orig.phone || orig.id || "-",
+						partyOrSupplier: orig.name || "-",
+						origDate: "",
+						amount: Number(orig.openingBalance || 0),
+					};
+				}
+				if (col === "salespersons") {
+					return {
+						typeLabel: "Staff Member",
+						badgeStyle: "background: #f1f5f9; color: #475569;",
+						refNo: orig.role || orig.id || "-",
+						partyOrSupplier: orig.name || "-",
+						origDate: "",
+						amount: Number(orig.salary || 0),
 					};
 				}
 				return {
@@ -23699,13 +23860,21 @@ ${closingNote}`;
 				const initialHandedToPrashik = colModeVal === "Cheque" ? isOfficeStaff : false;
 
 				let maxRcpNum = 99;
-				(state.collections || []).forEach((c) => {
-					const m = String(c.receiptNo || "").match(/(\d+)$/);
+				const scanRcp2 = (val) => {
+					const s = String(val || "").trim();
+					if (!/^RCP-\d+$/i.test(s)) return;
+					const m = s.match(/(\d+)$/);
 					if (m) {
 						const n = parseInt(m[1], 10);
 						if (!isNaN(n) && n > maxRcpNum) maxRcpNum = n;
 					}
+				};
+				(state.collections || []).forEach((c) => scanRcp2(c && c.receiptNo));
+				(state.trash || []).forEach((t) => {
+					if (t && t.originalCollection === "collections" && t.data) scanRcp2(t.data.receiptNo);
 				});
+				const hwRcp2 = Number(state.settings?.numberHighWater?.rcpNo || 0);
+				if (hwRcp2 > maxRcpNum) maxRcpNum = hwRcp2;
 				const newCol = {
 					id: "COL_" + Date.now(),
 					receiptNo: "RCP-" + String(maxRcpNum + 1),
@@ -24319,8 +24488,13 @@ ${closingNote}`;
 				};
 				const fyLabel = getFyLabel(dispatchDate);
 
-				const allOrders = state.orders || [];
-				let maxNum = 0;
+				const allOrders = [
+					...(state.orders || []),
+					...(state.trash || [])
+						.filter((t) => t && t.originalCollection === "orders" && t.data)
+						.map((t) => t.data),
+				];
+				let maxNum = Number(state.settings?.numberHighWater?.["gstInv_" + fyLabel] || 0);
 				allOrders.forEach((o) => {
 					if (!o) return;
 					// CRITICAL: Exclude the order currently being dispatched so it doesn't inflate maxNum!
@@ -34078,10 +34252,16 @@ ${closingNote}`;
 				const dnNoInp = document.getElementById("dnNo");
 				if (dnNoInp && !dnNoInp.value) {
 					let maxDn = 0;
-					(state.debitNotes || []).forEach((d) => {
-						const m = /(\d+)$/.exec(String(d.dnNo || ""));
+					const scanDn = (val) => {
+						const m = /(\d+)$/.exec(String(val || ""));
 						if (m) maxDn = Math.max(maxDn, Number(m[1]));
+					};
+					(state.debitNotes || []).forEach((d) => scanDn(d && d.dnNo));
+					(state.trash || []).forEach((t) => {
+						if (t && t.originalCollection === "debitNotes" && t.data) scanDn(t.data.dnNo);
 					});
+					const hwDn = Number(state.settings?.numberHighWater?.dnNo || 0);
+					if (hwDn > maxDn) maxDn = hwDn;
 					dnNoInp.value = "DN-" + String(maxDn + 1).padStart(3, "0");
 				}
 
