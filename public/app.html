@@ -3382,6 +3382,13 @@
 								<label>Date *</label>
 								<input type="date" id="repDate" class="form-control" required />
 							</div>
+							<div class="form-group">
+								<label>Replacement Type *</label>
+								<select id="repType" class="form-control font-bold" onchange="handleRepTypeChange()" required>
+									<option value="piece_to_piece">🔁 Piece to Piece (Same Product)</option>
+									<option value="piece_to_other">🔀 Piece to Other Piece (Different Product)</option>
+								</select>
+							</div>
 							<div class="form-group custom-autocomplete-wrap" style="grid-column: span 2">
 								<label>Party / Dealer *</label>
 								<input
@@ -3398,17 +3405,21 @@
 									style="display: none"
 								></div>
 							</div>
-							<div class="form-group" style="grid-column: span 2">
+							<div class="form-group custom-autocomplete-wrap" style="grid-column: span 2">
 								<label>Defective / Returned Product *</label>
 								<input
 									type="text"
 									id="repDefectiveProductInput"
 									class="form-control"
-									list="productDatalist"
-									placeholder="Select defective item..."
-									onchange="handleRepDefectiveSelected()"
+									placeholder="Search defective item by name..."
+									autocomplete="off"
 									required
 								/>
+								<div
+									id="repDefectiveProductSuggestions"
+									class="custom-autocomplete-dropdown"
+									style="display: none"
+								></div>
 							</div>
 							<div class="form-group">
 								<label>Qty *</label>
@@ -3418,19 +3429,40 @@
 									class="form-control font-bold"
 									min="1"
 									value="1"
+									oninput="updateRepRateDiffPreview()"
 									required
 								/>
 							</div>
-							<div class="form-group" style="grid-column: span 2">
+							<div class="form-group custom-autocomplete-wrap" style="grid-column: span 2">
 								<label>New Replacement Product Given *</label>
 								<input
 									type="text"
 									id="repNewProductInput"
 									class="form-control"
-									list="productDatalist"
-									placeholder="Auto-fills same product or pick another..."
+									placeholder="Auto-fills same product or search another..."
+									autocomplete="off"
 									required
 								/>
+								<div
+									id="repNewProductSuggestions"
+									class="custom-autocomplete-dropdown"
+									style="display: none"
+								></div>
+							</div>
+							<div id="repRateDiffBox" style="display: none; grid-column: 1 / -1; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px;">
+								<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end;">
+									<div class="form-group" style="margin: 0;">
+										<label>Defective Product Rate (₹)</label>
+										<input type="number" id="repDefectiveRate" class="form-control font-bold" min="0" step="0.01" placeholder="0" oninput="updateRepRateDiffPreview()" />
+									</div>
+									<div class="form-group" style="margin: 0;">
+										<label>New Product Rate (₹)</label>
+										<input type="number" id="repNewRate" class="form-control font-bold" min="0" step="0.01" placeholder="0" oninput="updateRepRateDiffPreview()" />
+									</div>
+									<div style="padding: 8px 10px; border-radius: 6px; background: #fff; border: 1px solid #e2e8f0; font-size: 0.82rem;" id="repDiffSummary">
+										Difference: <strong>₹0</strong> (No Credit/Debit Note)
+									</div>
+								</div>
 							</div>
 							<div class="form-group" style="grid-column: span 2">
 								<label>Defect Reason / Serial No / Remarks *</label>
@@ -3462,14 +3494,17 @@
 									/>
 									<button
 										type="button"
-										class="btn btn-outline btn-sm"
-										onclick="document.getElementById('repProofCameraFile').click()"
+										id="repCameraBtn"
+										class="btn btn-primary btn-sm"
+										style="background: #0284c7"
+										onclick="startCameraCapture('rep')"
 									>
-										📷 Camera
+										📸 Open In-App Camera
 									</button>
 									<button
 										type="button"
 										class="btn btn-outline btn-sm"
+										style="color: #334155; border-color: #cbd5e1; background: #fff"
 										onclick="document.getElementById('repProofFile').click()"
 									>
 										🖼️ Gallery
@@ -3515,11 +3550,11 @@
 							</div>
 							<div style="display: flex; gap: 6px; flex-wrap: wrap">
 								<button type="button" class="btn btn-sm btn-primary rep-filter-btn" data-filter="Pending" onclick="setRepFilter('Pending', this)">⏳ Pending</button>
-								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" data-filter="Approved" onclick="setRepFilter('Approved', this)">✅ Approved</button>
-								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" data-filter="Sent to Company" onclick="setRepFilter('Sent to Company', this)">🏭 Company Sent</button>
-								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" data-filter="Settled" onclick="setRepFilter('Settled', this)">✔️ Settled</button>
-								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" data-filter="Rejected" onclick="setRepFilter('Rejected', this)">❌ Rejected</button>
-								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" data-filter="All" onclick="setRepFilter('All', this)">All</button>
+								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" style="color: #334155; border-color: #cbd5e1; background: #fff;" data-filter="Approved" onclick="setRepFilter('Approved', this)">✅ Approved</button>
+								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" style="color: #334155; border-color: #cbd5e1; background: #fff;" data-filter="Sent to Company" onclick="setRepFilter('Sent to Company', this)">🏭 Company Sent</button>
+								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" style="color: #334155; border-color: #cbd5e1; background: #fff;" data-filter="Settled" onclick="setRepFilter('Settled', this)">✔️ Settled</button>
+								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" style="color: #334155; border-color: #cbd5e1; background: #fff;" data-filter="Rejected" onclick="setRepFilter('Rejected', this)">❌ Rejected</button>
+								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" style="color: #334155; border-color: #cbd5e1; background: #fff;" data-filter="All" onclick="setRepFilter('All', this)">All</button>
 							</div>
 						</div>
 						<div class="table-wrap">
@@ -12548,7 +12583,7 @@
 					},
 				});
 
-				// 3c. Replacement Party Autocomplete
+				// 3c. Replacement Party & Product Autocompletes
 				setupAutocomplete({
 					inputId: "repPartyInput",
 					dropdownId: "repPartySuggestions",
@@ -12556,6 +12591,28 @@
 					renderItem: (p, q) => renderPartyAutocompleteItem(p, q),
 					onEmpty: (q) => renderPartyAutocompleteEmpty(q, "repPartyInput"),
 					onSelect: () => {},
+				});
+				setupAutocomplete({
+					inputId: "repDefectiveProductInput",
+					dropdownId: "repDefectiveProductSuggestions",
+					getItems: () => getComputedStock(),
+					renderItem: (prod, q) => renderProductAutocompleteItem(prod, q),
+					onEmpty: (q) =>
+						`<div style="padding:12px;text-align:center;color:#64748b;font-size:0.85rem;background:#ffffff;">No product found matching "<strong>${escapeHtml(q)}</strong>"</div>`,
+					onSelect: (prod) => {
+						if (typeof handleRepDefectiveSelected === "function") handleRepDefectiveSelected(prod);
+					},
+				});
+				setupAutocomplete({
+					inputId: "repNewProductInput",
+					dropdownId: "repNewProductSuggestions",
+					getItems: () => getComputedStock(),
+					renderItem: (prod, q) => renderProductAutocompleteItem(prod, q),
+					onEmpty: (q) =>
+						`<div style="padding:12px;text-align:center;color:#64748b;font-size:0.85rem;background:#ffffff;">No product found matching "<strong>${escapeHtml(q)}</strong>"</div>`,
+					onSelect: (prod) => {
+						if (typeof handleRepNewProdSelected === "function") handleRepNewProdSelected(prod);
+					},
 				});
 
 				// 4. Order Memo Product Autocomplete
@@ -14575,6 +14632,7 @@
 				const damagedReturnByProd = {};
 
 				(state.orders || []).forEach((o) => {
+					if (o.isReplacementDiff) return;
 					if (Array.isArray(o.items) && o.items.length > 0) {
 						const anyItemDisp = o.items.some((it) => Number(it.dispatchedQty || 0) > 0);
 						const legacyFullDisp =
@@ -27622,24 +27680,80 @@ ${closingNote}`;
 			let repProofBase64 = "";
 			let repCurrentFilter = "Pending";
 
-			function handleRepDefectiveSelected() {
-				const defInp = document.getElementById("repDefectiveProductInput");
+			function handleRepTypeChange() {
+				const repType = document.getElementById("repType")?.value || "piece_to_piece";
 				const newInp = document.getElementById("repNewProductInput");
-				if (defInp && newInp && defInp.value.trim() && !newInp.value.trim()) {
-					newInp.value = defInp.value.trim();
+				const defInp = document.getElementById("repDefectiveProductInput");
+				const diffBox = document.getElementById("repRateDiffBox");
+				if (repType === "piece_to_piece") {
+					if (diffBox) diffBox.style.display = "none";
+					if (newInp && defInp && defInp.value.trim()) {
+						newInp.value = defInp.value.trim();
+					}
+					if (newInp) newInp.readOnly = true;
+				} else {
+					if (diffBox) diffBox.style.display = "block";
+					if (newInp) newInp.readOnly = false;
+				}
+				updateRepRateDiffPreview();
+			}
+
+			function handleRepDefectiveSelected(prod) {
+				const defProd =
+					prod || findProductByName(document.getElementById("repDefectiveProductInput")?.value || "");
+				const repType = document.getElementById("repType")?.value || "piece_to_piece";
+				const newInp = document.getElementById("repNewProductInput");
+				const defRateInp = document.getElementById("repDefectiveRate");
+				if (defProd && defRateInp) {
+					defRateInp.value = Number(defProd.rate || 0);
+				}
+				if (defProd && newInp && (repType === "piece_to_piece" || !newInp.value.trim())) {
+					newInp.value = defProd.name || "";
+					const newRateInp = document.getElementById("repNewRate");
+					if (newRateInp && !newRateInp.value) newRateInp.value = Number(defProd.rate || 0);
+				}
+				updateRepRateDiffPreview();
+			}
+
+			function handleRepNewProdSelected(prod) {
+				const newProd =
+					prod || findProductByName(document.getElementById("repNewProductInput")?.value || "");
+				const newRateInp = document.getElementById("repNewRate");
+				if (newProd && newRateInp) {
+					newRateInp.value = Number(newProd.rate || 0);
+				}
+				updateRepRateDiffPreview();
+			}
+
+			function updateRepRateDiffPreview() {
+				const repType = document.getElementById("repType")?.value || "piece_to_piece";
+				const sumEl = document.getElementById("repDiffSummary");
+				if (!sumEl) return;
+				if (repType !== "piece_to_other") {
+					sumEl.innerHTML = `Difference: <strong>₹0</strong> (No Credit/Debit Note)`;
+					return;
+				}
+				const qty = Math.max(1, Number(document.getElementById("repQty")?.value || 1));
+				const defRate = Number(document.getElementById("repDefectiveRate")?.value || 0);
+				const newRate = Number(document.getElementById("repNewRate")?.value || 0);
+				const diff = Number(((newRate - defRate) * qty).toFixed(2));
+				if (diff > 0) {
+					sumEl.innerHTML = `Difference: <strong style="color:#0369a1;">+${fmtINR(diff)}</strong> <span style="color:#0369a1;">(Auto Debit / Bill to Party)</span>`;
+				} else if (diff < 0) {
+					sumEl.innerHTML = `Difference: <strong style="color:#15803d;">-${fmtINR(Math.abs(diff))}</strong> <span style="color:#15803d;">(Auto Credit Note to Party)</span>`;
+				} else {
+					sumEl.innerHTML = `Difference: <strong>₹0</strong> (No Credit/Debit Note)`;
 				}
 			}
 
 			function handleRepProofImageSelect(e) {
 				const file = e.target.files && e.target.files[0];
-				compressProofImageFile(file, (dataUrl) => {
-					repProofBase64 = dataUrl;
-					const prevWrap = document.getElementById("repProofPreview");
-					const imgTag = document.getElementById("repProofImgTag");
-					if (imgTag) imgTag.src = repProofBase64;
-					if (prevWrap) prevWrap.style.display = "flex";
-					showToast("✓ Defect proof photo attached! 📸");
-				});
+				if (!file) return;
+				const reader = new FileReader();
+				reader.onload = function (evt) {
+					processImageDataUrl(evt.target.result, "rep");
+				};
+				reader.readAsDataURL(file);
 			}
 
 			function clearRepProofImage() {
@@ -27650,8 +27764,10 @@ ${closingNote}`;
 				if (f2) f2.value = "";
 				const prevWrap = document.getElementById("repProofPreview");
 				const imgTag = document.getElementById("repProofImgTag");
+				const camBtn = document.getElementById("repCameraBtn");
 				if (imgTag) imgTag.src = "";
 				if (prevWrap) prevWrap.style.display = "none";
+				if (camBtn) camBtn.innerHTML = "📸 Open In-App Camera";
 			}
 
 			async function handleSubmitReplacement(e) {
@@ -27695,6 +27811,18 @@ ${closingNote}`;
 					return;
 				}
 
+				const repType = document.getElementById("repType")?.value || "piece_to_piece";
+				const defRate =
+					repType === "piece_to_other"
+						? Number(document.getElementById("repDefectiveRate")?.value || defProd.rate || 0)
+						: Number(defProd.rate || 0);
+				const newRate =
+					repType === "piece_to_other"
+						? Number(document.getElementById("repNewRate")?.value || newProd.rate || 0)
+						: Number(newProd.rate || 0);
+				const rateDiffTotal =
+					repType === "piece_to_other" ? Number(((newRate - defRate) * qty).toFixed(2)) : 0;
+
 				const seqNum = (state.replacements || []).length + 1;
 				const repNo = `REP-${String(seqNum).padStart(3, "0")}`;
 				const submitterName = isAdminLoggedIn
@@ -27705,13 +27833,17 @@ ${closingNote}`;
 				const rec = {
 					id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
 					repNo,
+					repType,
 					date: dateVal,
 					partyId: party.id,
 					partyName: party.name,
 					defectiveProductId: defProd.id,
 					defectiveProductName: defProd.name,
+					defectiveRate: defRate,
 					newProductId: newProd.id,
 					newProductName: newProd.name,
+					newRate,
+					rateDiffTotal,
 					qty,
 					reason,
 					proofImg: repProofBase64 || "",
@@ -27727,6 +27859,7 @@ ${closingNote}`;
 				e.target.reset();
 				const repDateEl = document.getElementById("repDate");
 				if (repDateEl) repDateEl.value = getLocalTodayStr();
+				handleRepTypeChange();
 				clearRepProofImage();
 				playSuccessFeedback("return");
 				showToast(`⏳ Replacement ${repNo} submitted for Owner/Admin approval!`);
@@ -27747,10 +27880,17 @@ ${closingNote}`;
 			function setRepFilter(filter, btn) {
 				repCurrentFilter = filter || "Pending";
 				document.querySelectorAll(".rep-filter-btn").forEach((b) => {
-					b.className =
-						b === btn
-							? "btn btn-sm btn-primary rep-filter-btn"
-							: "btn btn-sm btn-outline rep-filter-btn";
+					if (b === btn) {
+						b.className = "btn btn-sm btn-primary rep-filter-btn";
+						b.style.color = "";
+						b.style.borderColor = "";
+						b.style.background = "";
+					} else {
+						b.className = "btn btn-sm btn-outline rep-filter-btn";
+						b.style.color = "#334155";
+						b.style.borderColor = "#cbd5e1";
+						b.style.background = "#fff";
+					}
 				});
 				renderReplacementsTab();
 			}
@@ -27758,6 +27898,7 @@ ${closingNote}`;
 			function renderReplacementsTab() {
 				const dateEl = document.getElementById("repDate");
 				if (dateEl && !dateEl.value) dateEl.value = getLocalTodayStr();
+				handleRepTypeChange();
 				updateReplacementBadge();
 
 				const allReps = (state.replacements || [])
@@ -27827,20 +27968,33 @@ ${closingNote}`;
 						if (isAdminLoggedIn) {
 							actions += `<button type="button" class="btn btn-danger btn-sm" onclick="deleteReplacement('${r.id}')" title="Delete">🗑️</button>`;
 						}
+						const diffVal = Number(r.rateDiffTotal || 0);
+						const typeBadge =
+							r.repType === "piece_to_other"
+								? `<span class="pill" style="background:#ede9fe;color:#5b21b6;font-size:0.7rem;">🔀 Other Piece</span>`
+								: `<span class="pill" style="background:#f1f5f9;color:#475569;font-size:0.7rem;">🔁 Piece to Piece</span>`;
+						const diffHtml =
+							diffVal > 0
+								? `<div style="font-size:0.73rem;color:#0369a1;font-weight:700;">+${fmtINR(diffVal)} Debit${r.debitBillNo ? ` (${escapeHtml(r.debitBillNo)})` : ""}</div>`
+								: diffVal < 0
+									? `<div style="font-size:0.73rem;color:#15803d;font-weight:700;">-${fmtINR(Math.abs(diffVal))} Credit${r.cnNo ? ` (${escapeHtml(r.cnNo)})` : ""}</div>`
+									: "";
 						return `
 							<tr>
 								<td>
 									<div style="font-weight:700;">${escapeHtml(r.repNo || "-")}</div>
 									<div style="font-size:0.74rem;color:var(--muted);">${fmtDate(r.date)}</div>
+									<div style="margin-top:2px;">${typeBadge}</div>
 								</td>
 								<td style="font-weight:700;">${escapeHtml(r.partyName || "")}</td>
 								<td>
 									<div style="font-weight:600;color:#b91c1c;">${escapeHtml(r.defectiveProductName || "")}</div>
-									<div style="font-size:0.74rem;color:var(--muted);">Qty: <strong>${Number(r.qty || 0)}</strong> (Damaged)</div>
+									<div style="font-size:0.74rem;color:var(--muted);">Qty: <strong>${Number(r.qty || 0)}</strong> (Damaged)${r.repType === "piece_to_other" ? ` @ ${fmtINR(r.defectiveRate || 0)}` : ""}</div>
 								</td>
 								<td>
 									<div style="font-weight:600;color:#0369a1;">${escapeHtml(r.newProductName || r.defectiveProductName || "")}</div>
-									<div style="font-size:0.74rem;color:var(--muted);">Qty: <strong>${Number(r.qty || 0)}</strong> (Outward)</div>
+									<div style="font-size:0.74rem;color:var(--muted);">Qty: <strong>${Number(r.qty || 0)}</strong> (Outward)${r.repType === "piece_to_other" ? ` @ ${fmtINR(r.newRate || 0)}` : ""}</div>
+									${diffHtml}
 								</td>
 								<td>
 									<div style="font-size:0.78rem;">${escapeHtml(r.reason || "")}${proofHtml}</div>
@@ -27866,20 +28020,97 @@ ${closingNote}`;
 				}
 				const rep = (state.replacements || []).find((x) => x.id === repId);
 				if (!rep || rep.status === "Approved") return;
+
+				const diffTotal =
+					rep.repType === "piece_to_other"
+						? Number(
+								(
+									(Number(rep.newRate || 0) - Number(rep.defectiveRate || 0)) *
+									Number(rep.qty || 1)
+								).toFixed(2),
+							)
+						: 0;
+				const diffNote =
+					diffTotal > 0
+						? `Auto Debit/Bill of +${fmtINR(diffTotal)} will be added to Party Balance.`
+						: diffTotal < 0
+							? `Auto GST Credit Note of -${fmtINR(Math.abs(diffTotal))} will be issued to Party.`
+							: `Party balance will remain unchanged (₹0).`;
+
 				const ok = confirm(
 					`Approve Replacement ${rep.repNo || ""} for ${rep.partyName}?\n\n` +
 						`Defective Inward: ${rep.defectiveProductName} × ${rep.qty}\n` +
 						`New Outward (Deducted from Live Stock): ${rep.newProductName || rep.defectiveProductName} × ${rep.qty}\n\n` +
-						`Party balance will remain unchanged (₹0).`,
+						diffNote,
 				);
 				if (!ok) return;
-				await saveRecord("replacements", {
+
+				const updates = {
 					...rep,
+					rateDiffTotal: diffTotal,
 					status: "Approved",
 					approvedBy: currentOwnerProfile?.name || "Owner",
 					approvedAt: new Date().toISOString(),
-				});
-				showToast(`✅ Replacement ${rep.repNo || ""} approved & stock updated!`);
+				};
+
+				const party =
+					state.parties.find((p) => p.id === rep.partyId) || findPartyByName(rep.partyName);
+				const defProd =
+					state.products.find((p) => p.id === rep.defectiveProductId) ||
+					findProductByName(rep.defectiveProductName);
+
+				if (diffTotal < 0 && party && defProd) {
+					const cnRec = buildSalesReturnRecord({
+						dateVal: rep.date || getLocalTodayStr(),
+						party,
+						prod: defProd,
+						qty: 1,
+						rate: Math.abs(diffTotal),
+						condition: "Damaged",
+						origInvNo: rep.repNo || "",
+						reason: `Replacement Rate Diff (${rep.repNo}: ${rep.defectiveProductName} → ${rep.newProductName})`,
+					});
+					if (!state.salesReturns) state.salesReturns = [];
+					await saveRecord("salesReturns", cnRec);
+					updates.creditNoteId = cnRec.id;
+					updates.cnNo = cnRec.cnNo;
+				} else if (diffTotal > 0 && party) {
+					const maxOrderNo = (state.orders || []).reduce(
+						(m, o) => Math.max(m, Number(o.orderNo || 0)),
+						0,
+					);
+					const debitBillNo = `DN-${rep.repNo || Date.now()}`;
+					const diffOrder = {
+						id: `ord_rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+						orderNo: maxOrderNo + 1,
+						invoiceNo: debitBillNo,
+						date: rep.date || getLocalTodayStr(),
+						partyId: party.id,
+						partyName: party.name,
+						productId: rep.newProductId || rep.defectiveProductId,
+						productName: `Replacement Diff: ${rep.defectiveProductName} → ${rep.newProductName}`,
+						orderQty: 1,
+						dispatchedQty: 1,
+						rate: diffTotal,
+						gst: 0,
+						gstPricingMode: "inclusive",
+						totalAmt: diffTotal,
+						status: "Dispatched",
+						isReplacementDiff: true,
+						replacementId: rep.id,
+						remarks: `Auto Debit for Replacement ${rep.repNo || ""}`,
+						createdAt: new Date().toISOString(),
+					};
+					if (!state.orders) state.orders = [];
+					await saveRecord("orders", diffOrder);
+					updates.debitOrderId = diffOrder.id;
+					updates.debitBillNo = debitBillNo;
+				}
+
+				await saveRecord("replacements", updates);
+				showToast(
+					`✅ Replacement ${rep.repNo || ""} approved!${updates.cnNo ? ` CN ${updates.cnNo} issued.` : updates.debitBillNo ? ` Debit ${updates.debitBillNo} created.` : ""}`,
+				);
 				renderReplacementsTab();
 			}
 
@@ -27969,7 +28200,7 @@ ${closingNote}`;
 					<div style="margin-bottom:12px;"><strong>Party / Dealer:</strong> ${escapeHtml(rep.partyName || "")}<br><strong>Status:</strong> ${escapeHtml(rep.status || "")} | <strong>Approved By:</strong> ${escapeHtml(rep.approvedBy || "-")}</div>
 					<table><thead><tr><th>Defective Item Received</th><th>New Replacement Issued</th><th>Qty</th><th>Reason / Remarks</th></tr></thead>
 					<tbody><tr><td>${escapeHtml(rep.defectiveProductName || "")}</td><td>${escapeHtml(rep.newProductName || rep.defectiveProductName || "")}</td><td><strong>${Number(rep.qty || 0)}</strong></td><td>${escapeHtml(rep.reason || "")}</td></tr></tbody></table>
-					<div style="font-size:0.82rem;color:#475569;">Note: 1-to-1 product replacement issued against defective unit. No financial billing / balance change (₹0).</div>
+					<div style="font-size:0.82rem;color:#475569;">${Number(rep.rateDiffTotal || 0) > 0 ? `<strong>Rate Difference Debit:</strong> +${fmtINR(rep.rateDiffTotal)} (${escapeHtml(rep.debitBillNo || "Party Debit")})` : Number(rep.rateDiffTotal || 0) < 0 ? `<strong>Rate Difference Credit Note:</strong> -${fmtINR(Math.abs(rep.rateDiffTotal))} (${escapeHtml(rep.cnNo || "Credit Note")})` : `Note: 1-to-1 product replacement issued against defective unit. No financial billing / balance change (₹0).`}</div>
 					<div class="no-print"><button onclick="window.print()" style="padding:8px 16px;background:#0284c7;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;">🖨️ Print Slip</button></div>
 					</body></html>`);
 				win.document.close();
@@ -32028,6 +32259,7 @@ ${closingNote}`;
 			function getProofInputIds(target) {
 				if (target === "rc") return { file: "rcProofFile", cam: "rcProofCameraFile" };
 				if (target === "bankDep") return { file: "bankDepProofFile", cam: "bankDepProofCameraFile" };
+				if (target === "rep") return { file: "repProofFile", cam: "repProofCameraFile" };
 				return { file: "colProofFile", cam: "colProofCameraFile" };
 			}
 
@@ -32070,6 +32302,14 @@ ${closingNote}`;
 							if (imgTag) imgTag.src = bankDepProofBase64;
 							if (prevWrap) prevWrap.style.display = "block";
 							if (btnText) btnText.innerHTML = "🔄 Change Proof";
+						} else if (target === "rep") {
+							repProofBase64 = compressedBase64;
+							const prevWrap = document.getElementById("repProofPreview");
+							const imgTag = document.getElementById("repProofImgTag");
+							const camBtn = document.getElementById("repCameraBtn");
+							if (imgTag) imgTag.src = repProofBase64;
+							if (prevWrap) prevWrap.style.display = "flex";
+							if (camBtn) camBtn.innerHTML = "🔄 Retake Photo";
 						} else {
 							currentProofBase64 = compressedBase64;
 							const prevWrap = document.getElementById("colProofPreview");
