@@ -2588,6 +2588,113 @@
 			.chat-send-btn:hover {
 				transform: scale(1.06);
 			}
+			#entryConfirmModal {
+				z-index: 9999;
+			}
+			#entryConfirmModal .entry-confirm-card {
+				max-width: 470px;
+				width: 94%;
+				text-align: left;
+				padding: 18px;
+				border-radius: 14px;
+				max-height: 90vh;
+				overflow-y: auto;
+			}
+			.entry-confirm-amount-box {
+				background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+				border: 1.5px solid #86efac;
+				border-radius: 10px;
+				padding: 12px 14px;
+				margin-bottom: 12px;
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				gap: 10px;
+			}
+			.entry-confirm-amount-val {
+				font-size: 1.35rem;
+				font-weight: 800;
+				color: #166534;
+			}
+			.entry-confirm-rows {
+				background: #f8fafc;
+				border: 1px solid #e2e8f0;
+				border-radius: 10px;
+				padding: 10px 12px;
+				margin-bottom: 12px;
+				display: flex;
+				flex-direction: column;
+				gap: 7px;
+			}
+			.entry-confirm-row {
+				display: flex;
+				justify-content: space-between;
+				align-items: flex-start;
+				gap: 12px;
+				font-size: 0.85rem;
+				line-height: 1.35;
+			}
+			.entry-confirm-row-label {
+				color: #64748b;
+				font-weight: 600;
+				flex-shrink: 0;
+			}
+			.entry-confirm-row-val {
+				color: #0f172a;
+				font-weight: 700;
+				text-align: right;
+				word-break: break-word;
+			}
+			.entry-confirm-balance-box {
+				background: #eff6ff;
+				border: 1px solid #bfdbfe;
+				border-radius: 10px;
+				padding: 9px 12px;
+				margin-bottom: 12px;
+				font-size: 0.82rem;
+				color: #1e3a8a;
+			}
+			.entry-confirm-warning {
+				background: #fefce8;
+				border: 1px solid #fde047;
+				color: #854d0e;
+				border-radius: 8px;
+				padding: 8px 10px;
+				font-size: 0.82rem;
+				font-weight: 600;
+				margin-bottom: 8px;
+			}
+			.entry-confirm-proof-wrap {
+				background: #f8fafc;
+				border: 1px solid #cbd5e1;
+				border-radius: 10px;
+				padding: 8px 10px;
+				margin-bottom: 12px;
+				display: flex;
+				align-items: center;
+				gap: 10px;
+			}
+			.entry-confirm-proof-wrap img {
+				width: 64px;
+				height: 64px;
+				object-fit: cover;
+				border-radius: 8px;
+				border: 1px solid #cbd5e1;
+				flex-shrink: 0;
+			}
+			@media (max-width: 600px) {
+				#entryConfirmModal.open {
+					align-items: flex-end;
+					padding: 0;
+				}
+				#entryConfirmModal .entry-confirm-card {
+					width: 100%;
+					max-width: 100%;
+					border-radius: 18px 18px 0 0;
+					margin: 0;
+					padding: 18px 16px 22px 16px;
+				}
+			}
 		</style>
 	</head>
 	<body>
@@ -11682,6 +11789,86 @@
 			</div>
 		</div>
 
+		<div class="modal-backdrop" id="entryConfirmModal" onclick="if (event.target === this) resolveEntryConfirm(false)">
+			<div class="modal entry-confirm-card">
+				<div
+					style="
+						display: flex;
+						justify-content: space-between;
+						align-items: center;
+						margin-bottom: 12px;
+						padding-bottom: 8px;
+						border-bottom: 1px solid #e2e8f0;
+					"
+				>
+					<h3
+						id="entryConfirmTitle"
+						style="
+							margin: 0;
+							color: var(--primary);
+							font-size: 1.1rem;
+							display: flex;
+							align-items: center;
+							gap: 7px;
+						"
+					>
+						<span>📋</span> Review &amp; Confirm Entry
+					</h3>
+					<button
+						type="button"
+						class="modal-close"
+						onclick="resolveEntryConfirm(false)"
+						style="
+							background: none;
+							border: none;
+							font-size: 1.4rem;
+							cursor: pointer;
+							color: #64748b;
+						"
+					>
+						&times;
+					</button>
+				</div>
+
+				<div id="entryConfirmBody"></div>
+
+				<div style="display: flex; gap: 10px; margin-top: 14px">
+					<button
+						type="button"
+						id="entryConfirmCancelBtn"
+						class="btn btn-sm"
+						style="
+							flex: 1;
+							justify-content: center;
+							background: #e2e8f0;
+							color: #1e293b;
+							font-weight: 700;
+							padding: 11px 12px;
+						"
+						onclick="resolveEntryConfirm(false)"
+					>
+						✏️ Edit / Go Back
+					</button>
+					<button
+						type="button"
+						id="entryConfirmSubmitBtn"
+						class="btn btn-primary"
+						style="
+							flex: 1.4;
+							justify-content: center;
+							font-weight: 800;
+							padding: 11px 14px;
+							background: #16a34a;
+							border-color: #15803d;
+						"
+						onclick="resolveEntryConfirm(true)"
+					>
+						✅ Confirm &amp; Submit
+					</button>
+				</div>
+			</div>
+		</div>
+
 		<div class="toast" id="toast"></div>
 
 		<script>
@@ -13505,6 +13692,109 @@
 			function closeColSuccessModal() {
 				closeModal("colSuccessModal");
 				if (typeof refreshAll === "function") refreshAll();
+			}
+
+			let _entryConfirmResolver = null;
+			function resolveEntryConfirm(confirmed) {
+				closeModal("entryConfirmModal");
+				const resolver = _entryConfirmResolver;
+				_entryConfirmResolver = null;
+				if (typeof resolver === "function") {
+					resolver(Boolean(confirmed));
+				}
+			}
+
+			/**
+			 * Shows a reusable Review & Confirm modal before final submission of an entry.
+			 * Resolves to true when the user clicks Confirm & Submit, or false on Edit / Cancel.
+			 */
+			function confirmEntrySubmission(opts = {}) {
+				if (typeof _entryConfirmResolver === "function") {
+					_entryConfirmResolver(false);
+					_entryConfirmResolver = null;
+				}
+				const titleEl = document.getElementById("entryConfirmTitle");
+				const bodyEl = document.getElementById("entryConfirmBody");
+				const cancelBtn = document.getElementById("entryConfirmCancelBtn");
+				const submitBtn = document.getElementById("entryConfirmSubmitBtn");
+				if (!titleEl || !bodyEl) {
+					return Promise.resolve(true);
+				}
+
+				const icon = opts.icon || "📋";
+				const titleText = opts.title || "Review & Confirm Entry";
+				titleEl.innerHTML = `<span>${escapeHtml(icon)}</span> ${escapeHtml(titleText)}`;
+				if (cancelBtn) cancelBtn.textContent = opts.cancelLabel || "✏️ Edit / Go Back";
+				if (submitBtn) submitBtn.textContent = opts.confirmLabel || "✅ Confirm & Submit";
+
+				let html = "";
+				if (opts.amount !== undefined && opts.amount !== null) {
+					const amtLabel = opts.amountLabel || "Total Amount";
+					const amtText =
+						typeof opts.amount === "number" ? fmtINR(opts.amount) : String(opts.amount);
+					html += `
+						<div class="entry-confirm-amount-box">
+							<span style="font-size: 0.85rem; font-weight: 700; color: #166534;">${escapeHtml(amtLabel)}</span>
+							<span class="entry-confirm-amount-val">${escapeHtml(amtText)}</span>
+						</div>
+					`;
+				}
+
+				const rows = Array.isArray(opts.rows) ? opts.rows.filter((r) => r && r.value !== undefined && r.value !== null && r.value !== "") : [];
+				if (rows.length > 0) {
+					html += `<div class="entry-confirm-rows">`;
+					rows.forEach((r) => {
+						html += `
+							<div class="entry-confirm-row">
+								<span class="entry-confirm-row-label">${escapeHtml(String(r.label || ""))}</span>
+								<span class="entry-confirm-row-val"${r.highlight ? ' style="color:#1d4ed8;"' : ""}>${escapeHtml(String(r.value))}</span>
+							</div>
+						`;
+					});
+					html += `</div>`;
+				}
+
+				if (opts.balancePreview && typeof opts.balancePreview.current === "number" && typeof opts.balancePreview.after === "number") {
+					const labelAfter = opts.balancePreview.labelAfter || "New Projected Balance";
+					html += `
+						<div class="entry-confirm-balance-box">
+							<div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+								<span>Current Party Balance:</span>
+								<strong>${escapeHtml(fmtINR(opts.balancePreview.current))}</strong>
+							</div>
+							<div style="display:flex;justify-content:space-between;">
+								<span>${escapeHtml(labelAfter)}:</span>
+								<strong>${escapeHtml(fmtINR(opts.balancePreview.after))}</strong>
+							</div>
+						</div>
+					`;
+				}
+
+				if (opts.proofImg) {
+					const proofLabel = opts.proofLabel || "Attached Proof Photo";
+					html += `
+						<div class="entry-confirm-proof-wrap">
+							<img src="${escapeHtml(opts.proofImg)}" alt="Proof Preview" />
+							<div style="font-size:0.82rem;color:#334155;">
+								<div style="font-weight:700;color:#15803d;">✅ ${escapeHtml(proofLabel)}</div>
+								<div style="font-size:0.76rem;color:#64748b;">Verify the image is clear and matches this entry.</div>
+							</div>
+						</div>
+					`;
+				}
+
+				if (Array.isArray(opts.warnings) && opts.warnings.length > 0) {
+					opts.warnings.forEach((w) => {
+						if (w) html += `<div class="entry-confirm-warning">${escapeHtml(String(w))}</div>`;
+					});
+				}
+
+				bodyEl.innerHTML = html;
+				openModal("entryConfirmModal");
+
+				return new Promise((resolve) => {
+					_entryConfirmResolver = resolve;
+				});
 			}
 
 			// ==================== OWNER AUTHENTICATION ====================
@@ -17125,6 +17415,19 @@
 					openingBalance: openBal,
 				};
 
+				const partyConfirmed = await confirmEntrySubmission({
+					icon: "🏪",
+					title: "Confirm New Party / Dealer",
+					rows: [
+						{ label: "Party Name", value: name, highlight: true },
+						{ label: "Mobile", value: mobile },
+						{ label: "Area / City", value: area || "-" },
+						{ label: "GSTIN", value: gstin || "B2C / None" },
+						{ label: "Opening Balance", value: fmtINR(openBal) },
+					],
+				});
+				if (!partyConfirmed) return;
+
 				await saveRecord("parties", newParty);
 
 				// 3. Close modal & auto-select newly added party
@@ -17634,6 +17937,46 @@
 					if (!confirmDuplicateWithinWindow(_lastOrderSubmit, party, totalAmt, "order")) {
 						return;
 					}
+
+					const itemSummaryText =
+						savedItems
+							.slice(0, 3)
+							.map((it) => `${it.productName} × ${it.qty}`)
+							.join(", ") +
+						(savedItems.length > 3 ? ` (+${savedItems.length - 3} more)` : "");
+					const orderConfirmed = await confirmEntrySubmission({
+						icon: "📋",
+						title: "Review & Confirm Order",
+						amount: totalAmt,
+						amountLabel: "Order Total",
+						rows: [
+							{ label: "Party Name", value: party.name, highlight: true },
+							{ label: "Order Date", value: fmtDate(ordDate) },
+							{ label: "Salesperson", value: salespersonName },
+							{ label: "Items", value: `${savedItems.length} item(s) • ${totalQty} units` },
+							{ label: "Products", value: itemSummaryText },
+							{
+								label: "GST Mode",
+								value: gstPricingMode === "exclusive" ? "GST Extra (Exclusive)" : "GST Included",
+							},
+						],
+						balancePreview: computedParty
+							? {
+									current: Number(computedParty.netBalance || 0),
+									after: Number(computedParty.netBalance || 0) + totalAmt,
+									labelAfter: "Balance After Order",
+								}
+							: null,
+					});
+					if (!orderConfirmed) {
+						if (submitBtn) {
+							submitBtn.disabled = false;
+							submitBtn.innerHTML = "📝 Save &amp; Generate Order Booking Memo";
+							submitBtn.classList.remove("btn-clicked-effect");
+						}
+						return;
+					}
+
 					const newOrder = {
 						id: "ORD_" + Date.now(),
 						orderNo: String(nextNum),
@@ -24220,6 +24563,39 @@ ${closingNote}`;
 					colModeVal === "Cheque" ? (isOfficeStaff ? "AT_OFFICE" : "WITH_SALESPERSON") : null;
 				const initialHandedToPrashik = colModeVal === "Cheque" ? isOfficeStaff : false;
 
+				const colDateVal = document.getElementById("colDate").value;
+				const computedColParty = getComputedParties().find((cp) => cp.id === party.id);
+				const colRows = [
+					{ label: "Party Name", value: party.name, highlight: true },
+					{ label: "Receipt Date", value: fmtDate(colDateVal) },
+					{ label: "Payment Mode", value: colModeVal === "Bank" ? "Bank / UPI" : colModeVal },
+					{ label: "Deposit Account", value: depositAccountVal || "Cash in Hand" },
+					{ label: "Collected By", value: spVal || "Direct" },
+				];
+				if (colModeVal === "Cheque") {
+					colRows.push({ label: "Cheque Details", value: `#${chequeNo} (${chequeBank})` });
+				} else if (bankRef) {
+					colRows.push({ label: "Reference / UTR", value: bankRef });
+				}
+				const colConfirmed = await confirmEntrySubmission({
+					icon: "💰",
+					title: "Confirm Payment Collection",
+					amount: colAmt,
+					amountLabel: "Collection Amount",
+					rows: colRows,
+					balancePreview: computedColParty
+						? {
+								current: Number(computedColParty.netBalance || 0),
+								after: Number(computedColParty.netBalance || 0) - colAmt,
+								labelAfter: "Balance After Payment",
+							}
+						: null,
+					proofImg: currentProofBase64 || "",
+					proofLabel:
+						colModeVal === "Cheque" ? "Cheque Photo Attached" : "Payment Proof Attached",
+				});
+				if (!colConfirmed) return;
+
 				let maxRcpNum = 99;
 				const scanRcp2 = (val) => {
 					const s = String(val || "").trim();
@@ -27426,6 +27802,27 @@ ${closingNote}`;
 					return;
 				}
 
+				const totalReturnAmt = Number((qty * rate).toFixed(2));
+				const returnConfirmed = await confirmEntrySubmission({
+					icon: "↩️",
+					title: "Confirm Sales Return",
+					amount: totalReturnAmt,
+					amountLabel: "Return Value",
+					rows: [
+						{ label: "Party Name", value: party.name, highlight: true },
+						{ label: "Date", value: fmtDate(dateVal) },
+						{ label: "Product", value: prod.name },
+						{ label: "Qty & Rate", value: `${qty} × ${fmtINR(rate)}` },
+						{ label: "Condition", value: condition },
+						{ label: "Invoice Ref", value: origInvNo || "Not linked" },
+						{ label: "Reason", value: reason },
+					],
+					proofImg: rrProofBase64 || "",
+					proofLabel: "Return Proof Photo Attached",
+					warnings: !rrProofBase64 ? ["⚠️ No proof photo attached (optional)."] : [],
+				});
+				if (!returnConfirmed) return;
+
 				const reqId = "RR_" + Date.now();
 				let proofUrl = "";
 				if (rrProofBase64) {
@@ -27861,6 +28258,29 @@ ${closingNote}`;
 						: Number(newProd.rate || 0);
 				const rateDiffTotal =
 					repType === "piece_to_other" ? Number(((newRate - defRate) * qty).toFixed(2)) : 0;
+
+				const repConfirmed = await confirmEntrySubmission({
+					icon: "🔄",
+					title: "Confirm Replacement Request",
+					amount: repType === "piece_to_other" ? rateDiffTotal : null,
+					amountLabel:
+						rateDiffTotal >= 0 ? "Rate Diff (Debit Party)" : "Rate Diff (Credit Party)",
+					rows: [
+						{ label: "Party Name", value: party.name, highlight: true },
+						{ label: "Date", value: fmtDate(dateVal) },
+						{
+							label: "Type",
+							value: repType === "piece_to_other" ? "Piece-to-Other-Piece" : "Piece-to-Piece",
+						},
+						{ label: "Defective Item", value: `${defProd.name} (Qty: ${qty})` },
+						{ label: "New Item", value: newProd.name },
+						{ label: "Reason", value: reason },
+					],
+					proofImg: repProofBase64 || "",
+					proofLabel: "Defect Proof Photo Attached",
+					warnings: !repProofBase64 ? ["⚠️ No defect photo attached (optional)."] : [],
+				});
+				if (!repConfirmed) return;
 
 				const seqNum = (state.replacements || []).length + 1;
 				const repNo = `REP-${String(seqNum).padStart(3, "0")}`;
@@ -28431,6 +28851,23 @@ ${closingNote}`;
 						? document.getElementById("expBankAccount")?.value ||
 							(activeCompany === "SHIVOM" ? "ROSHAN" : "IOB")
 						: null;
+
+				const expConfirmed = await confirmEntrySubmission({
+					icon: "💸",
+					title: "Confirm Expense Entry",
+					amount: Number(amount.toFixed(2)),
+					amountLabel: "Expense Amount",
+					rows: [
+						{ label: "Category", value: category, highlight: true },
+						{ label: "Date", value: fmtDate(dateVal) },
+						{ label: "Payment Mode", value: mode },
+						{ label: "Account", value: bankAccount || "Cash" },
+						{ label: "Staff", value: staff },
+						{ label: "Status", value: status },
+						{ label: "Note", value: note || "-" },
+					],
+				});
+				if (!expConfirmed) return;
 
 				const expRec = {
 					id: "EXP_" + Date.now(),
