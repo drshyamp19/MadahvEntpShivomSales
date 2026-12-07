@@ -2589,7 +2589,8 @@
 				transform: scale(1.06);
 			}
 			#entryConfirmModal {
-				z-index: 9999;
+				z-index: 10060 !important;
+				pointer-events: auto;
 			}
 			#entryConfirmModal .entry-confirm-card {
 				max-width: 470px;
@@ -2599,6 +2600,14 @@
 				border-radius: 14px;
 				max-height: 90vh;
 				overflow-y: auto;
+				position: relative;
+				z-index: 10061;
+			}
+			#entryConfirmSubmitBtn,
+			#entryConfirmCancelBtn {
+				touch-action: manipulation;
+				cursor: pointer;
+				pointer-events: auto;
 			}
 			.entry-confirm-amount-box {
 				background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
@@ -2692,7 +2701,7 @@
 					max-width: 100%;
 					border-radius: 18px 18px 0 0;
 					margin: 0;
-					padding: 18px 16px 22px 16px;
+					padding: 18px 16px max(28px, calc(20px + env(safe-area-inset-bottom, 20px))) 16px;
 				}
 			}
 		</style>
@@ -13724,8 +13733,16 @@
 				const icon = opts.icon || "📋";
 				const titleText = opts.title || "Review & Confirm Entry";
 				titleEl.innerHTML = `<span>${escapeHtml(icon)}</span> ${escapeHtml(titleText)}`;
-				if (cancelBtn) cancelBtn.textContent = opts.cancelLabel || "✏️ Edit / Go Back";
-				if (submitBtn) submitBtn.textContent = opts.confirmLabel || "✅ Confirm & Submit";
+				if (cancelBtn) {
+					cancelBtn.disabled = false;
+					cancelBtn.textContent = opts.cancelLabel || "✏️ Edit / Go Back";
+					cancelBtn.onclick = () => resolveEntryConfirm(false);
+				}
+				if (submitBtn) {
+					submitBtn.disabled = false;
+					submitBtn.textContent = opts.confirmLabel || "✅ Confirm & Submit";
+					submitBtn.onclick = () => resolveEntryConfirm(true);
+				}
 
 				let html = "";
 				if (opts.amount !== undefined && opts.amount !== null) {
