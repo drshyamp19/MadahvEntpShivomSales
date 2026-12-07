@@ -2592,16 +2592,30 @@
 				z-index: 10060 !important;
 				pointer-events: auto;
 			}
+			#entryConfirmModal.open {
+				align-items: center !important;
+				justify-content: center !important;
+			}
 			#entryConfirmModal .entry-confirm-card {
 				max-width: 470px;
 				width: 94%;
 				text-align: left;
 				padding: 18px;
 				border-radius: 14px;
-				max-height: 90vh;
-				overflow-y: auto;
+				max-height: 85vh;
+				max-height: calc(100dvh - 48px);
+				display: flex;
+				flex-direction: column;
+				overflow: hidden !important;
 				position: relative;
 				z-index: 10061;
+			}
+			#entryConfirmBody {
+				flex: 1 1 auto;
+				min-height: 0;
+				overflow-y: auto;
+				-webkit-overflow-scrolling: touch;
+				padding-right: 2px;
 			}
 			#entryConfirmSubmitBtn,
 			#entryConfirmCancelBtn {
@@ -2693,15 +2707,18 @@
 			}
 			@media (max-width: 600px) {
 				#entryConfirmModal.open {
-					align-items: flex-end;
-					padding: 0;
+					align-items: center !important;
+					justify-content: center !important;
+					padding: max(20px, env(safe-area-inset-top, 20px)) 12px max(76px, calc(64px + env(safe-area-inset-bottom, 20px))) 12px !important;
 				}
 				#entryConfirmModal .entry-confirm-card {
-					width: 100%;
-					max-width: 100%;
-					border-radius: 18px 18px 0 0;
-					margin: 0;
-					padding: 18px 16px max(28px, calc(20px + env(safe-area-inset-bottom, 20px))) 16px;
+					width: 100% !important;
+					max-width: 460px !important;
+					max-height: 78vh !important;
+					max-height: calc(100dvh - 110px) !important;
+					border-radius: 16px !important;
+					margin: 0 auto !important;
+					padding: 16px 14px !important;
 				}
 			}
 		</style>
@@ -11808,6 +11825,7 @@
 						margin-bottom: 12px;
 						padding-bottom: 8px;
 						border-bottom: 1px solid #e2e8f0;
+						flex-shrink: 0;
 					"
 				>
 					<h3
@@ -11841,7 +11859,7 @@
 
 				<div id="entryConfirmBody"></div>
 
-				<div style="display: flex; gap: 10px; margin-top: 14px">
+				<div style="display: flex; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #f1f5f9; flex-shrink: 0;">
 					<button
 						type="button"
 						id="entryConfirmCancelBtn"
@@ -13807,6 +13825,7 @@
 				}
 
 				bodyEl.innerHTML = html;
+				bodyEl.scrollTop = 0;
 				openModal("entryConfirmModal");
 
 				return new Promise((resolve) => {
