@@ -3452,12 +3452,12 @@
 							<div id="repRateDiffBox" style="display: none; grid-column: 1 / -1; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px;">
 								<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end;">
 									<div class="form-group" style="margin: 0;">
-										<label>Defective Product Rate (₹)</label>
-										<input type="number" id="repDefectiveRate" class="form-control font-bold" min="0" step="0.01" placeholder="0" oninput="updateRepRateDiffPreview()" />
+										<label>Defective Product Rate (₹) *</label>
+										<input type="number" id="repDefectiveRate" class="form-control font-bold" min="0.01" step="0.01" placeholder="Enter rate..." oninput="updateRepRateDiffPreview()" />
 									</div>
 									<div class="form-group" style="margin: 0;">
-										<label>New Product Rate (₹)</label>
-										<input type="number" id="repNewRate" class="form-control font-bold" min="0" step="0.01" placeholder="0" oninput="updateRepRateDiffPreview()" />
+										<label>New Product Rate (₹) *</label>
+										<input type="number" id="repNewRate" class="form-control font-bold" min="0.01" step="0.01" placeholder="Enter rate..." oninput="updateRepRateDiffPreview()" />
 									</div>
 									<div style="padding: 8px 10px; border-radius: 6px; background: #fff; border: 1px solid #e2e8f0; font-size: 0.82rem;" id="repDiffSummary">
 										Difference: <strong>₹0</strong> (No Credit/Debit Note)
@@ -27690,9 +27690,13 @@ ${closingNote}`;
 				const newSugg = document.getElementById("repNewProductSuggestions");
 				const defInp = document.getElementById("repDefectiveProductInput");
 				const diffBox = document.getElementById("repRateDiffBox");
+				const defRateInp = document.getElementById("repDefectiveRate");
+				const newRateInp = document.getElementById("repNewRate");
 				if (repType === "piece_to_piece") {
 					if (diffBox) diffBox.style.display = "none";
 					if (newSugg) newSugg.style.display = "none";
+					if (defRateInp) defRateInp.required = false;
+					if (newRateInp) newRateInp.required = false;
 					if (newInp && defInp && defInp.value.trim()) {
 						newInp.value = defInp.value.trim();
 					}
@@ -27702,6 +27706,8 @@ ${closingNote}`;
 					}
 				} else {
 					if (diffBox) diffBox.style.display = "block";
+					if (defRateInp) defRateInp.required = true;
+					if (newRateInp) newRateInp.required = true;
 					if (newInp) {
 						newInp.readOnly = false;
 						newInp.style.background = "";
@@ -27831,13 +27837,27 @@ ${closingNote}`;
 				}
 
 				const repType = document.getElementById("repType")?.value || "piece_to_piece";
+				const defRateRaw = document.getElementById("repDefectiveRate")?.value;
+				const newRateRaw = document.getElementById("repNewRate")?.value;
+				if (repType === "piece_to_other") {
+					if (defRateRaw === "" || !Number.isFinite(Number(defRateRaw)) || Number(defRateRaw) <= 0) {
+						alert("Please enter a valid Defective Product Rate (₹).");
+						document.getElementById("repDefectiveRate")?.focus();
+						return;
+					}
+					if (newRateRaw === "" || !Number.isFinite(Number(newRateRaw)) || Number(newRateRaw) <= 0) {
+						alert("Please enter a valid New Product Rate (₹).");
+						document.getElementById("repNewRate")?.focus();
+						return;
+					}
+				}
 				const defRate =
 					repType === "piece_to_other"
-						? Number(document.getElementById("repDefectiveRate")?.value || defProd.rate || 0)
+						? Number(defRateRaw)
 						: Number(defProd.rate || 0);
 				const newRate =
 					repType === "piece_to_other"
-						? Number(document.getElementById("repNewRate")?.value || newProd.rate || 0)
+						? Number(newRateRaw)
 						: Number(newProd.rate || 0);
 				const rateDiffTotal =
 					repType === "piece_to_other" ? Number(((newRate - defRate) * qty).toFixed(2)) : 0;
