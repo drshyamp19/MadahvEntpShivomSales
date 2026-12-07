@@ -9097,6 +9097,32 @@
 			>
 				<button
 					type="button"
+					class="succ-sound-toggle-btn"
+					onclick="toggleSuccessSoundMute()"
+					style="
+						position: absolute;
+						top: 10px;
+						left: 10px;
+						background: #f1f5f9;
+						border: 1px solid #cbd5e1;
+						border-radius: 999px;
+						height: 30px;
+						padding: 0 10px;
+						font-size: 0.74rem;
+						font-weight: 700;
+						color: #475569;
+						cursor: pointer;
+						display: flex;
+						align-items: center;
+						gap: 4px;
+						z-index: 10;
+					"
+					title="Toggle Success Sound"
+				>
+					🔊 Sound
+				</button>
+				<button
+					type="button"
 					onclick="closeOrderSuccessModal()"
 					style="
 						position: absolute;
@@ -9345,7 +9371,33 @@
 			>
 				<button
 					type="button"
-					onclick="closeModal('colSuccessModal')"
+					class="succ-sound-toggle-btn"
+					onclick="toggleSuccessSoundMute()"
+					style="
+						position: absolute;
+						top: 10px;
+						left: 10px;
+						background: #f1f5f9;
+						border: 1px solid #cbd5e1;
+						border-radius: 999px;
+						height: 30px;
+						padding: 0 10px;
+						font-size: 0.74rem;
+						font-weight: 700;
+						color: #475569;
+						cursor: pointer;
+						display: flex;
+						align-items: center;
+						gap: 4px;
+						z-index: 10;
+					"
+					title="Toggle Success Sound"
+				>
+					🔊 Sound
+				</button>
+				<button
+					type="button"
+					onclick="closeColSuccessModal()"
 					style="
 						position: absolute;
 						top: 10px;
@@ -9519,7 +9571,7 @@
 							gap: 4px;
 							cursor: pointer;
 						"
-						onclick="closeModal('colSuccessModal')"
+						onclick="closeColSuccessModal()"
 					>
 						✕ Done / Close
 					</button>
@@ -13170,6 +13222,11 @@
 				closeModal("orderSuccessModal");
 				memoCart = [];
 				if (typeof renderMemoCart === "function") renderMemoCart();
+				if (typeof refreshAll === "function") refreshAll();
+			}
+			function closeColSuccessModal() {
+				closeModal("colSuccessModal");
+				if (typeof refreshAll === "function") refreshAll();
 			}
 
 			// ==================== OWNER AUTHENTICATION ====================
@@ -17240,6 +17297,9 @@
 							}
 						}
 					}
+					if (!confirmDuplicateWithinWindow(_lastOrderSubmit, party, totalAmt, "order")) {
+						return;
+					}
 					const newOrder = {
 						id: "ORD_" + Date.now(),
 						orderNo: String(nextNum),
@@ -17283,6 +17343,7 @@
 
 					const saved = await saveRecord("orders", newOrder);
 					if (!saved) return;
+					_lastOrderSubmit = { partyId: party.id, amount: totalAmt, ts: Date.now() };
 					showToast(`Order Booking Memo #${newOrder.memoNo} Saved Successfully!`);
 					if (typeof notifyOrderBookingBot === "function") {
 						notifyOrderBookingBot(newOrder, party, oldBal);
@@ -17381,24 +17442,39 @@ Thank you!`;
 			function shareOrderFromSuccessModal() {
 				const ord = lastActiveOrd;
 				if (!ord) return;
-				const party = (typeof getComputedParties === "function"
-					? getComputedParties()
-					: state.parties
-				).find(
-					(p) =>
-						p.id === ord.partyId ||
-						(p.name &&
-							ord.partyName &&
-							p.name.trim().toUpperCase() === ord.partyName.trim().toUpperCase()),
-				) || { name: ord.partyName };
+				const btn = document.getElementById("succOrdWhatsAppBtn");
+				const origHtml = btn ? btn.innerHTML : "";
+				if (btn) {
+					btn.disabled = true;
+					btn.innerHTML = "⏳ Preparing...";
+				}
+				try {
+					const party = (typeof getComputedParties === "function"
+						? getComputedParties()
+						: state.parties
+					).find(
+						(p) =>
+							p.id === ord.partyId ||
+							(p.name &&
+								ord.partyName &&
+								p.name.trim().toUpperCase() === ord.partyName.trim().toUpperCase()),
+					) || { name: ord.partyName };
 
-				const cleanPhone = party && party.mobile ? party.mobile.replace(/\D/g, "") : "";
-				const msg = getOrderMemoWhatsAppText(ord, party);
-				const waUrl =
-					cleanPhone.length >= 10
-						? `https://wa.me/91${cleanPhone.slice(-10)}?text=${encodeURIComponent(msg)}`
-						: `https://wa.me/?text=${encodeURIComponent(msg)}`;
-				window.open(waUrl, "_blank");
+					const cleanPhone = party && party.mobile ? party.mobile.replace(/\D/g, "") : "";
+					const msg = getOrderMemoWhatsAppText(ord, party);
+					const waUrl =
+						cleanPhone.length >= 10
+							? `https://wa.me/91${cleanPhone.slice(-10)}?text=${encodeURIComponent(msg)}`
+							: `https://wa.me/?text=${encodeURIComponent(msg)}`;
+					window.open(waUrl, "_blank");
+				} finally {
+					if (btn) {
+						setTimeout(() => {
+							btn.disabled = false;
+							btn.innerHTML = origHtml || "💬 Share Summary on WhatsApp";
+						}, 900);
+					}
+				}
 			}
 
 			function bookNewOrderFromSuccess() {
@@ -17444,10 +17520,57 @@ Thank you!`;
 				}
 			}
 
+			let _lastOrderSubmit = null;
+			let _lastCollectionSubmit = null;
+			const DUPLICATE_SUBMIT_WINDOW_MS = 60000;
+
+			function confirmDuplicateWithinWindow(lastSubmit, party, amount, docLabel) {
+				if (!lastSubmit || !party) return true;
+				const elapsed = Date.now() - Number(lastSubmit.ts || 0);
+				if (
+					lastSubmit.partyId === party.id &&
+					Math.abs(Number(lastSubmit.amount || 0) - Number(amount || 0)) < 0.01 &&
+					elapsed >= 0 &&
+					elapsed <= DUPLICATE_SUBMIT_WINDOW_MS
+				) {
+					const secs = Math.max(1, Math.round(elapsed / 1000));
+					return confirm(
+						`⚠️ Duplicate ${docLabel} warning!\n\nAn identical ${docLabel} for "${party.name}" of ${fmtINR(amount)} was just saved ${secs}s ago.\n\nDo you still want to save this again?`,
+					);
+				}
+				return true;
+			}
+
+			function isSuccessSoundMuted() {
+				try {
+					return localStorage.getItem("erpSuccessSoundMuted") === "1";
+				} catch (_) {
+					return false;
+				}
+			}
+
+			function syncSuccessSoundButtons() {
+				const muted = isSuccessSoundMuted();
+				document.querySelectorAll(".succ-sound-toggle-btn").forEach((btn) => {
+					btn.textContent = muted ? "🔇 Muted" : "🔊 Sound";
+					btn.style.color = muted ? "#dc2626" : "#475569";
+				});
+			}
+
+			function toggleSuccessSoundMute() {
+				const nextMuted = !isSuccessSoundMuted();
+				try {
+					localStorage.setItem("erpSuccessSoundMuted", nextMuted ? "1" : "0");
+				} catch (_) {}
+				syncSuccessSoundButtons();
+				showToast(nextMuted ? "🔇 Success sound muted" : "🔊 Success sound turned ON");
+			}
+
 			function playSuccessFeedback() {
 				try {
 					if (navigator.vibrate) navigator.vibrate(40);
 				} catch (_) {}
+				if (isSuccessSoundMuted()) return;
 				try {
 					const AudioCtx = window.AudioContext || window.webkitAudioContext;
 					if (!AudioCtx) return;
@@ -17596,6 +17719,7 @@ Thank you!`;
 				}
 
 				openModal("orderSuccessModal");
+				syncSuccessSoundButtons();
 				playSuccessFeedback();
 				setTimeout(() => pregenerateOrderPdf(ord.id), 350);
 			}
@@ -22319,24 +22443,39 @@ ${closingNote}`;
 					(c) => c.id === lastActiveColId || c.receiptNo === lastActiveColId,
 				);
 				if (!col) return;
-				const computedParty = (
-					typeof getComputedParties === "function" ? getComputedParties() : state.parties
-				).find(
-					(cp) =>
-						cp.id === col.partyId ||
-						(cp.name &&
-							col.partyName &&
-							cp.name.trim().toUpperCase() === col.partyName.trim().toUpperCase()),
-				);
-				const cleanPhone =
-					computedParty && computedParty.mobile ? computedParty.mobile.replace(/\D/g, "") : "";
-				const msg = buildPaymentReceiptWhatsAppText(col);
+				const btn = document.getElementById("succColWhatsAppBtn");
+				const origHtml = btn ? btn.innerHTML : "";
+				if (btn) {
+					btn.disabled = true;
+					btn.innerHTML = "⏳ Preparing...";
+				}
+				try {
+					const computedParty = (
+						typeof getComputedParties === "function" ? getComputedParties() : state.parties
+					).find(
+						(cp) =>
+							cp.id === col.partyId ||
+							(cp.name &&
+								col.partyName &&
+								cp.name.trim().toUpperCase() === col.partyName.trim().toUpperCase()),
+					);
+					const cleanPhone =
+						computedParty && computedParty.mobile ? computedParty.mobile.replace(/\D/g, "") : "";
+					const msg = buildPaymentReceiptWhatsAppText(col);
 
-				const waUrl =
-					cleanPhone.length >= 10
-						? `https://wa.me/91${cleanPhone.slice(-10)}?text=${encodeURIComponent(msg)}`
-						: `https://wa.me/?text=${encodeURIComponent(msg)}`;
-				window.open(waUrl, "_blank");
+					const waUrl =
+						cleanPhone.length >= 10
+							? `https://wa.me/91${cleanPhone.slice(-10)}?text=${encodeURIComponent(msg)}`
+							: `https://wa.me/?text=${encodeURIComponent(msg)}`;
+					window.open(waUrl, "_blank");
+				} finally {
+					if (btn) {
+						setTimeout(() => {
+							btn.disabled = false;
+							btn.innerHTML = origHtml || "💬 Share Receipt on WhatsApp";
+						}, 900);
+					}
+				}
 			}
 
 			function receiveNewPaymentFromSuccess() {
@@ -22506,6 +22645,7 @@ ${closingNote}`;
 				}
 
 				openModal("colSuccessModal");
+				syncSuccessSoundButtons();
 				playSuccessFeedback();
 				setTimeout(() => pregenerateColPdf(newCol.id), 350);
 			}
@@ -23464,6 +23604,9 @@ ${closingNote}`;
 					alert("Please enter a valid collection amount (> 0).");
 					return;
 				}
+				if (!confirmDuplicateWithinWindow(_lastCollectionSubmit, party, colAmt, "payment receipt")) {
+					return;
+				}
 
 				// Vikram Cash Prohibition Check
 				const isSpRestricted = isCashCollectionRestricted(spVal, currentStaff);
@@ -23604,6 +23747,7 @@ ${closingNote}`;
 
 					const saved = await saveRecord("collections", newCol);
 					if (!saved) return;
+					_lastCollectionSubmit = { partyId: party.id, amount: Number(newCol.amount || 0), ts: Date.now() };
 					if (typeof notifyPaymentCollectionBot === "function") {
 						notifyPaymentCollectionBot(newCol, party, beforeBal);
 					}
