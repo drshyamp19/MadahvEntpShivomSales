@@ -12692,6 +12692,7 @@
 				}
 
 				input.addEventListener("focus", () => {
+					if (input.readOnly) return;
 					renderMatches(input.value);
 					if (window.innerWidth < 768) {
 						setTimeout(() => {
@@ -12699,7 +12700,10 @@
 						}, 300);
 					}
 				});
-				input.addEventListener("input", () => renderMatches(input.value));
+				input.addEventListener("input", () => {
+					if (input.readOnly) return;
+					renderMatches(input.value);
+				});
 
 				dropdown.addEventListener("mousedown", (e) => {
 					e.preventDefault(); // prevent input blur from closing before click
@@ -27683,41 +27687,56 @@ ${closingNote}`;
 			function handleRepTypeChange() {
 				const repType = document.getElementById("repType")?.value || "piece_to_piece";
 				const newInp = document.getElementById("repNewProductInput");
+				const newSugg = document.getElementById("repNewProductSuggestions");
 				const defInp = document.getElementById("repDefectiveProductInput");
 				const diffBox = document.getElementById("repRateDiffBox");
 				if (repType === "piece_to_piece") {
 					if (diffBox) diffBox.style.display = "none";
+					if (newSugg) newSugg.style.display = "none";
 					if (newInp && defInp && defInp.value.trim()) {
 						newInp.value = defInp.value.trim();
 					}
-					if (newInp) newInp.readOnly = true;
+					if (newInp) {
+						newInp.readOnly = true;
+						newInp.style.background = "#f1f5f9";
+					}
 				} else {
 					if (diffBox) diffBox.style.display = "block";
-					if (newInp) newInp.readOnly = false;
+					if (newInp) {
+						newInp.readOnly = false;
+						newInp.style.background = "";
+					}
 				}
 				updateRepRateDiffPreview();
 			}
 
-			function handleRepDefectiveSelected(prod) {
-				const defProd =
-					prod || findProductByName(document.getElementById("repDefectiveProductInput")?.value || "");
+			function handleRepDefectiveSelected(selected) {
+				const nameStr =
+					typeof selected === "string"
+						? selected
+						: selected?.name || document.getElementById("repDefectiveProductInput")?.value || "";
+				const defProd = findProductByName(nameStr);
+				const resolvedName = defProd?.name || nameStr.trim();
 				const repType = document.getElementById("repType")?.value || "piece_to_piece";
 				const newInp = document.getElementById("repNewProductInput");
 				const defRateInp = document.getElementById("repDefectiveRate");
 				if (defProd && defRateInp) {
 					defRateInp.value = Number(defProd.rate || 0);
 				}
-				if (defProd && newInp && (repType === "piece_to_piece" || !newInp.value.trim())) {
-					newInp.value = defProd.name || "";
+				if (resolvedName && newInp && (repType === "piece_to_piece" || !newInp.value.trim())) {
+					newInp.value = resolvedName;
 					const newRateInp = document.getElementById("repNewRate");
-					if (newRateInp && !newRateInp.value) newRateInp.value = Number(defProd.rate || 0);
+					if (defProd && newRateInp && !newRateInp.value) newRateInp.value = Number(defProd.rate || 0);
 				}
 				updateRepRateDiffPreview();
 			}
 
-			function handleRepNewProdSelected(prod) {
-				const newProd =
-					prod || findProductByName(document.getElementById("repNewProductInput")?.value || "");
+			function handleRepNewProdSelected(selected) {
+				const nameStr =
+					typeof selected === "string"
+						? selected
+						: selected?.name || document.getElementById("repNewProductInput")?.value || "";
+				const newProd = findProductByName(nameStr);
 				const newRateInp = document.getElementById("repNewRate");
 				if (newProd && newRateInp) {
 					newRateInp.value = Number(newProd.rate || 0);
