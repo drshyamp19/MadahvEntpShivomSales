@@ -14650,6 +14650,7 @@
 				};
 				if (!state.cashHandovers) state.cashHandovers = [];
 				await saveRecord("cashHandovers", newHo);
+				playSuccessFeedback("handover");
 				showToast(`✓ Received ${fmtINR(amount)} cash directly from ${staffName}! Receipt: #${receiptNo}`);
 			}
 
@@ -17589,11 +17590,19 @@ Thank you!`;
 				showToast(nextMuted ? "🔇 Success sound muted" : "🔊 Success sound turned ON");
 			}
 
-			function playSuccessFeedback() {
-				try {
-					if (navigator.vibrate) navigator.vibrate(40);
-				} catch (_) {}
-				if (isSuccessSoundMuted()) return;
+			const SUCCESS_VOICE_FILES = {
+				cash: "/audio/cash-received.mp3",
+				cheque: "/audio/cheque-received.mp3",
+				online: "/audio/online-received.mp3",
+				order: "/audio/order-saved.mp3",
+				return: "/audio/goods-return.mp3",
+				dispatch: "/audio/order-dispatched.mp3",
+				handover: "/audio/cash-handover.mp3",
+				deposit: "/audio/bank-deposit.mp3",
+			};
+			let _activeVoiceAudio = null;
+
+			function playDingTone() {
 				try {
 					const AudioCtx = window.AudioContext || window.webkitAudioContext;
 					if (!AudioCtx) return;
@@ -17616,6 +17625,34 @@ Thank you!`;
 						} catch (_) {}
 					}, 400);
 				} catch (_) {}
+			}
+
+			function playSuccessFeedback(voiceKey = null) {
+				try {
+					if (navigator.vibrate) navigator.vibrate(40);
+				} catch (_) {}
+				if (isSuccessSoundMuted()) return;
+				const audioSrc = voiceKey && SUCCESS_VOICE_FILES[voiceKey];
+				if (audioSrc) {
+					try {
+						if (_activeVoiceAudio) {
+							_activeVoiceAudio.pause();
+							_activeVoiceAudio.currentTime = 0;
+						}
+						const audio = new Audio(audioSrc);
+						audio.volume = 1.0;
+						_activeVoiceAudio = audio;
+						const p = audio.play();
+						if (p && typeof p.catch === "function") {
+							p.catch(() => playDingTone());
+						}
+						return;
+					} catch (_) {
+						playDingTone();
+						return;
+					}
+				}
+				playDingTone();
 			}
 
 			async function downloadOrderPdfFromSuccess(btn) {
@@ -17743,7 +17780,7 @@ Thank you!`;
 
 				openModal("orderSuccessModal");
 				syncSuccessSoundButtons();
-				playSuccessFeedback();
+				playSuccessFeedback("order");
 				setTimeout(() => pregenerateOrderPdf(ord.id), 350);
 			}
 
@@ -22114,6 +22151,7 @@ Thank you!`;
 				if (typeof notifyHandoverBot === "function") {
 					notifyHandoverBot(record, "Pending");
 				}
+				playSuccessFeedback("handover");
 				showToast(
 					`🤝 Handover request submitted: ${fmtINR(amt)} awaiting Prashik Hajare's approval!`,
 				);
@@ -22150,6 +22188,7 @@ Thank you!`;
 				if (typeof notifyHandoverBot === "function") {
 					notifyHandoverBot(h, "Accepted");
 				}
+				playSuccessFeedback("handover");
 				showToast(`✅ Accepted: Received ${fmtINR(h.amount)} cash from ${h.fromStaffName}! Receipt: #${h.receiptNo}`);
 				renderStaffCashTab();
 			}
@@ -22382,6 +22421,7 @@ Thank you!`;
 					}
 					clearBankDepProofImage();
 					closeModal("bankDepositModal");
+					playSuccessFeedback("deposit");
 					showToast(
 						`✅ Success: Deposited ${fmtINR(amt)} into ${accObj.shortName} (Challan #${challan})!`,
 					);
@@ -22669,7 +22709,7 @@ ${closingNote}`;
 
 				openModal("colSuccessModal");
 				syncSuccessSoundButtons();
-				playSuccessFeedback();
+				playSuccessFeedback(isCheque ? "cheque" : isBank ? "online" : "cash");
 				setTimeout(() => pregenerateColPdf(newCol.id), 350);
 			}
 
@@ -23741,6 +23781,7 @@ ${closingNote}`;
 					notifyOrderDispatchBot(ord, compParty, oldBal, totalDispatchedNow);
 				}
 				closeModal("dispatchModal");
+				playSuccessFeedback("dispatch");
 				showToast(
 					`✅ Dispatched ${totalDispatchedNow} units! Bill #${ord.gstInvoiceNo} generated on ${fmtDate(ord.dispatchDate)}.`,
 				);
@@ -26851,6 +26892,7 @@ ${closingNote}`;
 				e.target.reset();
 				const srDateEl = document.getElementById("srDate");
 				if (srDateEl) srDateEl.value = getLocalTodayStr();
+				playSuccessFeedback("return");
 				showToast(
 					`✅ Credit Note ${rec.cnNo} (${fmtINR(rec.totalCreditAmt)}) issued${condition === "Good" ? " & stock re-added" : " (Damaged)"}!`,
 				);
@@ -27101,6 +27143,7 @@ ${closingNote}`;
 				const manualWrap = document.getElementById("rrOrigInvManualWrap");
 				if (manualWrap) manualWrap.style.display = "none";
 				clearRrProofImage();
+				playSuccessFeedback("return");
 				showToast(`🔄 Return request submitted for ${party.name} (${qty} × ${prod.name})!`);
 				renderReturnRequestsTab();
 			}
