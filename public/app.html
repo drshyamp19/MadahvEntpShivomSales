@@ -3047,6 +3047,15 @@
 						<span id="navReturnReqBadge" class="badge" style="display: none; background: #f59e0b; color: #fff; margin-left: 4px; font-size: 0.72rem; padding: 1px 6px; border-radius: 999px;">0</span>
 					</button>
 					<button
+						class="nav-tab admin-or-staff-item"
+						style="display: none"
+						data-tab="replacements"
+						onclick="switchTab('replacements', this)"
+					>
+						🔁 Replacement
+						<span id="navReplacementBadge" class="badge" style="display: none; background: #0ea5e9; color: #fff; margin-left: 4px; font-size: 0.72rem; padding: 1px 6px; border-radius: 999px;">0</span>
+					</button>
+					<button
 						class="nav-tab"
 						id="accountantExpenseTabBtn"
 						style="display: none"
@@ -3345,6 +3354,189 @@
 									</tr>
 								</thead>
 								<tbody id="returnRequestsTbody"></tbody>
+							</table>
+						</div>
+					</div>
+				</section>
+
+				<!-- ==================== SALESPERSON & ADMIN: REPLACEMENTS TAB ==================== -->
+				<section id="tab-replacements" class="tab-panel">
+					<div class="card" style="border-left: 4px solid #0284c7; margin-bottom: 16px">
+						<div class="card-header" style="background: #f0f9ff; flex-wrap: wrap; gap: 10px">
+							<div>
+								<span class="card-title" style="color: #0369a1"
+									>🔁 Product Replacement Request (Salesperson → Owner/Admin Approval)</span
+								>
+								<div style="font-size: 0.76rem; color: #0284c7; margin-top: 2px">
+									1-to-1 defective exchange without altering Party Balance. Admin approval deducts the new replacement piece from Live Stock and tracks defective units separately.
+								</div>
+							</div>
+						</div>
+						<form
+							id="replacementForm"
+							class="form-grid"
+							onsubmit="handleSubmitReplacement(event)"
+							style="padding-top: 6px"
+						>
+							<div class="form-group">
+								<label>Date *</label>
+								<input type="date" id="repDate" class="form-control" required />
+							</div>
+							<div class="form-group custom-autocomplete-wrap" style="grid-column: span 2">
+								<label>Party / Dealer *</label>
+								<input
+									type="text"
+									id="repPartyInput"
+									class="form-control font-bold"
+									placeholder="Select dealer requesting replacement..."
+									autocomplete="off"
+									required
+								/>
+								<div
+									id="repPartySuggestions"
+									class="custom-autocomplete-dropdown"
+									style="display: none"
+								></div>
+							</div>
+							<div class="form-group" style="grid-column: span 2">
+								<label>Defective / Returned Product *</label>
+								<input
+									type="text"
+									id="repDefectiveProductInput"
+									class="form-control"
+									list="productDatalist"
+									placeholder="Select defective item..."
+									onchange="handleRepDefectiveSelected()"
+									required
+								/>
+							</div>
+							<div class="form-group">
+								<label>Qty *</label>
+								<input
+									type="number"
+									id="repQty"
+									class="form-control font-bold"
+									min="1"
+									value="1"
+									required
+								/>
+							</div>
+							<div class="form-group" style="grid-column: span 2">
+								<label>New Replacement Product Given *</label>
+								<input
+									type="text"
+									id="repNewProductInput"
+									class="form-control"
+									list="productDatalist"
+									placeholder="Auto-fills same product or pick another..."
+									required
+								/>
+							</div>
+							<div class="form-group" style="grid-column: span 2">
+								<label>Defect Reason / Serial No / Remarks *</label>
+								<input
+									type="text"
+									id="repReason"
+									class="form-control"
+									placeholder="e.g. Motor burnt / Warranty replacement / Transit damage"
+									required
+								/>
+							</div>
+							<div class="form-group" style="grid-column: span 2">
+								<label>Defect Photo Proof (Optional)</label>
+								<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+									<input
+										type="file"
+										id="repProofFile"
+										accept="image/*"
+										style="display: none"
+										onchange="handleRepProofImageSelect(event)"
+									/>
+									<input
+										type="file"
+										id="repProofCameraFile"
+										accept="image/*"
+										capture="environment"
+										style="display: none"
+										onchange="handleRepProofImageSelect(event)"
+									/>
+									<button
+										type="button"
+										class="btn btn-outline btn-sm"
+										onclick="document.getElementById('repProofCameraFile').click()"
+									>
+										📷 Camera
+									</button>
+									<button
+										type="button"
+										class="btn btn-outline btn-sm"
+										onclick="document.getElementById('repProofFile').click()"
+									>
+										🖼️ Gallery
+									</button>
+									<div id="repProofPreview" style="display: none; align-items: center; gap: 6px">
+										<img
+											id="repProofImgTag"
+											src=""
+											alt="Defect proof"
+											style="height: 38px; width: 38px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border)"
+										/>
+										<button
+											type="button"
+											class="btn btn-danger btn-sm"
+											onclick="clearRepProofImage()"
+											title="Remove photo"
+										>
+											✕
+										</button>
+									</div>
+								</div>
+							</div>
+							<div class="form-group">
+								<label>&nbsp;</label>
+								<button
+									type="submit"
+									class="btn btn-primary"
+									style="width: 100%; font-weight: 700; background: #0284c7"
+								>
+									+ Submit Replacement Request
+								</button>
+							</div>
+						</form>
+					</div>
+
+					<div class="card">
+						<div class="card-header" style="flex-wrap: wrap; gap: 10px">
+							<div>
+								<span class="card-title">📋 Replacement Requests &amp; Approval Queue</span>
+								<div style="font-size: 0.75rem; color: var(--muted)" id="repQueueSummary">
+									0 Pending | 0 Approved | 0 Sent to Company | 0 Settled
+								</div>
+							</div>
+							<div style="display: flex; gap: 6px; flex-wrap: wrap">
+								<button type="button" class="btn btn-sm btn-primary rep-filter-btn" data-filter="Pending" onclick="setRepFilter('Pending', this)">⏳ Pending</button>
+								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" data-filter="Approved" onclick="setRepFilter('Approved', this)">✅ Approved</button>
+								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" data-filter="Sent to Company" onclick="setRepFilter('Sent to Company', this)">🏭 Company Sent</button>
+								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" data-filter="Settled" onclick="setRepFilter('Settled', this)">✔️ Settled</button>
+								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" data-filter="Rejected" onclick="setRepFilter('Rejected', this)">❌ Rejected</button>
+								<button type="button" class="btn btn-sm btn-outline rep-filter-btn" data-filter="All" onclick="setRepFilter('All', this)">All</button>
+							</div>
+						</div>
+						<div class="table-wrap">
+							<table>
+								<thead>
+									<tr>
+										<th>Date &amp; No</th>
+										<th>Party / Dealer</th>
+										<th>Defective Inward</th>
+										<th>New Piece Outward</th>
+										<th>Reason &amp; Proof</th>
+										<th>Submitted By</th>
+										<th>Status</th>
+										<th class="text-center">Action</th>
+									</tr>
+								</thead>
+								<tbody id="replacementsTbody"></tbody>
 							</table>
 						</div>
 					</div>
@@ -7690,6 +7882,7 @@
 									<option value="purchaseBills">Purchase Bills</option>
 									<option value="salesReturns">Sales Returns / Credit Notes</option>
 									<option value="returnRequests">Return Requests</option>
+									<option value="replacements">Replacements</option>
 									<option value="cashHandovers">Cash Handovers</option>
 									<option value="bankDeposits">Bank Deposits</option>
 									<option value="debitNotes">Debit Notes</option>
@@ -11984,6 +12177,7 @@
 				purchaseBills: [],
 				salesReturns: [],
 				returnRequests: [],
+				replacements: [],
 				expenses: [],
 				suppliers: [],
 				supplierPayments: [],
@@ -12352,6 +12546,16 @@
 					onSelect: (party) => {
 						if (typeof populateRrInvoicesForParty === "function") populateRrInvoicesForParty(party);
 					},
+				});
+
+				// 3c. Replacement Party Autocomplete
+				setupAutocomplete({
+					inputId: "repPartyInput",
+					dropdownId: "repPartySuggestions",
+					getItems: () => getComputedParties(),
+					renderItem: (p, q) => renderPartyAutocompleteItem(p, q),
+					onEmpty: (q) => renderPartyAutocompleteEmpty(q, "repPartyInput"),
+					onSelect: () => {},
 				});
 
 				// 4. Order Memo Product Autocomplete
@@ -12909,6 +13113,7 @@
 				if (!state.purchaseBills) state.purchaseBills = [];
 				if (!state.salesReturns) state.salesReturns = [];
 				if (!state.returnRequests) state.returnRequests = [];
+				if (!state.replacements) state.replacements = [];
 				if (!state.expenses) state.expenses = [];
 				if (!state.suppliers) state.suppliers = [];
 				if (!state.supplierPayments) state.supplierPayments = [];
@@ -13197,6 +13402,8 @@
 					if (typeof renderStaffCashTab === "function") renderStaffCashTab();
 				} else if (tabId === "return-requests") {
 					if (typeof renderReturnRequestsTab === "function") renderReturnRequestsTab();
+				} else if (tabId === "replacements") {
+					if (typeof renderReplacementsTab === "function") renderReplacementsTab();
 				} else if (tabId === "admin-stock") {
 					if (typeof renderStockTable === "function") renderStockTable();
 				} else if (tabId === "admin-expenses") {
@@ -13631,6 +13838,7 @@
 								items: [
 									{ id: "open-stock", icon: "📦", label: "Live Stock & Rates" },
 									{ id: "staff-cash", icon: "🤝", label: "Cash & Bank" },
+									{ id: "replacements", icon: "🔁", label: "Replacement" },
 									{ id: "admin-stock", icon: "📥", label: "Add Purchase Stock" },
 									{ id: "team-chat", icon: "💬", label: "Team Chat" },
 								],
@@ -13692,6 +13900,7 @@
 								title: "Office & Supervisory",
 								items: [
 									{ id: "staff-cash", icon: "🤝", label: "Cash Handover & Bank" },
+									{ id: "replacements", icon: "🔁", label: "Replacement" },
 									{ id: "admin-expenses", icon: "💸", label: "Daily Expenses" },
 									{ id: "team-chat", icon: "💬", label: "Team Chat" },
 								],
@@ -13712,6 +13921,7 @@
 							title: "Field Settlement",
 							items: [
 								{ id: "staff-cash", icon: "🤝", label: "Cash Handover & Bank" },
+								{ id: "replacements", icon: "🔁", label: "Replacement" },
 								{ id: "admin-expenses", icon: "💸", label: "Field Expenses" },
 								{ id: "team-chat", icon: "💬", label: "Team Chat" },
 							],
@@ -13975,6 +14185,7 @@
 						purchaseBills: snap.purchaseBills || [],
 						salesReturns: snap.salesReturns || [],
 						returnRequests: snap.returnRequests || [],
+						replacements: snap.replacements || [],
 						expenses: snap.expenses || [],
 						suppliers: snap.suppliers || [],
 						supplierPayments: snap.supplierPayments || [],
@@ -14063,6 +14274,7 @@
 									"purchaseBills",
 									"salesReturns",
 									"returnRequests",
+									"replacements",
 									"expenses",
 									"suppliers",
 									"supplierPayments",
@@ -14077,6 +14289,7 @@
 									"purchaseBills",
 									"salesReturns",
 									"returnRequests",
+									"replacements",
 									"expenses",
 									"supplierPayments",
 									"debitNotes",
@@ -14426,6 +14639,39 @@
 						goodReturnByProd[pid] = (goodReturnByProd[pid] || 0) + q;
 					} else {
 						damagedReturnByProd[pid] = (damagedReturnByProd[pid] || 0) + q;
+					}
+				});
+
+				(state.replacements || []).forEach((rep) => {
+					const st = rep.status || "Pending";
+					if (st !== "Approved" && st !== "Sent to Company" && st !== "Settled") return;
+					const q = Number(rep.qty || 0);
+					if (q <= 0) return;
+					const defPid =
+						rep.defectiveProductId ||
+						state.products.find(
+							(p) =>
+								p.name &&
+								rep.defectiveProductName &&
+								p.name.trim().toLowerCase() === rep.defectiveProductName.trim().toLowerCase(),
+						)?.id;
+					if (defPid) {
+						damagedReturnByProd[defPid] = (damagedReturnByProd[defPid] || 0) + q;
+					}
+					const newPid =
+						rep.newProductId ||
+						state.products.find(
+							(p) =>
+								p.name &&
+								rep.newProductName &&
+								p.name.trim().toLowerCase() === rep.newProductName.trim().toLowerCase(),
+						)?.id ||
+						defPid;
+					if (newPid) {
+						dispatchedByProd[newPid] = (dispatchedByProd[newPid] || 0) + q;
+						if (st === "Settled" && rep.companyReturnedStock === true) {
+							goodReturnByProd[newPid] = (goodReturnByProd[newPid] || 0) + q;
+						}
 					}
 				});
 
@@ -15304,6 +15550,8 @@
 				if (typeof renderStaffCashTab === "function") renderStaffCashTab();
 				if (typeof renderReturnRequestsTab === "function") renderReturnRequestsTab();
 				if (typeof updateReturnRequestBadge === "function") updateReturnRequestBadge();
+				if (typeof renderReplacementsTab === "function") renderReplacementsTab();
+				if (typeof updateReplacementBadge === "function") updateReplacementBadge();
 				if (typeof renderTrash === "function") renderTrash();
 			}
 
@@ -23323,6 +23571,16 @@ ${closingNote}`;
 						amount: Number(orig.qty || 0),
 					};
 				}
+				if (col === "replacements") {
+					return {
+						typeLabel: "Replacement",
+						badgeStyle: "background: #e0f2fe; color: #0369a1;",
+						refNo: orig.repNo || orig.id || "-",
+						partyOrSupplier: `${orig.partyName || "-"} (${orig.defectiveProductName || ""})`,
+						origDate: orig.date || "",
+						amount: Number(orig.qty || 0),
+					};
+				}
 				if (col === "cashHandovers") {
 					return {
 						typeLabel: "Cash Handover",
@@ -27008,8 +27266,7 @@ ${closingNote}`;
 				}
 			}
 
-			function handleRrProofImageSelect(e) {
-				const file = e.target.files && e.target.files[0];
+			function compressProofImageFile(file, onDone) {
 				if (!file) return;
 				const reader = new FileReader();
 				reader.onload = function (evt) {
@@ -27031,16 +27288,23 @@ ${closingNote}`;
 						canvas.width = w;
 						canvas.height = h;
 						canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-						rrProofBase64 = canvas.toDataURL("image/jpeg", 0.65);
-						const prevWrap = document.getElementById("rrProofPreview");
-						const imgTag = document.getElementById("rrProofImgTag");
-						if (imgTag) imgTag.src = rrProofBase64;
-						if (prevWrap) prevWrap.style.display = "flex";
-						showToast("✓ Return proof photo attached! 📸");
+						onDone(canvas.toDataURL("image/jpeg", 0.65));
 					};
 					img.src = evt.target.result;
 				};
 				reader.readAsDataURL(file);
+			}
+
+			function handleRrProofImageSelect(e) {
+				const file = e.target.files && e.target.files[0];
+				compressProofImageFile(file, (dataUrl) => {
+					rrProofBase64 = dataUrl;
+					const prevWrap = document.getElementById("rrProofPreview");
+					const imgTag = document.getElementById("rrProofImgTag");
+					if (imgTag) imgTag.src = rrProofBase64;
+					if (prevWrap) prevWrap.style.display = "flex";
+					showToast("✓ Return proof photo attached! 📸");
+				});
 			}
 
 			function clearRrProofImage() {
@@ -27352,6 +27616,363 @@ ${closingNote}`;
 				await deleteRecord("returnRequests", reqId);
 				showToast(`🗑️ Return request deleted.`);
 				renderReturnRequestsTab();
+			}
+
+			// ==================== SALESPERSON & ADMIN: REPLACEMENTS ====================
+			let repProofBase64 = "";
+			let repCurrentFilter = "Pending";
+
+			function handleRepDefectiveSelected() {
+				const defInp = document.getElementById("repDefectiveProductInput");
+				const newInp = document.getElementById("repNewProductInput");
+				if (defInp && newInp && defInp.value.trim() && !newInp.value.trim()) {
+					newInp.value = defInp.value.trim();
+				}
+			}
+
+			function handleRepProofImageSelect(e) {
+				const file = e.target.files && e.target.files[0];
+				compressProofImageFile(file, (dataUrl) => {
+					repProofBase64 = dataUrl;
+					const prevWrap = document.getElementById("repProofPreview");
+					const imgTag = document.getElementById("repProofImgTag");
+					if (imgTag) imgTag.src = repProofBase64;
+					if (prevWrap) prevWrap.style.display = "flex";
+					showToast("✓ Defect proof photo attached! 📸");
+				});
+			}
+
+			function clearRepProofImage() {
+				repProofBase64 = "";
+				const f1 = document.getElementById("repProofFile");
+				const f2 = document.getElementById("repProofCameraFile");
+				if (f1) f1.value = "";
+				if (f2) f2.value = "";
+				const prevWrap = document.getElementById("repProofPreview");
+				const imgTag = document.getElementById("repProofImgTag");
+				if (imgTag) imgTag.src = "";
+				if (prevWrap) prevWrap.style.display = "none";
+			}
+
+			async function handleSubmitReplacement(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn && !currentStaff) {
+					alert("Please login to submit a replacement request.");
+					return;
+				}
+				const dateVal =
+					(document.getElementById("repDate")?.value || "").trim() || getLocalTodayStr();
+				const party = findPartyByName(document.getElementById("repPartyInput")?.value || "");
+				if (!party) {
+					alert("Please select a valid registered Party from the dropdown list.");
+					document.getElementById("repPartyInput")?.focus();
+					return;
+				}
+				const defProd = findProductByName(
+					document.getElementById("repDefectiveProductInput")?.value || "",
+				);
+				if (!defProd) {
+					alert("Please select a valid Defective Product from the list.");
+					document.getElementById("repDefectiveProductInput")?.focus();
+					return;
+				}
+				const newProd = findProductByName(
+					document.getElementById("repNewProductInput")?.value || "",
+				);
+				if (!newProd) {
+					alert("Please select a valid Replacement Product from the list.");
+					document.getElementById("repNewProductInput")?.focus();
+					return;
+				}
+				const qty = Number(document.getElementById("repQty")?.value || 0);
+				if (!Number.isFinite(qty) || qty <= 0) {
+					alert("Please enter a valid replacement quantity.");
+					return;
+				}
+				const reason = (document.getElementById("repReason")?.value || "").trim();
+				if (!reason) {
+					alert("Please enter defect reason or remarks.");
+					return;
+				}
+
+				const seqNum = (state.replacements || []).length + 1;
+				const repNo = `REP-${String(seqNum).padStart(3, "0")}`;
+				const submitterName = isAdminLoggedIn
+					? currentOwnerProfile?.name || "Owner"
+					: currentStaff?.name || "Staff";
+				const submitterRole = isAdminLoggedIn ? "Owner" : currentStaff?.role || "Salesperson";
+
+				const rec = {
+					id: `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+					repNo,
+					date: dateVal,
+					partyId: party.id,
+					partyName: party.name,
+					defectiveProductId: defProd.id,
+					defectiveProductName: defProd.name,
+					newProductId: newProd.id,
+					newProductName: newProd.name,
+					qty,
+					reason,
+					proofImg: repProofBase64 || "",
+					status: "Pending",
+					submittedBy: submitterName,
+					submittedById: currentStaff?.id || "ADMIN",
+					submittedRole: submitterRole,
+					createdAt: new Date().toISOString(),
+				};
+
+				if (!state.replacements) state.replacements = [];
+				await saveRecord("replacements", rec);
+				e.target.reset();
+				const repDateEl = document.getElementById("repDate");
+				if (repDateEl) repDateEl.value = getLocalTodayStr();
+				clearRepProofImage();
+				playSuccessFeedback("return");
+				showToast(`⏳ Replacement ${repNo} submitted for Owner/Admin approval!`);
+				renderReplacementsTab();
+			}
+
+			function updateReplacementBadge() {
+				const pendingCount = (state.replacements || []).filter(
+					(r) => (r.status || "Pending") === "Pending",
+				).length;
+				const badge = document.getElementById("navReplacementBadge");
+				if (badge) {
+					badge.textContent = String(pendingCount);
+					badge.style.display = pendingCount > 0 ? "inline-block" : "none";
+				}
+			}
+
+			function setRepFilter(filter, btn) {
+				repCurrentFilter = filter || "Pending";
+				document.querySelectorAll(".rep-filter-btn").forEach((b) => {
+					b.className =
+						b === btn
+							? "btn btn-sm btn-primary rep-filter-btn"
+							: "btn btn-sm btn-outline rep-filter-btn";
+				});
+				renderReplacementsTab();
+			}
+
+			function renderReplacementsTab() {
+				const dateEl = document.getElementById("repDate");
+				if (dateEl && !dateEl.value) dateEl.value = getLocalTodayStr();
+				updateReplacementBadge();
+
+				const allReps = (state.replacements || [])
+					.slice()
+					.sort((a, b) => String(b.createdAt || b.date || "").localeCompare(String(a.createdAt || a.date || "")));
+
+				const isStaffOnly = !isAdminLoggedIn && currentStaff;
+				const visibleReps = isStaffOnly
+					? allReps.filter(
+							(r) =>
+								r.submittedById === currentStaff.id ||
+								(r.submittedBy || "").toLowerCase() === (currentStaff.name || "").toLowerCase(),
+						)
+					: allReps;
+
+				const counts = { Pending: 0, Approved: 0, "Sent to Company": 0, Settled: 0, Rejected: 0 };
+				visibleReps.forEach((r) => {
+					const s = r.status || "Pending";
+					if (counts[s] !== undefined) counts[s]++;
+				});
+				const sumEl = document.getElementById("repQueueSummary");
+				if (sumEl) {
+					sumEl.textContent = `${counts.Pending} Pending | ${counts.Approved} Approved | ${counts["Sent to Company"]} Sent to Company | ${counts.Settled} Settled`;
+				}
+
+				const filtered =
+					repCurrentFilter === "All"
+						? visibleReps
+						: visibleReps.filter((r) => (r.status || "Pending") === repCurrentFilter);
+
+				const tbody = document.getElementById("replacementsTbody");
+				if (!tbody) return;
+				if (filtered.length === 0) {
+					tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:20px;">No ${repCurrentFilter === "All" ? "" : repCurrentFilter.toLowerCase() + " "}replacement requests found.</td></tr>`;
+					return;
+				}
+
+				const statusBadgeMap = {
+					Pending: `<span class="pill pill-yellow">⏳ Pending</span>`,
+					Approved: `<span class="pill pill-green">✅ Approved / Replaced</span>`,
+					"Sent to Company": `<span class="pill" style="background:#dbeafe;color:#1e40af;">🏭 Sent to Company</span>`,
+					Settled: `<span class="pill" style="background:#dcfce7;color:#166534;">✔️ Settled</span>`,
+					Rejected: `<span class="pill pill-red">❌ Rejected</span>`,
+				};
+
+				tbody.innerHTML = filtered
+					.map((r) => {
+						const st = r.status || "Pending";
+						const stPill = statusBadgeMap[st] || statusBadgeMap.Pending;
+						const proofHtml = r.proofImg
+							? ` <a href="${escapeHtml(r.proofImg)}" target="_blank" style="font-size:0.75rem;color:#2563eb;font-weight:600;">📸 Photo</a>`
+							: "";
+						let actions = "";
+						if (isAdminLoggedIn && st === "Pending") {
+							actions += `<button type="button" class="btn btn-success btn-sm" onclick="approveReplacement('${r.id}')" title="Approve & Issue New Piece">✅ Approve</button> `;
+							actions += `<button type="button" class="btn btn-warning btn-sm" onclick="rejectReplacement('${r.id}')" title="Reject">❌</button> `;
+						}
+						if (isAdminLoggedIn && st === "Approved") {
+							actions += `<button type="button" class="btn btn-outline btn-sm" onclick="markReplacementSentToCompany('${r.id}')" title="Mark Sent to Supplier/Company">🏭 Send Co.</button> `;
+						}
+						if (isAdminLoggedIn && st === "Sent to Company") {
+							actions += `<button type="button" class="btn btn-success btn-sm" onclick="markReplacementSettled('${r.id}')" title="Mark Settled by Company">✔️ Settle</button> `;
+						}
+						if (st === "Approved" || st === "Sent to Company" || st === "Settled") {
+							actions += `<button type="button" class="btn btn-primary btn-sm" style="background:#0284c7;" onclick="openReplacementSlip('${r.id}')" title="Replacement Slip">🧾 Slip</button> `;
+						}
+						if (isAdminLoggedIn) {
+							actions += `<button type="button" class="btn btn-danger btn-sm" onclick="deleteReplacement('${r.id}')" title="Delete">🗑️</button>`;
+						}
+						return `
+							<tr>
+								<td>
+									<div style="font-weight:700;">${escapeHtml(r.repNo || "-")}</div>
+									<div style="font-size:0.74rem;color:var(--muted);">${fmtDate(r.date)}</div>
+								</td>
+								<td style="font-weight:700;">${escapeHtml(r.partyName || "")}</td>
+								<td>
+									<div style="font-weight:600;color:#b91c1c;">${escapeHtml(r.defectiveProductName || "")}</div>
+									<div style="font-size:0.74rem;color:var(--muted);">Qty: <strong>${Number(r.qty || 0)}</strong> (Damaged)</div>
+								</td>
+								<td>
+									<div style="font-weight:600;color:#0369a1;">${escapeHtml(r.newProductName || r.defectiveProductName || "")}</div>
+									<div style="font-size:0.74rem;color:var(--muted);">Qty: <strong>${Number(r.qty || 0)}</strong> (Outward)</div>
+								</td>
+								<td>
+									<div style="font-size:0.78rem;">${escapeHtml(r.reason || "")}${proofHtml}</div>
+									${r.companyRef ? `<div style="font-size:0.72rem;color:#1e40af;">Co. Ref: ${escapeHtml(r.companyRef)}</div>` : ""}
+									${r.rejectReason ? `<div style="font-size:0.72rem;color:#b91c1c;">Rejected: ${escapeHtml(r.rejectReason)}</div>` : ""}
+								</td>
+								<td>
+									<div style="font-weight:600;">${escapeHtml(r.submittedBy || "")}</div>
+									<div style="font-size:0.72rem;color:var(--muted);">${escapeHtml(r.submittedRole || "Salesperson")}</div>
+								</td>
+								<td>${stPill}</td>
+								<td class="text-center" style="white-space:nowrap;">${actions || "—"}</td>
+							</tr>
+						`;
+					})
+					.join("");
+			}
+
+			async function approveReplacement(repId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner/Admin can approve Replacement requests.");
+					return;
+				}
+				const rep = (state.replacements || []).find((x) => x.id === repId);
+				if (!rep || rep.status === "Approved") return;
+				const ok = confirm(
+					`Approve Replacement ${rep.repNo || ""} for ${rep.partyName}?\n\n` +
+						`Defective Inward: ${rep.defectiveProductName} × ${rep.qty}\n` +
+						`New Outward (Deducted from Live Stock): ${rep.newProductName || rep.defectiveProductName} × ${rep.qty}\n\n` +
+						`Party balance will remain unchanged (₹0).`,
+				);
+				if (!ok) return;
+				await saveRecord("replacements", {
+					...rep,
+					status: "Approved",
+					approvedBy: currentOwnerProfile?.name || "Owner",
+					approvedAt: new Date().toISOString(),
+				});
+				showToast(`✅ Replacement ${rep.repNo || ""} approved & stock updated!`);
+				renderReplacementsTab();
+			}
+
+			async function rejectReplacement(repId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner/Admin can reject Replacement requests.");
+					return;
+				}
+				const rep = (state.replacements || []).find((x) => x.id === repId);
+				if (!rep) return;
+				const reason = prompt(`Reject replacement request from ${rep.partyName}? Enter reason:`, "");
+				if (reason === null) return;
+				await saveRecord("replacements", {
+					...rep,
+					status: "Rejected",
+					rejectReason: reason.trim() || "Rejected by Owner/Admin",
+					rejectedBy: currentOwnerProfile?.name || "Owner",
+					rejectedAt: new Date().toISOString(),
+				});
+				showToast("❌ Replacement request rejected.");
+				renderReplacementsTab();
+			}
+
+			async function markReplacementSentToCompany(repId) {
+				if (!isAdminLoggedIn) return;
+				const rep = (state.replacements || []).find((x) => x.id === repId);
+				if (!rep) return;
+				const ref = prompt(
+					`Mark ${rep.repNo || ""} (${rep.defectiveProductName} × ${rep.qty}) as Sent to Company/Supplier.\nEnter Courier / Challan / Claim Ref (optional):`,
+					rep.companyRef || "",
+				);
+				if (ref === null) return;
+				await saveRecord("replacements", {
+					...rep,
+					status: "Sent to Company",
+					companyRef: ref.trim(),
+					sentToCompanyAt: new Date().toISOString(),
+				});
+				showToast(`🏭 ${rep.repNo || ""} marked as Sent to Company.`);
+				renderReplacementsTab();
+			}
+
+			async function markReplacementSettled(repId) {
+				if (!isAdminLoggedIn) return;
+				const rep = (state.replacements || []).find((x) => x.id === repId);
+				if (!rep) return;
+				const addBack = confirm(
+					`Settle ${rep.repNo || ""}?\n\nClick OK if the Company sent a FRESH replacement unit back into your Godown Stock (+${rep.qty} to Live Stock).\nClick Cancel if settled via credit/other adjustment (no stock addition).`,
+				);
+				await saveRecord("replacements", {
+					...rep,
+					status: "Settled",
+					companyReturnedStock: addBack,
+					settledAt: new Date().toISOString(),
+				});
+				showToast(`✔️ ${rep.repNo || ""} marked Settled!`);
+				renderReplacementsTab();
+			}
+
+			async function deleteReplacement(repId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner/Admin can delete Replacement records.");
+					return;
+				}
+				const rep = (state.replacements || []).find((x) => x.id === repId);
+				if (!rep) return;
+				if (!confirm(`Delete replacement ${rep.repNo || ""} for ${rep.partyName}?`)) return;
+				await deleteRecord("replacements", repId);
+				showToast("🗑️ Replacement record deleted.");
+				renderReplacementsTab();
+			}
+
+			function openReplacementSlip(repId) {
+				const rep = (state.replacements || []).find((x) => x.id === repId);
+				if (!rep) return;
+				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
+				const win = window.open("", "_blank", "width=720,height=640");
+				if (!win) return;
+				win.document.write(`<!DOCTYPE html><html><head><title>Replacement Slip ${escapeHtml(rep.repNo || "")}</title>
+					<style>body{font-family:system-ui,-apple-system,sans-serif;padding:24px;color:#0f172a;max-width:680px;margin:0 auto;}
+					.hdr{border-bottom:2px solid #0284c7;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start;}
+					h2{margin:0;color:#0369a1;font-size:1.25rem;} .meta{font-size:0.85rem;color:#475569;margin-top:4px;}
+					table{width:100%;border-collapse:collapse;margin:16px 0;} th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;font-size:0.9rem;}
+					th{background:#f1f5f9;} .no-print{margin-top:16px;display:flex;gap:8px;} @media print{.no-print{display:none;}}</style></head><body>
+					<div class="hdr"><div><h2>${escapeHtml(co.name || "Madhav Enterprises")}</h2><div class="meta">${escapeHtml(co.address || "")}</div></div>
+					<div style="text-align:right;"><div style="font-weight:700;color:#0284c7;">REPLACEMENT SLIP</div><div class="meta">No: <strong>${escapeHtml(rep.repNo || "-")}</strong><br>Date: ${escapeHtml(fmtDate(rep.date))}</div></div></div>
+					<div style="margin-bottom:12px;"><strong>Party / Dealer:</strong> ${escapeHtml(rep.partyName || "")}<br><strong>Status:</strong> ${escapeHtml(rep.status || "")} | <strong>Approved By:</strong> ${escapeHtml(rep.approvedBy || "-")}</div>
+					<table><thead><tr><th>Defective Item Received</th><th>New Replacement Issued</th><th>Qty</th><th>Reason / Remarks</th></tr></thead>
+					<tbody><tr><td>${escapeHtml(rep.defectiveProductName || "")}</td><td>${escapeHtml(rep.newProductName || rep.defectiveProductName || "")}</td><td><strong>${Number(rep.qty || 0)}</strong></td><td>${escapeHtml(rep.reason || "")}</td></tr></tbody></table>
+					<div style="font-size:0.82rem;color:#475569;">Note: 1-to-1 product replacement issued against defective unit. No financial billing / balance change (₹0).</div>
+					<div class="no-print"><button onclick="window.print()" style="padding:8px 16px;background:#0284c7;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;">🖨️ Print Slip</button></div>
+					</body></html>`);
+				win.document.close();
 			}
 
 			async function deleteSalesReturn(returnId) {

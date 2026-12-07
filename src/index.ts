@@ -31,6 +31,7 @@ const ADMIN_DELETE_COLLECTIONS = new Set<CollectionName>([
 	"purchaseBills",
 	"salesReturns",
 	"returnRequests",
+	"replacements",
 	"expenses",
 	"cashHandovers",
 	"bankDeposits",
@@ -617,6 +618,18 @@ export default {
 					}
 				}
 
+				if (col === "replacements") {
+					const isAllowedStaff =
+						session.isAdmin ||
+						session.role === "Salesperson" ||
+						session.role === "Manager" ||
+						session.role === "Accountant" ||
+						session.role === "Co-Owner";
+					if (!isAllowedStaff) {
+						return jsonNoStore({ ok: false, error: "Staff permission required to submit replacement requests" }, 403);
+					}
+				}
+
 				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
 				const item = (await request.json().catch(() => null)) as ErpRecord | null;
 				if (!item || !item.id)
@@ -720,6 +733,26 @@ export default {
 						delete item.rejectedAt;
 						delete item.creditNoteId;
 						delete item.cnNo;
+					}
+					if (!item.createdAt) item.createdAt = new Date().toISOString();
+				}
+
+				if (col === "replacements") {
+					const qty = Number(item.qty);
+					if (!Number.isFinite(qty) || qty <= 0) {
+						return jsonNoStore({ ok: false, error: "Replacement quantity must be greater than 0" }, 400);
+					}
+					if (!session.isAdmin) {
+						item.status = "Pending";
+						item.submittedBy = session.name;
+						item.submittedById = session.id;
+						item.submittedRole = session.role;
+						delete item.approvedBy;
+						delete item.approvedAt;
+						delete item.rejectedBy;
+						delete item.rejectedAt;
+						delete item.sentToCompanyAt;
+						delete item.settledAt;
 					}
 					if (!item.createdAt) item.createdAt = new Date().toISOString();
 				}
