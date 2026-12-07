@@ -1437,7 +1437,7 @@
       transform: translateY(100px);
       opacity: 0;
       transition: 0.25s ease;
-      z-index: 200;
+      z-index: 10100;
     }
     .toast.show { transform: translateY(0); opacity: 1; }
     @media (max-width: 640px) {
@@ -1449,6 +1449,50 @@
         max-width: calc(100vw - 32px) !important;
         box-sizing: border-box !important;
       }
+    }
+
+    /* Animated Green Success Tick & Company Badge */
+    @keyframes successPopIn {
+      0% { transform: scale(0.3); opacity: 0; }
+      65% { transform: scale(1.12); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes successPulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.42); }
+      100% { box-shadow: 0 0 0 14px rgba(22, 163, 74, 0); }
+    }
+    .success-tick-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .success-tick-circle {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.75rem;
+      font-weight: 900;
+      box-shadow: 0 6px 16px rgba(22, 163, 74, 0.35);
+      animation: successPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards, successPulseRing 0.9s ease-out 0.25s;
+    }
+    .success-company-badge {
+      display: inline-block;
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
     }
   
     /* Mobile-Friendly Order Booking Cart & Inputs */
@@ -9046,9 +9090,9 @@
 					max-width: 480px;
 					text-align: center;
 					position: relative;
-					max-height: 88vh;
+					max-height: 92dvh;
 					overflow-y: auto;
-					padding: 18px 14px;
+					padding: 14px 14px 12px;
 				"
 			>
 				<button
@@ -9076,25 +9120,28 @@
 				>
 					✕
 				</button>
-				<div style="font-size: 2.2rem; margin-bottom: 4px">📝</div>
-				<h3 style="color: #0f766e; margin-bottom: 2px; font-size: 1.18rem">
-					Order Saved Successfully!
+				<div class="success-tick-wrap">
+					<div class="success-tick-circle" id="succOrdIcon">✓</div>
+					<span class="success-company-badge" id="succOrdCompanyBadge">MADHAV ENTERPRISES</span>
+				</div>
+				<h3 style="color: #15803d; margin-bottom: 2px; font-size: 1.14rem; font-weight: 800">
+					Order Confirmed &amp; Saved!
 				</h3>
-				<p style="font-size: 0.82rem; color: var(--muted); margin-bottom: 6px">
+				<p style="font-size: 0.8rem; color: var(--muted); margin-bottom: 4px">
 					Memo No: <strong id="succOrdNo" style="color: var(--primary)">#OB-1050</strong>
 				</p>
 				<div
 					id="succOrdDetails"
 					style="
 						background: #f8fafc;
-						padding: 10px 12px;
+						padding: 8px 10px;
 						border-radius: 8px;
-						font-size: 0.82rem;
-						line-height: 1.5;
-						margin: 8px 0;
+						font-size: 0.8rem;
+						line-height: 1.45;
+						margin: 6px 0;
 						text-align: left;
 						border: 1px solid var(--border);
-						max-height: 190px;
+						max-height: 155px;
 						overflow-y: auto;
 					"
 				></div>
@@ -9141,7 +9188,7 @@
 						💬 Share Summary on WhatsApp
 					</button>
 					<button
-						id="succOrdViewDrivePdfBtn"
+						id="succOrdDownloadPdfBtn"
 						type="button"
 						class="btn btn-sm"
 						style="
@@ -9160,9 +9207,9 @@
 							color: #ffffff;
 							box-shadow: 0 2px 6px rgba(15, 118, 110, 0.3);
 						"
-						onclick="viewOrderDrivePdf(lastActiveOrd ? lastActiveOrd.id : null, false)"
+						onclick="downloadOrderPdfFromSuccess(this)"
 					>
-						📄 View PDF (Google Drive)
+						📥 Download PDF
 					</button>
 					<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
 						<button
@@ -9288,10 +9335,10 @@
 					max-width: 540px;
 					text-align: center;
 					position: relative;
-					max-height: 90dvh;
+					max-height: 92dvh;
 					overflow-y: auto;
 					-webkit-overflow-scrolling: touch;
-					padding: 18px 14px 16px;
+					padding: 14px 14px 12px;
 					margin: auto;
 					box-sizing: border-box;
 				"
@@ -9321,11 +9368,14 @@
 				>
 					✕
 				</button>
-				<div id="succColIcon" style="font-size: 2.3rem; margin-bottom: 4px; line-height: 1.1">💵</div>
-				<h3 id="succColTitle" style="color: #15803d; margin: 0 0 4px; font-size: 1.24rem; font-weight: 800">
-					Payment Receipt Saved!
+				<div class="success-tick-wrap">
+					<div class="success-tick-circle" id="succColIcon">✓</div>
+					<span class="success-company-badge" id="succColCompanyBadge">MADHAV ENTERPRISES</span>
+				</div>
+				<h3 id="succColTitle" style="color: #15803d; margin: 0 0 2px; font-size: 1.16rem; font-weight: 800">
+					Payment Received Successfully!
 				</h3>
-				<p style="font-size: 0.86rem; color: var(--muted); margin: 0 0 10px">
+				<p style="font-size: 0.82rem; color: var(--muted); margin: 0 0 6px">
 					Receipt No: <strong id="succColNo" style="color: var(--primary)">#REC-1050</strong>
 					<span id="succColDate" style="margin-left: 6px; font-weight: 600"></span>
 				</p>
@@ -9333,14 +9383,16 @@
 					id="succColDetails"
 					style="
 						background: #f8fafc;
-						padding: 12px;
+						padding: 10px;
 						border-radius: 10px;
-						font-size: 0.86rem;
-						line-height: 1.5;
-						margin: 8px 0 10px;
+						font-size: 0.82rem;
+						line-height: 1.45;
+						margin: 6px 0 8px;
 						text-align: left;
 						border: 1px solid var(--border);
 						box-sizing: border-box;
+						max-height: 185px;
+						overflow-y: auto;
 					"
 				></div>
 				<div
@@ -9386,7 +9438,7 @@
 						💬 Share Receipt on WhatsApp
 					</button>
 					<button
-						id="succColViewDrivePdfBtn"
+						id="succColDownloadPdfBtn"
 						type="button"
 						class="btn btn-sm"
 						style="
@@ -9405,9 +9457,9 @@
 							color: #ffffff;
 							box-shadow: 0 2px 6px rgba(15, 118, 110, 0.3);
 						"
-						onclick="viewReceiptDrivePdf(lastActiveColId)"
+						onclick="downloadColPdfFromSuccess(this)"
 					>
-						📄 View Receipt PDF (Google Drive)
+						📥 Download PDF
 					</button>
 					<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
 						<button
@@ -12076,7 +12128,7 @@
 				if (m) m.style.display = "none";
 			}
 
-			function toggleColDepositAccount() {
+			function toggleColDepositAccount(silent = false) {
 				const modeEl = document.getElementById("colMode");
 				const bankGrp = document.getElementById("colDepositAccountGroup");
 				const chqGrp = document.getElementById("colChequeFieldsGroup");
@@ -12090,6 +12142,7 @@
 					modeEl.value = "Bank";
 					const colPanel = document.getElementById("tab-admin-collection");
 					if (
+						!silent &&
 						document.body.classList.contains("app-authenticated") &&
 						colPanel &&
 						colPanel.classList.contains("active")
@@ -17228,7 +17281,8 @@
 					);
 					const oldBal = compParty ? Number(compParty.netBalance || 0) : Number(party.openingBalance || 0);
 
-					await saveRecord("orders", newOrder);
+					const saved = await saveRecord("orders", newOrder);
+					if (!saved) return;
 					showToast(`Order Booking Memo #${newOrder.memoNo} Saved Successfully!`);
 					if (typeof notifyOrderBookingBot === "function") {
 						notifyOrderBookingBot(newOrder, party, oldBal);
@@ -17390,8 +17444,73 @@ Thank you!`;
 				}
 			}
 
+			function playSuccessFeedback() {
+				try {
+					if (navigator.vibrate) navigator.vibrate(40);
+				} catch (_) {}
+				try {
+					const AudioCtx = window.AudioContext || window.webkitAudioContext;
+					if (!AudioCtx) return;
+					const ctx = new AudioCtx();
+					const now = ctx.currentTime;
+					const osc = ctx.createOscillator();
+					const gain = ctx.createGain();
+					osc.type = "sine";
+					osc.frequency.setValueAtTime(880, now);
+					osc.frequency.exponentialRampToValueAtTime(1318.5, now + 0.09);
+					gain.gain.setValueAtTime(0.14, now);
+					gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+					osc.connect(gain);
+					gain.connect(ctx.destination);
+					osc.start(now);
+					osc.stop(now + 0.3);
+					setTimeout(() => {
+						try {
+							ctx.close();
+						} catch (_) {}
+					}, 400);
+				} catch (_) {}
+			}
+
+			async function downloadOrderPdfFromSuccess(btn) {
+				if (!btn) return downloadOrderPdf(lastActiveOrd ? lastActiveOrd.id : null);
+				const origHtml = btn.innerHTML;
+				btn.disabled = true;
+				btn.innerHTML = "⏳ Downloading...";
+				try {
+					await downloadOrderPdf(lastActiveOrd ? lastActiveOrd.id : null);
+				} finally {
+					btn.disabled = false;
+					btn.innerHTML = origHtml || "📥 Download PDF";
+				}
+			}
+
+			async function downloadColPdfFromSuccess(btn) {
+				if (!btn) return downloadPaymentReceiptPdf(lastActiveColId);
+				const origHtml = btn.innerHTML;
+				btn.disabled = true;
+				btn.innerHTML = "⏳ Downloading...";
+				try {
+					await downloadPaymentReceiptPdf(lastActiveColId);
+				} finally {
+					btn.disabled = false;
+					btn.innerHTML = origHtml || "📥 Download PDF";
+				}
+			}
+
 			function showOrderSuccessModal(ord, party) {
 				lastActiveOrd = ord;
+				const coName =
+					(typeof COMPANIES !== "undefined" && COMPANIES[activeCompany]?.name) ||
+					"MADHAV ENTERPRISES";
+				const coBadge = document.getElementById("succOrdCompanyBadge");
+				if (coBadge) coBadge.textContent = coName;
+				const ordIcon = document.getElementById("succOrdIcon");
+				if (ordIcon) {
+					ordIcon.style.animation = "none";
+					void ordIcon.offsetWidth;
+					ordIcon.style.animation = "";
+				}
 				const memoDisplayNo = ord.memoNo ? ord.memoNo : `OB-${ord.orderNo}`;
 				document.getElementById("succOrdNo").textContent = "#" + memoDisplayNo;
 
@@ -17477,7 +17596,8 @@ Thank you!`;
 				}
 
 				openModal("orderSuccessModal");
-				setTimeout(() => pregenerateOrderPdf(ord.id), 80);
+				playSuccessFeedback();
+				setTimeout(() => pregenerateOrderPdf(ord.id), 350);
 			}
 
 			function openOrderMemoModal(orderId) {
@@ -22281,9 +22401,24 @@ ${closingNote}`;
 				const iconEl = document.getElementById("succColIcon");
 				const titleEl = document.getElementById("succColTitle");
 				const dateEl = document.getElementById("succColDate");
-				if (iconEl) iconEl.textContent = isCheque ? "📝" : isBank ? "🏦" : "💵";
+				const coName =
+					(typeof COMPANIES !== "undefined" && COMPANIES[activeCompany]?.name) ||
+					"MADHAV ENTERPRISES";
+				const coBadge = document.getElementById("succColCompanyBadge");
+				if (coBadge) coBadge.textContent = coName;
+				if (iconEl) {
+					iconEl.textContent = "✓";
+					iconEl.style.background = isCheque
+						? "linear-gradient(135deg, #0284c7, #0369a1)"
+						: "linear-gradient(135deg, #16a34a, #15803d)";
+					iconEl.style.animation = "none";
+					void iconEl.offsetWidth;
+					iconEl.style.animation = "";
+				}
 				if (titleEl) {
-					titleEl.textContent = isCheque ? "Cheque Receipt Saved!" : "Payment Receipt Saved!";
+					titleEl.textContent = isCheque
+						? "Cheque Receipt Recorded!"
+						: "Payment Received Successfully!";
 					titleEl.style.color = isCheque ? "#0369a1" : "#15803d";
 				}
 				if (dateEl) {
@@ -22371,7 +22506,8 @@ ${closingNote}`;
 				}
 
 				openModal("colSuccessModal");
-				setTimeout(() => pregenerateColPdf(newCol.id), 80);
+				playSuccessFeedback();
+				setTimeout(() => pregenerateColPdf(newCol.id), 350);
 			}
 
 			function sendOrderWhatsApp(orderId) {
@@ -23466,14 +23602,15 @@ ${closingNote}`;
 					);
 					const beforeBal = compParty ? Number(compParty.netBalance || 0) : Number(party.openingBalance || 0);
 
-					await saveRecord("collections", newCol);
+					const saved = await saveRecord("collections", newCol);
+					if (!saved) return;
 					if (typeof notifyPaymentCollectionBot === "function") {
 						notifyPaymentCollectionBot(newCol, party, beforeBal);
 					}
 					clearProofImage();
 					document.getElementById("colAmount").value = "";
 					document.getElementById("colMode").value = "Cash";
-					toggleColDepositAccount();
+					toggleColDepositAccount(true);
 					document.getElementById("colRef").value = "";
 					document.getElementById("colPartyInput").value = "";
 					if (document.getElementById("colChequeNo"))
@@ -23493,6 +23630,9 @@ ${closingNote}`;
 					);
 					if (typeof renderChequeRegister === "function") renderChequeRegister();
 					showCollectionSuccessModal(newCol, party);
+				} catch (err) {
+					console.error("Collection submit error:", err);
+					showToast("⚠️ Error saving payment receipt. Please try again.");
 				} finally {
 					if (submitBtn) {
 						submitBtn.disabled = false;
