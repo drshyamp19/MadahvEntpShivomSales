@@ -3302,8 +3302,21 @@
 							style="padding-top: 6px"
 						>
 							<div class="form-group">
-								<label>Return Date *</label>
-								<input type="date" id="rrDate" class="form-control" required />
+								<div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+									<label style="margin: 0">Return Date *</label>
+									<span
+										id="rrDateReadableBadge"
+										style="font-size: 0.72rem; font-weight: 700; color: #0369a1; background: #e0f2fe; padding: 1px 7px; border-radius: 999px;"
+									></span>
+								</div>
+								<input
+									type="date"
+									id="rrDate"
+									class="form-control"
+									oninput="updateDateReadableBadge('rrDate', 'rrDateReadableBadge')"
+									onchange="updateDateReadableBadge('rrDate', 'rrDateReadableBadge')"
+									required
+								/>
 							</div>
 							<div class="form-group custom-autocomplete-wrap" style="grid-column: span 2">
 								<label>Party / Dealer *</label>
@@ -4619,7 +4632,7 @@
 							class="subtab-btn inactive"
 							onclick="switchOrderSubTab('reg')"
 						>
-							📋 View Orders Register (<span id="subtabOrderCountBadge">0</span>)
+							📋 Orders Register (<span id="subtabOrderCountBadge">0</span>)
 						</button>
 					</div>
 					<div id="orderFormWrap">
@@ -4635,8 +4648,21 @@
 							>
 								<div class="order-top-row">
 									<div class="form-group order-date-col">
-										<label>Memo Date</label>
-										<input type="date" id="ordDate" class="form-control" required />
+										<div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+											<label style="margin: 0">Memo Date</label>
+											<span
+												id="ordDateReadableBadge"
+												style="font-size: 0.72rem; font-weight: 700; color: #0369a1; background: #e0f2fe; padding: 1px 7px; border-radius: 999px;"
+											></span>
+										</div>
+										<input
+											type="date"
+											id="ordDate"
+											class="form-control"
+											oninput="updateDateReadableBadge('ordDate', 'ordDateReadableBadge')"
+											onchange="updateDateReadableBadge('ordDate', 'ordDateReadableBadge')"
+											required
+										/>
 									</div>
 									<div class="form-group order-party-col custom-autocomplete-wrap">
 										<div
@@ -4669,7 +4695,7 @@
 											type="text"
 											id="ordPartyInput"
 											class="form-control font-bold order-type-highlight"
-											placeholder=""
+											placeholder="Type party name or area..."
 											autocomplete="off"
 											oninput="updatePartyDueAlert()"
 											onchange="updatePartyDueAlert()"
@@ -4756,7 +4782,7 @@
 											type="text"
 											id="ordProductInput"
 											class="form-control font-bold order-type-highlight"
-											placeholder=""
+											placeholder="Type product name or code..."
 											autocomplete="off"
 										/>
 										<div
@@ -6499,7 +6525,7 @@
 							</div>
 							<div class="form-group" id="expStaffGroup">
 								<label>Paid By / Staff *</label>
-								<select id="expStaffSelect" class="form-control" onchange="syncExpStaffInput(this.value)" style="margin-bottom: 4px;">
+								<select id="expStaffSelect" class="form-control" oninput="syncExpStaffInput(this.value)" onchange="syncExpStaffInput(this.value)" style="margin-bottom: 4px;">
 									<option value="Roshan Thakre">👑 Roshan Thakre (Owner)</option>
 								</select>
 								<input
@@ -12694,13 +12720,6 @@
 						}
 					}
 				}
-				const expBank = document.getElementById("expBankAccount");
-				if (expBank) {
-					expBank.innerHTML = coAccs
-						.map((a) => `<option value="${a.id}">${a.name}</option>`)
-						.join("");
-					expBank.value = isMadhav ? "IOB" : (coAccs[0] ? coAccs[0].id : "SAVITA");
-				}
 
 				updateColQrBanner();
 			}
@@ -13057,7 +13076,10 @@
 				}
 
 				const today = getLocalTodayStr();
-				if (document.getElementById("ordDate")) document.getElementById("ordDate").value = today;
+				if (document.getElementById("ordDate")) {
+					document.getElementById("ordDate").value = today;
+					if (typeof updateDateReadableBadge === "function") updateDateReadableBadge("ordDate", "ordDateReadableBadge");
+				}
 				if (document.getElementById("colDate")) {
 					document.getElementById("colDate").value = today;
 					if (typeof updateColDateBadge === "function") updateColDateBadge();
@@ -13656,6 +13678,11 @@
 					btnEl = document.querySelector('[data-tab="open-stock"]');
 				}
 				document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+				try {
+					window.scrollTo({ top: 0, behavior: "instant" });
+				} catch (_) {
+					window.scrollTo(0, 0);
+				}
 				document.querySelectorAll(".nav-tab, .mobile-bottom-nav-item, .mobile-more-item").forEach((b) =>
 					b.classList.remove("active")
 				);
@@ -16364,7 +16391,7 @@
 									return `
             <div class="ledger-row">
               <div><strong>Bill #${o.orderNo}</strong> (${fmtDate(o.date)}) ${isPending ? '<span class="pill pill-yellow" style="font-size:0.65rem;">Pending Dispatch</span>' : isPartial ? '<span class="pill pill-yellow" style="font-size:0.65rem;">Partial</span>' : ""}<br/><span style="color:var(--muted);">${itemSummary}</span></div>
-              <div class="text-right font-bold" style="color:${isPending ? "var(--muted)" : "var(--primary)"};">
+              <div class="text-right font-bold" style="color:${isPending ? "var(--muted)" : "var(--primary)"};white-space:nowrap;">
                 +${fmtINR(dispAmt)}
                 ${isPending || isPartial ? `<div style="font-size:0.7rem;color:var(--muted);font-weight:500;">Booked: ${fmtINR(bookedAmt)}</div>` : ""}
               </div>
@@ -21170,9 +21197,9 @@ Thank you!`;
 				if (clearBtn) clearBtn.style.display = "none";
 			}
 
-			function updateColDateBadge() {
-				const inp = document.getElementById("colDate");
-				const badge = document.getElementById("colDateReadableBadge");
+			function updateDateReadableBadge(inputId, badgeId) {
+				const inp = document.getElementById(inputId);
+				const badge = document.getElementById(badgeId);
 				if (!inp || !badge) return;
 				const v = String(inp.value || "").trim();
 				if (!v) {
@@ -21188,6 +21215,10 @@ Thank you!`;
 				} else {
 					badge.textContent = v;
 				}
+			}
+
+			function updateColDateBadge() {
+				updateDateReadableBadge("colDate", "colDateReadableBadge");
 			}
 
 			function fillFullDueAmount(amt) {
@@ -23040,7 +23071,7 @@ Thank you!`;
 				const todayDeposits = (state.bankDeposits || []).filter((b) => (b.date || "").split("T")[0] === today);
 				const todayDepositsVal = todayDeposits.reduce((s, b) => s + Number(b.amount || 0), 0);
 
-				const coName = currentCompany === "SHIVOM" ? "Shivom Sales & Services" : "Madhav Enterprises";
+				const coName = activeCompany === "SHIVOM" ? "Shivom Sales & Services" : "Madhav Enterprises";
 				const coEl = document.getElementById("dayEndCompany");
 				if (coEl) coEl.textContent = coName;
 				const dateEl = document.getElementById("dayEndDate");
@@ -23074,7 +23105,7 @@ Thank you!`;
 
 			function shareDayEndSummaryWhatsApp() {
 				const today = getLocalTodayStr();
-				const coName = currentCompany === "SHIVOM" ? "Shivom Sales & Services" : "Madhav Enterprises";
+				const coName = activeCompany === "SHIVOM" ? "Shivom Sales & Services" : "Madhav Enterprises";
 				const oCount = document.getElementById("dayEndOrdersCount")?.textContent || "0 Orders";
 				const oVal = document.getElementById("dayEndOrdersVal")?.textContent || "₹0.00";
 				const tCol = document.getElementById("dayEndTotalCol")?.textContent || "₹0.00";
@@ -27572,13 +27603,17 @@ ${closingNote}`;
 			// ==================== SALES RETURNS / DAMAGE GOODS & GST CREDIT NOTE ====================
 			function getPartyOrdersForReturn(party) {
 				if (!party) return [];
-				const pNameClean = (party.name || "").trim().toUpperCase();
+				const resolved =
+					typeof party === "string"
+						? (typeof findPartyByName === "function" ? findPartyByName(party) : null) || { id: null, name: party }
+						: party;
+				const pNameClean = (resolved.name || "").trim().toUpperCase();
 				return (state.orders || [])
 					.filter(
 						(o) =>
 							o &&
 							o.status !== "Cancelled" &&
-							(o.partyId === party.id ||
+							((resolved.id && o.partyId === resolved.id) ||
 								(o.partyName && o.partyName.trim().toUpperCase() === pNameClean)),
 					)
 					.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
@@ -28039,6 +28074,7 @@ ${closingNote}`;
 			function renderReturnRequestsTab() {
 				const rrDateEl = document.getElementById("rrDate");
 				if (rrDateEl && !rrDateEl.value) rrDateEl.value = getLocalTodayStr();
+				if (typeof updateDateReadableBadge === "function") updateDateReadableBadge("rrDate", "rrDateReadableBadge");
 				populateRrProductDatalist(null);
 				updateReturnRequestBadge();
 
@@ -34261,11 +34297,11 @@ ${closingNote}`;
 							const r = Number(it.rate || 0);
 							const u = it.unit || "Box";
 							const t = Number(it.total || (q * r));
-							return `• ${it.productName || "Item"}: ${q} ${u} @ ₹${fmtINR(r)} = ₹${fmtINR(t)}`;
+							return `• ${it.productName || "Item"}: ${q} ${u} @ ${fmtINR(r)} = ${fmtINR(t)}`;
 						}).join("\n");
 						itemsLines += `\n(Total Items: ${order.items.length} | Total Quantity: ${totalQty} Units)`;
 					} else if (order.productName) {
-						itemsLines = `• ${order.productName}: ${order.orderQty || 1} Units @ ₹${fmtINR(order.rate || orderAmt)} = ₹${fmtINR(orderAmt)}`;
+						itemsLines = `• ${order.productName}: ${order.orderQty || 1} Units @ ${fmtINR(order.rate || orderAmt)} = ${fmtINR(orderAmt)}`;
 					}
 
 					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
@@ -34274,14 +34310,14 @@ ${closingNote}`;
 					const text = [
 						`🤖 ERP BOT • Order Booking Alert`,
 						`[📦 Order #${memoDisplayNo}] • ${partyName}`,
-						`-----------------------------------------`,
+						`────────────────────`,
 						`🛒 Booked Items:`,
-						itemsLines || `• Products: ₹${fmtINR(orderAmt)}`,
-						`-----------------------------------------`,
-						`🔹 Previous Balance: ₹${fmtINR(oldBal)}`,
-						`➕ Order Total: ₹${fmtINR(orderAmt)}`,
-						`🔴 New Outstanding Balance: ₹${fmtINR(newBal)}`,
-						`-----------------------------------------`,
+						itemsLines || `• Products: ${fmtINR(orderAmt)}`,
+						`────────────────────`,
+						`🔹 Previous Balance: ${fmtINR(oldBal)}`,
+						`➕ Order Total: ${fmtINR(orderAmt)}`,
+						`🔴 New Outstanding Balance: ${fmtINR(newBal)}`,
+						`────────────────────`,
 						`👤 Booked By: ${bookedBy}`,
 						`🏢 Company: ${coName}`,
 						`🕒 ${dateStr}, ${timeStr}`
@@ -34336,18 +34372,18 @@ ${closingNote}`;
 					const text = [
 						`🤖 ERP BOT • Dispatch Notification`,
 						`[🚚 Dispatch: Order #${memoDisplayNo}] • ${partyName}`,
-						`-----------------------------------------`,
+						`────────────────────`,
 						`👤 Order Booked By: ${bookedBy}`,
 						`📄 Tax Invoice No: ${invNo}`,
 						`📑 Delivery Challan (DC): ${dcNo}`,
-						`-----------------------------------------`,
+						`────────────────────`,
 						`📦 Dispatched Items:`,
 						itemsLines,
-						`-----------------------------------------`,
-						`🔹 Balance Before Dispatch: ₹${fmtINR(oldBal)}`,
-						`➕ Invoice Bill Amount: ₹${fmtINR(orderAmt)}`,
-						`🔴 Current Balance: ₹${fmtINR(newBal)}`,
-						`-----------------------------------------`,
+						`────────────────────`,
+						`🔹 Balance Before Dispatch: ${fmtINR(oldBal)}`,
+						`➕ Invoice Bill Amount: ${fmtINR(orderAmt)}`,
+						`🔴 Current Balance: ${fmtINR(newBal)}`,
+						`────────────────────`,
 						`🚚 Dispatched By: ${dispatchedBy}`,
 						`🏢 Company: ${coName}`,
 						`🕒 ${dateStr}, ${timeStr}`
@@ -34394,17 +34430,17 @@ ${closingNote}`;
 						text = [
 							`🤖 ERP BOT • Cheque Collection Alert`,
 							`[💰 Receipt #${rcpNo}] • ${partyName}`,
-							`-----------------------------------------`,
-							`🔹 Current Balance: ₹${fmtINR(beforeBal)}`,
-							`🟢 Cheque Amount: ₹${fmtINR(amt)}`,
-							`⏳ Expected Balance After Clearance: ₹${fmtINR(remainingBal)}`,
-							`-----------------------------------------`,
+							`────────────────────`,
+							`🔹 Current Balance: ${fmtINR(beforeBal)}`,
+							`🟢 Cheque Amount: ${fmtINR(amt)}`,
+							`⏳ Expected Balance After Clearance: ${fmtINR(remainingBal)}`,
+							`────────────────────`,
 							`📑 Cheque Details: #${chqNo} • ${chqBank}`,
 							`📅 Cheque Date: ${chqDate}`,
 							`📍 Cheque In Hand With: ${withPerson}`,
-							`-----------------------------------------`,
+							`────────────────────`,
 							`ℹ️ Note: Party ledger balance will be officially updated and deducted upon bank clearance of this cheque.`,
-							`-----------------------------------------`,
+							`────────────────────`,
 							`👤 Received By: ${collectedBy}`,
 							`🏢 Company: ${coName}`,
 							`🕒 ${dateStr}, ${timeStr}`
@@ -34414,13 +34450,13 @@ ${closingNote}`;
 						text = [
 							`🤖 ERP BOT • Payment Notification`,
 							`[💰 Receipt #${rcpNo}] • ${partyName}`,
-							`-----------------------------------------`,
-							`🔹 Previous Balance: ₹${fmtINR(beforeBal)}`,
-							`🟢 Received Amount: ₹${fmtINR(amt)}`,
+							`────────────────────`,
+							`🔹 Previous Balance: ${fmtINR(beforeBal)}`,
+							`🟢 Received Amount: ${fmtINR(amt)}`,
 							`💳 Payment Mode: ${modeDisplay}`,
-							`-----------------------------------------`,
-							`🔴 Remaining Balance: ₹${fmtINR(remainingBal)}`,
-							`-----------------------------------------`,
+							`────────────────────`,
+							`🔴 Remaining Balance: ${fmtINR(remainingBal)}`,
+							`────────────────────`,
 							`👤 Collected By: ${collectedBy}`,
 							`🏢 Company: ${coName}`,
 							`🕒 ${dateStr}, ${timeStr}`
@@ -34505,12 +34541,12 @@ ${closingNote}`;
 						`🛒 Orders Booked Today (${staffOrders.length} Bills):`,
 						ordListStr,
 						`📦 Total Orders Booked: ${fmtINR(totalOrderAmt)}`,
-						`-----------------------------------------`,
+						`────────────────────`,
 						`💰 Collections Received Today (${staffCols.length} Receipts):`,
 						colListStr,
 						`💵 Realized Collection: ${fmtINR(totalCol)}`,
 						`(Cash: ${fmtINR(cashCol)} | Bank/UPI/Clr Chq: ${fmtINR(onlineCol)}${chqCol > 0 ? ` | Pending Chq: ${fmtINR(chqCol)}` : ""})`,
-						`-----------------------------------------`,
+						`────────────────────`,
 						`📌 Market Status: Market Completed & Day Closed ✅`,
 						`🕒 Report Submitted at: ${timeStr}`,
 						`=========================================`
@@ -34556,8 +34592,8 @@ ${closingNote}`;
 
 					let chqLines = "";
 					if (todayChqs.length > 0) {
-						chqLines = todayChqs.map((c) => `• Chq #${c.chequeNo || "---"} — ₹${fmtINR(c.amount)} (${c.chequeBank || "Bank"} • ${c.partyName || "Party"})`).join("\n");
-						chqLines += `\n🏦 Total Cheques Amount: ₹${fmtINR(totalChqAmt)}`;
+						chqLines = todayChqs.map((c) => `• Chq #${c.chequeNo || "---"} — ${fmtINR(c.amount)} (${c.chequeBank || "Bank"} • ${c.partyName || "Party"})`).join("\n");
+						chqLines += `\n🏦 Total Cheques Amount: ${fmtINR(totalChqAmt)}`;
 					} else {
 						chqLines = `• No Cheques (Cash only)`;
 					}
@@ -34567,21 +34603,21 @@ ${closingNote}`;
 						text = [
 							`🤖 ERP BOT • Market Handover Confirmed`,
 							`🤝 [OFFICE HANDOVER: Verified & Accepted ✅]`,
-							`-----------------------------------------`,
+							`────────────────────`,
 							`🧾 Receipt No: #${h.receiptNo || "HO-REC"}`,
 							`👤 Handed Over By (Salesperson): ${fromStaff}`,
 							`👤 Accepted By (Manager): ${h.acceptedBy || toStaff}`,
 							`🏢 Company: ${coName}`,
 							`=========================================`,
-							`💵 1. Cash Handed Over: ₹${fmtINR(cashAmt)}`,
+							`💵 1. Cash Handed Over: ${fmtINR(cashAmt)}`,
 							`• Salesperson Pocket Cash Remaining: ₹0 (Zero) ✅`,
-							`-----------------------------------------`,
+							`────────────────────`,
 							`📑 2. Cheques Handed Over (${todayChqs.length} Cheques):`,
 							chqLines,
 							`=========================================`,
-							`🏆 Total Handover Value: ₹${fmtINR(totalHandoverVal)}`,
-							`(Cash: ₹${fmtINR(cashAmt)} + Cheques: ₹${fmtINR(totalChqAmt)})`,
-							`-----------------------------------------`,
+							`🏆 Total Handover Value: ${fmtINR(totalHandoverVal)}`,
+							`(Cash: ${fmtINR(cashAmt)} + Cheques: ${fmtINR(totalChqAmt)})`,
+							`────────────────────`,
 							`📌 Status: ✅ Safely Received & Verified in Office`,
 							`🕒 ${dateStr}, ${timeStr}`
 						].join("\n");
@@ -34589,14 +34625,14 @@ ${closingNote}`;
 						text = [
 							`🤖 ERP BOT • Cash Handover Alert`,
 							`🤝 [HANDOVER REQUEST: Pending Manager Approval]`,
-							`-----------------------------------------`,
+							`────────────────────`,
 							`👤 Handed Over By (Salesperson): ${fromStaff}`,
 							`🎯 Handed Over To (Manager): ${toStaff}`,
-							`💵 Cash Amount: ₹${fmtINR(cashAmt)}`,
-							`-----------------------------------------`,
-							`📑 Cheques Included: ${todayChqs.length} Cheques (₹${fmtINR(totalChqAmt)})`,
-							`🏆 Total Handover Value: ₹${fmtINR(totalHandoverVal)}`,
-							`-----------------------------------------`,
+							`💵 Cash Amount: ${fmtINR(cashAmt)}`,
+							`────────────────────`,
+							`📑 Cheques Included: ${todayChqs.length} Cheques (${fmtINR(totalChqAmt)})`,
+							`🏆 Total Handover Value: ${fmtINR(totalHandoverVal)}`,
+							`────────────────────`,
 							`📌 Status: ⏳ Pending Manager Acceptance`,
 							`🏢 Company: ${coName}`,
 							`🕒 ${dateStr}, ${timeStr}`
@@ -34630,16 +34666,16 @@ ${closingNote}`;
 					const text = [
 						`🤖 ERP BOT • Bank Cash Deposit Alert`,
 						`🏦 [CASH DEPOSITED IN BANK]`,
-						`-----------------------------------------`,
+						`────────────────────`,
 						`🏛️ Deposit Bank: ${bankName}`,
 						`📑 Bank Challan / Slip No: #${challanNo}`,
-						`-----------------------------------------`,
-						`💵 Cash Deposited: ₹${fmtINR(amt)}`,
-						`-----------------------------------------`,
-						`🔹 Manager Cash Before Deposit: ₹${fmtINR(beforeInHand)}`,
-						`➖ Deposited into Bank: ₹${fmtINR(amt)}`,
-						`💼 Manager Cash in Hand Remaining: ₹${fmtINR(remInHand)}`,
-						`-----------------------------------------`,
+						`────────────────────`,
+						`💵 Cash Deposited: ${fmtINR(amt)}`,
+						`────────────────────`,
+						`🔹 Manager Cash Before Deposit: ${fmtINR(beforeInHand)}`,
+						`➖ Deposited into Bank: ${fmtINR(amt)}`,
+						`💼 Manager Cash in Hand Remaining: ${fmtINR(remInHand)}`,
+						`────────────────────`,
 						`👤 Deposited By: ${depositedBy}`,
 						`🏢 Company: ${coName}`,
 						`🕒 ${dateStr}, ${timeStr}`
@@ -34684,12 +34720,12 @@ ${closingNote}`;
 						text = [
 							`🤖 ERP BOT • Expense Approved & Reimbursed`,
 							`✅ [EXPENSE APPROVED & PAID]`,
-							`-----------------------------------------`,
+							`────────────────────`,
 							`🏷️ Expense Category: ${category}`,
-							`💵 Approved Amount: ₹${fmtINR(amt)} (${exp.mode || "Cash"})`,
+							`💵 Approved Amount: ${fmtINR(amt)} (${exp.mode || "Cash"})`,
 							`👤 Staff Member: ${staff}`,
 							note ? `📝 ${note}` : "",
-							`-----------------------------------------`,
+							`────────────────────`,
 							`👤 Approved By: ${approvedBy}`,
 							`📌 Status: 🟢 ✅ Approved & Paid`,
 							`🏢 Company: ${coName}`,
@@ -34699,12 +34735,12 @@ ${closingNote}`;
 						text = [
 							`🤖 ERP BOT • Expense Claim Submitted`,
 							`💸 [NEW EXPENSE CLAIM: Pending Approval]`,
-							`-----------------------------------------`,
+							`────────────────────`,
 							`🏷️ Expense Category: ${category}`,
-							`💵 Claimed Amount: ₹${fmtINR(amt)}`,
+							`💵 Claimed Amount: ${fmtINR(amt)}`,
 							`👤 Staff Member: ${staff}`,
 							note ? `📝 ${note}` : "",
-							`-----------------------------------------`,
+							`────────────────────`,
 							`⏳ Status: 🟡 Pending (Awaiting Approval)`,
 							`🏢 Company: ${coName}`,
 							`🕒 ${dateStr}, ${timeStr}`
