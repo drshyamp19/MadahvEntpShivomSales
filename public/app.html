@@ -1658,7 +1658,7 @@
         margin: 10px auto !important;
         width: 100% !important;
         max-width: 100vw !important;
-        overflow-x: hidden !important;
+        overflow-x: clip !important;
       }
       .topbar {
         padding-top: max(10px, env(safe-area-inset-top, 10px)) !important;
@@ -5382,8 +5382,28 @@
 							</div>
 							<form class="form-grid" onsubmit="handleCreateCollection(event)">
 								<div class="form-group">
-									<label>Payment Date</label>
-									<input type="date" id="colDate" class="form-control" required />
+									<div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+										<label style="margin: 0">Payment Date</label>
+										<span
+											id="colDateReadableBadge"
+											style="
+												font-size: 0.72rem;
+												font-weight: 700;
+												color: #0369a1;
+												background: #e0f2fe;
+												padding: 1px 7px;
+												border-radius: 999px;
+											"
+										></span>
+									</div>
+									<input
+										type="date"
+										id="colDate"
+										class="form-control"
+										oninput="updateColDateBadge()"
+										onchange="updateColDateBadge()"
+										required
+									/>
 								</div>
 								<div class="form-group custom-autocomplete-wrap" style="grid-column: span 2">
 									<div
@@ -5412,16 +5432,48 @@
 											➕ Add New Party
 										</button>
 									</div>
-									<input
-										type="text"
-										id="colPartyInput"
-										class="form-control font-bold"
-										placeholder="Type party name or area..."
-										autocomplete="off"
-										oninput="updateColPartyDueAlert()"
-										onchange="updateColPartyDueAlert()"
-										required
-									/>
+									<div style="position: relative">
+										<input
+											type="text"
+											id="colPartyInput"
+											class="form-control font-bold"
+											style="padding-right: 36px"
+											placeholder="Type party name or area..."
+											autocomplete="off"
+											oninput="updateColPartyDueAlert()"
+											onchange="updateColPartyDueAlert()"
+											required
+										/>
+										<button
+											type="button"
+											id="colPartyClearBtn"
+											onclick="clearColPartyInput()"
+											title="Clear party"
+											style="
+												display: none;
+												position: absolute;
+												right: 8px;
+												top: 50%;
+												transform: translateY(-50%);
+												width: 24px;
+												height: 24px;
+												border-radius: 50%;
+												border: none;
+												background: #e2e8f0;
+												color: #475569;
+												font-size: 0.8rem;
+												font-weight: 800;
+												cursor: pointer;
+												align-items: center;
+												justify-content: center;
+												padding: 0;
+												line-height: 1;
+												z-index: 2;
+											"
+										>
+											✕
+										</button>
+									</div>
 									<div
 										id="colPartySuggestions"
 										class="custom-autocomplete-dropdown"
@@ -9468,32 +9520,6 @@
 			>
 				<button
 					type="button"
-					class="succ-sound-toggle-btn"
-					onclick="toggleSuccessSoundMute()"
-					style="
-						position: absolute;
-						top: 10px;
-						left: 10px;
-						background: #f1f5f9;
-						border: 1px solid #cbd5e1;
-						border-radius: 999px;
-						height: 30px;
-						padding: 0 10px;
-						font-size: 0.74rem;
-						font-weight: 700;
-						color: #475569;
-						cursor: pointer;
-						display: flex;
-						align-items: center;
-						gap: 4px;
-						z-index: 10;
-					"
-					title="Toggle Success Sound"
-				>
-					🔊 Sound
-				</button>
-				<button
-					type="button"
 					onclick="closeOrderSuccessModal()"
 					style="
 						position: absolute;
@@ -9742,32 +9768,6 @@
 			>
 				<button
 					type="button"
-					class="succ-sound-toggle-btn"
-					onclick="toggleSuccessSoundMute()"
-					style="
-						position: absolute;
-						top: 10px;
-						left: 10px;
-						background: #f1f5f9;
-						border: 1px solid #cbd5e1;
-						border-radius: 999px;
-						height: 30px;
-						padding: 0 10px;
-						font-size: 0.74rem;
-						font-weight: 700;
-						color: #475569;
-						cursor: pointer;
-						display: flex;
-						align-items: center;
-						gap: 4px;
-						z-index: 10;
-					"
-					title="Toggle Success Sound"
-				>
-					🔊 Sound
-				</button>
-				<button
-					type="button"
 					onclick="closeColSuccessModal()"
 					style="
 						position: absolute;
@@ -9806,16 +9806,16 @@
 					id="succColDetails"
 					style="
 						background: #f8fafc;
-						padding: 10px;
+						padding: 8px 10px;
 						border-radius: 10px;
 						font-size: 0.82rem;
-						line-height: 1.45;
-						margin: 6px 0 8px;
+						line-height: 1.4;
+						margin: 4px 0 6px;
 						text-align: left;
 						border: 1px solid var(--border);
 						box-sizing: border-box;
-						max-height: 185px;
-						overflow-y: auto;
+						max-height: none;
+						overflow: visible;
 					"
 				></div>
 				<div
@@ -12588,14 +12588,6 @@
 			}
 
 			function handleColDepositAccountChange() {
-				const expBank = document.getElementById("expBankAccount");
-				if (expBank) {
-					expBank.innerHTML = coAccs
-						.map((a) => `<option value="${a.id}">${a.name}</option>`)
-						.join("");
-					expBank.value = isMadhav ? "IOB" : (coAccs[0] ? coAccs[0].id : "SAVITA");
-				}
-
 				updateColQrBanner();
 			}
 
@@ -12608,7 +12600,12 @@
 			function updateColQrBanner() {
 				const qrBanner = document.getElementById("madhavQrBanner");
 				const modeEl = document.getElementById("colMode");
+				const submitBtn = document.getElementById("colSaveSubmitBtn");
 				if (!qrBanner) return;
+				if (submitBtn && submitBtn.disabled) {
+					qrBanner.style.display = "none";
+					return;
+				}
 				if (activeCompany === "MADHAV" && modeEl && modeEl.value === "Bank") {
 					qrBanner.style.display = "block";
 				} else {
@@ -12890,7 +12887,13 @@
 									.filter(Boolean)
 									.join(" ")
 									.toLowerCase();
-								return tokens.every((t) => hay.includes(t));
+								const hayWords = hay.split(/[\s&.,/-]+/).filter(Boolean);
+								return tokens.every(
+									(t) =>
+										hay.includes(t) ||
+										(t.length >= 4 &&
+											hayWords.some((w) => w.length >= 4 && (w.startsWith(t) || t.startsWith(w)))),
+								);
 							})
 							.slice(0, 20);
 					}
@@ -13053,7 +13056,10 @@
 
 				const today = getLocalTodayStr();
 				if (document.getElementById("ordDate")) document.getElementById("ordDate").value = today;
-				if (document.getElementById("colDate")) document.getElementById("colDate").value = today;
+				if (document.getElementById("colDate")) {
+					document.getElementById("colDate").value = today;
+					if (typeof updateColDateBadge === "function") updateColDateBadge();
+				}
 
 				// Public Customer Viewer (?view=...) bypasses login & fetches directly from Cloudflare DO
 				if (new URLSearchParams(window.location.search).has("view")) {
@@ -13723,6 +13729,9 @@
 
 			let _entryConfirmResolver = null;
 			function resolveEntryConfirm(confirmed) {
+				if (confirmed && typeof unlockSuccessAudio === "function") {
+					unlockSuccessAudio();
+				}
 				closeModal("entryConfirmModal");
 				const resolver = _entryConfirmResolver;
 				_entryConfirmResolver = null;
@@ -15323,7 +15332,12 @@
 					(c) => (c.chequeStatus || "Pending") === "Pending",
 				);
 				const pendingCount = pendingCheques.length;
-				if (badge) badge.textContent = `${pendingCount} In Hand / Pending`;
+				if (badge) {
+					badge.textContent =
+						cheques.length !== pendingCount
+							? `${pendingCount} Pending • ${cheques.length} Total`
+							: `${pendingCount} In Hand / Pending`;
+				}
 
 				if (topBar) {
 					if (pendingCount === 0) {
@@ -18255,29 +18269,12 @@ Thank you!`;
 			}
 
 			function isSuccessSoundMuted() {
-				try {
-					return localStorage.getItem("erpSuccessSoundMuted") === "1";
-				} catch (_) {
-					return false;
-				}
+				return false;
 			}
 
-			function syncSuccessSoundButtons() {
-				const muted = isSuccessSoundMuted();
-				document.querySelectorAll(".succ-sound-toggle-btn").forEach((btn) => {
-					btn.textContent = muted ? "🔇 Muted" : "🔊 Sound";
-					btn.style.color = muted ? "#dc2626" : "#475569";
-				});
-			}
+			function syncSuccessSoundButtons() {}
 
-			function toggleSuccessSoundMute() {
-				const nextMuted = !isSuccessSoundMuted();
-				try {
-					localStorage.setItem("erpSuccessSoundMuted", nextMuted ? "1" : "0");
-				} catch (_) {}
-				syncSuccessSoundButtons();
-				showToast(nextMuted ? "🔇 Success sound muted" : "🔊 Success sound turned ON");
-			}
+			function toggleSuccessSoundMute() {}
 
 			const SUCCESS_VOICE_FILES = {
 				cash: "/audio/cash-received.mp3",
@@ -18290,12 +18287,44 @@ Thank you!`;
 				deposit: "/audio/bank-deposit.mp3",
 			};
 			let _activeVoiceAudio = null;
+			let _sharedAudioCtx = null;
+			const _preloadedVoiceAudios = {};
+
+			function unlockSuccessAudio() {
+				try {
+					const AudioCtx = window.AudioContext || window.webkitAudioContext;
+					if (AudioCtx) {
+						if (!_sharedAudioCtx || _sharedAudioCtx.state === "closed") {
+							_sharedAudioCtx = new AudioCtx();
+						}
+						if (_sharedAudioCtx.state === "suspended") {
+							_sharedAudioCtx.resume().catch(() => {});
+						}
+					}
+				} catch (_) {}
+				try {
+					Object.keys(SUCCESS_VOICE_FILES).forEach((k) => {
+						if (!_preloadedVoiceAudios[k]) {
+							const a = new Audio(SUCCESS_VOICE_FILES[k]);
+							a.preload = "auto";
+							_preloadedVoiceAudios[k] = a;
+						}
+					});
+				} catch (_) {}
+			}
 
 			function playDingTone() {
 				try {
 					const AudioCtx = window.AudioContext || window.webkitAudioContext;
 					if (!AudioCtx) return;
-					const ctx = new AudioCtx();
+					const ctx =
+						_sharedAudioCtx && _sharedAudioCtx.state !== "closed"
+							? _sharedAudioCtx
+							: new AudioCtx();
+					_sharedAudioCtx = ctx;
+					if (ctx.state === "suspended") {
+						ctx.resume().catch(() => {});
+					}
 					const now = ctx.currentTime;
 					const osc = ctx.createOscillator();
 					const gain = ctx.createGain();
@@ -18308,11 +18337,6 @@ Thank you!`;
 					gain.connect(ctx.destination);
 					osc.start(now);
 					osc.stop(now + 0.3);
-					setTimeout(() => {
-						try {
-							ctx.close();
-						} catch (_) {}
-					}, 400);
 				} catch (_) {}
 			}
 
@@ -18320,7 +18344,6 @@ Thank you!`;
 				try {
 					if (navigator.vibrate) navigator.vibrate(40);
 				} catch (_) {}
-				if (isSuccessSoundMuted()) return;
 				const audioSrc = voiceKey && SUCCESS_VOICE_FILES[voiceKey];
 				if (audioSrc) {
 					try {
@@ -18328,7 +18351,8 @@ Thank you!`;
 							_activeVoiceAudio.pause();
 							_activeVoiceAudio.currentTime = 0;
 						}
-						const audio = new Audio(audioSrc);
+						const audio = _preloadedVoiceAudios[voiceKey] || new Audio(audioSrc);
+						audio.currentTime = 0;
 						audio.volume = 1.0;
 						_activeVoiceAudio = audio;
 						const p = audio.play();
@@ -21104,8 +21128,57 @@ Thank you!`;
           `;
 					}
 				} else {
-					alertEl.innerHTML =
-						"<span style=\"color:var(--muted);font-size:0.75rem;\">Party not found in list. Use '+ Add New Party' above.</span>";
+					const valTrim = String(document.getElementById("colPartyInput")?.value || "").trim();
+					const dropEl = document.getElementById("colPartySuggestions");
+					const hasDropdownMatches =
+						dropEl &&
+						dropEl.style.display !== "none" &&
+						Boolean(dropEl.querySelector("[data-item-name]"));
+					if (!valTrim || hasDropdownMatches) {
+						alertEl.innerHTML = "";
+					} else {
+						alertEl.innerHTML =
+							"<span style=\"color:var(--muted);font-size:0.75rem;\">Party not found in list. Use '+ Add New Party' above.</span>";
+					}
+				}
+				const clearBtn = document.getElementById("colPartyClearBtn");
+				if (clearBtn) {
+					const hasText = Boolean(String(document.getElementById("colPartyInput")?.value || "").trim());
+					clearBtn.style.display = hasText ? "inline-flex" : "none";
+				}
+			}
+
+			function clearColPartyInput() {
+				const inp = document.getElementById("colPartyInput");
+				const drop = document.getElementById("colPartySuggestions");
+				const alertEl = document.getElementById("colPartyDueAlert");
+				const clearBtn = document.getElementById("colPartyClearBtn");
+				if (inp) {
+					inp.value = "";
+					inp.focus();
+				}
+				if (drop) drop.style.display = "none";
+				if (alertEl) alertEl.innerHTML = "";
+				if (clearBtn) clearBtn.style.display = "none";
+			}
+
+			function updateColDateBadge() {
+				const inp = document.getElementById("colDate");
+				const badge = document.getElementById("colDateReadableBadge");
+				if (!inp || !badge) return;
+				const v = String(inp.value || "").trim();
+				if (!v) {
+					badge.textContent = "";
+					return;
+				}
+				const parts = v.split("-");
+				if (parts.length === 3) {
+					const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+					const mIdx = parseInt(parts[1], 10) - 1;
+					const mName = months[mIdx] || parts[1];
+					badge.textContent = `${parts[2]} ${mName} ${parts[0]}`;
+				} else {
+					badge.textContent = v;
 				}
 			}
 
@@ -23240,6 +23313,10 @@ ${closingNote}`;
 					partyInp.value = "";
 					partyInp.focus();
 				}
+				const clearBtn = document.getElementById("colPartyClearBtn");
+				if (clearBtn) clearBtn.style.display = "none";
+				const alertEl = document.getElementById("colPartyDueAlert");
+				if (alertEl) alertEl.innerHTML = "";
 				const amtInp = document.getElementById("colAmount");
 				if (amtInp) amtInp.value = "";
 				window.scrollTo({ top: 0, behavior: "smooth" });
@@ -24687,34 +24764,54 @@ ${closingNote}`;
 					);
 					const beforeBal = compParty ? Number(compParty.netBalance || 0) : Number(party.openingBalance || 0);
 
+					const qrBanner = document.getElementById("madhavQrBanner");
+					if (qrBanner) qrBanner.style.display = "none";
 					const saved = await saveRecord("collections", newCol);
 					if (!saved) return;
 					_lastCollectionSubmit = { partyId: party.id, amount: Number(newCol.amount || 0), ts: Date.now() };
-					if (typeof notifyPaymentCollectionBot === "function") {
-						notifyPaymentCollectionBot(newCol, party, beforeBal);
+					try {
+						if (typeof notifyPaymentCollectionBot === "function") {
+							notifyPaymentCollectionBot(newCol, party, beforeBal);
+						}
+					} catch (botErr) {
+						console.error("Bot notify error:", botErr);
 					}
-					clearProofImage();
-					document.getElementById("colAmount").value = "";
-					document.getElementById("colMode").value = "Cash";
-					toggleColDepositAccount(true);
-					document.getElementById("colRef").value = "";
-					document.getElementById("colPartyInput").value = "";
-					if (document.getElementById("colChequeNo"))
-						document.getElementById("colChequeNo").value = "";
-					if (document.getElementById("colChequeBank"))
-						document.getElementById("colChequeBank").value = "";
+					try {
+						clearProofImage();
+						const amtEl = document.getElementById("colAmount");
+						if (amtEl) amtEl.value = "";
+						const modeEl = document.getElementById("colMode");
+						if (modeEl) modeEl.value = "Cash";
+						toggleColDepositAccount(true);
+						const refEl = document.getElementById("colRef");
+						if (refEl) refEl.value = "";
+						const partyEl = document.getElementById("colPartyInput");
+						if (partyEl) partyEl.value = "";
+						const clearBtn = document.getElementById("colPartyClearBtn");
+						if (clearBtn) clearBtn.style.display = "none";
+						const partyDrop = document.getElementById("colPartySuggestions");
+						if (partyDrop) partyDrop.style.display = "none";
+						if (document.getElementById("colChequeNo"))
+							document.getElementById("colChequeNo").value = "";
+						if (document.getElementById("colChequeBank"))
+							document.getElementById("colChequeBank").value = "";
 
-					const colDepGrp = document.getElementById("colDepositAccountGroup");
-					if (colDepGrp) colDepGrp.style.display = "none";
-					const colChqGrp = document.getElementById("colChequeFieldsGroup");
-					if (colChqGrp) colChqGrp.style.display = "none";
-					const alertEl = document.getElementById("colPartyDueAlert");
-					if (alertEl) alertEl.innerHTML = "";
+						const colDepGrp = document.getElementById("colDepositAccountGroup");
+						if (colDepGrp) colDepGrp.style.display = "none";
+						const colChqGrp = document.getElementById("colChequeFieldsGroup");
+						if (colChqGrp) colChqGrp.style.display = "none";
+						if (qrBanner) qrBanner.style.display = "none";
+						const alertEl = document.getElementById("colPartyDueAlert");
+						if (alertEl) alertEl.innerHTML = "";
+					} catch (resetErr) {
+						console.error("Form reset error:", resetErr);
+					}
 
-					showToast(
-						`Collection Receipt #${newCol.receiptNo} (${fmtINR(newCol.amount)}) saved successfully!`,
-					);
-					if (typeof renderChequeRegister === "function") renderChequeRegister();
+					try {
+						if (typeof renderChequeRegister === "function") renderChequeRegister();
+					} catch (chqErr) {
+						console.error("Cheque register render error:", chqErr);
+					}
 					showCollectionSuccessModal(newCol, party);
 				} catch (err) {
 					console.error("Collection submit error:", err);
