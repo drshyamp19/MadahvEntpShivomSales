@@ -1444,6 +1444,44 @@
         border: none !important;
         box-shadow: none !important;
         background: #fff !important;
+        color: #000000 !important;
+        print-color-adjust: exact !important;
+        -webkit-print-color-adjust: exact !important;
+      }
+      body.has-print-host #printIsolationHost * {
+        print-color-adjust: exact !important;
+        -webkit-print-color-adjust: exact !important;
+      }
+      body.has-print-host #printIsolationHost .inv-company h2,
+      body.has-print-host #printIsolationHost .inv-company div,
+      body.has-print-host #printIsolationHost .inv-meta-box,
+      body.has-print-host #printIsolationHost .inv-footer-box,
+      body.has-print-host #printIsolationHost td,
+      body.has-print-host #printIsolationHost p,
+      body.has-print-host #printIsolationHost li {
+        color: #000000 !important;
+      }
+      body.has-print-host #printIsolationHost td,
+      body.has-print-host #printIsolationHost .inv-meta-box,
+      body.has-print-host #printIsolationHost .inv-footer-box,
+      body.has-print-host #printIsolationHost .inv-company div {
+        font-weight: 500 !important;
+      }
+      body.has-print-host #printIsolationHost strong,
+      body.has-print-host #printIsolationHost b {
+        color: #000000 !important;
+        font-weight: 800 !important;
+      }
+      body.has-print-host #printIsolationHost .inv-table th,
+      body.has-print-host #printIsolationHost .inv-table td {
+        border-color: #000000 !important;
+      }
+      body.has-print-host #printIsolationHost .inv-meta-grid,
+      body.has-print-host #printIsolationHost .inv-meta-box,
+      body.has-print-host #printIsolationHost .inv-footer-grid,
+      body.has-print-host #printIsolationHost .inv-footer-box,
+      body.has-print-host #printIsolationHost .inv-top {
+        border-color: #000000 !important;
       }
       body.has-print-host #printIsolationHost.print-landscape {
         page: report-landscape;
@@ -1470,12 +1508,13 @@
         page-break-inside: avoid;
       }
       body.has-print-host #printIsolationHost .invoice-paper {
-        border: none !important;
-        padding: 0 !important;
+        border: 1.5px solid #000000 !important;
+        padding: 12px !important;
         margin: 0 !important;
         box-shadow: none !important;
         max-width: 100% !important;
         width: 100% !important;
+        box-sizing: border-box !important;
       }
       .no-print { display: none !important; }
     }
