@@ -13048,6 +13048,10 @@
 				});
 
 				input.addEventListener("keydown", (e) => {
+					if (e.key === "Escape") {
+						dropdown.style.display = "none";
+						return;
+					}
 					if (e.key === "Enter") {
 						e.preventDefault();
 						const firstItem = dropdown.querySelector("[data-item-name]");
@@ -20281,6 +20285,16 @@ Thank you!`;
 						o.gstInvoiceNo || "",
 					]);
 				});
+
+				if (typeof XLSX !== "undefined") {
+					const ws = XLSX.utils.aoa_to_sheet(rows);
+					const wb = XLSX.utils.book_new();
+					XLSX.utils.book_append_sheet(wb, ws, "Orders Register");
+					const today = getLocalTodayStr();
+					XLSX.writeFile(wb, `Orders_Register_${activeCompany}_${today}.xlsx`);
+					showToast(`📊 Exported ${list.length} orders to Excel (.xlsx).`);
+					return;
+				}
 
 				const csvContent =
 					"\uFEFF" +
