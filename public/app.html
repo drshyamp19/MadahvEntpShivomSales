@@ -13581,19 +13581,29 @@
 						: elementOrHtml;
 				if (!targetEl) throw new Error("No element to export");
 
-				// Clone into a clean A4-proportioned (794px) off-layer container so mobile viewports,
+				const margins = Array.isArray(customMargin)
+					? customMargin
+					: [Number(customMargin) || 8, Number(customMargin) || 8, Number(customMargin) || 8, Number(customMargin) || 8];
+				const marginRightMm = Number(margins[1] ?? margins[0] ?? 8);
+				const marginLeftMm = Number(margins[3] ?? margins[1] ?? margins[0] ?? 8);
+				const printableWidthMm = Math.max(120, 210 - marginLeftMm - marginRightMm);
+				// 96dpi printable A4 width minus safety buffer so borders/padding never clip on the right edge
+				const exportWidthPx = Math.floor((printableWidthMm / 25.4) * 96) - 12;
+
+				// Clone into a clean A4-printable off-layer container so mobile viewports,
 				// modal max-height/overflow, and page scroll offsets never clip or truncate the bill.
 				const exportHost = document.createElement("div");
 				exportHost.style.position = "fixed";
 				exportHost.style.top = "0";
 				exportHost.style.left = "0";
-				exportHost.style.width = "794px";
+				exportHost.style.width = exportWidthPx + "px";
 				exportHost.style.background = "#ffffff";
 				exportHost.style.zIndex = "-9999";
 				exportHost.style.pointerEvents = "none";
 				exportHost.style.overflow = "visible";
 				exportHost.style.margin = "0";
 				exportHost.style.padding = "0";
+				exportHost.style.boxSizing = "border-box";
 
 				const cloneEl = targetEl.cloneNode(true);
 				cloneEl.classList.add("pdf-export-container");
@@ -13621,18 +13631,27 @@
 					} catch (e) {}
 				});
 
-				// Remove any overflow/height locks on nested table wrappers inside the clone
+				// Remove any overflow/height/min-width locks on nested wrappers and tables inside the clone
 				cloneEl.querySelectorAll(".table-wrap, .inv-table-wrap, .invoice-paper").forEach((el) => {
 					el.style.setProperty("overflow", "visible", "important");
 					el.style.setProperty("max-height", "none", "important");
 					el.style.setProperty("width", "100%", "important");
+					el.style.setProperty("max-width", "100%", "important");
+					el.style.setProperty("min-width", "0px", "important");
+					el.style.setProperty("box-sizing", "border-box", "important");
+				});
+				cloneEl.querySelectorAll("table").forEach((tbl) => {
+					tbl.style.setProperty("width", "100%", "important");
+					tbl.style.setProperty("max-width", "100%", "important");
+					tbl.style.setProperty("min-width", "0px", "important");
+					tbl.style.setProperty("box-sizing", "border-box", "important");
 				});
 
 				exportHost.appendChild(cloneEl);
 				document.body.appendChild(exportHost);
 
 				const opt = {
-					margin: customMargin || [8, 8, 8, 8],
+					margin: margins,
 					filename: fileName,
 					image: { type: "jpeg", quality: 0.92 },
 					html2canvas: {
@@ -13642,7 +13661,10 @@
 						backgroundColor: "#ffffff",
 						scrollX: 0,
 						scrollY: 0,
-						windowWidth: 794,
+						x: 0,
+						y: 0,
+						width: exportWidthPx,
+						windowWidth: exportWidthPx,
 					},
 					pagebreak: { mode: ["css", "legacy"], avoid: ["tr", ".no-break"] },
 					jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
@@ -26311,39 +26333,7 @@ ${closingNote}`;
 					triggerDocumentPrint(printTitle || fileName);
 					return;
 				}
-				const opt = {
-					margin: [marginMm, marginMm, marginMm, marginMm],
-					filename: fileName,
-					image: { type: "jpeg", quality: 0.98 },
-					html2canvas: {
-						scale: 2,
-						useCORS: true,
-						logging: false,
-						scrollY: 0,
-						scrollX: 0,
-						x: 0,
-						y: 0,
-						windowWidth: 900,
-						backgroundColor: "#ffffff",
-					},
-					jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-				};
-				if (window.AndroidApp && typeof window.AndroidApp.savePdfBase64 === "function") {
-					const blob = await html2pdf().set(opt).from(element).outputPdf("blob");
-					const base64 = await new Promise((resolve, reject) => {
-						const reader = new FileReader();
-						reader.onloadend = () => {
-							const res = String(reader.result || "");
-							const idx = res.indexOf(",");
-							resolve(idx >= 0 ? res.slice(idx + 1) : res);
-						};
-						reader.onerror = reject;
-						reader.readAsDataURL(blob);
-					});
-					window.AndroidApp.savePdfBase64(fileName, base64);
-				} else {
-					await html2pdf().set(opt).from(element).save();
-				}
+				await exportCleanPdf(element, fileName, "save", [marginMm, marginMm, marginMm, marginMm], 2);
 			}
 
 			async function downloadDailySummaryPdf() {
