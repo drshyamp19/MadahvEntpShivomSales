@@ -13581,65 +13581,85 @@
 						: elementOrHtml;
 				if (!targetEl) throw new Error("No element to export");
 
-				// Save original styling
-				const prevWidth = targetEl.style.width;
-				const prevMinWidth = targetEl.style.minWidth;
-				const prevMaxWidth = targetEl.style.maxWidth;
-				const prevMargin = targetEl.style.margin;
-				const prevOverflow = targetEl.style.overflow;
-				const prevBoxSizing = targetEl.style.boxSizing;
+				// Clone into a clean A4-proportioned (794px) off-layer container so mobile viewports,
+				// modal max-height/overflow, and page scroll offsets never clip or truncate the bill.
+				const exportHost = document.createElement("div");
+				exportHost.style.position = "fixed";
+				exportHost.style.top = "0";
+				exportHost.style.left = "0";
+				exportHost.style.width = "794px";
+				exportHost.style.background = "#ffffff";
+				exportHost.style.zIndex = "-9999";
+				exportHost.style.pointerEvents = "none";
+				exportHost.style.overflow = "visible";
+				exportHost.style.margin = "0";
+				exportHost.style.padding = "0";
 
-				const parentModal = targetEl.closest(".modal");
-				const prevModalOverflow = parentModal ? parentModal.style.overflow : "";
-				const prevModalOverflowX = parentModal ? parentModal.style.overflowX : "";
-				const prevModalOverflowY = parentModal ? parentModal.style.overflowY : "";
+				const cloneEl = targetEl.cloneNode(true);
+				cloneEl.classList.add("pdf-export-container");
+				cloneEl.style.setProperty("width", "100%", "important");
+				cloneEl.style.setProperty("max-width", "100%", "important");
+				cloneEl.style.setProperty("min-width", "0px", "important");
+				cloneEl.style.setProperty("margin", "0", "important");
+				cloneEl.style.setProperty("box-sizing", "border-box", "important");
+				cloneEl.style.setProperty("overflow", "visible", "important");
+				cloneEl.style.setProperty("max-height", "none", "important");
 
-				const modalBackdrop = targetEl.closest(".modal-backdrop");
-				const prevBackdropOverflow = modalBackdrop ? modalBackdrop.style.overflow : "";
+				// Preserve any <canvas> content (e.g., QR codes) in the cloned DOM
+				const origCanvases = targetEl.querySelectorAll("canvas");
+				const cloneCanvases = cloneEl.querySelectorAll("canvas");
+				origCanvases.forEach((origCanvas, idx) => {
+					const cloneCanvas = cloneCanvases[idx];
+					if (!cloneCanvas) return;
+					try {
+						const img = document.createElement("img");
+						img.src = origCanvas.toDataURL("image/png");
+						img.style.cssText = cloneCanvas.style.cssText;
+						if (origCanvas.width) img.width = origCanvas.width;
+						if (origCanvas.height) img.height = origCanvas.height;
+						cloneCanvas.replaceWith(img);
+					} catch (e) {}
+				});
 
-				// Minimal, clean options without x/y or windowWidth overrides that cause clipping or offset
+				// Remove any overflow/height locks on nested table wrappers inside the clone
+				cloneEl.querySelectorAll(".table-wrap, .inv-table-wrap, .invoice-paper").forEach((el) => {
+					el.style.setProperty("overflow", "visible", "important");
+					el.style.setProperty("max-height", "none", "important");
+					el.style.setProperty("width", "100%", "important");
+				});
+
+				exportHost.appendChild(cloneEl);
+				document.body.appendChild(exportHost);
+
 				const opt = {
 					margin: customMargin || [8, 8, 8, 8],
 					filename: fileName,
-					image: { type: "jpeg", quality: 0.82 },
+					image: { type: "jpeg", quality: 0.92 },
 					html2canvas: {
 						scale: scale,
 						useCORS: true,
 						logging: false,
-						backgroundColor: "#ffffff"
+						backgroundColor: "#ffffff",
+						scrollX: 0,
+						scrollY: 0,
+						windowWidth: 794,
 					},
-					jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+					pagebreak: { mode: ["css", "legacy"], avoid: ["tr", ".no-break"] },
+					jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
 				};
 
 				try {
-					targetEl.style.setProperty("width", "100%", "important");
-					targetEl.style.setProperty("max-width", "100%", "important");
-					targetEl.style.setProperty("min-width", "0px", "important");
-					targetEl.style.setProperty("margin", "0 auto", "important");
-					targetEl.style.setProperty("box-sizing", "border-box", "important");
-					targetEl.style.setProperty("overflow", "visible", "important");
-
-					if (parentModal) {
-						parentModal.style.setProperty("overflow", "visible", "important");
-						parentModal.style.setProperty("overflow-x", "visible", "important");
-						parentModal.style.setProperty("overflow-y", "visible", "important");
-					}
-
-					if (modalBackdrop) {
-						modalBackdrop.style.setProperty("overflow", "visible", "important");
-					}
-
-					// Allow 15ms for reflow
-					await new Promise((r) => setTimeout(r, 15));
+					// Wait a frame for layout & images in clone
+					await new Promise((r) => setTimeout(r, 40));
 
 					if (action === "blob") {
-						return await html2pdf().set(opt).from(targetEl).outputPdf("blob");
+						return await html2pdf().set(opt).from(cloneEl).outputPdf("blob");
 					} else if (
 						window.AndroidApp &&
 						(typeof window.AndroidApp.savePdfBase64 === "function" ||
 							typeof window.AndroidApp.openExternalUrl === "function")
 					) {
-						const blob = await html2pdf().set(opt).from(targetEl).outputPdf("blob");
+						const blob = await html2pdf().set(opt).from(cloneEl).outputPdf("blob");
 						const base64 = await new Promise((resolve, reject) => {
 							const reader = new FileReader();
 							reader.onloadend = () => {
@@ -13667,27 +13687,11 @@
 						}
 						throw new Error((relayData && relayData.error) || "PDF relay failed");
 					} else {
-						await html2pdf().set(opt).from(targetEl).save();
+						await html2pdf().set(opt).from(cloneEl).save();
 						return true;
 					}
 				} finally {
-					// Restore original styling cleanly
-					targetEl.style.width = prevWidth;
-					targetEl.style.minWidth = prevMinWidth;
-					targetEl.style.maxWidth = prevMaxWidth;
-					targetEl.style.margin = prevMargin;
-					targetEl.style.overflow = prevOverflow;
-					targetEl.style.boxSizing = prevBoxSizing;
-
-					if (parentModal) {
-						parentModal.style.overflow = prevModalOverflow;
-						parentModal.style.overflowX = prevModalOverflowX;
-						parentModal.style.overflowY = prevModalOverflowY;
-					}
-
-					if (modalBackdrop) {
-						modalBackdrop.style.overflow = prevBackdropOverflow;
-					}
+					exportHost.remove();
 				}
 			}
 
