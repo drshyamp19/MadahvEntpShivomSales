@@ -3427,6 +3427,7 @@
 									<button
 										type="button"
 										class="btn btn-outline btn-sm"
+										style="color: #334155; border-color: #cbd5e1; background: #fff;"
 										onclick="document.getElementById('rrProofCameraFile').click()"
 									>
 										📷 Camera
@@ -3435,6 +3436,7 @@
 										type="button"
 										class="btn btn-outline btn-sm"
 										id="rrProofBtnText"
+										style="color: #334155; border-color: #cbd5e1; background: #fff;"
 										onclick="document.getElementById('rrProofFile').click()"
 									>
 										🖼️ Gallery
@@ -3480,9 +3482,9 @@
 							</div>
 							<div style="display: flex; gap: 6px; flex-wrap: wrap">
 								<button type="button" class="btn btn-sm btn-primary rr-filter-btn" data-filter="Pending" onclick="setRrFilter('Pending', this)">⏳ Pending</button>
-								<button type="button" class="btn btn-sm btn-outline rr-filter-btn" data-filter="Approved" onclick="setRrFilter('Approved', this)">✅ Approved</button>
-								<button type="button" class="btn btn-sm btn-outline rr-filter-btn" data-filter="Rejected" onclick="setRrFilter('Rejected', this)">❌ Rejected</button>
-								<button type="button" class="btn btn-sm btn-outline rr-filter-btn" data-filter="All" onclick="setRrFilter('All', this)">All</button>
+								<button type="button" class="btn btn-sm btn-outline rr-filter-btn" style="color: #334155; border-color: #cbd5e1; background: #fff;" data-filter="Approved" onclick="setRrFilter('Approved', this)">✅ Approved</button>
+								<button type="button" class="btn btn-sm btn-outline rr-filter-btn" style="color: #334155; border-color: #cbd5e1; background: #fff;" data-filter="Rejected" onclick="setRrFilter('Rejected', this)">❌ Rejected</button>
+								<button type="button" class="btn btn-sm btn-outline rr-filter-btn" style="color: #334155; border-color: #cbd5e1; background: #fff;" data-filter="All" onclick="setRrFilter('All', this)">All</button>
 							</div>
 						</div>
 						<div class="table-wrap">
@@ -28050,13 +28052,18 @@ ${closingNote}`;
 			function setRrFilter(filter, btnEl) {
 				rrCurrentFilter = filter || "Pending";
 				document.querySelectorAll(".rr-filter-btn").forEach((b) => {
-					b.classList.remove("btn-primary");
-					b.classList.add("btn-outline");
+					if (b === btnEl) {
+						b.className = "btn btn-sm btn-primary rr-filter-btn";
+						b.style.color = "";
+						b.style.borderColor = "";
+						b.style.background = "";
+					} else {
+						b.className = "btn btn-sm btn-outline rr-filter-btn";
+						b.style.color = "#334155";
+						b.style.borderColor = "#cbd5e1";
+						b.style.background = "#fff";
+					}
 				});
-				if (btnEl) {
-					btnEl.classList.remove("btn-outline");
-					btnEl.classList.add("btn-primary");
-				}
 				renderReturnRequestsTab();
 			}
 
