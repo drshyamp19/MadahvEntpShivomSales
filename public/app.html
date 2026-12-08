@@ -1195,6 +1195,13 @@
     }
 
     /* Dedicated PDF export wrapper to guarantee 100% full render without scroll cut-off or mobile compression */
+    .html2pdf__overlay {
+      overflow: visible !important;
+    }
+    .html2pdf__container {
+      box-sizing: border-box !important;
+      overflow: visible !important;
+    }
     .pdf-export-container {
       width: 100% !important;
       min-width: 0 !important;
@@ -13587,8 +13594,10 @@
 				const marginRightMm = Number(margins[1] ?? margins[0] ?? 8);
 				const marginLeftMm = Number(margins[3] ?? margins[1] ?? margins[0] ?? 8);
 				const printableWidthMm = Math.max(120, 210 - marginLeftMm - marginRightMm);
-				// 96dpi printable A4 width minus safety buffer so borders/padding never clip on the right edge
-				const exportWidthPx = Math.floor((printableWidthMm / 25.4) * 96) - 12;
+				// Exact 96dpi printable A4 width (matching html2pdf's internal pageSize.inner.width)
+				const exportWidthPx = Math.round((printableWidthMm / 25.4) * 96);
+				// Desktop-safe windowWidth (>768px) so mobile @media rules never compress PDF tables
+				const renderWindowWidth = Math.max(800, exportWidthPx + 40);
 
 				// Clone into a clean A4-printable off-layer container so mobile viewports,
 				// modal max-height/overflow, and page scroll offsets never clip or truncate the bill.
@@ -13604,6 +13613,16 @@
 				exportHost.style.margin = "0";
 				exportHost.style.padding = "0";
 				exportHost.style.boxSizing = "border-box";
+
+				// Outer 3px white frame guarantees top/right/bottom/left borders never get clipped by subpixel rounding
+				const exportFrame = document.createElement("div");
+				exportFrame.style.width = "100%";
+				exportFrame.style.maxWidth = "100%";
+				exportFrame.style.margin = "0";
+				exportFrame.style.padding = "3px";
+				exportFrame.style.background = "#ffffff";
+				exportFrame.style.boxSizing = "border-box";
+				exportFrame.style.overflow = "visible";
 
 				const cloneEl = targetEl.cloneNode(true);
 				cloneEl.classList.add("pdf-export-container");
@@ -13647,7 +13666,8 @@
 					tbl.style.setProperty("box-sizing", "border-box", "important");
 				});
 
-				exportHost.appendChild(cloneEl);
+				exportFrame.appendChild(cloneEl);
+				exportHost.appendChild(exportFrame);
 				document.body.appendChild(exportHost);
 
 				const opt = {
@@ -13661,10 +13681,7 @@
 						backgroundColor: "#ffffff",
 						scrollX: 0,
 						scrollY: 0,
-						x: 0,
-						y: 0,
-						width: exportWidthPx,
-						windowWidth: exportWidthPx,
+						windowWidth: renderWindowWidth,
 					},
 					pagebreak: { mode: ["css", "legacy"], avoid: ["tr", ".no-break"] },
 					jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
@@ -13675,13 +13692,13 @@
 					await new Promise((r) => setTimeout(r, 40));
 
 					if (action === "blob") {
-						return await html2pdf().set(opt).from(cloneEl).outputPdf("blob");
+						return await html2pdf().set(opt).from(exportFrame).outputPdf("blob");
 					} else if (
 						window.AndroidApp &&
 						(typeof window.AndroidApp.savePdfBase64 === "function" ||
 							typeof window.AndroidApp.openExternalUrl === "function")
 					) {
-						const blob = await html2pdf().set(opt).from(cloneEl).outputPdf("blob");
+						const blob = await html2pdf().set(opt).from(exportFrame).outputPdf("blob");
 						const base64 = await new Promise((resolve, reject) => {
 							const reader = new FileReader();
 							reader.onloadend = () => {
@@ -13709,7 +13726,7 @@
 						}
 						throw new Error((relayData && relayData.error) || "PDF relay failed");
 					} else {
-						await html2pdf().set(opt).from(cloneEl).save();
+						await html2pdf().set(opt).from(exportFrame).save();
 						return true;
 					}
 				} finally {
