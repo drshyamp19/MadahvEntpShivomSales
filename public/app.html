@@ -1183,7 +1183,7 @@
         width: 100% !important;
         overflow-x: auto !important;
       }
-      #receiptPrintArea, #invoicePrintArea, #statementPrintArea {
+      #receiptPrintArea:not(.pdf-export-container), #invoicePrintArea:not(.pdf-export-container), #statementPrintArea:not(.pdf-export-container) {
         padding: 8px !important;
         box-sizing: border-box !important;
         width: 100% !important;
@@ -1196,9 +1196,22 @@
 
     /* Dedicated PDF export wrapper to guarantee 100% full render without scroll cut-off or mobile compression */
     .html2pdf__overlay {
+      position: fixed !important;
+      left: 0 !important;
+      top: 0 !important;
+      right: auto !important;
+      bottom: auto !important;
+      width: auto !important;
+      height: auto !important;
       overflow: visible !important;
     }
     .html2pdf__container {
+      position: relative !important;
+      left: 0 !important;
+      top: 0 !important;
+      right: auto !important;
+      bottom: auto !important;
+      margin: 0 !important;
       box-sizing: border-box !important;
       overflow: visible !important;
     }
@@ -13596,8 +13609,6 @@
 				const printableWidthMm = Math.max(120, 210 - marginLeftMm - marginRightMm);
 				// Exact 96dpi printable A4 width (matching html2pdf's internal pageSize.inner.width)
 				const exportWidthPx = Math.round((printableWidthMm / 25.4) * 96);
-				// Desktop-safe windowWidth (>768px) so mobile @media rules never compress PDF tables
-				const renderWindowWidth = Math.max(800, exportWidthPx + 40);
 
 				// Clone into a clean A4-printable off-layer container so mobile viewports,
 				// modal max-height/overflow, and page scroll offsets never clip or truncate the bill.
@@ -13681,7 +13692,6 @@
 						backgroundColor: "#ffffff",
 						scrollX: 0,
 						scrollY: 0,
-						windowWidth: renderWindowWidth,
 					},
 					pagebreak: { mode: ["css", "legacy"], avoid: ["tr", ".no-break"] },
 					jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
