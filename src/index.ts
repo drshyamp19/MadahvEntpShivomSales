@@ -688,6 +688,30 @@ export default {
 					);
 				}
 
+				if (
+					col === "expenses" &&
+					!session.allowCash &&
+					!session.isAdmin &&
+					(item.mode === "Cash" || item.status === "Adjusted")
+				) {
+					return jsonNoStore(
+						{ ok: false, error: "Cash expense or cash-collection deduction is restricted for this account" },
+						403,
+					);
+				}
+
+				if (
+					col === "supplierPayments" &&
+					item.mode === "Cash" &&
+					!session.allowCash &&
+					!session.isAdmin
+				) {
+					return jsonNoStore(
+						{ ok: false, error: "Cash supplier payment is restricted for this account" },
+						403,
+					);
+				}
+
 				if (col === "chatMessages") {
 					if (item.isBot || item.senderId === "ERP_BOT") {
 						item.senderId = "ERP_BOT";

@@ -375,9 +375,23 @@
 				color: #fff;
 			}
 			.btn-outline {
+				background: #ffffff;
+				border: 1px solid #cbd5e1;
+				color: #1e293b;
+			}
+			.btn-outline:hover {
+				background: #f1f5f9;
+				border-color: #94a3b8;
+			}
+			.app-header .btn-outline,
+			.header-actions .btn-outline {
 				background: transparent;
 				border: 1px solid rgba(255, 255, 255, 0.4);
 				color: #fff;
+			}
+			.app-header .btn-outline:hover,
+			.header-actions .btn-outline:hover {
+				background: rgba(255, 255, 255, 0.12);
 			}
 			.btn-sm {
 				padding: 5px 9px;
@@ -691,6 +705,7 @@
 				display: flex;
 				flex-direction: column;
 				gap: 5px;
+				min-width: 0;
 			}
 			.form-group label {
 				font-size: 0.77rem;
@@ -705,6 +720,10 @@
 				outline: none;
 				transition: 0.15s ease;
 				background: #fff;
+				width: 100%;
+				max-width: 100%;
+				min-width: 0;
+				box-sizing: border-box;
 			}
 			.form-control:focus {
 				border-color: var(--primary);
@@ -722,8 +741,12 @@
 			}
 			.grid-2 {
 				display: grid;
-				grid-template-columns: 1fr 1fr;
+				grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 				gap: 18px;
+			}
+			.grid-2 > .card,
+			.grid-1 > .card {
+				min-width: 0;
 			}
 			.grid-1 {
 				display: grid;
@@ -1043,9 +1066,13 @@
       padding: 6px;
       border-radius: 10px;
       border: 1px solid var(--border);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
     }
+    .subtab-bar::-webkit-scrollbar { display: none; }
     .subtab-btn {
-      flex: 1;
+      flex: 1 0 auto;
       justify-content: center;
       font-weight: 700;
       padding: 9px 12px;
@@ -1056,6 +1083,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      white-space: nowrap;
       transition: all 0.2s ease;
     }
     .subtab-btn.active {
@@ -1273,10 +1301,19 @@
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 10000;
+      z-index: 10050;
       padding: 16px;
     }
     .modal-backdrop.open { display: flex; }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
     .modal {
       background: #fff;
       border-radius: 14px;
@@ -1437,7 +1474,8 @@
       transform: translateY(100px);
       opacity: 0;
       transition: 0.25s ease;
-      z-index: 10100;
+      z-index: 10200;
+      pointer-events: none;
     }
     .toast.show { transform: translateY(0); opacity: 1; }
     @media (max-width: 640px) {
@@ -3956,6 +3994,7 @@
 									<option value="Yellow">🟡 Yellow Alert (30-60 Days / ₹10-20k)</option>
 									<option value="Green">🟢 Safe / Active (&lt; 30 Days / &lt; ₹10k)</option>
 									<option value="Settled">⚪ Settled Balances (₹0)</option>
+									<option value="Advance">🔵 Advance / Credit</option>
 								</select>
 								<input
 									type="text"
@@ -6277,6 +6316,7 @@
 						>
 							<span
 								class="card-title"
+								id="bankAccountsSummaryTitle"
 								style="
 									font-size: 1rem;
 									color: var(--primary);
@@ -6285,7 +6325,7 @@
 									gap: 6px;
 								"
 							>
-								🏦 Account-wise Direct UPI &amp; Cash Deposits (4 Accounts)
+								🏦 Account-wise Direct UPI &amp; Cash Deposits
 							</span>
 						</div>
 						<div style="padding: 16px">
@@ -6294,7 +6334,7 @@
 					</div>
 
 					<!-- History Tables: Handovers, Online & Cheques / Bank Deposits -->
-					<div class="grid-2" id="staffCashHistoryGrid">
+					<div class="grid-1" id="staffCashHistoryGrid">
 						<!-- Table 1: Cash Handover to Prashik History -->
 						<div class="card" id="salesmenHandoverHistoryCard">
 							<div class="card-header">
@@ -6506,7 +6546,7 @@
 							</div>
 							<div class="form-group" id="expStatusGroup">
 								<label>Claim / Settlement Status *</label>
-								<select id="expStatus" class="form-control" required>
+								<select id="expStatus" class="form-control" onchange="handleExpStatusChange()" required>
 									<option value="Pending">🔴 Pending Reimbursement (Paid from pocket / देणे बाकी)</option>
 									<option value="Paid">🟢 Paid / Settled (Already Paid / कंपनीने दिले)</option>
 									<option value="Adjusted">🔵 Deducted from Cash Collection (कलेक्शनमधून कापले)</option>
@@ -6558,7 +6598,7 @@
 						</form>
 					</div>
 
-					<div class="grid-2">
+					<div class="grid-1">
 						<div class="card">
 							<div class="card-header" style="flex-wrap: wrap; gap: 8px">
 								<span class="card-title">Expense Register</span>
@@ -7061,7 +7101,7 @@
 								</div>
 							</div>
 							<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
-								<input type="file" id="gstr2bFileInput" accept=".csv,.xlsx,.xls" class="form-control" style="max-width: 260px" onchange="handleGstr2bUpload(event)" />
+								<input type="file" id="gstr2bFileInput" accept=".csv,.xlsx,.xls" aria-label="Upload GSTR-2B CSV or Excel file" class="form-control" style="max-width: 260px" onchange="handleGstr2bUpload(event)" />
 							</div>
 						</div>
 						<div id="gstr2bSummaryBar" class="kpi-grid" style="margin: 12px 0; display: none"></div>
@@ -7760,7 +7800,7 @@
 
 					<!-- SUB-TAB 4: AUDIT LOG & PERIOD LOCK -->
 					<div id="accPane-audit" style="display: none">
-						<div class="card" style="border-left: 4px solid #dc2626">
+						<div class="card" id="periodLockCard" style="border-left: 4px solid #dc2626">
 							<div class="card-header">
 								<span class="card-title" style="color: #991b1b">🔐 Financial Year &amp; Period Lock (Owner Security)</span>
 							</div>
@@ -12256,7 +12296,7 @@
                 <strong>${escapeHtml(it.productName)}</strong>
                 ${isFoc ? ' <span style="background:#fef3c7;color:#92400e;padding:1px 5px;border-radius:3px;font-size:9.5px;font-weight:700;">🎁 FOC (Free)</span>' : ""}
               </td>
-              <td class="text-center" style="padding:6px;border:1px solid #cbd5e1;">${q} Units</td>
+              <td class="text-center" style="padding:6px;border:1px solid #cbd5e1;">${q} ${q === 1 ? "Unit" : "Units"}</td>
               <td class="text-right" style="padding:6px;border:1px solid #cbd5e1;">${isFoc ? "₹0.00" : fmtINR(r)}</td>
               <td class="text-right" style="padding:6px;border:1px solid #cbd5e1;">${isFoc ? "₹0.00" : fmtINR(val)}</td>
             </tr>
@@ -12274,7 +12314,7 @@
               <strong>${escapeHtml(ord.productName)}</strong>
               ${isFoc ? ' <span style="background:#fef3c7;color:#92400e;padding:1px 5px;border-radius:3px;font-size:9.5px;font-weight:700;">🎁 FOC</span>' : ""}
             </td>
-            <td class="text-center" style="padding:6px;border:1px solid #cbd5e1;">${totalQty} Units</td>
+            <td class="text-center" style="padding:6px;border:1px solid #cbd5e1;">${totalQty} ${totalQty === 1 ? "Unit" : "Units"}</td>
             <td class="text-right" style="padding:6px;border:1px solid #cbd5e1;">${isFoc ? "₹0.00" : fmtINR(ord.rate)}</td>
             <td class="text-right" style="padding:6px;border:1px solid #cbd5e1;">${isFoc ? "₹0.00" : fmtINR(totalValue)}</td>
           </tr>
@@ -12338,7 +12378,7 @@
             ${itemsRowsHtml}
             <tr style="background:#ecfdf5;font-weight:800;border-top:2px solid #cbd5e1;font-size:12px;">
               <td colspan="2" class="text-right" style="padding:8px;border:1px solid #cbd5e1;">TOTAL ESTIMATED ORDER VALUE:</td>
-              <td class="text-center" style="padding:8px;border:1px solid #cbd5e1;">${totalQty} Units</td>
+              <td class="text-center" style="padding:8px;border:1px solid #cbd5e1;">${totalQty} ${totalQty === 1 ? "Unit" : "Units"}</td>
               <td style="border:1px solid #cbd5e1;"></td>
               <td class="text-right" style="padding:8px;color:${themeColor};font-size:13px;border:1px solid #cbd5e1;">${fmtINR(totalValue)}</td>
             </tr>
@@ -12611,20 +12651,59 @@
 				updateColQrBanner();
 			}
 
-			function toggleExpBankAccount() {
-				const mode = document.getElementById("expMode")?.value || "Cash";
+			function isCurrentUserCashRestricted() {
+				return Boolean(
+					!isAdminLoggedIn &&
+						currentStaff &&
+						isCashCollectionRestricted(currentStaff.name, currentStaff),
+				);
+			}
+
+			function toggleExpBankAccount(silent = false) {
+				const modeEl = document.getElementById("expMode");
+				if (isCurrentUserCashRestricted() && modeEl && modeEl.value === "Cash") {
+					modeEl.value = "Bank";
+					const expPanel = document.getElementById("tab-admin-expenses");
+					if (
+						!silent &&
+						document.body.classList.contains("app-authenticated") &&
+						expPanel &&
+						expPanel.classList.contains("active")
+					) {
+						alert(
+							"⚠️ Security Rule: " +
+								(currentStaff.name || "This staff member") +
+								" is not authorized for Cash transactions. Please use Bank / Online UPI.",
+						);
+					}
+				}
+				const mode = modeEl?.value || "Cash";
 				const grp = document.getElementById("expBankAccountGroup");
 				if (grp) grp.style.display = mode !== "Cash" ? "block" : "none";
+			}
+
+			function handleExpStatusChange(silent = false) {
+				const statusEl = document.getElementById("expStatus");
+				if (isCurrentUserCashRestricted() && statusEl && statusEl.value === "Adjusted") {
+					statusEl.value = "Pending";
+					const expPanel = document.getElementById("tab-admin-expenses");
+					if (
+						!silent &&
+						document.body.classList.contains("app-authenticated") &&
+						expPanel &&
+						expPanel.classList.contains("active")
+					) {
+						alert(
+							"⚠️ Security Rule: " +
+								(currentStaff.name || "This staff member") +
+								" is not authorized to collect Cash, so expenses cannot be deducted from Cash Collection.",
+						);
+					}
+				}
 			}
 
 			function handleColDepositAccountChange() {
 				updateColQrBanner();
-			}
-
-			function toggleExpBankAccount() {
-				const mode = document.getElementById("expMode")?.value || "Cash";
-				const grp = document.getElementById("expBankAccountGroup");
-				if (grp) grp.style.display = mode !== "Cash" ? "block" : "none";
 			}
 
 			function updateColQrBanner() {
@@ -12724,12 +12803,6 @@
 				}
 
 				updateColQrBanner();
-			}
-
-			function toggleExpBankAccount() {
-				const mode = document.getElementById("expMode")?.value || "Cash";
-				const grp = document.getElementById("expBankAccountGroup");
-				if (grp) grp.style.display = mode !== "Cash" ? "block" : "none";
 			}
 
 			function toggleEditColDepositAccount() {
@@ -13280,6 +13353,7 @@
 				document.documentElement.classList.remove("auth-boot-pending");
 
 				const co = COMPANIES[coKey];
+				document.title = (co.name || "MADHAV ENTERPRISES") + " - Cloud ERP Portal";
 				document.getElementById("headerTitle").textContent = co.name;
 				document.getElementById("headerSub").textContent = co.sub;
 				const mobileCoLbl = document.getElementById("mobileMoreCoLabel");
@@ -15259,7 +15333,11 @@
 					let alertBadge = "✓ Settled (₹0 Balance)";
 					let alertClass = "card-settled";
 
-					if (netBalance <= 0) {
+					if (netBalance < 0) {
+						category = "Advance";
+						alertBadge = `🔵 Advance / Credit (${fmtINR(Math.abs(netBalance))})`;
+						alertClass = "card-settled";
+					} else if (netBalance === 0) {
 						category = "Settled";
 						alertBadge = "✓ Settled (₹0 Balance)";
 						alertClass = "card-settled";
@@ -15693,9 +15771,15 @@
 				const depHint = document.getElementById("rcDepositHint");
 				if (depSel) {
 					const coBankAccs = COMPANY_BANK_ACCOUNTS.filter((a) => a.company === activeCompany);
+				const bankTitleEl = document.getElementById("bankAccountsSummaryTitle");
+				if (bankTitleEl) {
+					bankTitleEl.textContent = `🏦 Account-wise Direct UPI & Cash Deposits (${coBankAccs.length} ${activeCompany} Accounts)`;
+				}
 					depSel.innerHTML = coBankAccs
 						.map((a) => `<option value="${a.id}">${a.name} (${a.type})</option>`)
 						.join("");
+					const defaultBankAcc = coBankAccs.find((a) => a.type !== "Official QR") || coBankAccs[0];
+					if (defaultBankAcc) depSel.value = defaultBankAcc.id;
 					if (depHint) {
 						depHint.textContent =
 							activeCompany === "MADHAV"
@@ -16135,7 +16219,7 @@
                 <div class="stock-code">Code: <strong>${p.code}</strong> | HSN: ${p.hsn || "-"}</div>
               </div>
               <div>
-                <span class="stock-avail-pill" style="${pillBg}">${p.available > 0 ? p.available + " Units" : "Out of Stock"}</span>
+                <span class="stock-avail-pill" style="${pillBg}">${p.available > 0 ? p.available + (p.available === 1 ? " Unit" : " Units") : "Out of Stock"}</span>
               </div>
             </div>
 
@@ -16207,6 +16291,7 @@
 					if (filterMode === "Yellow" && p.category !== "Yellow") return false;
 					if (filterMode === "Green" && p.category !== "Green") return false;
 					if (filterMode === "Settled" && p.category !== "Settled") return false;
+					if (filterMode === "Advance" && p.category !== "Advance") return false;
 
 					if (q) {
 						const matchText =
@@ -18935,14 +19020,19 @@ Thank you!`;
       (state.salespersons || []).forEach(s => {
         if (s.name && s.name.trim()) spSet.add(s.name.trim());
       });
-      const sortedSp = Array.from(spSet).sort();
+      const spDedupMap = new Map();
+      Array.from(spSet).forEach(sp => {
+        const key = sp.toLowerCase();
+        if (!spDedupMap.has(key)) spDedupMap.set(key, sp);
+      });
+      const sortedSp = Array.from(spDedupMap.values()).sort((a, b) => a.localeCompare(b));
       let html = `<option value="all">👤 All Salespersons</option>`;
       sortedSp.forEach(sp => {
         const sel = (sp === currentVal) ? "selected" : "";
         html += `<option value="${escapeHtml(sp)}" ${sel}>${escapeHtml(sp)}</option>`;
       });
       selectEl.innerHTML = html;
-      if (Array.from(spSet).includes(currentVal)) {
+      if (sortedSp.includes(currentVal)) {
         selectEl.value = currentVal;
       }
     }
@@ -20734,7 +20824,12 @@ Thank you!`;
 				(state.salespersons || []).forEach((s) => {
 					if (s.name && s.name.trim()) spSet.add(s.name.trim());
 				});
-				const sortedSp = Array.from(spSet).sort();
+				const spDedupMap = new Map();
+				Array.from(spSet).forEach((name) => {
+					const key = String(name || "").trim().toLowerCase();
+					if (key && !spDedupMap.has(key)) spDedupMap.set(key, name);
+				});
+				const sortedSp = Array.from(spDedupMap.values()).sort((a, b) => a.localeCompare(b));
 				let html = `<option value="ALL">👤 All Salespersons</option>`;
 				sortedSp.forEach((name) => {
 					html += `<option value="${name}" ${currentVal === name ? "selected" : ""}>${name}</option>`;
@@ -21867,6 +21962,10 @@ Thank you!`;
 				});
 
 				const coBankAccs = COMPANY_BANK_ACCOUNTS.filter((a) => a.company === activeCompany);
+				const bankTitleEl = document.getElementById("bankAccountsSummaryTitle");
+				if (bankTitleEl) {
+					bankTitleEl.textContent = `🏦 Account-wise Direct UPI & Cash Deposits (${coBankAccs.length} ${activeCompany} Accounts)`;
+				}
 				const grandTotal = coBankAccs.reduce(
 					(sum, a) => sum + ((accTotals[a.id] && accTotals[a.id].total) || 0),
 					0,
@@ -25347,7 +25446,7 @@ ${closingNote}`;
 						(party && (party.area || party.address || party.state)) || "",
 					).toUpperCase();
 					if (
-						areaUpper.includes("MP") ||
+						/\bMP\b/.test(areaUpper) ||
 						areaUpper.includes("MADHYA PRADESH") ||
 						areaUpper.includes("CHHINDWARA") ||
 						areaUpper.includes("SEONI") ||
@@ -25357,7 +25456,7 @@ ${closingNote}`;
 					) {
 						stateCode = "23";
 					} else if (
-						areaUpper.includes("CG") ||
+						/\bCG\b/.test(areaUpper) ||
 						areaUpper.includes("CHHATTISGARH") ||
 						areaUpper.includes("RAIPUR")
 					) {
@@ -26162,7 +26261,7 @@ ${closingNote}`;
         <div style="padding:10px 14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;font-size:11.5px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;">
           <div>
             <strong>Counter Cash Inflow:</strong> ${fmtINR(totalCashAmt)} &nbsp;|&nbsp;
-            <strong>Cash Expenses Paid:</strong> -${fmtINR(totalCashExpAmt)} &nbsp;|&nbsp;
+            <strong>Cash Expenses Paid:</strong> ${totalCashExpAmt > 0 ? "-" : ""}${fmtINR(totalCashExpAmt)} &nbsp;|&nbsp;
             <strong>Net Day Cash Balance:</strong> <span style="font-weight:800;color:#15803d;">${fmtINR(netCashBalance)}</span>
           </div>
           <div style="font-size:10.5px;color:#64748b;">
@@ -28976,6 +29075,8 @@ ${closingNote}`;
 			function populateExpenseStaffDropdowns() {
 				const allMembers = (typeof getAllStaffMembers === "function") ? getAllStaffMembers() : [];
 				const expStaffSelect = document.getElementById("expStaffSelect");
+				const expStaffInp = document.getElementById("expStaff");
+				const defaultStaffName = (currentStaff && currentStaff.name) ? currentStaff.name : "Roshan Thakre";
 				if (expStaffSelect) {
 					const curVal = expStaffSelect.value;
 					let opts = `<option value="Roshan Thakre">👑 Roshan Thakre (Owner)</option>`;
@@ -28985,7 +29086,16 @@ ${closingNote}`;
 						}
 					});
 					expStaffSelect.innerHTML = opts;
-					if (curVal) expStaffSelect.value = curVal;
+					const desiredVal = curVal && curVal !== "Roshan Thakre" ? curVal : defaultStaffName;
+					const matchOpt = Array.from(expStaffSelect.options).find(
+						(o) => o.value.trim().toLowerCase() === desiredVal.trim().toLowerCase(),
+					);
+					if (matchOpt) {
+						expStaffSelect.value = matchOpt.value;
+						if (expStaffInp && (!expStaffInp.value || expStaffInp.value === "Roshan Thakre")) {
+							expStaffInp.value = matchOpt.value;
+						}
+					}
 				}
 
 				const advStaffSelect = document.getElementById("advStaffSelect");
@@ -29014,6 +29124,17 @@ ${closingNote}`;
 				const amount = Number(document.getElementById("expAmount")?.value || 0);
 				let status = document.getElementById("expStatus")?.value || "Pending";
 				if (category === "Staff Salary / Advance") status = "Salary Advance";
+
+				if (isCurrentUserCashRestricted() && (mode === "Cash" || status === "Adjusted")) {
+					alert(
+						"⚠️ Security Rule: " +
+							(currentStaff?.name || "This staff member") +
+							" is not authorized for Cash transactions or Cash-collection deductions.",
+					);
+					toggleExpBankAccount(true);
+					handleExpStatusChange(true);
+					return;
+				}
 
 				let staff = "";
 				if (!isAdminLoggedIn && currentStaff) {
@@ -29132,6 +29253,13 @@ ${closingNote}`;
 
 			function openGiveAdvanceModal(preselectedStaff) {
 				populateExpenseStaffDropdowns();
+				toggleExpBankAccount(true);
+				handleExpStatusChange(true);
+				const expCatFilterEl = document.getElementById("expCatFilter");
+				if (expCatFilterEl) {
+					const godownOpt = expCatFilterEl.querySelector('option[value="Godown Rent & Electricity"]');
+					if (godownOpt) godownOpt.style.display = isAdminLoggedIn ? "" : "none";
+				}
 				const staffSel = document.getElementById("advStaffSelect");
 				if (staffSel && preselectedStaff) {
 					staffSel.value = preselectedStaff;
@@ -29275,6 +29403,13 @@ ${closingNote}`;
 				if (!tbody) return;
 
 				populateExpenseStaffDropdowns();
+				toggleExpBankAccount(true);
+				handleExpStatusChange(true);
+				const expCatFilterEl = document.getElementById("expCatFilter");
+				if (expCatFilterEl) {
+					const godownOpt = expCatFilterEl.querySelector('option[value="Godown Rent & Electricity"]');
+					if (godownOpt) godownOpt.style.display = isAdminLoggedIn ? "" : "none";
+				}
 
 				const isSalesperson = !isAdminLoggedIn && currentStaff && currentStaff.role === "Salesperson";
 				const isManager = !isAdminLoggedIn && currentStaff && currentStaff.role === "Manager";
@@ -32502,7 +32637,7 @@ ${closingNote}`;
 						await exportCleanPdf(element, fileName, "save", [8, 8, 8, 8], 1.2);
 						const isNativeApk = Boolean(window.AndroidApp);
 						showToast(
-							isNativeApk ? "✅ Download Started in Browser / Downloads!" : "✅ Download Successfully!"
+							isNativeApk ? "✅ Download Started in Browser / Downloads!" : "✅ Downloaded Successfully!"
 						);
 						if (btn) {
 							btn.innerHTML = "✅ Download Successfully";
@@ -33756,6 +33891,15 @@ ${closingNote}`;
 				}
 			}
 
+			if (!window.__erpChatEscapeBound) {
+				window.__erpChatEscapeBound = true;
+				document.addEventListener("keydown", function (e) {
+					if (e.key === "Escape" && typeof isChatModalOpen !== "undefined" && isChatModalOpen) {
+						closeTeamChat();
+					}
+				});
+			}
+
 			function setChatFilter(filter) {
 				currentChatFilter = filter || "ALL";
 				renderChatFilterPills();
@@ -33989,8 +34133,13 @@ ${closingNote}`;
 			}
 
 			function formatChatMessageText(text) {
-				const escaped = escapeHtml(text || "");
-				return escaped.replace(/(^|\s)(@[A-Za-z0-9_.-]+(?:\s+[A-Z][A-Za-z0-9_.-]+)?)/g, '$1<span class="chat-mention-tag">$2</span>');
+				const normalized = String(text || "").replace(/₹₹+/g, "₹");
+				const escaped = escapeHtml(normalized);
+				const withSeparators = escaped.replace(
+					/^(?:─{4,}|-{4,}|={4,})$/gm,
+					'<hr style="border:none;border-top:1px dashed #cbd5e1;margin:5px 0;" />',
+				);
+				return withSeparators.replace(/(^|\s)(@[A-Za-z0-9_.-]+(?:\s+[A-Z][A-Za-z0-9_.-]+)?)/g, '$1<span class="chat-mention-tag">$2</span>');
 			}
 
 			function populateChatOrderPicker() {
@@ -35750,8 +35899,25 @@ ${closingNote}`;
 				}
 			}
 
-			function toggleSupPayBankField() {
-				const mode = document.getElementById("supPayMode")?.value || "Bank";
+			function toggleSupPayBankField(silent = false) {
+				const modeEl = document.getElementById("supPayMode");
+				if (isCurrentUserCashRestricted() && modeEl && modeEl.value === "Cash") {
+					modeEl.value = "Bank";
+					const accPanel = document.getElementById("tab-admin-accounting");
+					if (
+						!silent &&
+						document.body.classList.contains("app-authenticated") &&
+						accPanel &&
+						accPanel.classList.contains("active")
+					) {
+						alert(
+							"⚠️ Security Rule: " +
+								(currentStaff?.name || "This staff member") +
+								" is not authorized to make Cash supplier payments.",
+						);
+					}
+				}
+				const mode = modeEl?.value || "Bank";
 				const wrap = document.getElementById("supPayBankWrap");
 				if (wrap) wrap.style.display = mode === "Cash" ? "none" : "block";
 			}
@@ -35951,6 +36117,11 @@ ${closingNote}`;
 				const supplierName = (document.getElementById("supPaySupplier")?.value || "").trim();
 				const amount = Number(document.getElementById("supPayAmount")?.value || 0);
 				const mode = document.getElementById("supPayMode")?.value || "Bank";
+				if (isCurrentUserCashRestricted() && mode === "Cash") {
+					alert("⚠️ Security Rule: Cash supplier payments are restricted for this account.");
+					toggleSupPayBankField(true);
+					return;
+				}
 				const bankAccount = mode === "Cash" ? "" : document.getElementById("supPayBankAcc")?.value || "";
 				const refNo = (document.getElementById("supPayRef")?.value || "").trim();
 				if (!supplierName || amount <= 0) return;
@@ -36582,6 +36753,8 @@ ${closingNote}`;
 			}
 
 			function renderAuditSubTab() {
+				const lockCard = document.getElementById("periodLockCard");
+				if (lockCard) lockCard.style.display = isAdminLoggedIn ? "" : "none";
 				const lbInp = document.getElementById("lockBeforeDateInp");
 				if (lbInp) lbInp.value = (state.settings && state.settings.lockedBeforeDate) || "";
 				const lockedFYs = (state.settings && state.settings.lockedFinancialYears) || [];
