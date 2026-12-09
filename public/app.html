@@ -26826,7 +26826,7 @@ ${closingNote}`;
 						.join("");
 
 					const qrImg = getCompanyQrImage("SHIVOM");
-					const verifyQrUrl = generateBillVerifyQrDataUrl(ord.id || ord.orderNo || ord.memoNo, "SHIVOM", "invoice");
+					const verifyQrUrl = generateBillVerifyQrDataUrl(ord.orderNo || ord.memoNo || ord.id, "SHIVOM", "invoice");
 					const shivomReceived = Math.max(0, Number(ord.receivedAmount || ord.paidAmount || 0));
 					const shivomBalance = Math.max(0, totalVal - shivomReceived);
 
@@ -26838,9 +26838,10 @@ ${closingNote}`;
               <div>${co.sub}</div>
               <div>Nagpur, Maharashtra | Contact: 7499477581</div>
             </div>
-            <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:3px;border-radius:5px;background:#fff;">
-              <img src="${verifyQrUrl}" alt="Verify Bill QR" style="width:78px;height:78px;object-fit:contain;display:block;margin:0 auto;" />
-              <div style="font-size:7.5px;font-weight:700;color:#0f766e;margin-top:1px;line-height:1.1;">Scan to Verify</div>
+            <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:4px 6px;border-radius:6px;background:#fff;">
+              <div style="font-size:8.5px;font-weight:800;color:#0f766e;margin-bottom:2px;line-height:1.1;white-space:nowrap;">Bill Verification QR</div>
+              <img src="${verifyQrUrl}" alt="Bill Verification QR" style="width:82px;height:82px;object-fit:contain;display:block;margin:0 auto;" />
+              <div style="font-size:8.5px;font-weight:800;color:#0f172a;margin-top:2px;line-height:1.1;white-space:nowrap;">Scan this QR</div>
             </div>
           </div>
           <div class="inv-title-bar" style="background:#0f766e;color:#fff;text-align:center;padding:7px;font-weight:800;font-size:13.5px;letter-spacing:1px;margin:10px 0;">
@@ -27019,7 +27020,7 @@ ${closingNote}`;
 
 					const roundOffSign = gst.roundOff >= 0 ? "+" : "";
 					const qrImg = getCompanyQrImage("MADHAV");
-					const verifyQrUrl = generateBillVerifyQrDataUrl(ord.id || ord.orderNo || ord.memoNo, "MADHAV", "invoice");
+					const verifyQrUrl = generateBillVerifyQrDataUrl(ord.orderNo || ord.memoNo || ord.id, "MADHAV", "invoice");
 					const madhavReceived = Math.max(0, Number(ord.receivedAmount || ord.paidAmount || 0));
 					const madhavBalance = Math.max(0, gst.roundedGrandTotal - madhavReceived);
 
@@ -27031,9 +27032,10 @@ ${closingNote}`;
               <div>${co.sub}</div>
               <div>State: ${co.stateCode || "27"}-${co.stateName || "Maharashtra"}${co.gstin ? ` | <strong>GSTIN: ${co.gstin}</strong>` : ""}</div>
             </div>
-            <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:3px;border-radius:5px;background:#fff;">
-              <img src="${verifyQrUrl}" alt="Verify Bill QR" style="width:78px;height:78px;object-fit:contain;display:block;margin:0 auto;" />
-              <div style="font-size:7.5px;font-weight:700;color:#0284c7;margin-top:1px;line-height:1.1;">Scan to Verify</div>
+            <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:4px 6px;border-radius:6px;background:#fff;">
+              <div style="font-size:8.5px;font-weight:800;color:#0284c7;margin-bottom:2px;line-height:1.1;white-space:nowrap;">Bill Verification QR</div>
+              <img src="${verifyQrUrl}" alt="Bill Verification QR" style="width:82px;height:82px;object-fit:contain;display:block;margin:0 auto;" />
+              <div style="font-size:8.5px;font-weight:800;color:#0f172a;margin-top:2px;line-height:1.1;white-space:nowrap;">Scan this QR</div>
             </div>
           </div>
           <div class="inv-title-bar" style="background:#0284c7;color:#fff;text-align:center;padding:7px;font-weight:800;font-size:13.5px;letter-spacing:1px;margin:10px 0;">
@@ -27193,16 +27195,36 @@ ${closingNote}`;
 				const verifyUrl = `${origin}/v?c=${coCode}&i=${encodeURIComponent(docId || "")}${typeParam}`;
 				try {
 					if (typeof qrcode === "function") {
-						const qr = qrcode(0, "M");
+						const qr = qrcode(0, "L");
 						qr.addData(verifyUrl);
 						qr.make();
-						const svgTag = qr.createSvgTag({ cellSize: 4, margin: 12, scalable: true });
-						return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgTag);
+						const count = qr.getModuleCount();
+						const cellSize = 8;
+						const pad = cellSize * 3;
+						const size = count * cellSize + pad * 2;
+						const canvas = document.createElement("canvas");
+						canvas.width = size;
+						canvas.height = size;
+						const ctx = canvas.getContext("2d");
+						if (ctx) {
+							ctx.fillStyle = "#ffffff";
+							ctx.fillRect(0, 0, size, size);
+							ctx.fillStyle = "#000000";
+							for (let r = 0; r < count; r++) {
+								for (let c = 0; c < count; c++) {
+									if (qr.isDark(r, c)) {
+										ctx.fillRect(pad + c * cellSize, pad + r * cellSize, cellSize, cellSize);
+									}
+								}
+							}
+							return canvas.toDataURL("image/png");
+						}
+						return qr.createDataURL(8, 24);
 					}
 				} catch (e) {
 					console.warn("Verify QR gen fallback:", e);
 				}
-				return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=12&data=${encodeURIComponent(verifyUrl)}`;
+				return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=12&data=${encodeURIComponent(verifyUrl)}`;
 			}
 
 			function renderVerifiedBadgeHtml(label) {
