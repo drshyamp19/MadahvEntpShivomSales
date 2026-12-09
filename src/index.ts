@@ -928,6 +928,12 @@ export default {
 						423,
 					);
 				}
+				if (result.forbidden) {
+					return jsonNoStore(
+						{ ok: false, error: result.error || "Action forbidden for your role" },
+						403,
+					);
+				}
 				if (col === "chatMessages") {
 					const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
 					await getLedgerStub(otherCo)
@@ -1045,6 +1051,12 @@ export default {
 					return jsonNoStore(
 						{ ok: false, error: result.error || "Period is locked by Owner" },
 						423,
+					);
+				}
+				if (result.forbidden) {
+					return jsonNoStore(
+						{ ok: false, error: result.error || "Action forbidden for your role" },
+						403,
 					);
 				}
 				if (result.forbidden) {

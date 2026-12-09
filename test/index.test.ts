@@ -500,4 +500,134 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 		expect(Array.isArray(stateJson.chatMessages)).toBe(true);
 		expect(stateJson.chatMessages!.some((m) => m.id === chatMsgId)).toBe(true);
 	});
+
+	it("enforces Owner-only Expense Account top-ups, Petrol KM approvals, and rate settings", async () => {
+		const ownerLogin = await loginAs("9309543825", "9850", "unified");
+		expect(ownerLogin.res.status).toBe(200);
+		const ownerToken = ownerLogin.data.token!;
+
+		// Create a Manager staff member for testing non-owner permissions
+		const addMgrRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/records/salespersons?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${ownerToken}` },
+			body: JSON.stringify({
+				id: "SP_TEST_MGR_PC",
+				name: "TEST MANAGER",
+				mobile: "9988776655",
+				role: "Manager",
+				area: "Nagpur",
+				allowCash: true,
+				pin: "1234",
+				active: true,
+			}),
+		});
+		expect(addMgrRes.status).toBe(200);
+		const mgrLogin = await loginAs("9988776655", "1234", "staff");
+		expect(mgrLogin.res.status).toBe(200);
+		const mgrToken = mgrLogin.data.token!;
+
+		// 1. Non-owner cannot create pettyCashTopups
+		const badTopupRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/records/pettyCashTopups?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${mgrToken}` },
+			body: JSON.stringify({
+				id: "PCT_BAD_1",
+				date: "2026-12-09",
+				amount: 5000,
+				fromAccount: "IOB",
+				note: "Unauthorized",
+			}),
+		});
+		expect(badTopupRes.status).toBe(403);
+
+		// 2. Owner can create pettyCashTopups + update petrol rate
+		const goodTopupRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/records/pettyCashTopups?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${ownerToken}` },
+			body: JSON.stringify({
+				id: "PCT_TEST_1",
+				date: "2026-12-09",
+				amount: 5000,
+				fromAccount: "IOB",
+				note: "Monthly Expense Fund",
+				proofPhoto: "data:image/jpeg;base64,TEST",
+			}),
+		});
+		expect(goodTopupRes.status).toBe(200);
+
+		const rateRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/settings?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${ownerToken}` },
+			body: JSON.stringify({ pettyCashPetrolRate: 3.5 }),
+		});
+		expect(rateRes.status).toBe(200);
+
+		// 3. Manager submitting expense or petrol KM with status Paid is forced to Pending by server
+		const mgrExpRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/records/expenses?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${mgrToken}` },
+			body: JSON.stringify({
+				id: "EXP_TEST_1",
+				date: "2026-12-09",
+				category: "Hamali / Loading",
+				mode: "PettyCash",
+				amount: 250,
+				staff: "TEST MANAGER",
+				status: "Paid",
+				proofPhoto: "data:image/jpeg;base64,PROOF",
+			}),
+		});
+		expect(mgrExpRes.status).toBe(200);
+		const mgrExpJson = (await mgrExpRes.json()) as { item: { status: string } };
+		expect(mgrExpJson.item.status).toBe("Pending");
+
+		const mgrKmRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/records/pettyCashKmLogs?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${mgrToken}` },
+			body: JSON.stringify({
+				id: "PKM_TEST_1",
+				date: "2026-12-09",
+				staff: "TEST MANAGER",
+				startKm: 24100,
+				endKm: 24140,
+				totalKm: 40,
+				ratePerKm: 3.5,
+				amount: 140,
+				status: "Paid",
+			}),
+		});
+		expect(mgrKmRes.status).toBe(200);
+		const mgrKmJson = (await mgrKmRes.json()) as { item: { status: string } };
+		expect(mgrKmJson.item.status).toBe("Pending");
+
+		// 4. Owner marks both as Paid and verifies state snapshot includes pettyCashTopups & pettyCashKmLogs
+		const payExpRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/records/expenses?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${ownerToken}` },
+			body: JSON.stringify({
+				id: "EXP_TEST_1",
+				date: "2026-12-09",
+				category: "Hamali / Loading",
+				mode: "PettyCash",
+				amount: 250,
+				staff: "TEST MANAGER",
+				status: "Paid",
+				proofPhoto: "data:image/jpeg;base64,PROOF",
+			}),
+		});
+		expect(payExpRes.status).toBe(200);
+
+		const snapRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/state?co=MADHAV`, {
+			headers: { Authorization: `Bearer ${ownerToken}` },
+		});
+		expect(snapRes.status).toBe(200);
+		const snap = (await snapRes.json()) as {
+			pettyCashTopups?: Array<{ id: string; amount: number }>;
+			pettyCashKmLogs?: Array<{ id: string; totalKm: number }>;
+			settings?: { pettyCashPetrolRate?: number };
+		};
+		expect(snap.pettyCashTopups?.some((t) => t.id === "PCT_TEST_1" && t.amount === 5000)).toBe(true);
+		expect(snap.pettyCashKmLogs?.some((k) => k.id === "PKM_TEST_1" && k.totalKm === 40)).toBe(true);
+		expect(snap.settings?.pettyCashPetrolRate).toBe(3.5);
+	});
 });

@@ -30679,7 +30679,7 @@ ${closingNote}`;
 				}
 				try {
 					const res = await apiFetch(`/api/settings?co=${encodeURIComponent(activeCompany)}`, {
-						method: "PUT",
+						method: "POST",
 						body: JSON.stringify({ pettyCashPetrolRate: Number(newRate.toFixed(2)) }),
 					});
 					if (!res.ok) throw new Error("Failed to save petrol rate");
