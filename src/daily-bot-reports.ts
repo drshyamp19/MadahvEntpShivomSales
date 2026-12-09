@@ -227,6 +227,59 @@ function isOrderPendingDispatch(
 	};
 }
 
+export const READY_TO_DISPATCH_CUTOFF_DATE = "2026-12-08";
+
+function isOrderReadyToDispatch(
+	order: ErpRecord,
+	company: CompanyKey,
+): { ready: boolean; billedAmt: number } {
+	if (!order || order.isReplacementDiff || order.status === "CANCELLED") {
+		return { ready: false, billedAmt: 0 };
+	}
+	const pendingChk = isOrderPendingDispatch(order, company);
+	if (pendingChk.pending) return { ready: false, billedAmt: 0 };
+	const billedAmt = getOrderDispatchedAmount(order, company);
+	const dispQty = Number(order.dispatchedQty || 0);
+	if (billedAmt <= 0 && dispQty <= 0) return { ready: false, billedAmt: 0 };
+	if (order.physicalDispatched === true) return { ready: false, billedAmt: 0 };
+	if (order.physicalDispatched === false) return { ready: true, billedAmt };
+	const effBillDate =
+		recordDateOnly(order.billDate) ||
+		recordDateOnly(order.dispatchDate) ||
+		recordDateOnly(order.date) ||
+		"";
+	if (effBillDate >= READY_TO_DISPATCH_CUTOFF_DATE) {
+		return { ready: true, billedAmt };
+	}
+	return { ready: false, billedAmt: 0 };
+}
+
+function isOrderPhysicallyDispatchedOnDate(
+	order: ErpRecord,
+	company: CompanyKey,
+	istDateStr: string,
+): boolean {
+	if (!order || order.status === "CANCELLED" || order.isReplacementDiff) return false;
+	if (getOrderDispatchedAmount(order, company) <= 0) return false;
+	if (order.physicalDispatched === false) return false;
+	if (order.physicalDispatched === true) {
+		const actDate =
+			recordDateOnly(order.actualDispatchDate) ||
+			recordDateOnly(order.dispatchDate) ||
+			recordDateOnly(order.date);
+		return actDate === istDateStr;
+	}
+	const effBillDate =
+		recordDateOnly(order.billDate) ||
+		recordDateOnly(order.dispatchDate) ||
+		recordDateOnly(order.date) ||
+		"";
+	if (effBillDate >= READY_TO_DISPATCH_CUTOFF_DATE) return false;
+	const dDate = recordDateOnly(order.dispatchDate);
+	if (dDate) return dDate === istDateStr;
+	return recordDateOnly(order.date) === istDateStr;
+}
+
 function computeBankAccountBalances(
 	snapshot: ErpStateSnapshot,
 ): { accounts: Array<{ id: string; shortName: string; balance: number }>; grandTotal: number } {
@@ -803,11 +856,19 @@ export function buildMorningOpeningReport(snapshot: ErpStateSnapshot, istDateStr
 
 	let pendingOrdersCount = 0;
 	let pendingDispatchAmt = 0;
+	let readyOrdersCount = 0;
+	let readyOrdersAmt = 0;
 	for (const o of asArray(snapshot.orders)) {
 		const chk = isOrderPendingDispatch(o, co);
 		if (chk.pending) {
 			pendingOrdersCount++;
 			pendingDispatchAmt += chk.pendingAmt;
+		} else {
+			const rChk = isOrderReadyToDispatch(o, co);
+			if (rChk.ready) {
+				readyOrdersCount++;
+				readyOrdersAmt += rChk.billedAmt;
+			}
 		}
 	}
 
@@ -842,6 +903,11 @@ export function buildMorningOpeningReport(snapshot: ErpStateSnapshot, istDateStr
 			? `🚚 Pending Orders to Dispatch: ${pendingOrdersCount} ${pendingOrdersCount === 1 ? "Order" : "Orders"} (${fmtINR(pendingDispatchAmt)})`
 			: "🚚 Pending Orders to Dispatch: Nil";
 
+	const readyLine =
+		readyOrdersCount > 0
+			? `🧾 Ready to Dispatch (Billed): ${readyOrdersCount} ${readyOrdersCount === 1 ? "Bill" : "Bills"} (${fmtINR(readyOrdersAmt)})`
+			: "🧾 Ready to Dispatch (Billed): Nil";
+
 	const lowStockLine =
 		lowStock.length > 0
 			? `📦 Low Stock Alert: ${lowStock.length} ${lowStock.length === 1 ? "Item" : "Items"} (Top: ${lowStock[0].name} — Avail: ${lowStock[0].available})`
@@ -865,6 +931,7 @@ export function buildMorningOpeningReport(snapshot: ErpStateSnapshot, istDateStr
 		...buildPendingChequesLines(cash, istDateStr, "morning"),
 		`────────────────────`,
 		dispatchLine,
+		readyLine,
 		approvalsLine,
 		lowStockLine,
 		`────────────────────`,
@@ -913,16 +980,34 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 	);
 	const bookedOrdersAmt = dayOrders.reduce((s, o) => s + getOrderTotalAmount(o), 0);
 
-	const dispatchedTodayOrders = asArray(snapshot.orders).filter((o) => {
+	const billedTodayOrders = asArray(snapshot.orders).filter((o) => {
 		if (o.status === "CANCELLED" || o.isReplacementDiff) return false;
-		const dDate = recordDateOnly(o.dispatchDate);
-		if (dDate) return dDate === istDateStr;
+		const bDate = recordDateOnly(o.billDate) || recordDateOnly(o.dispatchDate);
+		if (bDate) return bDate === istDateStr && getOrderDispatchedAmount(o, co) > 0;
 		return recordDateOnly(o.date) === istDateStr && getOrderDispatchedAmount(o, co) > 0;
 	});
+	const billedTodayAmt = billedTodayOrders.reduce(
+		(s, o) => s + getOrderDispatchedAmount(o, co),
+		0,
+	);
+
+	const dispatchedTodayOrders = asArray(snapshot.orders).filter((o) =>
+		isOrderPhysicallyDispatchedOnDate(o, co, istDateStr),
+	);
 	const dispatchedTodayAmt = dispatchedTodayOrders.reduce(
 		(s, o) => s + getOrderDispatchedAmount(o, co),
 		0,
 	);
+
+	let readyPendingCount = 0;
+	let readyPendingAmt = 0;
+	for (const o of asArray(snapshot.orders)) {
+		const rChk = isOrderReadyToDispatch(o, co);
+		if (rChk.ready) {
+			readyPendingCount++;
+			readyPendingAmt += rChk.billedAmt;
+		}
+	}
 
 	const dayCols = asArray(snapshot.collections).filter(
 		(c) => recordDateOnly(c.date) === istDateStr,
@@ -1063,7 +1148,12 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 		...staffSectionLines,
 		`────────────────────`,
 		`📊 Today's Summary & Banking:`,
-		`• Orders Booked: ${dayOrders.length} ${dayOrders.length === 1 ? "Bill" : "Bills"} (${fmtINR(bookedOrdersAmt)}) | Dispatched: ${dispatchedTodayOrders.length} ${dispatchedTodayOrders.length === 1 ? "Bill" : "Bills"} (${fmtINR(dispatchedTodayAmt)})`,
+		`• Orders Booked: ${dayOrders.length} ${dayOrders.length === 1 ? "Bill" : "Bills"} (${fmtINR(bookedOrdersAmt)}) | Billed Today: ${billedTodayOrders.length} ${billedTodayOrders.length === 1 ? "Bill" : "Bills"} (${fmtINR(billedTodayAmt)}) | Dispatched: ${dispatchedTodayOrders.length} ${dispatchedTodayOrders.length === 1 ? "Bill" : "Bills"} (${fmtINR(dispatchedTodayAmt)})`,
+		...(readyPendingCount > 0
+			? [
+					`• Ready to Dispatch (Goods Pending): ${readyPendingCount} ${readyPendingCount === 1 ? "Bill" : "Bills"} (${fmtINR(readyPendingAmt)})`,
+				]
+			: []),
 		`• Realized Collection: ${fmtINR(realizedColAmt)} (Cash: ${fmtINR(cashColsAmt)} | UPI/Bank: ${fmtINR(bankColsAmt)})`,
 		`• Pending Cheques Today: ${pendingChqCols.length > 0 ? `${pendingChqCols.length} ${pendingChqCols.length === 1 ? "Cheque" : "Cheques"} (${fmtINR(pendingChqAmt)})` : "Nil"}`,
 		depositsLine,

@@ -25320,7 +25320,14 @@ ${closingNote}`;
 				if (veh) ord.dispatchVehicle = veh;
 				if (rem) ord.dispatchRemarks = rem;
 
+				const compParty = (typeof getComputedParties === "function" ? getComputedParties() : (state.parties || [])).find(
+					(p) => p.id === ord.partyId || (p.name && ord.partyName && p.name.trim().toUpperCase() === ord.partyName.trim().toUpperCase())
+				);
+
 				await saveRecord("orders", ord);
+				if (typeof notifyOrderPhysicalDispatchBot === "function") {
+					notifyOrderPhysicalDispatchBot(ord, compParty);
+				}
 				closeModal("markPhysicalDispatchModal");
 				playSuccessFeedback("dispatch");
 				showToast(`🚚 Marked Dispatched on ${fmtDate(chosenDate)}! Moved to Dispatched Orders.`);
@@ -36152,7 +36159,7 @@ ${closingNote}`;
 				}
 			}
 
-			// 2. Order Dispatch Bot Notification (English)
+			// 2. Order Billing & Dispatch Bot Notification (English)
 			function notifyOrderDispatchBot(order, party, oldBalance, totalDispatchedNow) {
 				try {
 					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
@@ -36166,6 +36173,9 @@ ${closingNote}`;
 					const orderAmt = Number(order.totalAmt || 0);
 					const oldBal = Number(oldBalance || 0);
 					const newBal = oldBal + orderAmt;
+					const regStatus = typeof getOrderRegisterStatus === "function" ? getOrderRegisterStatus(order) : (order.physicalDispatched ? "Completed" : "ReadyToDispatch");
+					const isPhysicalSent = regStatus === "Completed" || order.physicalDispatched === true;
+					const isStillPending = regStatus === "Pending";
 
 					let itemsLines = "";
 					if (Array.isArray(order.items) && order.items.length > 0) {
@@ -36176,31 +36186,46 @@ ${closingNote}`;
 						}).join("\n");
 						const totalDisp = order.items.reduce((s, it) => s + Number(it.dispatchedQty || it.qty || 0), 0);
 						const totalOrd = order.items.reduce((s, it) => s + Number(it.qty || 0), 0);
-						const isFull = totalDisp >= totalOrd;
-						itemsLines += `\n(Dispatched: ${totalDisp} Units | ${isFull ? "Fully Dispatched ✅" : "Partial Dispatch"})`;
+						const statusSuffix = isStillPending
+							? `Partial Bill (${totalOrd - totalDisp} Units Pending)`
+							: (isPhysicalSent ? "Fully Dispatched ✅" : "Ready to Dispatch ⏳");
+						itemsLines += `\n(Billed: ${totalDisp}/${totalOrd} Units | ${statusSuffix})`;
 					} else {
-						itemsLines = `• Dispatched Quantity: ${totalDispatchedNow || order.dispatchedQty || order.orderQty || 1} Units`;
+						itemsLines = `• Billed Quantity: ${totalDispatchedNow || order.dispatchedQty || order.orderQty || 1} Units`;
 					}
 
 					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
-					const dateStr = fmtDate(order.dispatchDate || getLocalTodayStr());
+					const dateStr = fmtDate(order.billDate || order.dispatchDate || getLocalTodayStr());
+
+					const headerTitle = isPhysicalSent
+						? `🤖 ERP BOT • Bill & Dispatch Notification`
+						: `🤖 ERP BOT • Bill Generated (Ready to Dispatch)`;
+					const refLine = isPhysicalSent
+						? `[🚚 Dispatched: Order #${memoDisplayNo}] • ${partyName}`
+						: `[🧾 Bill #${invNo} • Order #${memoDisplayNo}] • ${partyName}`;
+					const itemsHeading = isPhysicalSent ? `📦 Dispatched Items:` : `📦 Billed Items:`;
+					const statusLine = isStillPending
+						? `⏳ Status: Partial Bill (Remaining items pending)`
+						: (isPhysicalSent
+							? `🚚 Dispatched By: ${dispatchedBy}`
+							: `⏳ Dispatch Status: Goods Pending Dispatch (Ready to Dispatch)`);
 
 					const text = [
-						`🤖 ERP BOT • Dispatch Notification`,
-						`[🚚 Dispatch: Order #${memoDisplayNo}] • ${partyName}`,
+						headerTitle,
+						refLine,
 						`────────────────────`,
 						`👤 Order Booked By: ${bookedBy}`,
 						`📄 Tax Invoice No: ${invNo}`,
 						`📑 Delivery Challan (DC): ${dcNo}`,
 						`────────────────────`,
-						`📦 Dispatched Items:`,
+						itemsHeading,
 						itemsLines,
 						`────────────────────`,
-						`🔹 Balance Before Dispatch: ${fmtINR(oldBal)}`,
+						`🔹 Previous Balance: ${fmtINR(oldBal)}`,
 						`➕ Invoice Bill Amount: ${fmtINR(orderAmt)}`,
 						`🔴 Current Balance: ${fmtINR(newBal)}`,
 						`────────────────────`,
-						`🚚 Dispatched By: ${dispatchedBy}`,
+						isPhysicalSent ? statusLine : `🧾 Billed By: ${dispatchedBy}\n${statusLine}`,
 						`🏢 Company: ${coName}`,
 						`🕒 ${dateStr}, ${timeStr}`
 					].join("\n");
@@ -36211,10 +36236,71 @@ ${closingNote}`;
 						orderRef: memoDisplayNo,
 						orderId: order.id,
 						partyName: partyName,
-						metadata: { type: "DISPATCH", orderId: order.id, invoiceNo: invNo, dcNo: dcNo }
+						metadata: { type: isPhysicalSent ? "DISPATCH" : "BILL_GENERATED", orderId: order.id, invoiceNo: invNo, dcNo: dcNo }
 					});
 				} catch (e) {
 					console.error("notifyOrderDispatchBot error", e);
+				}
+			}
+
+			// 2b. Physical Goods Dispatch Confirmation Bot Notification (English)
+			function notifyOrderPhysicalDispatchBot(order, party) {
+				try {
+					const co = (activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV");
+					const coName = co === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+					const partyName = party ? party.name : (order.partyName || "Party");
+					const memoDisplayNo = order.memoNo || order.orderNo || "ORD";
+					const invNo = order.gstInvoiceNo || "Invoice Generated";
+					const dcNo = order.dcNo || "DC Generated";
+					const dispatchedBy = currentStaff ? currentStaff.name : (isAdminLoggedIn ? "Shyam Pimplkar (Owner)" : "Prashik Hajare (Manager)");
+					const billDateStr = fmtDate(order.billDate || order.dispatchDate || order.date || getLocalTodayStr());
+					const dispDateStr = fmtDate(order.actualDispatchDate || getLocalTodayStr());
+
+					let itemsLines = "";
+					if (Array.isArray(order.items) && order.items.length > 0) {
+						itemsLines = order.items.map((it) => {
+							const dispQ = Number(it.dispatchedQty || it.qty || 0);
+							const u = it.unit || "Box";
+							return `• ${it.productName || "Item"}: ${dispQ} ${u}`;
+						}).join("\n");
+						const totalDisp = order.items.reduce((s, it) => s + Number(it.dispatchedQty || it.qty || 0), 0);
+						itemsLines += `\n(Total Dispatched: ${totalDisp} Units ✅)`;
+					} else {
+						itemsLines = `• Dispatched Quantity: ${order.dispatchedQty || order.orderQty || 1} Units ✅`;
+					}
+
+					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+					const extraLines = [];
+					if (order.dispatchVehicle) extraLines.push(`🚛 Vehicle / Transport: ${order.dispatchVehicle}`);
+					if (order.dispatchRemarks) extraLines.push(`📝 Remarks: ${order.dispatchRemarks}`);
+
+					const text = [
+						`🤖 ERP BOT • Goods Dispatched Alert`,
+						`[🚚 Dispatched: Order #${memoDisplayNo}] • ${partyName}`,
+						`────────────────────`,
+						`📄 Tax Invoice No: ${invNo} (Billed: ${billDateStr})`,
+						`📑 Delivery Challan (DC): ${dcNo}`,
+						`────────────────────`,
+						`📦 Dispatched Items:`,
+						itemsLines,
+						`────────────────────`,
+						`🚚 Dispatched By: ${dispatchedBy}`,
+						`📅 Actual Dispatch Date: ${dispDateStr}`,
+						...extraLines,
+						`🏢 Company: ${coName}`,
+						`🕒 ${dispDateStr}, ${timeStr}`
+					].join("\n");
+
+					postErpBotChatMessage({
+						company: co,
+						text: text,
+						orderRef: memoDisplayNo,
+						orderId: order.id,
+						partyName: partyName,
+						metadata: { type: "PHYSICAL_DISPATCH", orderId: order.id, invoiceNo: invNo, dcNo: dcNo }
+					});
+				} catch (e) {
+					console.error("notifyOrderPhysicalDispatchBot error", e);
 				}
 			}
 

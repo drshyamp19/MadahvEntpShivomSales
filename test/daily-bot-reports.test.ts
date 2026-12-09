@@ -307,8 +307,56 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		const morning = buildMorningOpeningReport(emptySnap, "2026-12-09");
 		expect(morning).toContain("📝 Pending Cheques: Nil");
 		expect(morning).toContain("🚚 Pending Orders to Dispatch: Nil");
+		expect(morning).toContain("🧾 Ready to Dispatch (Billed): Nil");
 		expect(morning).toContain("⏳ Pending Approvals: Nil");
 		expect(morning).toContain("📦 Low Stock Alert: Nil");
 		expect(morning).toContain("⚠️ Overdue 60+ Days: Nil");
+	});
+
+	it("separates Ready to Dispatch bills (from 2026-12-08) from physically dispatched orders in morning & night reports", () => {
+		const snap = createSampleSnapshot("MADHAV");
+		snap.orders.push(
+			{
+				id: "ORD_READY",
+				date: "2026-12-09",
+				dispatchDate: "2026-12-09",
+				billDate: "2026-12-09",
+				memoNo: "M-503",
+				partyId: "PTY1",
+				partyName: "GANESH TRADERS",
+				salespersonName: "GOPAL AMBAGADE",
+				productId: "PROD1",
+				productName: "Greenchef Cooker 3L",
+				orderQty: 3,
+				dispatchedQty: 3,
+				rate: 500,
+				totalAmt: 1500,
+			},
+			{
+				id: "ORD_SENT",
+				date: "2026-12-08",
+				dispatchDate: "2026-12-08",
+				billDate: "2026-12-08",
+				actualDispatchDate: "2026-12-09",
+				physicalDispatched: true,
+				memoNo: "M-504",
+				partyId: "PTY1",
+				partyName: "GANESH TRADERS",
+				salespersonName: "GOPAL AMBAGADE",
+				productId: "PROD1",
+				productName: "Greenchef Cooker 3L",
+				orderQty: 2,
+				dispatchedQty: 2,
+				rate: 500,
+				totalAmt: 1000,
+			},
+		);
+
+		const morning = buildMorningOpeningReport(snap, "2026-12-10");
+		expect(morning).toContain("🧾 Ready to Dispatch (Billed): 1 Bill (₹1,500.00)");
+
+		const closing = buildNightClosingReport(snap, "2026-12-09");
+		expect(closing).toContain("Dispatched: 1 Bill (₹1,000.00)");
+		expect(closing).toContain("• Ready to Dispatch (Goods Pending): 1 Bill (₹1,500.00)");
 	});
 });
