@@ -35,6 +35,8 @@ const TRASHABLE_COLLECTIONS = new Set<CollectionName>([
 	"returnRequests",
 	"replacements",
 	"expenses",
+	"pettyCashTopups",
+	"pettyCashKmLogs",
 	"products",
 	"parties",
 	"suppliers",
@@ -324,6 +326,8 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			returnRequests: this.readCollection("returnRequests"),
 			replacements: this.readCollection("replacements"),
 			expenses: this.readCollection("expenses"),
+			pettyCashTopups: this.readCollection("pettyCashTopups"),
+			pettyCashKmLogs: this.readCollection("pettyCashKmLogs"),
 			suppliers: this.readCollection("suppliers"),
 			supplierPayments: this.readCollection("supplierPayments"),
 			debitNotes: this.readCollection("debitNotes"),
@@ -579,6 +583,8 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			collection === "purchaseBills" ||
 			collection === "salesReturns" ||
 			collection === "expenses" ||
+			collection === "pettyCashTopups" ||
+			collection === "pettyCashKmLogs" ||
 			collection === "supplierPayments" ||
 			collection === "debitNotes" ||
 			collection === "contraEntries"
@@ -696,7 +702,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		actor: string,
 		actorIsAdmin = false,
 		actorRole = "",
-	): Promise<{ rev: number; item: ErpRecord; locked?: boolean; error?: string }> {
+	): Promise<{ rev: number; item: ErpRecord; locked?: boolean; forbidden?: boolean; error?: string }> {
 		this.ensureSeeded(company);
 		if (collection === "auditLogs") {
 			throw new Error("Audit logs are immutable");
@@ -795,6 +801,32 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			const existing =
 				existingRows.length > 0 ? (JSON.parse(existingRows[0].data) as ErpRecord) : null;
 			item.status = existing && existing.status ? existing.status : "Pending";
+		}
+
+		// For pettyCashTopups, only Owner / Admin can add or modify top-up entries
+		if (collection === "pettyCashTopups" && !actorIsAdmin) {
+			return {
+				rev: this.getRev(),
+				item,
+				forbidden: true,
+				error: "Only Owner (Admin) can add or modify Expense Account top-ups.",
+			};
+		}
+
+		// For pettyCashKmLogs, non-admin staff cannot self-approve or mark as Paid
+		if (collection === "pettyCashKmLogs" && !actorIsAdmin) {
+			const existingRows = this.ctx.storage.sql
+				.exec<RecordRow>(
+					"SELECT data FROM records WHERE collection = 'pettyCashKmLogs' AND id = ?",
+					id,
+				)
+				.toArray();
+			const existing =
+				existingRows.length > 0 ? (JSON.parse(existingRows[0].data) as ErpRecord) : null;
+			item.status = existing && existing.status ? existing.status : "Pending";
+			if (existing && typeof existing.ratePerKm === "number") {
+				item.ratePerKm = existing.ratePerKm;
+			}
 		}
 
 		// For collections, protect cheque clearance & bank deposit so only Owner or Accountant can verify
@@ -960,7 +992,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			const val = record[key];
 			if (typeof val === "string" && val.trim()) out.add(val.trim());
 		}
-		for (const key of ["proofPhoto", "chequePhoto", "photoUrl", "mediaUrl", "proofUrl"]) {
+		for (const key of ["proofPhoto", "chequePhoto", "photoUrl", "mediaUrl", "proofUrl", "startPhoto", "endPhoto"]) {
 			const val = record[key];
 			if (typeof val === "string") {
 				const match = val.match(/\/api\/media\/([^?&#]+)/);
@@ -1006,6 +1038,13 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			if (lockCheck.locked) {
 				return { rev: this.getRev(), deleted: false, locked: true, error: lockCheck.reason };
 			}
+		}
+
+		if (
+			(collection === "pettyCashTopups" || collection === "pettyCashKmLogs") &&
+			!actorIsAdmin
+		) {
+			return { rev: this.getRev(), deleted: false, forbidden: true };
 		}
 
 		if (parsedExisting && collection === "chatMessages") {

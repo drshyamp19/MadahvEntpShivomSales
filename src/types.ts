@@ -13,6 +13,8 @@ export const COLLECTION_NAMES = [
 	"returnRequests",
 	"replacements",
 	"expenses",
+	"pettyCashTopups",
+	"pettyCashKmLogs",
 	"suppliers",
 	"supplierPayments",
 	"debitNotes",
@@ -83,6 +85,7 @@ export interface CompanySettings {
 	upiId?: string;
 	bankOpeningBalances?: Record<string, number>;
 	cashOpeningBalance?: number;
+	pettyCashPetrolRate?: number;
 	lockedBeforeDate?: string;
 	lockedFinancialYears?: string[];
 	numberHighWater?: Record<string, ErpLeafValue>;
@@ -134,6 +137,8 @@ export interface ErpStateSnapshot {
 	returnRequests: ErpRecord[];
 	replacements: ErpRecord[];
 	expenses: ErpRecord[];
+	pettyCashTopups: ErpRecord[];
+	pettyCashKmLogs: ErpRecord[];
 	suppliers: ErpRecord[];
 	supplierPayments: ErpRecord[];
 	debitNotes: ErpRecord[];

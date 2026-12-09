@@ -6509,6 +6509,32 @@
 						</div>
 					</div>
 
+					<!-- EXPENSE ACCOUNT (PETTY CASH) WALLET CARD -->
+					<div class="card admin-or-staff-item" id="pettyCashWalletCard" style="border-left: 4px solid #0f766e; background: linear-gradient(135deg, #f0fdfa 0%, #ffffff 100%); margin-bottom: 16px; display: none;">
+						<div class="card-header" style="flex-wrap: wrap; gap: 12px; align-items: center; background: transparent;">
+							<div>
+								<div style="font-size: 0.78rem; font-weight: 800; color: #0f766e; text-transform: uppercase; letter-spacing: 0.5px;">
+									💼 Expense Account (Petty Cash Wallet)
+								</div>
+								<div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 4px;">
+									<span id="pettyCashBalanceVal" style="font-size: 1.75rem; font-weight: 900; color: #0f172a;">₹0</span>
+									<span id="pettyCashLowBadge" class="badge" style="display: none; background: #fee2e2; color: #991b1b; font-weight: 700;">⚠️ Low Balance — Top-up Needed</span>
+								</div>
+								<div id="pettyCashWalletSub" style="font-size: 0.78rem; color: #475569; margin-top: 2px;">
+									Month Top-up: ₹0 | Paid from Account: ₹0
+								</div>
+							</div>
+							<div style="display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto;">
+								<button type="button" id="btnPettyCashTopup" class="btn btn-primary btn-sm admin-only-item" onclick="openPettyCashTopupModal()" style="font-weight: 700;">
+									➕ Add Fund / Top-up
+								</button>
+								<button type="button" class="btn btn-outline btn-sm" onclick="openPettyCashPassbookModal()" style="font-weight: 700; color: #0f766e; border-color: #99f6e4; background: #fff;">
+									📒 Passbook
+								</button>
+							</div>
+						</div>
+					</div>
+
 					<!-- ADMIN & MANAGER KPI GRID -->
 					<div class="kpi-grid" id="expAdminKpiGrid" style="margin-bottom: 16px">
 						<div class="kpi-card red">
@@ -6595,6 +6621,7 @@
 							<div class="form-group">
 								<label>Payment Mode *</label>
 								<select id="expMode" class="form-control" onchange="toggleExpBankAccount()" required>
+									<option value="PettyCash" selected>💼 Expense Account (Petty Cash)</option>
 									<option value="Cash">💵 Cash (Counter / Pocket)</option>
 									<option value="Bank">🏦 Bank / Online UPI</option>
 								</select>
@@ -6648,6 +6675,25 @@
 									required
 								/>
 							</div>
+							<div class="form-group" style="grid-column: span 2">
+								<label style="color: #991b1b; font-weight: 700;">📸 Expense Proof (Bill / Receipt / UPI Screenshot) * (Mandatory)</label>
+								<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+									<input type="file" id="expProofFile" accept="image/*" style="display: none;" onchange="handleExpProofImageSelect(event)" />
+									<input type="file" id="expProofCameraFile" accept="image/*" capture="environment" style="display: none;" onchange="handleExpProofImageSelect(event)" />
+									<button type="button" class="btn btn-outline btn-sm" style="color: #0f172a; border-color: #94a3b8; background: #fff; font-weight: 700;" onclick="document.getElementById('expProofCameraFile').click()">
+										📷 Camera
+									</button>
+									<button type="button" class="btn btn-outline btn-sm" style="color: #0f172a; border-color: #94a3b8; background: #fff; font-weight: 700;" onclick="document.getElementById('expProofFile').click()">
+										🖼️ Gallery
+									</button>
+									<span id="expProofStatusText" style="font-size: 0.76rem; color: #dc2626; font-weight: 600;">No proof attached (Required)</span>
+								</div>
+								<div id="expProofPreview" style="display: none; align-items: center; gap: 10px; margin-top: 8px; padding: 8px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;">
+									<img id="expProofImgTag" src="" alt="Expense Proof" style="width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid #94a3b8;" />
+									<div style="flex: 1; font-size: 0.78rem; color: #166534; font-weight: 700;">✓ Proof photo attached</div>
+									<button type="button" class="btn btn-danger btn-xs" onclick="clearExpProofImage()">✕ Remove</button>
+								</div>
+							</div>
 							<div class="form-group">
 								<label>&nbsp;</label>
 								<button type="submit" id="expSubmitBtn" class="btn btn-primary" style="width: 100%; font-weight: 700">
@@ -6655,6 +6701,120 @@
 								</button>
 							</div>
 						</form>
+					</div>
+
+					<!-- DAILY BIKE PETROL (KM x RATE) TRACKER -->
+					<div class="card" id="petrolKmCard" style="border-left: 4px solid #0284c7; margin-bottom: 16px;">
+						<div class="card-header" style="background: #f0f9ff; flex-wrap: wrap; gap: 10px;">
+							<div>
+								<span class="card-title" style="color: #0369a1;">⛽ Daily Bike Petrol (Start / End KM × Rate)</span>
+								<div style="font-size: 0.76rem; color: #0c4a6e; margin-top: 2px;">
+									Morning Start KM + Meter Photo &amp; Evening End KM + Meter Photo. Current Rate:
+									<strong id="petrolRateDisplayBadge" style="color: #0f766e;">₹3 / km</strong>
+								</div>
+							</div>
+							<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-left: auto;">
+								<button type="button" class="btn btn-outline btn-sm admin-only-item" onclick="openChangePetrolRateModal()" style="font-weight: 700; color: #0369a1; border-color: #7dd3fc; background: #fff;">
+									⚙️ Change KM Rate
+								</button>
+							</div>
+						</div>
+
+						<!-- Petrol KM Entry Form -->
+						<form class="form-grid" onsubmit="handleSavePetrolKm(event)" style="margin-bottom: 14px;">
+							<input type="hidden" id="petrolEditId" value="" />
+							<div class="form-group">
+								<label>Date *</label>
+								<input type="date" id="petrolDate" class="form-control" required />
+							</div>
+							<div class="form-group" id="petrolStaffGroup">
+								<label>Salesperson / Staff *</label>
+								<select id="petrolStaffSelect" class="form-control"></select>
+							</div>
+							<div class="form-group">
+								<label>Morning Start KM *</label>
+								<input type="number" id="petrolStartKm" class="form-control font-bold" min="0" step="0.1" placeholder="e.g. 24100" required />
+							</div>
+							<div class="form-group">
+								<label>Start Meter Photo * (Mandatory)</label>
+								<div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+									<input type="file" id="petrolStartFile" accept="image/*" style="display: none;" onchange="handlePetrolPhotoSelect(event, 'start')" />
+									<input type="file" id="petrolStartCameraFile" accept="image/*" capture="environment" style="display: none;" onchange="handlePetrolPhotoSelect(event, 'start')" />
+									<button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('petrolStartCameraFile').click()">📷 Camera</button>
+									<button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('petrolStartFile').click()">🖼️ Gallery</button>
+									<span id="petrolStartPhotoStatus" style="font-size: 0.74rem; color: #dc2626; font-weight: 600;">No photo</span>
+								</div>
+								<div id="petrolStartPreview" style="display: none; align-items: center; gap: 8px; margin-top: 6px;">
+									<img id="petrolStartImgTag" src="" alt="Start Meter" style="width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #94a3b8;" />
+									<button type="button" class="btn btn-danger btn-xs" onclick="clearPetrolPhoto('start')">✕</button>
+								</div>
+							</div>
+							<div class="form-group">
+								<label>Evening End KM (Optional in Morning)</label>
+								<input type="number" id="petrolEndKm" class="form-control font-bold" min="0" step="0.1" placeholder="e.g. 24148" />
+							</div>
+							<div class="form-group">
+								<label>End Meter Photo (Required for Evening)</label>
+								<div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+									<input type="file" id="petrolEndFile" accept="image/*" style="display: none;" onchange="handlePetrolPhotoSelect(event, 'end')" />
+									<input type="file" id="petrolEndCameraFile" accept="image/*" capture="environment" style="display: none;" onchange="handlePetrolPhotoSelect(event, 'end')" />
+									<button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('petrolEndCameraFile').click()">📷 Camera</button>
+									<button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('petrolEndFile').click()">🖼️ Gallery</button>
+									<span id="petrolEndPhotoStatus" style="font-size: 0.74rem; color: #64748b; font-weight: 600;">Optional now</span>
+								</div>
+								<div id="petrolEndPreview" style="display: none; align-items: center; gap: 8px; margin-top: 6px;">
+									<img id="petrolEndImgTag" src="" alt="End Meter" style="width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #94a3b8;" />
+									<button type="button" class="btn btn-danger btn-xs" onclick="clearPetrolPhoto('end')">✕</button>
+								</div>
+							</div>
+							<div class="form-group" style="grid-column: span 2; display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;">
+								<button type="submit" id="petrolSubmitBtn" class="btn btn-primary" style="font-weight: 700;">
+									💾 Save Petrol KM Entry
+								</button>
+								<button type="button" id="petrolCancelEditBtn" class="btn btn-outline btn-sm" onclick="resetPetrolKmForm()" style="display: none;">
+									Cancel Edit
+								</button>
+								<span id="petrolLiveCalcHint" style="font-size: 0.8rem; font-weight: 700; color: #0f766e;"></span>
+							</div>
+						</form>
+
+						<!-- Monthly Petrol Summary (Owner / Manager / Accountant) -->
+						<div id="petrolMonthlySummaryWrap" style="margin-bottom: 12px; display: none;">
+							<div style="font-size: 0.82rem; font-weight: 700; color: #0369a1; margin-bottom: 6px;">📊 Monthly Petrol KM Summary (Pending vs Paid)</div>
+							<div class="table-wrap">
+								<table>
+									<thead>
+										<tr>
+											<th>Salesperson</th>
+											<th class="text-right">Pending KM</th>
+											<th class="text-right">Pending Amount</th>
+											<th class="text-right">Paid KM</th>
+											<th class="text-right">Paid Amount</th>
+											<th class="text-center">Action</th>
+										</tr>
+									</thead>
+									<tbody id="petrolSummaryBody"></tbody>
+								</table>
+							</div>
+						</div>
+
+						<!-- Petrol KM Register -->
+						<div class="table-wrap">
+							<table>
+								<thead>
+									<tr>
+										<th>Date</th>
+										<th>Staff</th>
+										<th class="text-right">Start KM</th>
+										<th class="text-right">End KM</th>
+										<th class="text-right">Total KM × Rate</th>
+										<th class="text-center">Status</th>
+										<th class="text-center">Action</th>
+									</tr>
+								</thead>
+								<tbody id="petrolKmTableBody"></tbody>
+							</table>
+						</div>
 					</div>
 
 					<div class="grid-1">
@@ -8277,6 +8437,152 @@
 					</div>
 				</section>
 			</main>
+		</div>
+
+		<!-- ==================== PETTY CASH TOP-UP MODAL (OWNER ONLY) ==================== -->
+		<div class="modal-backdrop" id="pettyCashTopupModal">
+			<div class="modal" style="max-width: 480px; text-align: left;">
+				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">
+					<h3 style="margin: 0; color: #0f766e; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">
+						<span>💼</span> Add Fund to Expense Account (Top-up)
+					</h3>
+					<button type="button" class="modal-close" onclick="closeModal('pettyCashTopupModal')" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #64748b;">✕</button>
+				</div>
+				<form onsubmit="handleSavePettyCashTopup(event)">
+					<div class="form-group" style="margin-bottom: 10px;">
+						<label style="font-weight: 700;">Top-up Date *</label>
+						<input type="date" id="pcTopupDate" class="form-control" required />
+					</div>
+					<div class="form-group" style="margin-bottom: 10px;">
+						<label style="font-weight: 700;">Amount (₹) *</label>
+						<input type="number" id="pcTopupAmount" class="form-control font-bold" min="1" step="0.01" placeholder="e.g. 5000" required />
+					</div>
+					<div class="form-group" style="margin-bottom: 10px;">
+						<label style="font-weight: 700;">Transferred From (Source Account) *</label>
+						<select id="pcTopupFromAccount" class="form-control" required></select>
+					</div>
+					<div class="form-group" style="margin-bottom: 10px;">
+						<label style="font-weight: 700;">Note / Reference *</label>
+						<input type="text" id="pcTopupNote" class="form-control" placeholder="e.g. Monthly Petty Cash Fund / Bank Transfer" required />
+					</div>
+					<div class="form-group" style="margin-bottom: 14px;">
+						<label style="font-weight: 700;">📸 Transfer / Slip Proof (Optional / Recommended)</label>
+						<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+							<input type="file" id="pcTopupProofFile" accept="image/*" style="display: none;" onchange="handlePcTopupProofSelect(event)" />
+							<input type="file" id="pcTopupProofCamera" accept="image/*" capture="environment" style="display: none;" onchange="handlePcTopupProofSelect(event)" />
+							<button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('pcTopupProofCamera').click()">📷 Camera</button>
+							<button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('pcTopupProofFile').click()">🖼️ Gallery</button>
+							<span id="pcTopupProofStatus" style="font-size: 0.75rem; color: #64748b;">No proof attached</span>
+						</div>
+						<div id="pcTopupProofPreview" style="display: none; align-items: center; gap: 8px; margin-top: 8px; padding: 6px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px;">
+							<img id="pcTopupProofImgTag" src="" alt="Topup Proof" style="width: 48px; height: 48px; object-fit: cover; border-radius: 6px;" />
+							<span style="flex: 1; font-size: 0.76rem; color: #166534; font-weight: 700;">✓ Proof attached</span>
+							<button type="button" class="btn btn-danger btn-xs" onclick="clearPcTopupProof()">✕</button>
+						</div>
+					</div>
+					<div style="display: flex; gap: 8px; justify-content: flex-end;">
+						<button type="button" class="btn btn-outline" onclick="closeModal('pettyCashTopupModal')">Cancel</button>
+						<button type="submit" class="btn btn-primary" style="font-weight: 700;">💾 Save Top-up</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- ==================== PETTY CASH PASSBOOK MODAL ==================== -->
+		<div class="modal-backdrop" id="pettyCashPassbookModal">
+			<div class="modal" style="max-width: 720px; text-align: left;">
+				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">
+					<div>
+						<h3 style="margin: 0; color: #0f766e; font-size: 1.15rem;">📒 Expense Account (Petty Cash) Passbook</h3>
+						<div id="pcPassbookSub" style="font-size: 0.78rem; color: #475569; margin-top: 2px;"></div>
+					</div>
+					<button type="button" class="modal-close" onclick="closeModal('pettyCashPassbookModal')" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #64748b;">✕</button>
+				</div>
+				<div class="table-wrap" style="max-height: 440px; overflow-y: auto;">
+					<table>
+						<thead>
+							<tr>
+								<th>Date</th>
+								<th>Particulars</th>
+								<th class="text-right">In (+ Top-up)</th>
+								<th class="text-right">Out (− Paid)</th>
+								<th class="text-right">Balance</th>
+								<th class="text-center">Proof</th>
+							</tr>
+						</thead>
+						<tbody id="pcPassbookBody"></tbody>
+					</table>
+				</div>
+			</div>
+		</div>
+
+		<!-- ==================== OWNER PAY EXPENSE / PETROL MODAL ==================== -->
+		<div class="modal-backdrop" id="ownerPayExpenseModal">
+			<div class="modal" style="max-width: 480px; text-align: left;">
+				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">
+					<h3 id="ownerPayModalTitle" style="margin: 0; color: #0f766e; font-size: 1.15rem;">✅ Verify Proof &amp; Pay</h3>
+					<button type="button" class="modal-close" onclick="closeModal('ownerPayExpenseModal')" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #64748b;">✕</button>
+				</div>
+				<div id="ownerPaySummaryBox" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 0.84rem;"></div>
+				<div id="ownerPayProofWrap" style="margin-bottom: 12px; display: none;">
+					<div style="font-size: 0.76rem; font-weight: 700; color: #475569; margin-bottom: 4px;">📸 Attached Proof (Click to zoom):</div>
+					<div id="ownerPayProofImgs" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
+				</div>
+				<form onsubmit="confirmOwnerPayExpense(event)">
+					<input type="hidden" id="ownerPayType" value="expense" />
+					<input type="hidden" id="ownerPayTargetId" value="" />
+					<div class="form-group" style="margin-bottom: 10px;">
+						<label style="font-weight: 700;">Pay From (Payment Mode) *</label>
+						<select id="ownerPayMode" class="form-control" onchange="toggleOwnerPayBankGroup()" required>
+							<option value="PettyCash" selected>💼 Expense Account (Petty Cash)</option>
+							<option value="Cash">💵 Cash (Counter)</option>
+							<option value="Bank">🏦 Bank / Online UPI</option>
+						</select>
+					</div>
+					<div class="form-group" id="ownerPayBankGroup" style="display: none; margin-bottom: 10px;">
+						<label style="font-weight: 700;">Bank Account *</label>
+						<select id="ownerPayBankAccount" class="form-control"></select>
+					</div>
+					<div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px;">
+						<button type="button" class="btn btn-outline" onclick="closeModal('ownerPayExpenseModal')">Cancel</button>
+						<button type="submit" class="btn btn-success" style="font-weight: 700;">✅ Confirm &amp; Mark Paid</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- ==================== CHANGE PETROL KM RATE MODAL (OWNER ONLY) ==================== -->
+		<div class="modal-backdrop" id="changePetrolRateModal">
+			<div class="modal" style="max-width: 400px; text-align: left;">
+				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">
+					<h3 style="margin: 0; color: #0369a1; font-size: 1.12rem;">⚙️ Set Petrol Rate per KM</h3>
+					<button type="button" class="modal-close" onclick="closeModal('changePetrolRateModal')" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #64748b;">✕</button>
+				</div>
+				<form onsubmit="handleSavePetrolRate(event)">
+					<div class="form-group" style="margin-bottom: 12px;">
+						<label style="font-weight: 700;">Petrol Rate (₹ per KM) *</label>
+						<input type="number" id="petrolRateInput" class="form-control font-bold" min="0.5" step="0.1" required />
+						<div style="font-size: 0.74rem; color: #64748b; margin-top: 4px;">
+							Applies to new Petrol KM entries only. Past saved entries keep their historical rate.
+						</div>
+					</div>
+					<div style="display: flex; gap: 8px; justify-content: flex-end;">
+						<button type="button" class="btn btn-outline" onclick="closeModal('changePetrolRateModal')">Cancel</button>
+						<button type="submit" class="btn btn-primary" style="font-weight: 700;">💾 Save Rate</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- ==================== EXPENSE PROOF VIEWER MODAL ==================== -->
+		<div class="modal-backdrop" id="expProofViewerModal">
+			<div class="modal" style="max-width: 560px; text-align: left;">
+				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0;">
+					<h3 id="expProofViewerTitle" style="margin: 0; color: #0f172a; font-size: 1.05rem;">📸 Proof Photo</h3>
+					<button type="button" class="modal-close" onclick="closeModal('expProofViewerModal')" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #64748b;">✕</button>
+				</div>
+				<div id="expProofViewerBody" style="text-align: center; max-height: 70vh; overflow: auto;"></div>
+			</div>
 		</div>
 
 		<!-- ==================== GIVE SALARY ADVANCE MODAL ==================== -->
@@ -12557,6 +12863,8 @@
 				returnRequests: [],
 				replacements: [],
 				expenses: [],
+				pettyCashTopups: [],
+				pettyCashKmLogs: [],
 				suppliers: [],
 				supplierPayments: [],
 				debitNotes: [],
@@ -12736,9 +13044,9 @@
 						);
 					}
 				}
-				const mode = modeEl?.value || "Cash";
+				const mode = modeEl?.value || "PettyCash";
 				const grp = document.getElementById("expBankAccountGroup");
-				if (grp) grp.style.display = mode !== "Cash" ? "block" : "none";
+				if (grp) grp.style.display = mode === "Bank" ? "block" : "none";
 			}
 
 			function handleExpStatusChange(silent = false) {
@@ -14790,6 +15098,8 @@
 						returnRequests: snap.returnRequests || [],
 						replacements: snap.replacements || [],
 						expenses: snap.expenses || [],
+						pettyCashTopups: snap.pettyCashTopups || [],
+						pettyCashKmLogs: snap.pettyCashKmLogs || [],
 						suppliers: snap.suppliers || [],
 						supplierPayments: snap.supplierPayments || [],
 						debitNotes: snap.debitNotes || [],
@@ -14879,6 +15189,8 @@
 									"returnRequests",
 									"replacements",
 									"expenses",
+									"pettyCashTopups",
+									"pettyCashKmLogs",
 									"suppliers",
 									"supplierPayments",
 									"debitNotes",
@@ -14894,6 +15206,8 @@
 									"returnRequests",
 									"replacements",
 									"expenses",
+									"pettyCashTopups",
+									"pettyCashKmLogs",
 									"supplierPayments",
 									"debitNotes",
 									"contraEntries",
@@ -17399,6 +17713,626 @@
 							.join("");
 					}
 				}
+
+				renderPettyCashWalletCard(selMonth, allTime, isSalesperson, isAdmin);
+				renderPetrolKmSection(selMonth, allTime, isSalesperson, isAdmin);
+			}
+
+			// ==================== EXPENSE ACCOUNT (PETTY CASH) & DAILY PETROL KM ====================
+			function computePettyCashSummary(selMonth = "", allTime = true) {
+				const topups = state.pettyCashTopups || [];
+				const expenses = state.expenses || [];
+				const kmLogs = state.pettyCashKmLogs || [];
+
+				const totalTopups = topups.reduce((s, t) => s + Number(t.amount || 0), 0);
+				const totalExpPaid = expenses
+					.filter((x) => x.mode === "PettyCash" && x.status !== "Pending")
+					.reduce((s, x) => s + Number(x.amount || 0), 0);
+				const totalPetrolPaid = kmLogs
+					.filter((k) => k.mode === "PettyCash" && k.status === "Paid")
+					.reduce((s, k) => s + Number(k.amount || 0), 0);
+				const balance = Number((totalTopups - totalExpPaid - totalPetrolPaid).toFixed(2));
+
+				const inPeriod = (d) => allTime || !selMonth || String(d || "").startsWith(selMonth);
+				const periodTopups = topups.filter((t) => inPeriod(t.date)).reduce((s, t) => s + Number(t.amount || 0), 0);
+				const periodExpPaid = expenses
+					.filter((x) => x.mode === "PettyCash" && x.status !== "Pending" && inPeriod(x.date))
+					.reduce((s, x) => s + Number(x.amount || 0), 0);
+				const periodPetrolPaid = kmLogs
+					.filter((k) => k.mode === "PettyCash" && k.status === "Paid" && inPeriod(k.date))
+					.reduce((s, k) => s + Number(k.amount || 0), 0);
+
+				return {
+					totalTopups,
+					totalExpPaid,
+					totalPetrolPaid,
+					balance,
+					periodTopups,
+					periodOut: Number((periodExpPaid + periodPetrolPaid).toFixed(2)),
+				};
+			}
+
+			function renderPettyCashWalletCard(selMonth, allTime, isSalesperson, isAdmin) {
+				const card = document.getElementById("pettyCashWalletCard");
+				if (!card) return;
+				if (isSalesperson) {
+					card.style.display = "none";
+					return;
+				}
+				card.style.display = "block";
+				const sum = computePettyCashSummary(selMonth, allTime);
+				const balEl = document.getElementById("pettyCashBalanceVal");
+				const subEl = document.getElementById("pettyCashWalletSub");
+				const lowEl = document.getElementById("pettyCashLowBadge");
+				const topBtn = document.getElementById("btnPettyCashTopup");
+				if (balEl) {
+					balEl.textContent = fmtINR(sum.balance);
+					balEl.style.color = sum.balance < 0 ? "#dc2626" : (sum.balance < 500 ? "#d97706" : "#0f172a");
+				}
+				if (subEl) {
+					subEl.textContent = `${allTime ? "All Time" : "Selected Month"} Top-up: ${fmtINR(sum.periodTopups)} | Paid from Account: ${fmtINR(sum.periodOut)} | Total Funded: ${fmtINR(sum.totalTopups)}`;
+				}
+				if (lowEl) {
+					lowEl.style.display = sum.balance < 500 ? "inline-block" : "none";
+				}
+				if (topBtn) {
+					topBtn.style.display = isAdmin ? "inline-flex" : "none";
+				}
+			}
+
+			function handlePcTopupProofSelect(e) {
+				const file = e.target.files && e.target.files[0];
+				if (!file) return;
+				compressProofImageFile(file, (dataUrl) => {
+					pcTopupProofBase64 = dataUrl;
+					const prev = document.getElementById("pcTopupProofPreview");
+					const img = document.getElementById("pcTopupProofImgTag");
+					const st = document.getElementById("pcTopupProofStatus");
+					if (img) img.src = dataUrl;
+					if (prev) prev.style.display = "flex";
+					if (st) {
+						st.textContent = "✓ Proof attached";
+						st.style.color = "#166534";
+					}
+					showToast("✓ Top-up proof attached! 📸");
+				});
+			}
+
+			function clearPcTopupProof() {
+				pcTopupProofBase64 = "";
+				const f1 = document.getElementById("pcTopupProofFile");
+				const f2 = document.getElementById("pcTopupProofCamera");
+				if (f1) f1.value = "";
+				if (f2) f2.value = "";
+				const prev = document.getElementById("pcTopupProofPreview");
+				const img = document.getElementById("pcTopupProofImgTag");
+				const st = document.getElementById("pcTopupProofStatus");
+				if (img) img.src = "";
+				if (prev) prev.style.display = "none";
+				if (st) {
+					st.textContent = "No proof attached";
+					st.style.color = "#64748b";
+				}
+			}
+
+			function openPettyCashTopupModal() {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can add funds to the Expense Account.");
+					return;
+				}
+				const dEl = document.getElementById("pcTopupDate");
+				const aEl = document.getElementById("pcTopupAmount");
+				const nEl = document.getElementById("pcTopupNote");
+				const fromEl = document.getElementById("pcTopupFromAccount");
+				if (dEl) dEl.value = getLocalTodayStr();
+				if (aEl) aEl.value = "";
+				if (nEl) nEl.value = "";
+				clearPcTopupProof();
+				if (fromEl) {
+					const accs = typeof getBankAccountsList === "function" ? getBankAccountsList() : [];
+					fromEl.innerHTML =
+						accs.map((a) => `<option value="${escapeHtml(a.id)}">🏦 ${escapeHtml(a.label || a.name || a.id)}</option>`).join("") +
+						`<option value="CASH">💵 Office Cash-in-Hand (Counter)</option>` +
+						`<option value="OWNER_PERSONAL">👤 Owner Personal / Capital</option>`;
+				}
+				openModal("pettyCashTopupModal");
+			}
+
+			async function handleSavePettyCashTopup(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can add funds to Expense Account.");
+					return;
+				}
+				const dateVal = (document.getElementById("pcTopupDate")?.value || "").trim() || getLocalTodayStr();
+				const amount = Number(document.getElementById("pcTopupAmount")?.value || 0);
+				const fromAccount = document.getElementById("pcTopupFromAccount")?.value || "CASH";
+				const note = (document.getElementById("pcTopupNote")?.value || "").trim();
+				if (amount <= 0) {
+					alert("Please enter a valid top-up amount.");
+					return;
+				}
+				const topupId = "PCT_" + Date.now();
+				const uploadedUrl = pcTopupProofBase64 ? await uploadProofToCloudflare(pcTopupProofBase64, topupId + "_PROOF") : null;
+				const rec = {
+					id: topupId,
+					date: dateVal,
+					amount: Number(amount.toFixed(2)),
+					fromAccount,
+					note,
+					proofPhoto: uploadedUrl || pcTopupProofBase64 || "",
+					createdAt: new Date().toISOString(),
+					createdBy: "Owner (Admin)",
+				};
+				if (!state.pettyCashTopups) state.pettyCashTopups = [];
+				await saveRecord("pettyCashTopups", rec);
+
+				// Auto-record Contra Entry when funded from Bank or Office Cash
+				if (fromAccount !== "OWNER_PERSONAL") {
+					const contraRec = {
+						id: "CT_PC_" + topupId,
+						date: dateVal,
+						fromAccount,
+						toAccount: "PETTY_CASH",
+						amount: Number(amount.toFixed(2)),
+						refNo: "Petty Cash Top-up",
+						notes: note || "Expense Account Fund Transfer",
+						createdAt: new Date().toISOString(),
+					};
+					if (!state.contraEntries) state.contraEntries = [];
+					await saveRecord("contraEntries", contraRec);
+				}
+
+				closeModal("pettyCashTopupModal");
+				showToast(`💼 Added ${fmtINR(rec.amount)} to Expense Account!`);
+				renderExpensesTab();
+			}
+
+			async function deletePettyCashTopup(topupId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can delete top-ups.");
+					return;
+				}
+				if (!confirm("Delete this Expense Account top-up entry? Linked Contra transfer (if any) will also be removed.")) return;
+				await deleteRecord("pettyCashTopups", topupId);
+				const linkedContra = (state.contraEntries || []).find((c) => c.id === "CT_PC_" + topupId);
+				if (linkedContra) {
+					await deleteRecord("contraEntries", linkedContra.id);
+				}
+				showToast("🗑️ Deleted top-up entry.");
+				openPettyCashPassbookModal();
+				renderExpensesTab();
+			}
+
+			function openPettyCashPassbookModal() {
+				const body = document.getElementById("pcPassbookBody");
+				const sub = document.getElementById("pcPassbookSub");
+				if (!body) return;
+				const entries = [];
+				(state.pettyCashTopups || []).forEach((t) => {
+					const srcLabel = t.fromAccount === "CASH" ? "Office Cash" : (t.fromAccount === "OWNER_PERSONAL" ? "Owner Capital" : (typeof getAccShortName === "function" ? getAccShortName(t.fromAccount) : t.fromAccount));
+					entries.push({
+						date: t.date || "",
+						ts: t.createdAt || t.date || "",
+						kind: "topup",
+						id: t.id,
+						title: `Top-up from ${srcLabel}`,
+						sub: t.note || "",
+						inAmt: Number(t.amount || 0),
+						outAmt: 0,
+						proofPhoto: t.proofPhoto || "",
+					});
+				});
+				(state.expenses || [])
+					.filter((x) => x.mode === "PettyCash" && x.status !== "Pending")
+					.forEach((x) => {
+						entries.push({
+							date: x.date || "",
+							ts: x.paidAt || x.createdAt || x.date || "",
+							kind: "expense",
+							id: x.id,
+							title: `${x.category || "Expense"} (${x.staff || "-"})`,
+							sub: x.note || "",
+							inAmt: 0,
+							outAmt: Number(x.amount || 0),
+							proofPhoto: x.proofPhoto || "",
+						});
+					});
+				(state.pettyCashKmLogs || [])
+					.filter((k) => k.mode === "PettyCash" && k.status === "Paid")
+					.forEach((k) => {
+						entries.push({
+							date: k.date || "",
+							ts: k.paidAt || k.createdAt || k.date || "",
+							kind: "petrol",
+							id: k.id,
+							title: `Petrol KM (${k.staff || "-"}) — ${k.totalKm} km @ ₹${k.ratePerKm}`,
+							sub: `${k.startKm} → ${k.endKm}`,
+							inAmt: 0,
+							outAmt: Number(k.amount || 0),
+							proofPhoto: k.endPhoto || k.startPhoto || "",
+						});
+					});
+
+				entries.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.ts).localeCompare(String(b.ts)));
+				let runBal = 0;
+				const rows = entries.map((e) => {
+					runBal += e.inAmt - e.outAmt;
+					const proofBtn = e.proofPhoto
+						? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(e.proofPhoto)}', '${escapeHtml(e.title)}')">📎 View</button>`
+						: `<span style="color:#94a3b8;font-size:0.72rem;">-</span>`;
+					const delBtn = isAdminLoggedIn && e.kind === "topup"
+						? `<button type="button" class="btn btn-danger btn-xs" onclick="deletePettyCashTopup('${e.id}')" title="Delete Top-up">🗑️</button>`
+						: "";
+					return `
+						<tr>
+							<td>${fmtDate(e.date)}</td>
+							<td>
+								<strong>${escapeHtml(e.title)}</strong>
+								<div style="font-size:0.74rem;color:#64748b;">${escapeHtml(e.sub)}</div>
+							</td>
+							<td class="text-right font-bold" style="color:#16a34a;">${e.inAmt > 0 ? "+" + fmtINR(e.inAmt) : "-"}</td>
+							<td class="text-right font-bold" style="color:#dc2626;">${e.outAmt > 0 ? "−" + fmtINR(e.outAmt) : "-"}</td>
+							<td class="text-right font-bold" style="color:${runBal < 0 ? "#dc2626" : "#0f172a"};">${fmtINR(runBal)}</td>
+							<td class="text-center"><div style="display:inline-flex;gap:4px;">${proofBtn}${delBtn}</div></td>
+						</tr>
+					`;
+				});
+				if (sub) sub.textContent = `Current Balance: ${fmtINR(runBal)} | Total Entries: ${entries.length}`;
+				body.innerHTML = rows.length
+					? rows.reverse().join("")
+					: `<tr><td colspan="6" class="text-center" style="padding:18px;color:var(--muted);">No Expense Account transactions yet.</td></tr>`;
+				openModal("pettyCashPassbookModal");
+			}
+
+			function getPetrolRatePerKm() {
+				const r = Number(state.settings && state.settings.pettyCashPetrolRate);
+				return r > 0 ? r : 3;
+			}
+
+			function openChangePetrolRateModal() {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can change the Petrol Rate per KM.");
+					return;
+				}
+				const inp = document.getElementById("petrolRateInput");
+				if (inp) inp.value = String(getPetrolRatePerKm());
+				openModal("changePetrolRateModal");
+			}
+
+			async function handleSavePetrolRate(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can change the Petrol Rate per KM.");
+					return;
+				}
+				const newRate = Number(document.getElementById("petrolRateInput")?.value || 0);
+				if (newRate <= 0) {
+					alert("Please enter a valid rate per KM.");
+					return;
+				}
+				try {
+					const res = await apiFetch(`/api/settings?co=${encodeURIComponent(activeCompany)}`, {
+						method: "PUT",
+						body: JSON.stringify({ pettyCashPetrolRate: Number(newRate.toFixed(2)) }),
+					});
+					if (!res.ok) throw new Error("Failed to save petrol rate");
+					const json = await res.json();
+					state.settings = (json && json.settings) ? json.settings : { ...(state.settings || {}), pettyCashPetrolRate: Number(newRate.toFixed(2)) };
+					persistLocal();
+					closeModal("changePetrolRateModal");
+					showToast(`⛽ Petrol Rate updated to ₹${newRate} / km!`);
+					renderExpensesTab();
+				} catch (err) {
+					alert("Could not update Petrol Rate: " + (err && err.message ? err.message : err));
+				}
+			}
+
+			function handlePetrolPhotoSelect(e, side) {
+				const file = e.target.files && e.target.files[0];
+				if (!file) return;
+				compressProofImageFile(file, (dataUrl) => {
+					if (side === "start") {
+						petrolStartBase64 = dataUrl;
+						const img = document.getElementById("petrolStartImgTag");
+						const prev = document.getElementById("petrolStartPreview");
+						const st = document.getElementById("petrolStartPhotoStatus");
+						if (img) img.src = dataUrl;
+						if (prev) prev.style.display = "flex";
+						if (st) { st.textContent = "✓ Start photo"; st.style.color = "#166534"; }
+					} else {
+						petrolEndBase64 = dataUrl;
+						const img = document.getElementById("petrolEndImgTag");
+						const prev = document.getElementById("petrolEndPreview");
+						const st = document.getElementById("petrolEndPhotoStatus");
+						if (img) img.src = dataUrl;
+						if (prev) prev.style.display = "flex";
+						if (st) { st.textContent = "✓ End photo"; st.style.color = "#166534"; }
+					}
+					showToast(`✓ ${side === "start" ? "Morning Start" : "Evening End"} meter photo attached! 📸`);
+				});
+			}
+
+			function clearPetrolPhoto(side) {
+				if (side === "start") {
+					petrolStartBase64 = "";
+					const f1 = document.getElementById("petrolStartFile");
+					const f2 = document.getElementById("petrolStartCameraFile");
+					if (f1) f1.value = "";
+					if (f2) f2.value = "";
+					const prev = document.getElementById("petrolStartPreview");
+					const img = document.getElementById("petrolStartImgTag");
+					const st = document.getElementById("petrolStartPhotoStatus");
+					if (img) img.src = "";
+					if (prev) prev.style.display = "none";
+					if (st) { st.textContent = "No photo"; st.style.color = "#dc2626"; }
+				} else {
+					petrolEndBase64 = "";
+					const f1 = document.getElementById("petrolEndFile");
+					const f2 = document.getElementById("petrolEndCameraFile");
+					if (f1) f1.value = "";
+					if (f2) f2.value = "";
+					const prev = document.getElementById("petrolEndPreview");
+					const img = document.getElementById("petrolEndImgTag");
+					const st = document.getElementById("petrolEndPhotoStatus");
+					if (img) img.src = "";
+					if (prev) prev.style.display = "none";
+					if (st) { st.textContent = "Optional now"; st.style.color = "#64748b"; }
+				}
+			}
+
+			function resetPetrolKmForm() {
+				const editEl = document.getElementById("petrolEditId");
+				const dEl = document.getElementById("petrolDate");
+				const sEl = document.getElementById("petrolStartKm");
+				const eEl = document.getElementById("petrolEndKm");
+				const btn = document.getElementById("petrolSubmitBtn");
+				const cBtn = document.getElementById("petrolCancelEditBtn");
+				const hint = document.getElementById("petrolLiveCalcHint");
+				if (editEl) editEl.value = "";
+				if (dEl) dEl.value = getLocalTodayStr();
+				if (sEl) { sEl.value = ""; sEl.readOnly = false; }
+				if (eEl) eEl.value = "";
+				if (btn) btn.textContent = "💾 Save Petrol KM Entry";
+				if (cBtn) cBtn.style.display = "none";
+				if (hint) hint.textContent = "";
+				clearPetrolPhoto("start");
+				clearPetrolPhoto("end");
+			}
+
+			function editPetrolEndKm(id) {
+				const km = (state.pettyCashKmLogs || []).find((k) => k.id === id);
+				if (!km) return;
+				document.getElementById("petrolEditId").value = km.id;
+				document.getElementById("petrolDate").value = km.date || getLocalTodayStr();
+				const sSel = document.getElementById("petrolStaffSelect");
+				if (sSel) sSel.value = km.staff;
+				const sInp = document.getElementById("petrolStartKm");
+				if (sInp) sInp.value = km.startKm;
+				petrolStartBase64 = km.startPhoto || "";
+				if (petrolStartBase64) {
+					const img = document.getElementById("petrolStartImgTag");
+					const prev = document.getElementById("petrolStartPreview");
+					const st = document.getElementById("petrolStartPhotoStatus");
+					if (img) img.src = petrolStartBase64;
+					if (prev) prev.style.display = "flex";
+					if (st) { st.textContent = "✓ Start photo"; st.style.color = "#166534"; }
+				}
+				const eInp = document.getElementById("petrolEndKm");
+				if (eInp) {
+					eInp.value = km.endKm != null ? km.endKm : "";
+					eInp.focus();
+				}
+				petrolEndBase64 = km.endPhoto || "";
+				if (petrolEndBase64) {
+					const img = document.getElementById("petrolEndImgTag");
+					const prev = document.getElementById("petrolEndPreview");
+					const st = document.getElementById("petrolEndPhotoStatus");
+					if (img) img.src = petrolEndBase64;
+					if (prev) prev.style.display = "flex";
+					if (st) { st.textContent = "✓ End photo"; st.style.color = "#166534"; }
+				}
+				const btn = document.getElementById("petrolSubmitBtn");
+				const cBtn = document.getElementById("petrolCancelEditBtn");
+				if (btn) btn.textContent = "🌆 Save Evening End KM";
+				if (cBtn) cBtn.style.display = "inline-flex";
+				document.getElementById("petrolKmCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+			}
+
+			async function handleSavePetrolKm(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn && !currentStaff) {
+					alert("Please log in first.");
+					return;
+				}
+				const editId = (document.getElementById("petrolEditId")?.value || "").trim();
+				const dateVal = (document.getElementById("petrolDate")?.value || "").trim() || getLocalTodayStr();
+				const staff = !isAdminLoggedIn && currentStaff
+					? currentStaff.name
+					: (document.getElementById("petrolStaffSelect")?.value || "Roshan Thakre");
+				const startKm = Number(document.getElementById("petrolStartKm")?.value);
+				const endKmRaw = (document.getElementById("petrolEndKm")?.value || "").trim();
+				const hasEndKm = endKmRaw !== "";
+				const endKm = hasEndKm ? Number(endKmRaw) : null;
+
+				if (isNaN(startKm) || startKm < 0) {
+					alert("Please enter a valid Morning Start KM.");
+					return;
+				}
+				if (!petrolStartBase64) {
+					alert("📸 Morning Start Meter Photo is mandatory!");
+					return;
+				}
+				if (hasEndKm) {
+					if (isNaN(endKm) || endKm <= startKm) {
+						alert("Evening End KM must be greater than Morning Start KM.");
+						return;
+					}
+					if (!petrolEndBase64) {
+						alert("📸 Evening End Meter Photo is mandatory when entering End KM!");
+						return;
+					}
+				}
+
+				const recId = editId || ("PKM_" + Date.now());
+				const existing = editId ? (state.pettyCashKmLogs || []).find((k) => k.id === editId) : null;
+				const ratePerKm = existing && existing.ratePerKm ? Number(existing.ratePerKm) : getPetrolRatePerKm();
+				const totalKm = hasEndKm ? Number((endKm - startKm).toFixed(1)) : 0;
+				const amount = hasEndKm ? Number((totalKm * ratePerKm).toFixed(2)) : 0;
+				const status = hasEndKm ? (existing && existing.status === "Paid" && isAdminLoggedIn ? "Paid" : "Pending") : "Open";
+
+				const startPhotoUrl = petrolStartBase64.startsWith("data:")
+					? (await uploadProofToCloudflare(petrolStartBase64, recId + "_START")) || petrolStartBase64
+					: petrolStartBase64;
+				const endPhotoUrl = petrolEndBase64
+					? (petrolEndBase64.startsWith("data:")
+						? (await uploadProofToCloudflare(petrolEndBase64, recId + "_END")) || petrolEndBase64
+						: petrolEndBase64)
+					: "";
+
+				const rec = {
+					id: recId,
+					date: dateVal,
+					staff,
+					startKm,
+					startPhoto: startPhotoUrl,
+					endKm,
+					endPhoto: endPhotoUrl,
+					totalKm,
+					ratePerKm,
+					amount,
+					status,
+					mode: existing ? existing.mode : null,
+					bankAccount: existing ? existing.bankAccount : null,
+					createdAt: existing ? existing.createdAt : new Date().toISOString(),
+					updatedAt: new Date().toISOString(),
+				};
+
+				if (!state.pettyCashKmLogs) state.pettyCashKmLogs = [];
+				await saveRecord("pettyCashKmLogs", rec);
+				resetPetrolKmForm();
+				showToast(hasEndKm ? `⛽ Petrol KM saved: ${totalKm} km × ₹${ratePerKm} = ${fmtINR(amount)}` : `🌅 Morning Start KM saved (${startKm} km)!`);
+				renderExpensesTab();
+			}
+
+			async function deletePetrolKm(id) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can delete Petrol KM entries.");
+					return;
+				}
+				if (!confirm("Delete this Petrol KM entry?")) return;
+				await deleteRecord("pettyCashKmLogs", id);
+				showToast("🗑️ Deleted Petrol KM entry.");
+				renderExpensesTab();
+			}
+
+			function renderPetrolKmSection(selMonth, allTime, isSalesperson, isAdmin) {
+				const tbody = document.getElementById("petrolKmTableBody");
+				if (!tbody) return;
+				const rateBadge = document.getElementById("petrolRateDisplayBadge");
+				if (rateBadge) rateBadge.textContent = `₹${getPetrolRatePerKm()} / km`;
+
+				const dEl = document.getElementById("petrolDate");
+				if (dEl && !dEl.value) dEl.value = getLocalTodayStr();
+
+				const sSel = document.getElementById("petrolStaffSelect");
+				if (sSel) {
+					if (isSalesperson && currentStaff) {
+						sSel.innerHTML = `<option value="${escapeHtml(currentStaff.name)}">${escapeHtml(currentStaff.name)}</option>`;
+						sSel.disabled = true;
+					} else {
+						const curVal = sSel.value;
+						const allMembers = typeof getAllStaffMembers === "function" ? getAllStaffMembers() : [];
+						sSel.innerHTML = allMembers
+							.map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)} (${escapeHtml(m.role || "Staff")})</option>`)
+							.join("");
+						sSel.disabled = false;
+						if (curVal && Array.from(sSel.options).some((o) => o.value === curVal)) sSel.value = curVal;
+					}
+				}
+
+				const inPeriod = (d) => allTime || !selMonth || String(d || "").startsWith(selMonth);
+				let logs = (state.pettyCashKmLogs || []).filter((k) => inPeriod(k.date));
+				if (isSalesperson && currentStaff) {
+					logs = logs.filter((k) => k.staff === currentStaff.name);
+				}
+
+				// Monthly Summary per Salesperson (Owner / Manager / Accountant)
+				const sumWrap = document.getElementById("petrolMonthlySummaryWrap");
+				const sumBody = document.getElementById("petrolSummaryBody");
+				if (sumWrap && sumBody) {
+					if (isSalesperson) {
+						sumWrap.style.display = "none";
+					} else {
+						sumWrap.style.display = "block";
+						const byStaff = {};
+						logs.forEach((k) => {
+							const st = k.staff || "Staff";
+							if (!byStaff[st]) byStaff[st] = { staff: st, pendKm: 0, pendAmt: 0, paidKm: 0, paidAmt: 0 };
+							if (k.status === "Pending") {
+								byStaff[st].pendKm += Number(k.totalKm || 0);
+								byStaff[st].pendAmt += Number(k.amount || 0);
+							} else if (k.status === "Paid") {
+								byStaff[st].paidKm += Number(k.totalKm || 0);
+								byStaff[st].paidAmt += Number(k.amount || 0);
+							}
+						});
+						const sumRows = Object.values(byStaff);
+						sumBody.innerHTML = sumRows.length
+							? sumRows.map((r) => `
+								<tr>
+									<td class="font-bold">${escapeHtml(r.staff)}</td>
+									<td class="text-right">${r.pendKm.toFixed(1)} km</td>
+									<td class="text-right font-bold" style="color:${r.pendAmt > 0 ? "#dc2626" : "#64748b"};">${fmtINR(r.pendAmt)}</td>
+									<td class="text-right">${r.paidKm.toFixed(1)} km</td>
+									<td class="text-right font-bold" style="color:#16a34a;">${fmtINR(r.paidAmt)}</td>
+									<td class="text-center">
+										${isAdmin && r.pendAmt > 0
+											? `<button type="button" class="btn btn-success btn-xs" onclick="openOwnerPayModal('petrol_staff_all', '${escapeHtml(r.staff)}')">✅ Pay All</button>`
+											: `<span style="font-size:0.74rem;color:#64748b;">-</span>`}
+									</td>
+								</tr>
+							`).join("")
+							: `<tr><td colspan="6" class="text-center" style="padding:12px;color:var(--muted);">No Petrol KM entries in this period.</td></tr>`;
+					}
+				}
+
+				if (logs.length === 0) {
+					tbody.innerHTML = `<tr><td colspan="7" class="text-center" style="padding:16px;color:var(--muted);">No Petrol KM entries yet.</td></tr>`;
+					return;
+				}
+				tbody.innerHTML = logs
+					.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+					.map((k) => {
+						const stBadge = k.status === "Open"
+							? `<span class="badge" style="background:#fef3c7;color:#92400e;font-weight:700;">🌅 Morning Open</span>`
+							: (k.status === "Paid"
+								? `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:700;">🟢 Paid</span>`
+								: `<span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:700;">🔴 Pending</span>`);
+						const startBtn = k.startPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.startPhoto)}', 'Start Meter (${k.startKm} km)')">📷</button>` : "";
+						const endBtn = k.endPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.endPhoto)}', 'End Meter (${k.endKm} km)')">📷</button>` : "";
+						const canAddEnd = k.status === "Open" && (isAdmin || (currentStaff && k.staff === currentStaff.name));
+						return `
+							<tr>
+								<td>${fmtDate(k.date)}</td>
+								<td class="font-bold">${escapeHtml(k.staff || "-")}</td>
+								<td class="text-right">${k.startKm} ${startBtn}</td>
+								<td class="text-right">${k.endKm != null ? `${k.endKm} ${endBtn}` : `<span style="color:#94a3b8;">Pending</span>`}</td>
+								<td class="text-right font-bold" style="color:#0369a1;">
+									${k.status === "Open" ? "-" : `${k.totalKm} km × ₹${k.ratePerKm} = <span style="color:#0f172a;">${fmtINR(k.amount)}</span>`}
+								</td>
+								<td class="text-center">${stBadge}</td>
+								<td class="text-center">
+									<div style="display:inline-flex;gap:4px;align-items:center;">
+										${canAddEnd ? `<button type="button" class="btn btn-primary btn-xs" onclick="editPetrolEndKm('${k.id}')">🌆 Add End KM</button>` : ""}
+										${k.status === "Pending" && isAdmin ? `<button type="button" class="btn btn-success btn-xs" onclick="openOwnerPayModal('petrol_single', '${k.id}')">✅ Pay</button>` : ""}
+										${isAdmin ? `<button type="button" class="btn btn-danger btn-xs" onclick="deletePetrolKm('${k.id}')">🗑️</button>` : ""}
+									</div>
+								</td>
+							</tr>
+						`;
+					})
+					.join("");
 			}
 
 			async function editSalespersonTarget(spId) {
@@ -23111,6 +24045,626 @@ Thank you!`;
 							.join("");
 					}
 				}
+
+				renderPettyCashWalletCard(selMonth, allTime, isSalesperson, isAdmin);
+				renderPetrolKmSection(selMonth, allTime, isSalesperson, isAdmin);
+			}
+
+			// ==================== EXPENSE ACCOUNT (PETTY CASH) & DAILY PETROL KM ====================
+			function computePettyCashSummary(selMonth = "", allTime = true) {
+				const topups = state.pettyCashTopups || [];
+				const expenses = state.expenses || [];
+				const kmLogs = state.pettyCashKmLogs || [];
+
+				const totalTopups = topups.reduce((s, t) => s + Number(t.amount || 0), 0);
+				const totalExpPaid = expenses
+					.filter((x) => x.mode === "PettyCash" && x.status !== "Pending")
+					.reduce((s, x) => s + Number(x.amount || 0), 0);
+				const totalPetrolPaid = kmLogs
+					.filter((k) => k.mode === "PettyCash" && k.status === "Paid")
+					.reduce((s, k) => s + Number(k.amount || 0), 0);
+				const balance = Number((totalTopups - totalExpPaid - totalPetrolPaid).toFixed(2));
+
+				const inPeriod = (d) => allTime || !selMonth || String(d || "").startsWith(selMonth);
+				const periodTopups = topups.filter((t) => inPeriod(t.date)).reduce((s, t) => s + Number(t.amount || 0), 0);
+				const periodExpPaid = expenses
+					.filter((x) => x.mode === "PettyCash" && x.status !== "Pending" && inPeriod(x.date))
+					.reduce((s, x) => s + Number(x.amount || 0), 0);
+				const periodPetrolPaid = kmLogs
+					.filter((k) => k.mode === "PettyCash" && k.status === "Paid" && inPeriod(k.date))
+					.reduce((s, k) => s + Number(k.amount || 0), 0);
+
+				return {
+					totalTopups,
+					totalExpPaid,
+					totalPetrolPaid,
+					balance,
+					periodTopups,
+					periodOut: Number((periodExpPaid + periodPetrolPaid).toFixed(2)),
+				};
+			}
+
+			function renderPettyCashWalletCard(selMonth, allTime, isSalesperson, isAdmin) {
+				const card = document.getElementById("pettyCashWalletCard");
+				if (!card) return;
+				if (isSalesperson) {
+					card.style.display = "none";
+					return;
+				}
+				card.style.display = "block";
+				const sum = computePettyCashSummary(selMonth, allTime);
+				const balEl = document.getElementById("pettyCashBalanceVal");
+				const subEl = document.getElementById("pettyCashWalletSub");
+				const lowEl = document.getElementById("pettyCashLowBadge");
+				const topBtn = document.getElementById("btnPettyCashTopup");
+				if (balEl) {
+					balEl.textContent = fmtINR(sum.balance);
+					balEl.style.color = sum.balance < 0 ? "#dc2626" : (sum.balance < 500 ? "#d97706" : "#0f172a");
+				}
+				if (subEl) {
+					subEl.textContent = `${allTime ? "All Time" : "Selected Month"} Top-up: ${fmtINR(sum.periodTopups)} | Paid from Account: ${fmtINR(sum.periodOut)} | Total Funded: ${fmtINR(sum.totalTopups)}`;
+				}
+				if (lowEl) {
+					lowEl.style.display = sum.balance < 500 ? "inline-block" : "none";
+				}
+				if (topBtn) {
+					topBtn.style.display = isAdmin ? "inline-flex" : "none";
+				}
+			}
+
+			function handlePcTopupProofSelect(e) {
+				const file = e.target.files && e.target.files[0];
+				if (!file) return;
+				compressProofImageFile(file, (dataUrl) => {
+					pcTopupProofBase64 = dataUrl;
+					const prev = document.getElementById("pcTopupProofPreview");
+					const img = document.getElementById("pcTopupProofImgTag");
+					const st = document.getElementById("pcTopupProofStatus");
+					if (img) img.src = dataUrl;
+					if (prev) prev.style.display = "flex";
+					if (st) {
+						st.textContent = "✓ Proof attached";
+						st.style.color = "#166534";
+					}
+					showToast("✓ Top-up proof attached! 📸");
+				});
+			}
+
+			function clearPcTopupProof() {
+				pcTopupProofBase64 = "";
+				const f1 = document.getElementById("pcTopupProofFile");
+				const f2 = document.getElementById("pcTopupProofCamera");
+				if (f1) f1.value = "";
+				if (f2) f2.value = "";
+				const prev = document.getElementById("pcTopupProofPreview");
+				const img = document.getElementById("pcTopupProofImgTag");
+				const st = document.getElementById("pcTopupProofStatus");
+				if (img) img.src = "";
+				if (prev) prev.style.display = "none";
+				if (st) {
+					st.textContent = "No proof attached";
+					st.style.color = "#64748b";
+				}
+			}
+
+			function openPettyCashTopupModal() {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can add funds to the Expense Account.");
+					return;
+				}
+				const dEl = document.getElementById("pcTopupDate");
+				const aEl = document.getElementById("pcTopupAmount");
+				const nEl = document.getElementById("pcTopupNote");
+				const fromEl = document.getElementById("pcTopupFromAccount");
+				if (dEl) dEl.value = getLocalTodayStr();
+				if (aEl) aEl.value = "";
+				if (nEl) nEl.value = "";
+				clearPcTopupProof();
+				if (fromEl) {
+					const accs = typeof getBankAccountsList === "function" ? getBankAccountsList() : [];
+					fromEl.innerHTML =
+						accs.map((a) => `<option value="${escapeHtml(a.id)}">🏦 ${escapeHtml(a.label || a.name || a.id)}</option>`).join("") +
+						`<option value="CASH">💵 Office Cash-in-Hand (Counter)</option>` +
+						`<option value="OWNER_PERSONAL">👤 Owner Personal / Capital</option>`;
+				}
+				openModal("pettyCashTopupModal");
+			}
+
+			async function handleSavePettyCashTopup(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can add funds to Expense Account.");
+					return;
+				}
+				const dateVal = (document.getElementById("pcTopupDate")?.value || "").trim() || getLocalTodayStr();
+				const amount = Number(document.getElementById("pcTopupAmount")?.value || 0);
+				const fromAccount = document.getElementById("pcTopupFromAccount")?.value || "CASH";
+				const note = (document.getElementById("pcTopupNote")?.value || "").trim();
+				if (amount <= 0) {
+					alert("Please enter a valid top-up amount.");
+					return;
+				}
+				const topupId = "PCT_" + Date.now();
+				const uploadedUrl = pcTopupProofBase64 ? await uploadProofToCloudflare(pcTopupProofBase64, topupId + "_PROOF") : null;
+				const rec = {
+					id: topupId,
+					date: dateVal,
+					amount: Number(amount.toFixed(2)),
+					fromAccount,
+					note,
+					proofPhoto: uploadedUrl || pcTopupProofBase64 || "",
+					createdAt: new Date().toISOString(),
+					createdBy: "Owner (Admin)",
+				};
+				if (!state.pettyCashTopups) state.pettyCashTopups = [];
+				await saveRecord("pettyCashTopups", rec);
+
+				// Auto-record Contra Entry when funded from Bank or Office Cash
+				if (fromAccount !== "OWNER_PERSONAL") {
+					const contraRec = {
+						id: "CT_PC_" + topupId,
+						date: dateVal,
+						fromAccount,
+						toAccount: "PETTY_CASH",
+						amount: Number(amount.toFixed(2)),
+						refNo: "Petty Cash Top-up",
+						notes: note || "Expense Account Fund Transfer",
+						createdAt: new Date().toISOString(),
+					};
+					if (!state.contraEntries) state.contraEntries = [];
+					await saveRecord("contraEntries", contraRec);
+				}
+
+				closeModal("pettyCashTopupModal");
+				showToast(`💼 Added ${fmtINR(rec.amount)} to Expense Account!`);
+				renderExpensesTab();
+			}
+
+			async function deletePettyCashTopup(topupId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can delete top-ups.");
+					return;
+				}
+				if (!confirm("Delete this Expense Account top-up entry? Linked Contra transfer (if any) will also be removed.")) return;
+				await deleteRecord("pettyCashTopups", topupId);
+				const linkedContra = (state.contraEntries || []).find((c) => c.id === "CT_PC_" + topupId);
+				if (linkedContra) {
+					await deleteRecord("contraEntries", linkedContra.id);
+				}
+				showToast("🗑️ Deleted top-up entry.");
+				openPettyCashPassbookModal();
+				renderExpensesTab();
+			}
+
+			function openPettyCashPassbookModal() {
+				const body = document.getElementById("pcPassbookBody");
+				const sub = document.getElementById("pcPassbookSub");
+				if (!body) return;
+				const entries = [];
+				(state.pettyCashTopups || []).forEach((t) => {
+					const srcLabel = t.fromAccount === "CASH" ? "Office Cash" : (t.fromAccount === "OWNER_PERSONAL" ? "Owner Capital" : (typeof getAccShortName === "function" ? getAccShortName(t.fromAccount) : t.fromAccount));
+					entries.push({
+						date: t.date || "",
+						ts: t.createdAt || t.date || "",
+						kind: "topup",
+						id: t.id,
+						title: `Top-up from ${srcLabel}`,
+						sub: t.note || "",
+						inAmt: Number(t.amount || 0),
+						outAmt: 0,
+						proofPhoto: t.proofPhoto || "",
+					});
+				});
+				(state.expenses || [])
+					.filter((x) => x.mode === "PettyCash" && x.status !== "Pending")
+					.forEach((x) => {
+						entries.push({
+							date: x.date || "",
+							ts: x.paidAt || x.createdAt || x.date || "",
+							kind: "expense",
+							id: x.id,
+							title: `${x.category || "Expense"} (${x.staff || "-"})`,
+							sub: x.note || "",
+							inAmt: 0,
+							outAmt: Number(x.amount || 0),
+							proofPhoto: x.proofPhoto || "",
+						});
+					});
+				(state.pettyCashKmLogs || [])
+					.filter((k) => k.mode === "PettyCash" && k.status === "Paid")
+					.forEach((k) => {
+						entries.push({
+							date: k.date || "",
+							ts: k.paidAt || k.createdAt || k.date || "",
+							kind: "petrol",
+							id: k.id,
+							title: `Petrol KM (${k.staff || "-"}) — ${k.totalKm} km @ ₹${k.ratePerKm}`,
+							sub: `${k.startKm} → ${k.endKm}`,
+							inAmt: 0,
+							outAmt: Number(k.amount || 0),
+							proofPhoto: k.endPhoto || k.startPhoto || "",
+						});
+					});
+
+				entries.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.ts).localeCompare(String(b.ts)));
+				let runBal = 0;
+				const rows = entries.map((e) => {
+					runBal += e.inAmt - e.outAmt;
+					const proofBtn = e.proofPhoto
+						? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(e.proofPhoto)}', '${escapeHtml(e.title)}')">📎 View</button>`
+						: `<span style="color:#94a3b8;font-size:0.72rem;">-</span>`;
+					const delBtn = isAdminLoggedIn && e.kind === "topup"
+						? `<button type="button" class="btn btn-danger btn-xs" onclick="deletePettyCashTopup('${e.id}')" title="Delete Top-up">🗑️</button>`
+						: "";
+					return `
+						<tr>
+							<td>${fmtDate(e.date)}</td>
+							<td>
+								<strong>${escapeHtml(e.title)}</strong>
+								<div style="font-size:0.74rem;color:#64748b;">${escapeHtml(e.sub)}</div>
+							</td>
+							<td class="text-right font-bold" style="color:#16a34a;">${e.inAmt > 0 ? "+" + fmtINR(e.inAmt) : "-"}</td>
+							<td class="text-right font-bold" style="color:#dc2626;">${e.outAmt > 0 ? "−" + fmtINR(e.outAmt) : "-"}</td>
+							<td class="text-right font-bold" style="color:${runBal < 0 ? "#dc2626" : "#0f172a"};">${fmtINR(runBal)}</td>
+							<td class="text-center"><div style="display:inline-flex;gap:4px;">${proofBtn}${delBtn}</div></td>
+						</tr>
+					`;
+				});
+				if (sub) sub.textContent = `Current Balance: ${fmtINR(runBal)} | Total Entries: ${entries.length}`;
+				body.innerHTML = rows.length
+					? rows.reverse().join("")
+					: `<tr><td colspan="6" class="text-center" style="padding:18px;color:var(--muted);">No Expense Account transactions yet.</td></tr>`;
+				openModal("pettyCashPassbookModal");
+			}
+
+			function getPetrolRatePerKm() {
+				const r = Number(state.settings && state.settings.pettyCashPetrolRate);
+				return r > 0 ? r : 3;
+			}
+
+			function openChangePetrolRateModal() {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can change the Petrol Rate per KM.");
+					return;
+				}
+				const inp = document.getElementById("petrolRateInput");
+				if (inp) inp.value = String(getPetrolRatePerKm());
+				openModal("changePetrolRateModal");
+			}
+
+			async function handleSavePetrolRate(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can change the Petrol Rate per KM.");
+					return;
+				}
+				const newRate = Number(document.getElementById("petrolRateInput")?.value || 0);
+				if (newRate <= 0) {
+					alert("Please enter a valid rate per KM.");
+					return;
+				}
+				try {
+					const res = await apiFetch(`/api/settings?co=${encodeURIComponent(activeCompany)}`, {
+						method: "PUT",
+						body: JSON.stringify({ pettyCashPetrolRate: Number(newRate.toFixed(2)) }),
+					});
+					if (!res.ok) throw new Error("Failed to save petrol rate");
+					const json = await res.json();
+					state.settings = (json && json.settings) ? json.settings : { ...(state.settings || {}), pettyCashPetrolRate: Number(newRate.toFixed(2)) };
+					persistLocal();
+					closeModal("changePetrolRateModal");
+					showToast(`⛽ Petrol Rate updated to ₹${newRate} / km!`);
+					renderExpensesTab();
+				} catch (err) {
+					alert("Could not update Petrol Rate: " + (err && err.message ? err.message : err));
+				}
+			}
+
+			function handlePetrolPhotoSelect(e, side) {
+				const file = e.target.files && e.target.files[0];
+				if (!file) return;
+				compressProofImageFile(file, (dataUrl) => {
+					if (side === "start") {
+						petrolStartBase64 = dataUrl;
+						const img = document.getElementById("petrolStartImgTag");
+						const prev = document.getElementById("petrolStartPreview");
+						const st = document.getElementById("petrolStartPhotoStatus");
+						if (img) img.src = dataUrl;
+						if (prev) prev.style.display = "flex";
+						if (st) { st.textContent = "✓ Start photo"; st.style.color = "#166534"; }
+					} else {
+						petrolEndBase64 = dataUrl;
+						const img = document.getElementById("petrolEndImgTag");
+						const prev = document.getElementById("petrolEndPreview");
+						const st = document.getElementById("petrolEndPhotoStatus");
+						if (img) img.src = dataUrl;
+						if (prev) prev.style.display = "flex";
+						if (st) { st.textContent = "✓ End photo"; st.style.color = "#166534"; }
+					}
+					showToast(`✓ ${side === "start" ? "Morning Start" : "Evening End"} meter photo attached! 📸`);
+				});
+			}
+
+			function clearPetrolPhoto(side) {
+				if (side === "start") {
+					petrolStartBase64 = "";
+					const f1 = document.getElementById("petrolStartFile");
+					const f2 = document.getElementById("petrolStartCameraFile");
+					if (f1) f1.value = "";
+					if (f2) f2.value = "";
+					const prev = document.getElementById("petrolStartPreview");
+					const img = document.getElementById("petrolStartImgTag");
+					const st = document.getElementById("petrolStartPhotoStatus");
+					if (img) img.src = "";
+					if (prev) prev.style.display = "none";
+					if (st) { st.textContent = "No photo"; st.style.color = "#dc2626"; }
+				} else {
+					petrolEndBase64 = "";
+					const f1 = document.getElementById("petrolEndFile");
+					const f2 = document.getElementById("petrolEndCameraFile");
+					if (f1) f1.value = "";
+					if (f2) f2.value = "";
+					const prev = document.getElementById("petrolEndPreview");
+					const img = document.getElementById("petrolEndImgTag");
+					const st = document.getElementById("petrolEndPhotoStatus");
+					if (img) img.src = "";
+					if (prev) prev.style.display = "none";
+					if (st) { st.textContent = "Optional now"; st.style.color = "#64748b"; }
+				}
+			}
+
+			function resetPetrolKmForm() {
+				const editEl = document.getElementById("petrolEditId");
+				const dEl = document.getElementById("petrolDate");
+				const sEl = document.getElementById("petrolStartKm");
+				const eEl = document.getElementById("petrolEndKm");
+				const btn = document.getElementById("petrolSubmitBtn");
+				const cBtn = document.getElementById("petrolCancelEditBtn");
+				const hint = document.getElementById("petrolLiveCalcHint");
+				if (editEl) editEl.value = "";
+				if (dEl) dEl.value = getLocalTodayStr();
+				if (sEl) { sEl.value = ""; sEl.readOnly = false; }
+				if (eEl) eEl.value = "";
+				if (btn) btn.textContent = "💾 Save Petrol KM Entry";
+				if (cBtn) cBtn.style.display = "none";
+				if (hint) hint.textContent = "";
+				clearPetrolPhoto("start");
+				clearPetrolPhoto("end");
+			}
+
+			function editPetrolEndKm(id) {
+				const km = (state.pettyCashKmLogs || []).find((k) => k.id === id);
+				if (!km) return;
+				document.getElementById("petrolEditId").value = km.id;
+				document.getElementById("petrolDate").value = km.date || getLocalTodayStr();
+				const sSel = document.getElementById("petrolStaffSelect");
+				if (sSel) sSel.value = km.staff;
+				const sInp = document.getElementById("petrolStartKm");
+				if (sInp) sInp.value = km.startKm;
+				petrolStartBase64 = km.startPhoto || "";
+				if (petrolStartBase64) {
+					const img = document.getElementById("petrolStartImgTag");
+					const prev = document.getElementById("petrolStartPreview");
+					const st = document.getElementById("petrolStartPhotoStatus");
+					if (img) img.src = petrolStartBase64;
+					if (prev) prev.style.display = "flex";
+					if (st) { st.textContent = "✓ Start photo"; st.style.color = "#166534"; }
+				}
+				const eInp = document.getElementById("petrolEndKm");
+				if (eInp) {
+					eInp.value = km.endKm != null ? km.endKm : "";
+					eInp.focus();
+				}
+				petrolEndBase64 = km.endPhoto || "";
+				if (petrolEndBase64) {
+					const img = document.getElementById("petrolEndImgTag");
+					const prev = document.getElementById("petrolEndPreview");
+					const st = document.getElementById("petrolEndPhotoStatus");
+					if (img) img.src = petrolEndBase64;
+					if (prev) prev.style.display = "flex";
+					if (st) { st.textContent = "✓ End photo"; st.style.color = "#166534"; }
+				}
+				const btn = document.getElementById("petrolSubmitBtn");
+				const cBtn = document.getElementById("petrolCancelEditBtn");
+				if (btn) btn.textContent = "🌆 Save Evening End KM";
+				if (cBtn) cBtn.style.display = "inline-flex";
+				document.getElementById("petrolKmCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+			}
+
+			async function handleSavePetrolKm(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn && !currentStaff) {
+					alert("Please log in first.");
+					return;
+				}
+				const editId = (document.getElementById("petrolEditId")?.value || "").trim();
+				const dateVal = (document.getElementById("petrolDate")?.value || "").trim() || getLocalTodayStr();
+				const staff = !isAdminLoggedIn && currentStaff
+					? currentStaff.name
+					: (document.getElementById("petrolStaffSelect")?.value || "Roshan Thakre");
+				const startKm = Number(document.getElementById("petrolStartKm")?.value);
+				const endKmRaw = (document.getElementById("petrolEndKm")?.value || "").trim();
+				const hasEndKm = endKmRaw !== "";
+				const endKm = hasEndKm ? Number(endKmRaw) : null;
+
+				if (isNaN(startKm) || startKm < 0) {
+					alert("Please enter a valid Morning Start KM.");
+					return;
+				}
+				if (!petrolStartBase64) {
+					alert("📸 Morning Start Meter Photo is mandatory!");
+					return;
+				}
+				if (hasEndKm) {
+					if (isNaN(endKm) || endKm <= startKm) {
+						alert("Evening End KM must be greater than Morning Start KM.");
+						return;
+					}
+					if (!petrolEndBase64) {
+						alert("📸 Evening End Meter Photo is mandatory when entering End KM!");
+						return;
+					}
+				}
+
+				const recId = editId || ("PKM_" + Date.now());
+				const existing = editId ? (state.pettyCashKmLogs || []).find((k) => k.id === editId) : null;
+				const ratePerKm = existing && existing.ratePerKm ? Number(existing.ratePerKm) : getPetrolRatePerKm();
+				const totalKm = hasEndKm ? Number((endKm - startKm).toFixed(1)) : 0;
+				const amount = hasEndKm ? Number((totalKm * ratePerKm).toFixed(2)) : 0;
+				const status = hasEndKm ? (existing && existing.status === "Paid" && isAdminLoggedIn ? "Paid" : "Pending") : "Open";
+
+				const startPhotoUrl = petrolStartBase64.startsWith("data:")
+					? (await uploadProofToCloudflare(petrolStartBase64, recId + "_START")) || petrolStartBase64
+					: petrolStartBase64;
+				const endPhotoUrl = petrolEndBase64
+					? (petrolEndBase64.startsWith("data:")
+						? (await uploadProofToCloudflare(petrolEndBase64, recId + "_END")) || petrolEndBase64
+						: petrolEndBase64)
+					: "";
+
+				const rec = {
+					id: recId,
+					date: dateVal,
+					staff,
+					startKm,
+					startPhoto: startPhotoUrl,
+					endKm,
+					endPhoto: endPhotoUrl,
+					totalKm,
+					ratePerKm,
+					amount,
+					status,
+					mode: existing ? existing.mode : null,
+					bankAccount: existing ? existing.bankAccount : null,
+					createdAt: existing ? existing.createdAt : new Date().toISOString(),
+					updatedAt: new Date().toISOString(),
+				};
+
+				if (!state.pettyCashKmLogs) state.pettyCashKmLogs = [];
+				await saveRecord("pettyCashKmLogs", rec);
+				resetPetrolKmForm();
+				showToast(hasEndKm ? `⛽ Petrol KM saved: ${totalKm} km × ₹${ratePerKm} = ${fmtINR(amount)}` : `🌅 Morning Start KM saved (${startKm} km)!`);
+				renderExpensesTab();
+			}
+
+			async function deletePetrolKm(id) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can delete Petrol KM entries.");
+					return;
+				}
+				if (!confirm("Delete this Petrol KM entry?")) return;
+				await deleteRecord("pettyCashKmLogs", id);
+				showToast("🗑️ Deleted Petrol KM entry.");
+				renderExpensesTab();
+			}
+
+			function renderPetrolKmSection(selMonth, allTime, isSalesperson, isAdmin) {
+				const tbody = document.getElementById("petrolKmTableBody");
+				if (!tbody) return;
+				const rateBadge = document.getElementById("petrolRateDisplayBadge");
+				if (rateBadge) rateBadge.textContent = `₹${getPetrolRatePerKm()} / km`;
+
+				const dEl = document.getElementById("petrolDate");
+				if (dEl && !dEl.value) dEl.value = getLocalTodayStr();
+
+				const sSel = document.getElementById("petrolStaffSelect");
+				if (sSel) {
+					if (isSalesperson && currentStaff) {
+						sSel.innerHTML = `<option value="${escapeHtml(currentStaff.name)}">${escapeHtml(currentStaff.name)}</option>`;
+						sSel.disabled = true;
+					} else {
+						const curVal = sSel.value;
+						const allMembers = typeof getAllStaffMembers === "function" ? getAllStaffMembers() : [];
+						sSel.innerHTML = allMembers
+							.map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)} (${escapeHtml(m.role || "Staff")})</option>`)
+							.join("");
+						sSel.disabled = false;
+						if (curVal && Array.from(sSel.options).some((o) => o.value === curVal)) sSel.value = curVal;
+					}
+				}
+
+				const inPeriod = (d) => allTime || !selMonth || String(d || "").startsWith(selMonth);
+				let logs = (state.pettyCashKmLogs || []).filter((k) => inPeriod(k.date));
+				if (isSalesperson && currentStaff) {
+					logs = logs.filter((k) => k.staff === currentStaff.name);
+				}
+
+				// Monthly Summary per Salesperson (Owner / Manager / Accountant)
+				const sumWrap = document.getElementById("petrolMonthlySummaryWrap");
+				const sumBody = document.getElementById("petrolSummaryBody");
+				if (sumWrap && sumBody) {
+					if (isSalesperson) {
+						sumWrap.style.display = "none";
+					} else {
+						sumWrap.style.display = "block";
+						const byStaff = {};
+						logs.forEach((k) => {
+							const st = k.staff || "Staff";
+							if (!byStaff[st]) byStaff[st] = { staff: st, pendKm: 0, pendAmt: 0, paidKm: 0, paidAmt: 0 };
+							if (k.status === "Pending") {
+								byStaff[st].pendKm += Number(k.totalKm || 0);
+								byStaff[st].pendAmt += Number(k.amount || 0);
+							} else if (k.status === "Paid") {
+								byStaff[st].paidKm += Number(k.totalKm || 0);
+								byStaff[st].paidAmt += Number(k.amount || 0);
+							}
+						});
+						const sumRows = Object.values(byStaff);
+						sumBody.innerHTML = sumRows.length
+							? sumRows.map((r) => `
+								<tr>
+									<td class="font-bold">${escapeHtml(r.staff)}</td>
+									<td class="text-right">${r.pendKm.toFixed(1)} km</td>
+									<td class="text-right font-bold" style="color:${r.pendAmt > 0 ? "#dc2626" : "#64748b"};">${fmtINR(r.pendAmt)}</td>
+									<td class="text-right">${r.paidKm.toFixed(1)} km</td>
+									<td class="text-right font-bold" style="color:#16a34a;">${fmtINR(r.paidAmt)}</td>
+									<td class="text-center">
+										${isAdmin && r.pendAmt > 0
+											? `<button type="button" class="btn btn-success btn-xs" onclick="openOwnerPayModal('petrol_staff_all', '${escapeHtml(r.staff)}')">✅ Pay All</button>`
+											: `<span style="font-size:0.74rem;color:#64748b;">-</span>`}
+									</td>
+								</tr>
+							`).join("")
+							: `<tr><td colspan="6" class="text-center" style="padding:12px;color:var(--muted);">No Petrol KM entries in this period.</td></tr>`;
+					}
+				}
+
+				if (logs.length === 0) {
+					tbody.innerHTML = `<tr><td colspan="7" class="text-center" style="padding:16px;color:var(--muted);">No Petrol KM entries yet.</td></tr>`;
+					return;
+				}
+				tbody.innerHTML = logs
+					.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+					.map((k) => {
+						const stBadge = k.status === "Open"
+							? `<span class="badge" style="background:#fef3c7;color:#92400e;font-weight:700;">🌅 Morning Open</span>`
+							: (k.status === "Paid"
+								? `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:700;">🟢 Paid</span>`
+								: `<span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:700;">🔴 Pending</span>`);
+						const startBtn = k.startPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.startPhoto)}', 'Start Meter (${k.startKm} km)')">📷</button>` : "";
+						const endBtn = k.endPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.endPhoto)}', 'End Meter (${k.endKm} km)')">📷</button>` : "";
+						const canAddEnd = k.status === "Open" && (isAdmin || (currentStaff && k.staff === currentStaff.name));
+						return `
+							<tr>
+								<td>${fmtDate(k.date)}</td>
+								<td class="font-bold">${escapeHtml(k.staff || "-")}</td>
+								<td class="text-right">${k.startKm} ${startBtn}</td>
+								<td class="text-right">${k.endKm != null ? `${k.endKm} ${endBtn}` : `<span style="color:#94a3b8;">Pending</span>`}</td>
+								<td class="text-right font-bold" style="color:#0369a1;">
+									${k.status === "Open" ? "-" : `${k.totalKm} km × ₹${k.ratePerKm} = <span style="color:#0f172a;">${fmtINR(k.amount)}</span>`}
+								</td>
+								<td class="text-center">${stBadge}</td>
+								<td class="text-center">
+									<div style="display:inline-flex;gap:4px;align-items:center;">
+										${canAddEnd ? `<button type="button" class="btn btn-primary btn-xs" onclick="editPetrolEndKm('${k.id}')">🌆 Add End KM</button>` : ""}
+										${k.status === "Pending" && isAdmin ? `<button type="button" class="btn btn-success btn-xs" onclick="openOwnerPayModal('petrol_single', '${k.id}')">✅ Pay</button>` : ""}
+										${isAdmin ? `<button type="button" class="btn btn-danger btn-xs" onclick="deletePetrolKm('${k.id}')">🗑️</button>` : ""}
+									</div>
+								</td>
+							</tr>
+						`;
+					})
+					.join("");
 			}
 			async function handleCustomStaffHandover() {
 				if (!currentStaff) {
@@ -29184,6 +30738,57 @@ ${closingNote}`;
 				}
 			}
 
+			let expProofBase64 = "";
+			let pcTopupProofBase64 = "";
+			let petrolStartBase64 = "";
+			let petrolEndBase64 = "";
+
+			function handleExpProofImageSelect(e) {
+				const file = e.target.files && e.target.files[0];
+				if (!file) return;
+				compressProofImageFile(file, (dataUrl) => {
+					expProofBase64 = dataUrl;
+					const prevWrap = document.getElementById("expProofPreview");
+					const imgTag = document.getElementById("expProofImgTag");
+					const st = document.getElementById("expProofStatusText");
+					if (imgTag) imgTag.src = expProofBase64;
+					if (prevWrap) prevWrap.style.display = "flex";
+					if (st) {
+						st.textContent = "✓ Proof attached";
+						st.style.color = "#166534";
+					}
+					showToast("✓ Expense proof photo attached! 📸");
+				});
+			}
+
+			function clearExpProofImage() {
+				expProofBase64 = "";
+				const f1 = document.getElementById("expProofFile");
+				const f2 = document.getElementById("expProofCameraFile");
+				if (f1) f1.value = "";
+				if (f2) f2.value = "";
+				const prevWrap = document.getElementById("expProofPreview");
+				const imgTag = document.getElementById("expProofImgTag");
+				const st = document.getElementById("expProofStatusText");
+				if (imgTag) imgTag.src = "";
+				if (prevWrap) prevWrap.style.display = "none";
+				if (st) {
+					st.textContent = "No proof attached (Required)";
+					st.style.color = "#dc2626";
+				}
+			}
+
+			function openExpProofViewer(src, title) {
+				if (!src) return;
+				const tEl = document.getElementById("expProofViewerTitle");
+				const bEl = document.getElementById("expProofViewerBody");
+				if (tEl) tEl.textContent = title || "📸 Proof Photo";
+				if (bEl) {
+					bEl.innerHTML = `<img src="${escapeHtml(src)}" alt="Proof" style="max-width: 100%; max-height: 65vh; border-radius: 8px; border: 1px solid #cbd5e1;" />`;
+				}
+				openModal("expProofViewerModal");
+			}
+
 			async function handleAddExpense(e) {
 				e.preventDefault();
 				if (!isAdminLoggedIn && !currentStaff) {
@@ -29194,7 +30799,7 @@ ${closingNote}`;
 					(document.getElementById("expDate")?.value || "").trim() ||
 					getLocalTodayStr();
 				const category = document.getElementById("expCategory")?.value || "Other";
-				const mode = document.getElementById("expMode")?.value || "Cash";
+				const mode = document.getElementById("expMode")?.value || "PettyCash";
 				const amount = Number(document.getElementById("expAmount")?.value || 0);
 				let status = document.getElementById("expStatus")?.value || "Pending";
 				if (category === "Staff Salary / Advance") status = "Salary Advance";
@@ -29207,6 +30812,18 @@ ${closingNote}`;
 					);
 					toggleExpBankAccount(true);
 					handleExpStatusChange(true);
+					return;
+				}
+
+				if ((mode === "PettyCash" || mode === "Cash") && amount > 10000) {
+					alert(
+						"⚠️ GST & Income Tax Rule (Sec 40A(3)): Expenses above ₹10,000 cannot be paid in Cash or Expense Account (Petty Cash). Please use Bank / Online UPI.",
+					);
+					return;
+				}
+
+				if (!expProofBase64) {
+					alert("📸 Photo Proof is mandatory for every expense! Please capture via Camera or select from Gallery.");
 					return;
 				}
 
@@ -29226,10 +30843,17 @@ ${closingNote}`;
 				}
 
 				const bankAccount =
-					mode !== "Cash"
+					mode === "Bank"
 						? document.getElementById("expBankAccount")?.value ||
 							(activeCompany === "SHIVOM" ? "ROSHAN" : "IOB")
 						: null;
+
+				const modeLabel =
+					mode === "PettyCash"
+						? "💼 Expense Account (Petty Cash)"
+						: mode === "Bank"
+							? "🏦 Bank / Online UPI"
+							: "💵 Cash";
 
 				const expConfirmed = await confirmEntrySubmission({
 					icon: "💸",
@@ -29239,17 +30863,21 @@ ${closingNote}`;
 					rows: [
 						{ label: "Category", value: category, highlight: true },
 						{ label: "Date", value: fmtDate(dateVal) },
-						{ label: "Payment Mode", value: mode },
-						{ label: "Account", value: bankAccount || "Cash" },
+						{ label: "Payment Mode", value: modeLabel },
+						{ label: "Account", value: mode === "PettyCash" ? "Expense Account (Petty Cash)" : (bankAccount || "Cash") },
 						{ label: "Staff", value: staff },
 						{ label: "Status", value: status },
+						{ label: "Proof", value: "📸 Attached" },
 						{ label: "Note", value: note || "-" },
 					],
 				});
 				if (!expConfirmed) return;
 
+				const expId = "EXP_" + Date.now();
+				const uploadedUrl = await uploadProofToCloudflare(expProofBase64, expId + "_PROOF");
+
 				const expRec = {
-					id: "EXP_" + Date.now(),
+					id: expId,
 					date: dateVal,
 					category,
 					mode,
@@ -29258,6 +30886,7 @@ ${closingNote}`;
 					staff,
 					note,
 					status,
+					proofPhoto: uploadedUrl || expProofBase64,
 					createdAt: new Date().toISOString(),
 					submittedBy: currentStaff ? currentStaff.name : (isAdminLoggedIn ? "Admin" : "Staff"),
 					paidAt: status === "Paid" ? new Date().toISOString() : null,
@@ -29270,6 +30899,10 @@ ${closingNote}`;
 					notifyExpenseBot(expRec, expRec.status === "Paid");
 				}
 				e.target.reset();
+				clearExpProofImage();
+				const mEl = document.getElementById("expMode");
+				if (mEl) mEl.value = "PettyCash";
+				toggleExpBankAccount(true);
 				const dEl = document.getElementById("expDate");
 				if (dEl) dEl.value = getLocalTodayStr();
 				const sEl = document.getElementById("expStaff");
@@ -29281,26 +30914,160 @@ ${closingNote}`;
 			}
 
 			async function markExpensePaid(expId) {
-				if (
-					!isAdminLoggedIn &&
-					(!currentStaff || (currentStaff.role !== "Manager" && currentStaff.role !== "Accountant"))
-				) {
-					alert("Only Admin, Manager, or Accountant can mark expenses as Reimbursed / Paid.");
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) is authorized to verify proof and pay expenses.");
 					return;
 				}
-				const ex = (state.expenses || []).find((x) => x.id === expId);
-				if (!ex) return;
-				if (!confirm(`Mark expense as Reimbursed / Paid: ${ex.category} (${fmtINR(ex.amount)}) to ${ex.staff}?`)) return;
+				openOwnerPayModal("expense", expId);
+			}
 
-				ex.status = "Paid";
-				ex.paidAt = new Date().toISOString();
-				ex.paidBy = isAdminLoggedIn ? "Admin (Roshan Thakre)" : (currentStaff ? currentStaff.name : "Manager");
+			function toggleOwnerPayBankGroup() {
+				const mode = document.getElementById("ownerPayMode")?.value || "PettyCash";
+				const grp = document.getElementById("ownerPayBankGroup");
+				if (grp) grp.style.display = mode === "Bank" ? "block" : "none";
+			}
 
-				await saveRecord("expenses", ex);
-				if (typeof notifyExpenseBot === "function") {
-					notifyExpenseBot(ex, true);
+			function populateBankSelectOptions(selId) {
+				const sel = document.getElementById(selId);
+				if (!sel) return;
+				const accs = typeof getBankAccountsList === "function" ? getBankAccountsList() : [];
+				sel.innerHTML = accs
+					.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.label || a.name || a.id)}</option>`)
+					.join("");
+			}
+
+			function openOwnerPayModal(type, targetId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can verify proof and mark payments as Paid.");
+					return;
 				}
-				showToast(`✅ Reimbursed ${fmtINR(ex.amount)} to ${ex.staff}!`);
+				document.getElementById("ownerPayType").value = type;
+				document.getElementById("ownerPayTargetId").value = targetId;
+				populateBankSelectOptions("ownerPayBankAccount");
+				const modeEl = document.getElementById("ownerPayMode");
+				if (modeEl) modeEl.value = "PettyCash";
+				toggleOwnerPayBankGroup();
+
+				const sumBox = document.getElementById("ownerPaySummaryBox");
+				const proofWrap = document.getElementById("ownerPayProofWrap");
+				const proofImgs = document.getElementById("ownerPayProofImgs");
+				const titleEl = document.getElementById("ownerPayModalTitle");
+
+				if (type === "expense") {
+					const ex = (state.expenses || []).find((x) => x.id === targetId);
+					if (!ex) return;
+					if (titleEl) titleEl.textContent = "✅ Verify Proof & Pay Expense";
+					if (sumBox) {
+						sumBox.innerHTML = `
+							<div><strong>Staff:</strong> ${escapeHtml(ex.staff || "-")}</div>
+							<div><strong>Category:</strong> ${escapeHtml(ex.category || "-")} | <strong>Date:</strong> ${fmtDate(ex.date)}</div>
+							<div><strong>Note:</strong> ${escapeHtml(ex.note || "-")}</div>
+							<div style="margin-top:4px;font-size:1.05rem;font-weight:800;color:#0f766e;">Amount: ${fmtINR(ex.amount)}</div>
+						`;
+					}
+					if (ex.proofPhoto && proofWrap && proofImgs) {
+						proofWrap.style.display = "block";
+						proofImgs.innerHTML = `<img src="${escapeHtml(ex.proofPhoto)}" onclick="openExpProofViewer('${escapeHtml(ex.proofPhoto)}', 'Expense Proof')" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #94a3b8;cursor:pointer;" title="Click to zoom" />`;
+					} else if (proofWrap) {
+						proofWrap.style.display = "none";
+					}
+				} else if (type === "petrol_single") {
+					const km = (state.pettyCashKmLogs || []).find((k) => k.id === targetId);
+					if (!km) return;
+					if (titleEl) titleEl.textContent = "✅ Verify Meter Proof & Pay Petrol";
+					if (sumBox) {
+						sumBox.innerHTML = `
+							<div><strong>Staff:</strong> ${escapeHtml(km.staff || "-")} | <strong>Date:</strong> ${fmtDate(km.date)}</div>
+							<div><strong>Reading:</strong> ${km.startKm} → ${km.endKm} = <strong>${km.totalKm} km</strong> @ ₹${km.ratePerKm}/km</div>
+							<div style="margin-top:4px;font-size:1.05rem;font-weight:800;color:#0f766e;">Amount: ${fmtINR(km.amount)}</div>
+						`;
+					}
+					if (proofWrap && proofImgs) {
+						const imgs = [];
+						if (km.startPhoto) imgs.push(`<div><div style="font-size:0.7rem;font-weight:700;">Morning Start</div><img src="${escapeHtml(km.startPhoto)}" onclick="openExpProofViewer('${escapeHtml(km.startPhoto)}', 'Morning Start Meter')" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #94a3b8;cursor:pointer;" /></div>`);
+						if (km.endPhoto) imgs.push(`<div><div style="font-size:0.7rem;font-weight:700;">Evening End</div><img src="${escapeHtml(km.endPhoto)}" onclick="openExpProofViewer('${escapeHtml(km.endPhoto)}', 'Evening End Meter')" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #94a3b8;cursor:pointer;" /></div>`);
+						proofImgs.innerHTML = imgs.join("");
+						proofWrap.style.display = imgs.length ? "block" : "none";
+					}
+				} else if (type === "petrol_staff_all") {
+					const staffName = targetId;
+					const pending = (state.pettyCashKmLogs || []).filter((k) => k.staff === staffName && k.status === "Pending");
+					const totKm = pending.reduce((s, k) => s + Number(k.totalKm || 0), 0);
+					const totAmt = pending.reduce((s, k) => s + Number(k.amount || 0), 0);
+					if (titleEl) titleEl.textContent = "✅ Pay All Pending Petrol Claims";
+					if (sumBox) {
+						sumBox.innerHTML = `
+							<div><strong>Staff:</strong> ${escapeHtml(staffName)}</div>
+							<div><strong>Pending Entries:</strong> ${pending.length} days (${totKm.toFixed(1)} km total)</div>
+							<div style="margin-top:4px;font-size:1.05rem;font-weight:800;color:#0f766e;">Total Amount: ${fmtINR(totAmt)}</div>
+						`;
+					}
+					if (proofWrap) proofWrap.style.display = "none";
+					if (modeEl) modeEl.value = "Bank";
+					toggleOwnerPayBankGroup();
+				}
+				openModal("ownerPayExpenseModal");
+			}
+
+			async function confirmOwnerPayExpense(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can mark expenses as Paid.");
+					return;
+				}
+				const type = document.getElementById("ownerPayType")?.value || "expense";
+				const targetId = document.getElementById("ownerPayTargetId")?.value || "";
+				const mode = document.getElementById("ownerPayMode")?.value || "PettyCash";
+				const bankAccount = mode === "Bank" ? (document.getElementById("ownerPayBankAccount")?.value || (activeCompany === "SHIVOM" ? "ROSHAN" : "IOB")) : null;
+
+				if (type === "expense") {
+					const ex = (state.expenses || []).find((x) => x.id === targetId);
+					if (!ex) return;
+					if ((mode === "PettyCash" || mode === "Cash") && Number(ex.amount || 0) > 10000) {
+						alert("⚠️ GST & Income Tax Rule (Sec 40A(3)): Amounts above ₹10,000 must be paid via Bank / Online UPI.");
+						return;
+					}
+					ex.status = "Paid";
+					ex.mode = mode;
+					ex.bankAccount = bankAccount;
+					ex.paidAt = new Date().toISOString();
+					ex.paidBy = "Owner (Admin)";
+					await saveRecord("expenses", ex);
+					if (typeof notifyExpenseBot === "function") notifyExpenseBot(ex, true);
+					showToast(`✅ Paid ${fmtINR(ex.amount)} to ${ex.staff} via ${mode === "PettyCash" ? "Expense Account" : mode}!`);
+				} else if (type === "petrol_single") {
+					const km = (state.pettyCashKmLogs || []).find((k) => k.id === targetId);
+					if (!km) return;
+					if ((mode === "PettyCash" || mode === "Cash") && Number(km.amount || 0) > 10000) {
+						alert("⚠️ GST & Income Tax Rule (Sec 40A(3)): Amounts above ₹10,000 must be paid via Bank / Online UPI.");
+						return;
+					}
+					km.status = "Paid";
+					km.mode = mode;
+					km.bankAccount = bankAccount;
+					km.paidAt = new Date().toISOString();
+					km.paidBy = "Owner (Admin)";
+					await saveRecord("pettyCashKmLogs", km);
+					showToast(`✅ Petrol Paid: ${fmtINR(km.amount)} to ${km.staff}!`);
+				} else if (type === "petrol_staff_all") {
+					const pending = (state.pettyCashKmLogs || []).filter((k) => k.staff === targetId && k.status === "Pending");
+					const totAmt = pending.reduce((s, k) => s + Number(k.amount || 0), 0);
+					if ((mode === "PettyCash" || mode === "Cash") && totAmt > 10000) {
+						alert("⚠️ GST & Income Tax Rule (Sec 40A(3)): Total payout above ₹10,000 must be paid via Bank / Online UPI.");
+						return;
+					}
+					const nowIso = new Date().toISOString();
+					for (const km of pending) {
+						km.status = "Paid";
+						km.mode = mode;
+						km.bankAccount = bankAccount;
+						km.paidAt = nowIso;
+						km.paidBy = "Owner (Admin)";
+						await saveRecord("pettyCashKmLogs", km);
+					}
+					showToast(`✅ Paid all ${pending.length} petrol entries (${fmtINR(totAmt)}) to ${targetId}!`);
+				}
+				closeModal("ownerPayExpenseModal");
 				renderExpensesTab();
 				if (currentViewingLedgerStaffName) openStaffAdvanceLedgerModal(currentViewingLedgerStaffName);
 			}
@@ -29557,13 +31324,16 @@ ${closingNote}`;
 
 				// Calculate KPIs for Admin / Manager (only actual Paid / Salary Advance outflows; Pending claims shown separately)
 				const paidPeriodExpenses = periodExpenses.filter((x) => x.status !== "Pending");
+				const pettyExp = paidPeriodExpenses
+					.filter((x) => x.mode === "PettyCash")
+					.reduce((s, x) => s + Number(x.amount || 0), 0);
 				const cashExp = paidPeriodExpenses
 					.filter((x) => x.mode === "Cash")
 					.reduce((s, x) => s + Number(x.amount || 0), 0);
 				const bankExp = paidPeriodExpenses
-					.filter((x) => x.mode !== "Cash")
+					.filter((x) => x.mode === "Bank")
 					.reduce((s, x) => s + Number(x.amount || 0), 0);
-				const totalExp = cashExp + bankExp;
+				const totalExp = pettyExp + cashExp + bankExp;
 
 				const cashCol = (state.collections || [])
 					.filter((c) => c.mode === "Cash" && inPeriod(c.date))
@@ -29691,7 +31461,7 @@ ${closingNote}`;
 				setTxt("expKpiTotal", fmtINR(totalExp));
 				setTxt(
 					"expKpiSplit",
-					`Cash: ${fmtINR(cashExp)} | Bank/UPI: ${fmtINR(bankExp)} (${periodExpenses.length} entries)`,
+					`Petty A/C: ${fmtINR(pettyExp)} | Cash: ${fmtINR(cashExp)} | Bank: ${fmtINR(bankExp)} (${periodExpenses.length})`,
 				);
 				setTxt("expKpiCashCol", fmtINR(cashCol));
 				setTxt("expKpiBankDep", `Bank Deposited: ${fmtINR(bankDep)}`);
@@ -29777,6 +31547,12 @@ ${closingNote}`;
 								badgeHtml = `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:700;">🟢 Paid</span>`;
 							}
 
+							const modePillClass = x.mode === "Cash" ? "pill-yellow" : (x.mode === "PettyCash" ? "pill-blue" : "pill-green");
+							const modePillLabel = x.mode === "PettyCash" ? "💼 Expense A/C" : (x.mode === "Bank" ? "🏦 Bank" : "💵 Cash");
+							const proofBtnHtml = x.proofPhoto
+								? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(x.proofPhoto)}', 'Expense Proof: ${escapeHtml(x.category || "")}')" title="View Proof">📎 Proof</button>`
+								: `<span style="font-size:0.68rem;color:#94a3b8;">No Proof</span>`;
+
 							return `
 								<tr>
 									<td>${fmtDate(x.date)}</td>
@@ -29786,14 +31562,15 @@ ${closingNote}`;
 									</td>
 									<td>
 										<div style="font-weight:600;color:#0f172a;">${escapeHtml(x.staff || "Owner")}</div>
-										<span class="pill ${x.mode === "Cash" ? "pill-yellow" : "pill-green"}" style="font-size:0.7rem;margin-top:2px;">${x.mode}</span>
+										<span class="pill ${modePillClass}" style="font-size:0.7rem;margin-top:2px;">${modePillLabel}</span>
 									</td>
 									<td class="text-center">${badgeHtml}</td>
 									<td class="text-right font-bold" style="color:${isSalaryAdv ? "#b45309" : "#dc2626"};">${fmtINR(x.amount)}</td>
 									<td class="text-center">
-										<div style="display:inline-flex;gap:4px;align-items:center;">
-											${isPending && (isAdmin || isManager)
-												? `<button type="button" class="btn btn-success btn-xs" onclick="markExpensePaid('${x.id}')" title="Reimburse / Pay">✅ Pay</button>`
+										<div style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:center;">
+											${proofBtnHtml}
+											${isPending && isAdmin
+												? `<button type="button" class="btn btn-success btn-xs" onclick="markExpensePaid('${x.id}')" title="Verify Proof & Pay (Owner Only)">✅ Pay</button>`
 												: ""
 											}
 											${isAdmin
@@ -29877,6 +31654,626 @@ ${closingNote}`;
 							.join("");
 					}
 				}
+
+				renderPettyCashWalletCard(selMonth, allTime, isSalesperson, isAdmin);
+				renderPetrolKmSection(selMonth, allTime, isSalesperson, isAdmin);
+			}
+
+			// ==================== EXPENSE ACCOUNT (PETTY CASH) & DAILY PETROL KM ====================
+			function computePettyCashSummary(selMonth = "", allTime = true) {
+				const topups = state.pettyCashTopups || [];
+				const expenses = state.expenses || [];
+				const kmLogs = state.pettyCashKmLogs || [];
+
+				const totalTopups = topups.reduce((s, t) => s + Number(t.amount || 0), 0);
+				const totalExpPaid = expenses
+					.filter((x) => x.mode === "PettyCash" && x.status !== "Pending")
+					.reduce((s, x) => s + Number(x.amount || 0), 0);
+				const totalPetrolPaid = kmLogs
+					.filter((k) => k.mode === "PettyCash" && k.status === "Paid")
+					.reduce((s, k) => s + Number(k.amount || 0), 0);
+				const balance = Number((totalTopups - totalExpPaid - totalPetrolPaid).toFixed(2));
+
+				const inPeriod = (d) => allTime || !selMonth || String(d || "").startsWith(selMonth);
+				const periodTopups = topups.filter((t) => inPeriod(t.date)).reduce((s, t) => s + Number(t.amount || 0), 0);
+				const periodExpPaid = expenses
+					.filter((x) => x.mode === "PettyCash" && x.status !== "Pending" && inPeriod(x.date))
+					.reduce((s, x) => s + Number(x.amount || 0), 0);
+				const periodPetrolPaid = kmLogs
+					.filter((k) => k.mode === "PettyCash" && k.status === "Paid" && inPeriod(k.date))
+					.reduce((s, k) => s + Number(k.amount || 0), 0);
+
+				return {
+					totalTopups,
+					totalExpPaid,
+					totalPetrolPaid,
+					balance,
+					periodTopups,
+					periodOut: Number((periodExpPaid + periodPetrolPaid).toFixed(2)),
+				};
+			}
+
+			function renderPettyCashWalletCard(selMonth, allTime, isSalesperson, isAdmin) {
+				const card = document.getElementById("pettyCashWalletCard");
+				if (!card) return;
+				if (isSalesperson) {
+					card.style.display = "none";
+					return;
+				}
+				card.style.display = "block";
+				const sum = computePettyCashSummary(selMonth, allTime);
+				const balEl = document.getElementById("pettyCashBalanceVal");
+				const subEl = document.getElementById("pettyCashWalletSub");
+				const lowEl = document.getElementById("pettyCashLowBadge");
+				const topBtn = document.getElementById("btnPettyCashTopup");
+				if (balEl) {
+					balEl.textContent = fmtINR(sum.balance);
+					balEl.style.color = sum.balance < 0 ? "#dc2626" : (sum.balance < 500 ? "#d97706" : "#0f172a");
+				}
+				if (subEl) {
+					subEl.textContent = `${allTime ? "All Time" : "Selected Month"} Top-up: ${fmtINR(sum.periodTopups)} | Paid from Account: ${fmtINR(sum.periodOut)} | Total Funded: ${fmtINR(sum.totalTopups)}`;
+				}
+				if (lowEl) {
+					lowEl.style.display = sum.balance < 500 ? "inline-block" : "none";
+				}
+				if (topBtn) {
+					topBtn.style.display = isAdmin ? "inline-flex" : "none";
+				}
+			}
+
+			function handlePcTopupProofSelect(e) {
+				const file = e.target.files && e.target.files[0];
+				if (!file) return;
+				compressProofImageFile(file, (dataUrl) => {
+					pcTopupProofBase64 = dataUrl;
+					const prev = document.getElementById("pcTopupProofPreview");
+					const img = document.getElementById("pcTopupProofImgTag");
+					const st = document.getElementById("pcTopupProofStatus");
+					if (img) img.src = dataUrl;
+					if (prev) prev.style.display = "flex";
+					if (st) {
+						st.textContent = "✓ Proof attached";
+						st.style.color = "#166534";
+					}
+					showToast("✓ Top-up proof attached! 📸");
+				});
+			}
+
+			function clearPcTopupProof() {
+				pcTopupProofBase64 = "";
+				const f1 = document.getElementById("pcTopupProofFile");
+				const f2 = document.getElementById("pcTopupProofCamera");
+				if (f1) f1.value = "";
+				if (f2) f2.value = "";
+				const prev = document.getElementById("pcTopupProofPreview");
+				const img = document.getElementById("pcTopupProofImgTag");
+				const st = document.getElementById("pcTopupProofStatus");
+				if (img) img.src = "";
+				if (prev) prev.style.display = "none";
+				if (st) {
+					st.textContent = "No proof attached";
+					st.style.color = "#64748b";
+				}
+			}
+
+			function openPettyCashTopupModal() {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can add funds to the Expense Account.");
+					return;
+				}
+				const dEl = document.getElementById("pcTopupDate");
+				const aEl = document.getElementById("pcTopupAmount");
+				const nEl = document.getElementById("pcTopupNote");
+				const fromEl = document.getElementById("pcTopupFromAccount");
+				if (dEl) dEl.value = getLocalTodayStr();
+				if (aEl) aEl.value = "";
+				if (nEl) nEl.value = "";
+				clearPcTopupProof();
+				if (fromEl) {
+					const accs = typeof getBankAccountsList === "function" ? getBankAccountsList() : [];
+					fromEl.innerHTML =
+						accs.map((a) => `<option value="${escapeHtml(a.id)}">🏦 ${escapeHtml(a.label || a.name || a.id)}</option>`).join("") +
+						`<option value="CASH">💵 Office Cash-in-Hand (Counter)</option>` +
+						`<option value="OWNER_PERSONAL">👤 Owner Personal / Capital</option>`;
+				}
+				openModal("pettyCashTopupModal");
+			}
+
+			async function handleSavePettyCashTopup(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can add funds to Expense Account.");
+					return;
+				}
+				const dateVal = (document.getElementById("pcTopupDate")?.value || "").trim() || getLocalTodayStr();
+				const amount = Number(document.getElementById("pcTopupAmount")?.value || 0);
+				const fromAccount = document.getElementById("pcTopupFromAccount")?.value || "CASH";
+				const note = (document.getElementById("pcTopupNote")?.value || "").trim();
+				if (amount <= 0) {
+					alert("Please enter a valid top-up amount.");
+					return;
+				}
+				const topupId = "PCT_" + Date.now();
+				const uploadedUrl = pcTopupProofBase64 ? await uploadProofToCloudflare(pcTopupProofBase64, topupId + "_PROOF") : null;
+				const rec = {
+					id: topupId,
+					date: dateVal,
+					amount: Number(amount.toFixed(2)),
+					fromAccount,
+					note,
+					proofPhoto: uploadedUrl || pcTopupProofBase64 || "",
+					createdAt: new Date().toISOString(),
+					createdBy: "Owner (Admin)",
+				};
+				if (!state.pettyCashTopups) state.pettyCashTopups = [];
+				await saveRecord("pettyCashTopups", rec);
+
+				// Auto-record Contra Entry when funded from Bank or Office Cash
+				if (fromAccount !== "OWNER_PERSONAL") {
+					const contraRec = {
+						id: "CT_PC_" + topupId,
+						date: dateVal,
+						fromAccount,
+						toAccount: "PETTY_CASH",
+						amount: Number(amount.toFixed(2)),
+						refNo: "Petty Cash Top-up",
+						notes: note || "Expense Account Fund Transfer",
+						createdAt: new Date().toISOString(),
+					};
+					if (!state.contraEntries) state.contraEntries = [];
+					await saveRecord("contraEntries", contraRec);
+				}
+
+				closeModal("pettyCashTopupModal");
+				showToast(`💼 Added ${fmtINR(rec.amount)} to Expense Account!`);
+				renderExpensesTab();
+			}
+
+			async function deletePettyCashTopup(topupId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can delete top-ups.");
+					return;
+				}
+				if (!confirm("Delete this Expense Account top-up entry? Linked Contra transfer (if any) will also be removed.")) return;
+				await deleteRecord("pettyCashTopups", topupId);
+				const linkedContra = (state.contraEntries || []).find((c) => c.id === "CT_PC_" + topupId);
+				if (linkedContra) {
+					await deleteRecord("contraEntries", linkedContra.id);
+				}
+				showToast("🗑️ Deleted top-up entry.");
+				openPettyCashPassbookModal();
+				renderExpensesTab();
+			}
+
+			function openPettyCashPassbookModal() {
+				const body = document.getElementById("pcPassbookBody");
+				const sub = document.getElementById("pcPassbookSub");
+				if (!body) return;
+				const entries = [];
+				(state.pettyCashTopups || []).forEach((t) => {
+					const srcLabel = t.fromAccount === "CASH" ? "Office Cash" : (t.fromAccount === "OWNER_PERSONAL" ? "Owner Capital" : (typeof getAccShortName === "function" ? getAccShortName(t.fromAccount) : t.fromAccount));
+					entries.push({
+						date: t.date || "",
+						ts: t.createdAt || t.date || "",
+						kind: "topup",
+						id: t.id,
+						title: `Top-up from ${srcLabel}`,
+						sub: t.note || "",
+						inAmt: Number(t.amount || 0),
+						outAmt: 0,
+						proofPhoto: t.proofPhoto || "",
+					});
+				});
+				(state.expenses || [])
+					.filter((x) => x.mode === "PettyCash" && x.status !== "Pending")
+					.forEach((x) => {
+						entries.push({
+							date: x.date || "",
+							ts: x.paidAt || x.createdAt || x.date || "",
+							kind: "expense",
+							id: x.id,
+							title: `${x.category || "Expense"} (${x.staff || "-"})`,
+							sub: x.note || "",
+							inAmt: 0,
+							outAmt: Number(x.amount || 0),
+							proofPhoto: x.proofPhoto || "",
+						});
+					});
+				(state.pettyCashKmLogs || [])
+					.filter((k) => k.mode === "PettyCash" && k.status === "Paid")
+					.forEach((k) => {
+						entries.push({
+							date: k.date || "",
+							ts: k.paidAt || k.createdAt || k.date || "",
+							kind: "petrol",
+							id: k.id,
+							title: `Petrol KM (${k.staff || "-"}) — ${k.totalKm} km @ ₹${k.ratePerKm}`,
+							sub: `${k.startKm} → ${k.endKm}`,
+							inAmt: 0,
+							outAmt: Number(k.amount || 0),
+							proofPhoto: k.endPhoto || k.startPhoto || "",
+						});
+					});
+
+				entries.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.ts).localeCompare(String(b.ts)));
+				let runBal = 0;
+				const rows = entries.map((e) => {
+					runBal += e.inAmt - e.outAmt;
+					const proofBtn = e.proofPhoto
+						? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(e.proofPhoto)}', '${escapeHtml(e.title)}')">📎 View</button>`
+						: `<span style="color:#94a3b8;font-size:0.72rem;">-</span>`;
+					const delBtn = isAdminLoggedIn && e.kind === "topup"
+						? `<button type="button" class="btn btn-danger btn-xs" onclick="deletePettyCashTopup('${e.id}')" title="Delete Top-up">🗑️</button>`
+						: "";
+					return `
+						<tr>
+							<td>${fmtDate(e.date)}</td>
+							<td>
+								<strong>${escapeHtml(e.title)}</strong>
+								<div style="font-size:0.74rem;color:#64748b;">${escapeHtml(e.sub)}</div>
+							</td>
+							<td class="text-right font-bold" style="color:#16a34a;">${e.inAmt > 0 ? "+" + fmtINR(e.inAmt) : "-"}</td>
+							<td class="text-right font-bold" style="color:#dc2626;">${e.outAmt > 0 ? "−" + fmtINR(e.outAmt) : "-"}</td>
+							<td class="text-right font-bold" style="color:${runBal < 0 ? "#dc2626" : "#0f172a"};">${fmtINR(runBal)}</td>
+							<td class="text-center"><div style="display:inline-flex;gap:4px;">${proofBtn}${delBtn}</div></td>
+						</tr>
+					`;
+				});
+				if (sub) sub.textContent = `Current Balance: ${fmtINR(runBal)} | Total Entries: ${entries.length}`;
+				body.innerHTML = rows.length
+					? rows.reverse().join("")
+					: `<tr><td colspan="6" class="text-center" style="padding:18px;color:var(--muted);">No Expense Account transactions yet.</td></tr>`;
+				openModal("pettyCashPassbookModal");
+			}
+
+			function getPetrolRatePerKm() {
+				const r = Number(state.settings && state.settings.pettyCashPetrolRate);
+				return r > 0 ? r : 3;
+			}
+
+			function openChangePetrolRateModal() {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can change the Petrol Rate per KM.");
+					return;
+				}
+				const inp = document.getElementById("petrolRateInput");
+				if (inp) inp.value = String(getPetrolRatePerKm());
+				openModal("changePetrolRateModal");
+			}
+
+			async function handleSavePetrolRate(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can change the Petrol Rate per KM.");
+					return;
+				}
+				const newRate = Number(document.getElementById("petrolRateInput")?.value || 0);
+				if (newRate <= 0) {
+					alert("Please enter a valid rate per KM.");
+					return;
+				}
+				try {
+					const res = await apiFetch(`/api/settings?co=${encodeURIComponent(activeCompany)}`, {
+						method: "PUT",
+						body: JSON.stringify({ pettyCashPetrolRate: Number(newRate.toFixed(2)) }),
+					});
+					if (!res.ok) throw new Error("Failed to save petrol rate");
+					const json = await res.json();
+					state.settings = (json && json.settings) ? json.settings : { ...(state.settings || {}), pettyCashPetrolRate: Number(newRate.toFixed(2)) };
+					persistLocal();
+					closeModal("changePetrolRateModal");
+					showToast(`⛽ Petrol Rate updated to ₹${newRate} / km!`);
+					renderExpensesTab();
+				} catch (err) {
+					alert("Could not update Petrol Rate: " + (err && err.message ? err.message : err));
+				}
+			}
+
+			function handlePetrolPhotoSelect(e, side) {
+				const file = e.target.files && e.target.files[0];
+				if (!file) return;
+				compressProofImageFile(file, (dataUrl) => {
+					if (side === "start") {
+						petrolStartBase64 = dataUrl;
+						const img = document.getElementById("petrolStartImgTag");
+						const prev = document.getElementById("petrolStartPreview");
+						const st = document.getElementById("petrolStartPhotoStatus");
+						if (img) img.src = dataUrl;
+						if (prev) prev.style.display = "flex";
+						if (st) { st.textContent = "✓ Start photo"; st.style.color = "#166534"; }
+					} else {
+						petrolEndBase64 = dataUrl;
+						const img = document.getElementById("petrolEndImgTag");
+						const prev = document.getElementById("petrolEndPreview");
+						const st = document.getElementById("petrolEndPhotoStatus");
+						if (img) img.src = dataUrl;
+						if (prev) prev.style.display = "flex";
+						if (st) { st.textContent = "✓ End photo"; st.style.color = "#166534"; }
+					}
+					showToast(`✓ ${side === "start" ? "Morning Start" : "Evening End"} meter photo attached! 📸`);
+				});
+			}
+
+			function clearPetrolPhoto(side) {
+				if (side === "start") {
+					petrolStartBase64 = "";
+					const f1 = document.getElementById("petrolStartFile");
+					const f2 = document.getElementById("petrolStartCameraFile");
+					if (f1) f1.value = "";
+					if (f2) f2.value = "";
+					const prev = document.getElementById("petrolStartPreview");
+					const img = document.getElementById("petrolStartImgTag");
+					const st = document.getElementById("petrolStartPhotoStatus");
+					if (img) img.src = "";
+					if (prev) prev.style.display = "none";
+					if (st) { st.textContent = "No photo"; st.style.color = "#dc2626"; }
+				} else {
+					petrolEndBase64 = "";
+					const f1 = document.getElementById("petrolEndFile");
+					const f2 = document.getElementById("petrolEndCameraFile");
+					if (f1) f1.value = "";
+					if (f2) f2.value = "";
+					const prev = document.getElementById("petrolEndPreview");
+					const img = document.getElementById("petrolEndImgTag");
+					const st = document.getElementById("petrolEndPhotoStatus");
+					if (img) img.src = "";
+					if (prev) prev.style.display = "none";
+					if (st) { st.textContent = "Optional now"; st.style.color = "#64748b"; }
+				}
+			}
+
+			function resetPetrolKmForm() {
+				const editEl = document.getElementById("petrolEditId");
+				const dEl = document.getElementById("petrolDate");
+				const sEl = document.getElementById("petrolStartKm");
+				const eEl = document.getElementById("petrolEndKm");
+				const btn = document.getElementById("petrolSubmitBtn");
+				const cBtn = document.getElementById("petrolCancelEditBtn");
+				const hint = document.getElementById("petrolLiveCalcHint");
+				if (editEl) editEl.value = "";
+				if (dEl) dEl.value = getLocalTodayStr();
+				if (sEl) { sEl.value = ""; sEl.readOnly = false; }
+				if (eEl) eEl.value = "";
+				if (btn) btn.textContent = "💾 Save Petrol KM Entry";
+				if (cBtn) cBtn.style.display = "none";
+				if (hint) hint.textContent = "";
+				clearPetrolPhoto("start");
+				clearPetrolPhoto("end");
+			}
+
+			function editPetrolEndKm(id) {
+				const km = (state.pettyCashKmLogs || []).find((k) => k.id === id);
+				if (!km) return;
+				document.getElementById("petrolEditId").value = km.id;
+				document.getElementById("petrolDate").value = km.date || getLocalTodayStr();
+				const sSel = document.getElementById("petrolStaffSelect");
+				if (sSel) sSel.value = km.staff;
+				const sInp = document.getElementById("petrolStartKm");
+				if (sInp) sInp.value = km.startKm;
+				petrolStartBase64 = km.startPhoto || "";
+				if (petrolStartBase64) {
+					const img = document.getElementById("petrolStartImgTag");
+					const prev = document.getElementById("petrolStartPreview");
+					const st = document.getElementById("petrolStartPhotoStatus");
+					if (img) img.src = petrolStartBase64;
+					if (prev) prev.style.display = "flex";
+					if (st) { st.textContent = "✓ Start photo"; st.style.color = "#166534"; }
+				}
+				const eInp = document.getElementById("petrolEndKm");
+				if (eInp) {
+					eInp.value = km.endKm != null ? km.endKm : "";
+					eInp.focus();
+				}
+				petrolEndBase64 = km.endPhoto || "";
+				if (petrolEndBase64) {
+					const img = document.getElementById("petrolEndImgTag");
+					const prev = document.getElementById("petrolEndPreview");
+					const st = document.getElementById("petrolEndPhotoStatus");
+					if (img) img.src = petrolEndBase64;
+					if (prev) prev.style.display = "flex";
+					if (st) { st.textContent = "✓ End photo"; st.style.color = "#166534"; }
+				}
+				const btn = document.getElementById("petrolSubmitBtn");
+				const cBtn = document.getElementById("petrolCancelEditBtn");
+				if (btn) btn.textContent = "🌆 Save Evening End KM";
+				if (cBtn) cBtn.style.display = "inline-flex";
+				document.getElementById("petrolKmCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+			}
+
+			async function handleSavePetrolKm(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn && !currentStaff) {
+					alert("Please log in first.");
+					return;
+				}
+				const editId = (document.getElementById("petrolEditId")?.value || "").trim();
+				const dateVal = (document.getElementById("petrolDate")?.value || "").trim() || getLocalTodayStr();
+				const staff = !isAdminLoggedIn && currentStaff
+					? currentStaff.name
+					: (document.getElementById("petrolStaffSelect")?.value || "Roshan Thakre");
+				const startKm = Number(document.getElementById("petrolStartKm")?.value);
+				const endKmRaw = (document.getElementById("petrolEndKm")?.value || "").trim();
+				const hasEndKm = endKmRaw !== "";
+				const endKm = hasEndKm ? Number(endKmRaw) : null;
+
+				if (isNaN(startKm) || startKm < 0) {
+					alert("Please enter a valid Morning Start KM.");
+					return;
+				}
+				if (!petrolStartBase64) {
+					alert("📸 Morning Start Meter Photo is mandatory!");
+					return;
+				}
+				if (hasEndKm) {
+					if (isNaN(endKm) || endKm <= startKm) {
+						alert("Evening End KM must be greater than Morning Start KM.");
+						return;
+					}
+					if (!petrolEndBase64) {
+						alert("📸 Evening End Meter Photo is mandatory when entering End KM!");
+						return;
+					}
+				}
+
+				const recId = editId || ("PKM_" + Date.now());
+				const existing = editId ? (state.pettyCashKmLogs || []).find((k) => k.id === editId) : null;
+				const ratePerKm = existing && existing.ratePerKm ? Number(existing.ratePerKm) : getPetrolRatePerKm();
+				const totalKm = hasEndKm ? Number((endKm - startKm).toFixed(1)) : 0;
+				const amount = hasEndKm ? Number((totalKm * ratePerKm).toFixed(2)) : 0;
+				const status = hasEndKm ? (existing && existing.status === "Paid" && isAdminLoggedIn ? "Paid" : "Pending") : "Open";
+
+				const startPhotoUrl = petrolStartBase64.startsWith("data:")
+					? (await uploadProofToCloudflare(petrolStartBase64, recId + "_START")) || petrolStartBase64
+					: petrolStartBase64;
+				const endPhotoUrl = petrolEndBase64
+					? (petrolEndBase64.startsWith("data:")
+						? (await uploadProofToCloudflare(petrolEndBase64, recId + "_END")) || petrolEndBase64
+						: petrolEndBase64)
+					: "";
+
+				const rec = {
+					id: recId,
+					date: dateVal,
+					staff,
+					startKm,
+					startPhoto: startPhotoUrl,
+					endKm,
+					endPhoto: endPhotoUrl,
+					totalKm,
+					ratePerKm,
+					amount,
+					status,
+					mode: existing ? existing.mode : null,
+					bankAccount: existing ? existing.bankAccount : null,
+					createdAt: existing ? existing.createdAt : new Date().toISOString(),
+					updatedAt: new Date().toISOString(),
+				};
+
+				if (!state.pettyCashKmLogs) state.pettyCashKmLogs = [];
+				await saveRecord("pettyCashKmLogs", rec);
+				resetPetrolKmForm();
+				showToast(hasEndKm ? `⛽ Petrol KM saved: ${totalKm} km × ₹${ratePerKm} = ${fmtINR(amount)}` : `🌅 Morning Start KM saved (${startKm} km)!`);
+				renderExpensesTab();
+			}
+
+			async function deletePetrolKm(id) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can delete Petrol KM entries.");
+					return;
+				}
+				if (!confirm("Delete this Petrol KM entry?")) return;
+				await deleteRecord("pettyCashKmLogs", id);
+				showToast("🗑️ Deleted Petrol KM entry.");
+				renderExpensesTab();
+			}
+
+			function renderPetrolKmSection(selMonth, allTime, isSalesperson, isAdmin) {
+				const tbody = document.getElementById("petrolKmTableBody");
+				if (!tbody) return;
+				const rateBadge = document.getElementById("petrolRateDisplayBadge");
+				if (rateBadge) rateBadge.textContent = `₹${getPetrolRatePerKm()} / km`;
+
+				const dEl = document.getElementById("petrolDate");
+				if (dEl && !dEl.value) dEl.value = getLocalTodayStr();
+
+				const sSel = document.getElementById("petrolStaffSelect");
+				if (sSel) {
+					if (isSalesperson && currentStaff) {
+						sSel.innerHTML = `<option value="${escapeHtml(currentStaff.name)}">${escapeHtml(currentStaff.name)}</option>`;
+						sSel.disabled = true;
+					} else {
+						const curVal = sSel.value;
+						const allMembers = typeof getAllStaffMembers === "function" ? getAllStaffMembers() : [];
+						sSel.innerHTML = allMembers
+							.map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)} (${escapeHtml(m.role || "Staff")})</option>`)
+							.join("");
+						sSel.disabled = false;
+						if (curVal && Array.from(sSel.options).some((o) => o.value === curVal)) sSel.value = curVal;
+					}
+				}
+
+				const inPeriod = (d) => allTime || !selMonth || String(d || "").startsWith(selMonth);
+				let logs = (state.pettyCashKmLogs || []).filter((k) => inPeriod(k.date));
+				if (isSalesperson && currentStaff) {
+					logs = logs.filter((k) => k.staff === currentStaff.name);
+				}
+
+				// Monthly Summary per Salesperson (Owner / Manager / Accountant)
+				const sumWrap = document.getElementById("petrolMonthlySummaryWrap");
+				const sumBody = document.getElementById("petrolSummaryBody");
+				if (sumWrap && sumBody) {
+					if (isSalesperson) {
+						sumWrap.style.display = "none";
+					} else {
+						sumWrap.style.display = "block";
+						const byStaff = {};
+						logs.forEach((k) => {
+							const st = k.staff || "Staff";
+							if (!byStaff[st]) byStaff[st] = { staff: st, pendKm: 0, pendAmt: 0, paidKm: 0, paidAmt: 0 };
+							if (k.status === "Pending") {
+								byStaff[st].pendKm += Number(k.totalKm || 0);
+								byStaff[st].pendAmt += Number(k.amount || 0);
+							} else if (k.status === "Paid") {
+								byStaff[st].paidKm += Number(k.totalKm || 0);
+								byStaff[st].paidAmt += Number(k.amount || 0);
+							}
+						});
+						const sumRows = Object.values(byStaff);
+						sumBody.innerHTML = sumRows.length
+							? sumRows.map((r) => `
+								<tr>
+									<td class="font-bold">${escapeHtml(r.staff)}</td>
+									<td class="text-right">${r.pendKm.toFixed(1)} km</td>
+									<td class="text-right font-bold" style="color:${r.pendAmt > 0 ? "#dc2626" : "#64748b"};">${fmtINR(r.pendAmt)}</td>
+									<td class="text-right">${r.paidKm.toFixed(1)} km</td>
+									<td class="text-right font-bold" style="color:#16a34a;">${fmtINR(r.paidAmt)}</td>
+									<td class="text-center">
+										${isAdmin && r.pendAmt > 0
+											? `<button type="button" class="btn btn-success btn-xs" onclick="openOwnerPayModal('petrol_staff_all', '${escapeHtml(r.staff)}')">✅ Pay All</button>`
+											: `<span style="font-size:0.74rem;color:#64748b;">-</span>`}
+									</td>
+								</tr>
+							`).join("")
+							: `<tr><td colspan="6" class="text-center" style="padding:12px;color:var(--muted);">No Petrol KM entries in this period.</td></tr>`;
+					}
+				}
+
+				if (logs.length === 0) {
+					tbody.innerHTML = `<tr><td colspan="7" class="text-center" style="padding:16px;color:var(--muted);">No Petrol KM entries yet.</td></tr>`;
+					return;
+				}
+				tbody.innerHTML = logs
+					.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+					.map((k) => {
+						const stBadge = k.status === "Open"
+							? `<span class="badge" style="background:#fef3c7;color:#92400e;font-weight:700;">🌅 Morning Open</span>`
+							: (k.status === "Paid"
+								? `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:700;">🟢 Paid</span>`
+								: `<span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:700;">🔴 Pending</span>`);
+						const startBtn = k.startPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.startPhoto)}', 'Start Meter (${k.startKm} km)')">📷</button>` : "";
+						const endBtn = k.endPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.endPhoto)}', 'End Meter (${k.endKm} km)')">📷</button>` : "";
+						const canAddEnd = k.status === "Open" && (isAdmin || (currentStaff && k.staff === currentStaff.name));
+						return `
+							<tr>
+								<td>${fmtDate(k.date)}</td>
+								<td class="font-bold">${escapeHtml(k.staff || "-")}</td>
+								<td class="text-right">${k.startKm} ${startBtn}</td>
+								<td class="text-right">${k.endKm != null ? `${k.endKm} ${endBtn}` : `<span style="color:#94a3b8;">Pending</span>`}</td>
+								<td class="text-right font-bold" style="color:#0369a1;">
+									${k.status === "Open" ? "-" : `${k.totalKm} km × ₹${k.ratePerKm} = <span style="color:#0f172a;">${fmtINR(k.amount)}</span>`}
+								</td>
+								<td class="text-center">${stBadge}</td>
+								<td class="text-center">
+									<div style="display:inline-flex;gap:4px;align-items:center;">
+										${canAddEnd ? `<button type="button" class="btn btn-primary btn-xs" onclick="editPetrolEndKm('${k.id}')">🌆 Add End KM</button>` : ""}
+										${k.status === "Pending" && isAdmin ? `<button type="button" class="btn btn-success btn-xs" onclick="openOwnerPayModal('petrol_single', '${k.id}')">✅ Pay</button>` : ""}
+										${isAdmin ? `<button type="button" class="btn btn-danger btn-xs" onclick="deletePetrolKm('${k.id}')">🗑️</button>` : ""}
+									</div>
+								</td>
+							</tr>
+						`;
+					})
+					.join("");
 			}
 
 			// ==================== EXCEL EXPORT, TEMPLATE, IMPORT & CLEAR ALL DATA (OWNER ADMIN) ====================
@@ -36517,7 +38914,7 @@ ${closingNote}`;
 						const amt = Number(e.amount || 0);
 						if (isCash && e.mode === "Cash") {
 							txns.push({ date: e.date || "", particulars: `Expense: ${e.category || "Misc"} (${e.note || e.staff || ""})`, ref: "Cash", inAmt: 0, outAmt: amt });
-						} else if (!isCash && e.mode !== "Cash" && (e.bankAccount || defaultAccId) === accId) {
+						} else if (!isCash && e.mode === "Bank" && (e.bankAccount || defaultAccId) === accId) {
 							txns.push({ date: e.date || "", particulars: `Expense: ${e.category || "Misc"} (${e.note || e.staff || ""})`, ref: e.mode || "Bank", inAmt: 0, outAmt: amt });
 						}
 					});
@@ -36719,6 +39116,10 @@ ${closingNote}`;
 				const tbRows = [
 					{ head: "Cash-in-Hand (Office + Field)", group: "Current Assets", dr: Math.max(0, cashBalance), cr: cashBalance < 0 ? Math.abs(cashBalance) : 0 },
 					{ head: "Bank Accounts (Net)", group: "Current Assets", dr: Math.max(0, bankBalance), cr: bankBalance < 0 ? Math.abs(bankBalance) : 0 },
+					...(() => {
+						const pcBal = typeof computePettyCashSummary === "function" ? computePettyCashSummary("", true).balance : 0;
+						return pcBal !== 0 ? [{ head: "Expense Account (Petty Cash)", group: "Current Assets", dr: Math.max(0, pcBal), cr: pcBal < 0 ? Math.abs(pcBal) : 0 }] : [];
+					})(),
 					{ head: "Sundry Debtors (Parties)", group: "Current Assets", dr: Math.max(0, totalDebtors), cr: totalDebtors < 0 ? Math.abs(totalDebtors) : 0 },
 					{ head: "Staff Salary Advances", group: "Current Assets", dr: staffAdvances, cr: 0 },
 					{ head: "Opening Inventory", group: "Direct Assets", dr: openingStockVal, cr: 0 },
