@@ -26839,7 +26839,7 @@ ${closingNote}`;
               <div>Nagpur, Maharashtra | Contact: 7499477581</div>
             </div>
             <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:3px;border-radius:5px;background:#fff;">
-              <img src="${verifyQrUrl}" alt="Verify Bill QR" style="width:70px;height:70px;object-fit:contain;display:block;margin:0 auto;image-rendering:pixelated;image-rendering:crisp-edges;" />
+              <img src="${verifyQrUrl}" alt="Verify Bill QR" style="width:78px;height:78px;object-fit:contain;display:block;margin:0 auto;" />
               <div style="font-size:7.5px;font-weight:700;color:#0f766e;margin-top:1px;line-height:1.1;">Scan to Verify</div>
             </div>
           </div>
@@ -27032,7 +27032,7 @@ ${closingNote}`;
               <div>State: ${co.stateCode || "27"}-${co.stateName || "Maharashtra"}${co.gstin ? ` | <strong>GSTIN: ${co.gstin}</strong>` : ""}</div>
             </div>
             <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:3px;border-radius:5px;background:#fff;">
-              <img src="${verifyQrUrl}" alt="Verify Bill QR" style="width:70px;height:70px;object-fit:contain;display:block;margin:0 auto;image-rendering:pixelated;image-rendering:crisp-edges;" />
+              <img src="${verifyQrUrl}" alt="Verify Bill QR" style="width:78px;height:78px;object-fit:contain;display:block;margin:0 auto;" />
               <div style="font-size:7.5px;font-weight:700;color:#0284c7;margin-top:1px;line-height:1.1;">Scan to Verify</div>
             </div>
           </div>
@@ -27193,17 +27193,16 @@ ${closingNote}`;
 				const verifyUrl = `${origin}/v?c=${coCode}&i=${encodeURIComponent(docId || "")}${typeParam}`;
 				try {
 					if (typeof qrcode === "function") {
-						const qr = qrcode(0, "L");
+						const qr = qrcode(0, "M");
 						qr.addData(verifyUrl);
 						qr.make();
-						const cellSize = 6;
-						const quietZonePx = cellSize * 4;
-						return qr.createDataURL(cellSize, quietZonePx);
+						const svgTag = qr.createSvgTag({ cellSize: 4, margin: 12, scalable: true });
+						return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgTag);
 					}
 				} catch (e) {
 					console.warn("Verify QR gen fallback:", e);
 				}
-				return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=12&data=${encodeURIComponent(verifyUrl)}`;
+				return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=12&data=${encodeURIComponent(verifyUrl)}`;
 			}
 
 			function renderVerifiedBadgeHtml(label) {
