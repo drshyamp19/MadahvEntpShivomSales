@@ -6668,10 +6668,18 @@
 								<select id="petrolStaffSelect" class="form-control"></select>
 							</div>
 							<div class="form-group">
-								<label>Morning Start KM *</label>
-								<input type="number" id="petrolStartKm" class="form-control font-bold" min="0" step="0.1" placeholder="e.g. 24100" required />
+								<label>Entry Time *</label>
+								<select id="petrolEntryMode" class="form-control font-bold" onchange="handlePetrolEntryModeChange()" required>
+									<option value="morning" selected>🌅 Morning Start</option>
+									<option value="evening">🌆 Evening End</option>
+									<option value="full">🌅 + 🌆 Full Day (Both)</option>
+								</select>
 							</div>
-							<div class="form-group">
+							<div class="form-group" id="petrolStartKmGroup">
+								<label>Morning Start KM *</label>
+								<input type="number" id="petrolStartKm" class="form-control font-bold" min="0" step="0.1" placeholder="e.g. 24100" />
+							</div>
+							<div class="form-group" id="petrolStartPhotoGroup">
 								<label>Start Meter Photo * (Mandatory)</label>
 								<div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
 									<input type="file" id="petrolStartFile" accept="image/*" style="display: none;" onchange="handlePetrolPhotoSelect(event, 'start')" />
@@ -6685,18 +6693,18 @@
 									<button type="button" class="btn btn-danger btn-xs" onclick="clearPetrolPhoto('start')">✕</button>
 								</div>
 							</div>
-							<div class="form-group">
-								<label>Evening End KM (Optional in Morning)</label>
+							<div class="form-group" id="petrolEndKmGroup" style="display: none;">
+								<label>Evening End KM *</label>
 								<input type="number" id="petrolEndKm" class="form-control font-bold" min="0" step="0.1" placeholder="e.g. 24148" />
 							</div>
-							<div class="form-group">
-								<label>End Meter Photo (Required for Evening)</label>
+							<div class="form-group" id="petrolEndPhotoGroup" style="display: none;">
+								<label>End Meter Photo * (Mandatory)</label>
 								<div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
 									<input type="file" id="petrolEndFile" accept="image/*" style="display: none;" onchange="handlePetrolPhotoSelect(event, 'end')" />
 									<input type="file" id="petrolEndCameraFile" accept="image/*" capture="environment" style="display: none;" onchange="handlePetrolPhotoSelect(event, 'end')" />
 									<button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('petrolEndCameraFile').click()">📷 Camera</button>
 									<button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('petrolEndFile').click()">🖼️ Gallery</button>
-									<span id="petrolEndPhotoStatus" style="font-size: 0.74rem; color: #64748b; font-weight: 600;">Optional now</span>
+									<span id="petrolEndPhotoStatus" style="font-size: 0.74rem; color: #dc2626; font-weight: 600;">No photo</span>
 								</div>
 								<div id="petrolEndPreview" style="display: none; align-items: center; gap: 8px; margin-top: 6px;">
 									<img id="petrolEndImgTag" src="" alt="End Meter" style="width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #94a3b8;" />
@@ -30736,23 +30744,78 @@ ${closingNote}`;
 				}
 			}
 
+			function handlePetrolEntryModeChange() {
+				const mode = document.getElementById("petrolEntryMode")?.value || "morning";
+				const startKmGrp = document.getElementById("petrolStartKmGroup");
+				const startPhGrp = document.getElementById("petrolStartPhotoGroup");
+				const endKmGrp = document.getElementById("petrolEndKmGroup");
+				const endPhGrp = document.getElementById("petrolEndPhotoGroup");
+				const hint = document.getElementById("petrolLiveCalcHint");
+				const btn = document.getElementById("petrolSubmitBtn");
+
+				const dateVal = (document.getElementById("petrolDate")?.value || "").trim() || getLocalTodayStr();
+				const staff = !isAdminLoggedIn && currentStaff
+					? currentStaff.name
+					: (document.getElementById("petrolStaffSelect")?.value || "PRASHIK HAJARE");
+
+				if (mode === "morning") {
+					if (startKmGrp) startKmGrp.style.display = "block";
+					if (startPhGrp) startPhGrp.style.display = "block";
+					if (endKmGrp) endKmGrp.style.display = "none";
+					if (endPhGrp) endPhGrp.style.display = "none";
+					if (btn) btn.textContent = "🌅 Save Morning Start KM";
+					if (hint) hint.textContent = "";
+				} else if (mode === "evening") {
+					if (endKmGrp) endKmGrp.style.display = "block";
+					if (endPhGrp) endPhGrp.style.display = "block";
+					if (btn) btn.textContent = "🌆 Save Evening End KM";
+
+					const editId = (document.getElementById("petrolEditId")?.value || "").trim();
+					const openRec = editId
+						? (state.pettyCashKmLogs || []).find((k) => k.id === editId)
+						: (state.pettyCashKmLogs || []).find((k) => k.date === dateVal && k.staff === staff && k.status === "Open");
+
+					if (openRec) {
+						document.getElementById("petrolEditId").value = openRec.id;
+						const sInp = document.getElementById("petrolStartKm");
+						if (sInp) sInp.value = openRec.startKm;
+						petrolStartBase64 = openRec.startPhoto || "";
+						if (startKmGrp) startKmGrp.style.display = "none";
+						if (startPhGrp) startPhGrp.style.display = "none";
+						if (hint) hint.textContent = `🌅 Morning Start: ${openRec.startKm} km (Auto-linked)`;
+					} else {
+						if (startKmGrp) startKmGrp.style.display = "block";
+						if (startPhGrp) startPhGrp.style.display = "block";
+						if (hint) hint.textContent = "No Morning Open entry found — enter Start & End KM.";
+					}
+				} else {
+					if (startKmGrp) startKmGrp.style.display = "block";
+					if (startPhGrp) startPhGrp.style.display = "block";
+					if (endKmGrp) endKmGrp.style.display = "block";
+					if (endPhGrp) endPhGrp.style.display = "block";
+					if (btn) btn.textContent = "💾 Save Full Day Petrol KM";
+					if (hint) hint.textContent = "";
+				}
+			}
+
 			function resetPetrolKmForm() {
 				const editEl = document.getElementById("petrolEditId");
+				const modeEl = document.getElementById("petrolEntryMode");
 				const dEl = document.getElementById("petrolDate");
 				const sEl = document.getElementById("petrolStartKm");
 				const eEl = document.getElementById("petrolEndKm");
-				const btn = document.getElementById("petrolSubmitBtn");
 				const cBtn = document.getElementById("petrolCancelEditBtn");
 				const hint = document.getElementById("petrolLiveCalcHint");
 				if (editEl) editEl.value = "";
+				if (modeEl) modeEl.value = "morning";
 				if (dEl) dEl.value = getLocalTodayStr();
 				if (sEl) { sEl.value = ""; sEl.readOnly = false; }
 				if (eEl) eEl.value = "";
-				if (btn) btn.textContent = "💾 Save Petrol KM Entry";
 				if (cBtn) cBtn.style.display = "none";
 				if (hint) hint.textContent = "";
 				clearPetrolPhoto("start");
 				clearPetrolPhoto("end");
+				handlePetrolEntryModeChange();
 			}
 
 			function editPetrolEndKm(id) {
@@ -30776,7 +30839,6 @@ ${closingNote}`;
 				const eInp = document.getElementById("petrolEndKm");
 				if (eInp) {
 					eInp.value = km.endKm != null ? km.endKm : "";
-					eInp.focus();
 				}
 				petrolEndBase64 = km.endPhoto || "";
 				if (petrolEndBase64) {
@@ -30787,10 +30849,12 @@ ${closingNote}`;
 					if (prev) prev.style.display = "flex";
 					if (st) { st.textContent = "✓ End photo"; st.style.color = "#166534"; }
 				}
-				const btn = document.getElementById("petrolSubmitBtn");
+				const modeEl = document.getElementById("petrolEntryMode");
+				if (modeEl) modeEl.value = "evening";
+				handlePetrolEntryModeChange();
 				const cBtn = document.getElementById("petrolCancelEditBtn");
-				if (btn) btn.textContent = "🌆 Save Evening End KM";
 				if (cBtn) cBtn.style.display = "inline-flex";
+				if (eInp) eInp.focus();
 				document.getElementById("petrolKmCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
 			}
 
@@ -30800,6 +30864,7 @@ ${closingNote}`;
 					alert("Please log in first.");
 					return;
 				}
+				const entryMode = document.getElementById("petrolEntryMode")?.value || "morning";
 				const editId = (document.getElementById("petrolEditId")?.value || "").trim();
 				const dateVal = (document.getElementById("petrolDate")?.value || "").trim() || getLocalTodayStr();
 				const staff = !isAdminLoggedIn && currentStaff
@@ -30807,7 +30872,7 @@ ${closingNote}`;
 					: (document.getElementById("petrolStaffSelect")?.value || "Roshan Thakre");
 				const startKm = Number(document.getElementById("petrolStartKm")?.value);
 				const endKmRaw = (document.getElementById("petrolEndKm")?.value || "").trim();
-				const hasEndKm = endKmRaw !== "";
+				const hasEndKm = entryMode !== "morning" && endKmRaw !== "";
 				const endKm = hasEndKm ? Number(endKmRaw) : null;
 
 				if (isNaN(startKm) || startKm < 0) {
@@ -30818,13 +30883,13 @@ ${closingNote}`;
 					alert("📸 Morning Start Meter Photo is mandatory!");
 					return;
 				}
-				if (hasEndKm) {
-					if (isNaN(endKm) || endKm <= startKm) {
+				if (entryMode === "evening" || entryMode === "full") {
+					if (!hasEndKm || isNaN(endKm) || endKm <= startKm) {
 						alert("Evening End KM must be greater than Morning Start KM.");
 						return;
 					}
 					if (!petrolEndBase64) {
-						alert("📸 Evening End Meter Photo is mandatory when entering End KM!");
+						alert("📸 Evening End Meter Photo is mandatory!");
 						return;
 					}
 				}
@@ -30914,6 +30979,9 @@ ${closingNote}`;
 						sSel.disabled = false;
 						if (curVal && Array.from(sSel.options).some((o) => o.value === curVal)) sSel.value = curVal;
 					}
+				}
+				if (!(document.getElementById("petrolEditId")?.value || "").trim()) {
+					handlePetrolEntryModeChange();
 				}
 
 				const inPeriod = (d) => allTime || !selMonth || String(d || "").startsWith(selMonth);
