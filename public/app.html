@@ -26839,7 +26839,7 @@ ${closingNote}`;
               <div>Nagpur, Maharashtra | Contact: 7499477581</div>
             </div>
             <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:3px;border-radius:5px;background:#fff;">
-              <img src="${verifyQrUrl}" alt="Verify Bill QR" style="width:58px;height:58px;object-fit:contain;display:block;margin:0 auto;" />
+              <img src="${verifyQrUrl}" alt="Verify Bill QR" style="width:70px;height:70px;object-fit:contain;display:block;margin:0 auto;image-rendering:pixelated;image-rendering:crisp-edges;" />
               <div style="font-size:7.5px;font-weight:700;color:#0f766e;margin-top:1px;line-height:1.1;">Scan to Verify</div>
             </div>
           </div>
@@ -27032,7 +27032,7 @@ ${closingNote}`;
               <div>State: ${co.stateCode || "27"}-${co.stateName || "Maharashtra"}${co.gstin ? ` | <strong>GSTIN: ${co.gstin}</strong>` : ""}</div>
             </div>
             <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:3px;border-radius:5px;background:#fff;">
-              <img src="${verifyQrUrl}" alt="Verify Bill QR" style="width:58px;height:58px;object-fit:contain;display:block;margin:0 auto;" />
+              <img src="${verifyQrUrl}" alt="Verify Bill QR" style="width:70px;height:70px;object-fit:contain;display:block;margin:0 auto;image-rendering:pixelated;image-rendering:crisp-edges;" />
               <div style="font-size:7.5px;font-weight:700;color:#0284c7;margin-top:1px;line-height:1.1;">Scan to Verify</div>
             </div>
           </div>
@@ -27187,20 +27187,23 @@ ${closingNote}`;
 					window.location && window.location.origin && window.location.origin.startsWith("http")
 						? window.location.origin
 						: "https://madhav-enterprises.mserp.workers.dev";
-				const co = companyKey || activeCompany || "MADHAV";
+				const coCode = (companyKey || activeCompany || "MADHAV") === "SHIVOM" ? "S" : "M";
 				const vt = viewType || "invoice";
-				const verifyUrl = `${origin}/verify?co=${encodeURIComponent(co)}&id=${encodeURIComponent(docId || "")}&type=${encodeURIComponent(vt)}`;
+				const typeParam = vt !== "invoice" ? `&t=${encodeURIComponent(vt)}` : "";
+				const verifyUrl = `${origin}/v?c=${coCode}&i=${encodeURIComponent(docId || "")}${typeParam}`;
 				try {
 					if (typeof qrcode === "function") {
-						const qr = qrcode(0, "M");
+						const qr = qrcode(0, "L");
 						qr.addData(verifyUrl);
 						qr.make();
-						return qr.createDataURL(3, 1);
+						const cellSize = 6;
+						const quietZonePx = cellSize * 4;
+						return qr.createDataURL(cellSize, quietZonePx);
 					}
 				} catch (e) {
 					console.warn("Verify QR gen fallback:", e);
 				}
-				return `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(verifyUrl)}`;
+				return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=12&data=${encodeURIComponent(verifyUrl)}`;
 			}
 
 			function renderVerifiedBadgeHtml(label) {

@@ -123,6 +123,8 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/downloads/') ||
+    url.pathname === '/verify' ||
+    url.pathname === '/v' ||
     url.pathname.endsWith('.apk')
   ) {
     return;
@@ -390,11 +392,17 @@ export default {
 				return jsonNoStore({ ok: result.found, ...result }, result.found ? 200 : 404);
 			}
 
-			// 5.5 Live Bill Verification Page (?co=...&id=...&type=invoice|receipt|memo|challan)
-			if (pathname === "/verify" && request.method === "GET") {
-				const co = normalizeCompanyKey(url.searchParams.get("co"), brand.key);
-				const viewType = url.searchParams.get("type") || "invoice";
-				const id = url.searchParams.get("id") || url.searchParams.get("bill") || "";
+			// 5.5 Live Bill Verification Page (/verify or /v)
+			if ((pathname === "/verify" || pathname === "/v") && request.method === "GET") {
+				const rawCo = url.searchParams.get("c") || url.searchParams.get("co");
+				const coParam = rawCo === "S" ? "SHIVOM" : rawCo === "M" ? "MADHAV" : rawCo;
+				const co = normalizeCompanyKey(coParam, brand.key);
+				const viewType = url.searchParams.get("t") || url.searchParams.get("type") || "invoice";
+				const id =
+					url.searchParams.get("i") ||
+					url.searchParams.get("id") ||
+					url.searchParams.get("bill") ||
+					"";
 				const coBrand = BRANDS[co];
 				const companyName = co === "SHIVOM" ? "SHIVOM SALES & SERVICES" : "MADHAV ENTERPRISES";
 				const companySub = coBrand.addressLine;
