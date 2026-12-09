@@ -5373,17 +5373,20 @@
 									</div>
 								</div>
 
-								<!-- Smart Filter Tabs for Orders (Default: Pending Only) & View Switcher -->
+								<!-- Smart Filter Tabs for Orders (Pending / Ready to Dispatch / Dispatched / All) & View Switcher -->
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;" id="orderFilterTabs">
-                <button type="button" class="btn btn-sm order-tab-btn active" id="orderTabPending" onclick="setOrderRegisterTab('Pending')" style="font-weight:700;border-radius:20px;padding:6px 16px;background:#fff7ed;color:#c2410c;border:1.5px solid #f97316;box-shadow:0 1px 3px rgba(249,115,22,0.15);">
-                  📦 Active Pending Orders (<span id="countPendingOrders">0</span>)
+                <button type="button" class="btn btn-sm order-tab-btn active" id="orderTabPending" onclick="setOrderRegisterTab('Pending')" style="font-weight:700;border-radius:20px;padding:6px 14px;background:#fff7ed;color:#c2410c;border:1.5px solid #f97316;box-shadow:0 1px 3px rgba(249,115,22,0.15);">
+                  📦 Pending Orders (<span id="countPendingOrders">0</span>)
+                </button>
+                <button type="button" class="btn btn-sm order-tab-btn" id="orderTabReady" onclick="setOrderRegisterTab('ReadyToDispatch')" style="font-weight:700;border-radius:20px;padding:6px 14px;background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;">
+                  🧾 Ready to Dispatch (<span id="countReadyOrders">0</span>)
                 </button>
                 <button type="button" class="btn btn-sm order-tab-btn" id="orderTabCompleted" onclick="setOrderRegisterTab('Completed')" style="font-weight:700;border-radius:20px;padding:6px 14px;background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;">
-                  ✓ Dispatched Archive (<span id="countCompletedOrders">0</span>)
+                  ✅ Dispatched Orders (<span id="countCompletedOrders">0</span>)
                 </button>
                 <button type="button" class="btn btn-sm order-tab-btn" id="orderTabAll" onclick="setOrderRegisterTab('All')" style="font-weight:700;border-radius:20px;padding:6px 14px;background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;">
-                  📁 All Orders History (<span id="countAllOrders">0</span>)
+                  📁 All Orders (<span id="countAllOrders">0</span>)
                 </button>
               </div>
 
@@ -10951,10 +10954,10 @@
 			</div>
 		</div>
 
-		<!-- Dispatch Modal (Supports Multi-Item Per-Product Dispatch) -->
+		<!-- Generate Bill Modal (Supports Multi-Item Per-Product Billing & Optional Immediate Dispatch) -->
 		<div class="modal-backdrop" id="dispatchModal">
 			<div class="modal" style="max-width: 560px">
-				<h3 style="margin-bottom: 8px">📦 Dispatch Order (Item-Wise Warehouse Deduction)</h3>
+				<h3 style="margin-bottom: 8px">🧾 Generate Bill (Item-Wise Warehouse Allocation)</h3>
 				<div id="dispatchOverdueAlertWrap" style="display: none"></div>
 				<p
 					id="dispatchModalInfo"
@@ -10964,12 +10967,21 @@
 					<input type="hidden" id="dispatchOrderId" />
 					<div id="dispatchItemsContainer" style="margin-bottom: 14px; display: none"></div>
 					<div class="form-group" id="dispatchSingleWrap" style="margin-bottom: 14px">
-						<label>Quantity to Dispatch Now</label>
+						<label>Quantity to Bill Now</label>
 						<input type="number" id="dispatchQtyInput" class="form-control" min="1" />
 					</div>
 					<div class="form-group" style="margin-bottom: 14px">
-						<label style="font-size:0.8rem;font-weight:700;color:#0f766e;">Billing / Dispatch Date</label>
+						<label style="font-size:0.8rem;font-weight:700;color:#0f766e;">Bill Date</label>
 						<input type="date" id="dispatchDateInput" class="form-control font-bold" style="color:#0f766e;" />
+					</div>
+					<div style="margin-bottom: 14px; padding: 10px 12px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px">
+						<label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.84rem; font-weight: 700; color: #92400e; margin: 0">
+							<input type="checkbox" id="dispatchMarkSentNowChk" style="width: 16px; height: 16px; cursor: pointer" />
+							<span>🚚 Also Mark as Dispatched Today (Move straight to Dispatched Orders)</span>
+						</label>
+						<div style="font-size: 0.72rem; color: #78716c; margin-top: 4px; padding-left: 24px">
+							Leave unchecked if goods will be sent later — the billed order will wait in <strong>Ready to Dispatch</strong>.
+						</div>
 					</div>
 					<div style="display: flex; justify-content: flex-end; gap: 8px">
 						<button
@@ -10981,7 +10993,46 @@
 							Cancel
 						</button>
 						<button type="submit" class="btn btn-success btn-sm" style="font-weight: 700">
-							✓ Confirm Dispatch
+							🧾 Confirm &amp; Generate Bill
+						</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- Mark Physically Dispatched Modal (For Ready to Dispatch Orders) -->
+		<div class="modal-backdrop" id="markPhysicalDispatchModal">
+			<div class="modal" style="max-width: 460px">
+				<h3 style="margin-bottom: 8px">🚚 Mark Order as Dispatched</h3>
+				<p
+					id="markPhysicalDispatchInfo"
+					style="font-size: 0.85rem; color: var(--muted); margin-bottom: 14px"
+				></p>
+				<form onsubmit="submitMarkPhysicalDispatch(event)">
+					<input type="hidden" id="markPhysicalDispatchOrderId" />
+					<div class="form-group" style="margin-bottom: 12px">
+						<label style="font-size:0.8rem;font-weight:700;color:#0f766e;">Actual Dispatch Date</label>
+						<input type="date" id="markPhysicalDispatchDateInput" class="form-control font-bold" style="color:#0f766e;" required />
+					</div>
+					<div class="form-group" style="margin-bottom: 12px">
+						<label style="font-size:0.8rem;font-weight:600;">Transport / Vehicle No (Optional)</label>
+						<input type="text" id="markPhysicalDispatchVehicleInput" class="form-control" placeholder="e.g. MH 31 AB 1234 / Tempo" />
+					</div>
+					<div class="form-group" style="margin-bottom: 14px">
+						<label style="font-size:0.8rem;font-weight:600;">Dispatch Remarks (Optional)</label>
+						<input type="text" id="markPhysicalDispatchRemarksInput" class="form-control" placeholder="e.g. Loaded & sent via driver" />
+					</div>
+					<div style="display: flex; justify-content: flex-end; gap: 8px">
+						<button
+							type="button"
+							class="btn btn-sm"
+							style="background: #e2e8f0"
+							onclick="closeModal('markPhysicalDispatchModal')"
+						>
+							Cancel
+						</button>
+						<button type="submit" class="btn btn-success btn-sm" style="font-weight: 700">
+							✓ Confirm Dispatched
 						</button>
 					</div>
 				</form>
@@ -19196,14 +19247,36 @@ Thank you!`;
       toggleSelectAllOrders({ checked: newState });
     }
 
+    const READY_TO_DISPATCH_CUTOFF_DATE = "2026-12-08";
+
+    function isOrderPhysicallyDispatched(o) {
+      if (!o) return false;
+      const ordQ = Number(o.orderQty || 0);
+      const dispQ = Number(o.dispatchedQty || 0);
+      if (ordQ - dispQ > 0) return false;
+      if (o.physicalDispatched === true) return true;
+      if (o.physicalDispatched === false) return false;
+      const effBillDate = String(o.billDate || o.dispatchDate || o.date || "").trim();
+      return effBillDate < READY_TO_DISPATCH_CUTOFF_DATE;
+    }
+
+    function getOrderRegisterStatus(o) {
+      if (!o) return "Pending";
+      const ordQ = Number(o.orderQty || 0);
+      const dispQ = Number(o.dispatchedQty || 0);
+      if (ordQ - dispQ > 0 || (ordQ === 0 && dispQ === 0)) return "Pending";
+      return isOrderPhysicallyDispatched(o) ? "Completed" : "ReadyToDispatch";
+    }
+
     let currentOrderRegisterTab = "Pending";
     function setOrderRegisterTab(tab) {
       currentOrderRegisterTab = tab;
       const penBtn = document.getElementById("orderTabPending");
+      const readyBtn = document.getElementById("orderTabReady");
       const compBtn = document.getElementById("orderTabCompleted");
       const allBtn = document.getElementById("orderTabAll");
       
-      [penBtn, compBtn, allBtn].forEach(b => {
+      [penBtn, readyBtn, compBtn, allBtn].forEach(b => {
         if (b) {
           b.classList.remove("active");
           b.style.background = "#f1f5f9";
@@ -19213,7 +19286,10 @@ Thank you!`;
         }
       });
       
-      const activeEl = tab === "Pending" ? penBtn : (tab === "Completed" ? compBtn : allBtn);
+      const activeEl =
+        tab === "Pending"
+          ? penBtn
+          : (tab === "ReadyToDispatch" ? readyBtn : (tab === "Completed" ? compBtn : allBtn));
       if (activeEl) {
         activeEl.classList.add("active");
         if (tab === "Pending") {
@@ -19221,6 +19297,11 @@ Thank you!`;
           activeEl.style.color = "#c2410c";
           activeEl.style.border = "1.5px solid #f97316";
           activeEl.style.boxShadow = "0 1px 3px rgba(249,115,22,0.15)";
+        } else if (tab === "ReadyToDispatch") {
+          activeEl.style.background = "#fffbeb";
+          activeEl.style.color = "#b45309";
+          activeEl.style.border = "1.5px solid #f59e0b";
+          activeEl.style.boxShadow = "0 1px 3px rgba(245,158,11,0.18)";
         } else if (tab === "Completed") {
           activeEl.style.background = "#f0fdf4";
           activeEl.style.color = "#15803d";
@@ -19306,10 +19387,26 @@ Thank you!`;
       if (!o) return;
 
       const isDispatched = Number(o.dispatchedQty || 0) > 0;
+      const regStatus = getOrderRegisterStatus(o);
+      const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
       const canEditOrder = isDispatched ? isAdminLoggedIn : true;
       const driveLink = o.driveUrl || o.invoiceDriveUrl;
 
       let items = [];
+
+      if (regStatus === "ReadyToDispatch" && canDispatch) {
+        items.push(`
+          <a href="javascript:void(0)" onclick="openMarkPhysicalDispatchModal('${o.id}');closeAllOrderMenus();" class="order-menu-item" style="color:#b45309;font-weight:700;">
+            <span>🚚</span> <span>Mark Physically Dispatched</span>
+          </a>
+        `);
+      } else if (regStatus === "Completed" && canDispatch) {
+        items.push(`
+          <a href="javascript:void(0)" onclick="moveOrderBackToReadyToDispatch('${o.id}');closeAllOrderMenus();" class="order-menu-item" style="color:#b45309;font-weight:600;">
+            <span>↩️</span> <span>Move to Ready to Dispatch</span>
+          </a>
+        `);
+      }
 
       // 0. Quick Order Preview
       items.push(`
@@ -19617,9 +19714,11 @@ Thank you!`;
       // 1. Filter by active smart tab
       let list = allOrders;
       if (currentOrderRegisterTab === "Pending") {
-        list = allOrders.filter(o => (Number(o.orderQty || 0) - Number(o.dispatchedQty || 0)) > 0);
+        list = allOrders.filter(o => getOrderRegisterStatus(o) === "Pending");
+      } else if (currentOrderRegisterTab === "ReadyToDispatch") {
+        list = allOrders.filter(o => getOrderRegisterStatus(o) === "ReadyToDispatch");
       } else if (currentOrderRegisterTab === "Completed") {
-        list = allOrders.filter(o => (Number(o.orderQty || 0) - Number(o.dispatchedQty || 0)) === 0);
+        list = allOrders.filter(o => getOrderRegisterStatus(o) === "Completed");
       }
 
       // 2. Filter by search query
@@ -19820,8 +19919,9 @@ Thank you!`;
       if (kpiTotValEl) kpiTotValEl.textContent = fmtINR(totalBookedVal);
       if (kpiTotCntEl) kpiTotCntEl.textContent = visibleOrdersForStats.length;
 
-      // Update Tab Counter Badges (For Salespersons: All, Pending & Dispatched all strictly reflect their personal orders)
+      // Update Tab Counter Badges (For Salespersons: Pending, Ready to Dispatch, Dispatched & All strictly reflect their personal orders)
       let myPendingCount = 0;
+      let myReadyCount = 0;
       let myCompletedOrdersCount = 0;
 
       const baseOrdersForBadges = isSalesperson && currentStaff && currentStaff.name ? allOrders.filter(o => {
@@ -19836,9 +19936,11 @@ Thank you!`;
       }) : allOrders;
 
       baseOrdersForBadges.forEach(o => {
-        const remQ = Number(o.orderQty || 0) - Number(o.dispatchedQty || 0);
-        if (remQ > 0) {
+        const regSt = getOrderRegisterStatus(o);
+        if (regSt === "Pending") {
           myPendingCount++;
+        } else if (regSt === "ReadyToDispatch") {
+          myReadyCount++;
         } else {
           myCompletedOrdersCount++;
         }
@@ -19846,9 +19948,11 @@ Thank you!`;
 
       const cAllEl = document.getElementById("countAllOrders");
       const cPenEl = document.getElementById("countPendingOrders");
+      const cReadyEl = document.getElementById("countReadyOrders");
       const cCompEl = document.getElementById("countCompletedOrders");
       if (cAllEl) cAllEl.textContent = baseOrdersForBadges.length;
       if (cPenEl) cPenEl.textContent = myPendingCount;
+      if (cReadyEl) cReadyEl.textContent = myReadyCount;
       if (cCompEl) cCompEl.textContent = myCompletedOrdersCount;
 
       updateOrderSortHeaders();
@@ -19873,10 +19977,16 @@ Thank you!`;
 
       list.forEach(o => {
         const pending = Number(o.orderQty || 0) - Number(o.dispatchedQty || 0);
-        const st = Number(o.dispatchedQty || 0) === 0 ? ["Pending", "pill-red"] : (pending > 0 ? ["Partial", "pill-yellow"] : ["Completed", "pill-green"]);
+        const regStatus = getOrderRegisterStatus(o);
         const isDispatched = Number(o.dispatchedQty || 0) > 0;
-        const isCompleted = (pending === 0 && Number(o.orderQty || 0) > 0);
+        const isBilledReady = (regStatus === "ReadyToDispatch");
+        const isCompleted = (regStatus === "Completed");
         const isPartial = (pending > 0 && isDispatched);
+        const st = isCompleted
+          ? ["Dispatched", "pill-green"]
+          : (isBilledReady
+            ? ["Ready to Dispatch", "pill-yellow"]
+            : (isPartial ? ["Partial Bill", "pill-yellow"] : ["Pending", "pill-red"]));
         const lineTotal = Number(o.totalAmt || (Number(o.orderQty || 0) * Number(o.rate || 0)) || 0);
 
         // Party Live Due Calculation with Quick Collect Payment Shortcut
@@ -19951,12 +20061,15 @@ Thank you!`;
         if (isCompleted) {
           primaryBtn1 = `<button class="btn btn-primary btn-sm" onclick="openTaxInvoice('${o.id}')" title="View Final Tax Invoice Bill">🧾 Bill PDF</button>`;
           primaryBtn2 = `<button class="btn btn-whatsapp btn-sm" onclick="sendInvoiceWhatsAppDirect('${o.id}')" title="Send Bill to Party">💬 Send Bill</button>`;
+        } else if (isBilledReady) {
+          primaryBtn1 = canDispatch ? `<button class="btn btn-amber btn-sm" onclick="openMarkPhysicalDispatchModal('${o.id}')" title="Mark goods as physically dispatched">🚚 Mark Dispatched</button>` : `<button class="btn btn-primary btn-sm" onclick="openTaxInvoice('${o.id}')" title="View Generated Bill PDF">🧾 Bill PDF</button>`;
+          primaryBtn2 = canDispatch ? `<button class="btn btn-primary btn-sm" onclick="openTaxInvoice('${o.id}')" title="View Generated Bill PDF">🧾 Bill PDF</button>` : `<button class="btn btn-whatsapp btn-sm" onclick="sendInvoiceWhatsAppDirect('${o.id}')" title="Send Bill to Party">💬 Send Bill</button>`;
         } else if (isPartial) {
-          primaryBtn1 = canDispatch ? `<button class="btn btn-amber btn-sm" onclick="openDispatchModal('${o.id}')" title="Dispatch remaining items">🚚 Dispatch</button>` : `<button class="btn btn-sm" style="background:#0284c7;color:#fff;" onclick="openOrderBookingMemo('${o.id}')" title="View Memo PDF">📄 Memo</button>`;
+          primaryBtn1 = canDispatch ? `<button class="btn btn-amber btn-sm" onclick="openDispatchModal('${o.id}')" title="Generate bill for remaining items">🧾 Generate Bill</button>` : `<button class="btn btn-sm" style="background:#0284c7;color:#fff;" onclick="openOrderBookingMemo('${o.id}')" title="View Memo PDF">📄 Memo</button>`;
           primaryBtn2 = `<button class="btn btn-whatsapp btn-sm" onclick="sendOrderWhatsApp('${o.id}')" title="Send WhatsApp">💬 WhatsApp</button>`;
         } else {
           // Pending
-          primaryBtn1 = canDispatch ? `<button class="btn btn-amber btn-sm" onclick="openDispatchModal('${o.id}')" title="Dispatch order">🚚 Dispatch</button>` : `<button class="btn btn-sm" style="background:#0284c7;color:#fff;" onclick="openOrderBookingMemo('${o.id}')" title="View Memo PDF">📄 Memo</button>`;
+          primaryBtn1 = canDispatch ? `<button class="btn btn-amber btn-sm" onclick="openDispatchModal('${o.id}')" title="Generate bill for order">🧾 Generate Bill</button>` : `<button class="btn btn-sm" style="background:#0284c7;color:#fff;" onclick="openOrderBookingMemo('${o.id}')" title="View Memo PDF">📄 Memo</button>`;
           primaryBtn2 = `<button class="btn btn-whatsapp btn-sm" onclick="sendOrderWhatsApp('${o.id}')" title="Send Order Memo to Party">💬 WhatsApp</button>`;
         }
 
@@ -19968,12 +20081,17 @@ Thank you!`;
 
         const memoDisplay = o.memoNo ? o.memoNo : `#${o.orderNo}`;
         const isChecked = selectedOrderIds.has(o.id) ? "checked" : "";
+        const readyDispatchSubHtml = isBilledReady
+          ? `<div style="font-size:0.70rem;color:#b45309;font-weight:700;margin-top:2px;">🧾 ${o.gstInvoiceNo ? `Bill ${escapeHtml(o.gstInvoiceNo)}` : "Billed"} (${fmtDate(o.billDate || o.dispatchDate || o.date)}) • Goods Pending</div>`
+          : (isCompleted && o.actualDispatchDate
+            ? `<div style="font-size:0.70rem;color:#15803d;font-weight:600;margin-top:2px;">🚚 Dispatched: ${fmtDate(o.actualDispatchDate)}</div>`
+            : "");
 
         // Card Alert Class
         let cardAlertClass = "";
         if (pending > 0 && diffDays >= 3) {
           cardAlertClass = "order-card-pending-urgent";
-        } else if (isPartial) {
+        } else if (isPartial || isBilledReady) {
           cardAlertClass = "order-card-partial";
         } else if (isCompleted) {
           cardAlertClass = "order-card-completed";
@@ -19981,7 +20099,7 @@ Thank you!`;
 
         const ordQ = Number(o.orderQty || 0);
         const dispQ = Number(o.dispatchedQty || 0);
-        const progressPct = ordQ > 0 ? Math.min(100, Math.round((dispQ / ordQ) * 100)) : (isCompleted ? 100 : 0);
+        const progressPct = ordQ > 0 ? Math.min(100, Math.round((dispQ / ordQ) * 100)) : ((isCompleted || isBilledReady) ? 100 : 0);
 
         tableRowsHtml += `
           <tr>
@@ -20001,6 +20119,7 @@ Thank you!`;
             <td class="order-party-cell" style="min-width:140px;max-width:210px;padding:6px 8px;">
               <div class="font-bold" style="color:#0f172a;line-height:1.25;font-size:0.80rem;">${escapeHtml(o.partyName)}</div>
               ${partyDueHtml}
+              ${readyDispatchSubHtml}
             </td>
             <td class="order-sp-col" style="font-size:0.74rem;font-weight:600;color:#475569;white-space:nowrap;padding:6px 8px;">${escapeHtml(o.salespersonName || "-")}</td>
             <td class="order-items-cell" style="min-width:130px;max-width:200px;padding:6px 8px;">${itemsHtml}</td>
@@ -20054,6 +20173,7 @@ Thank you!`;
                   <span style="color:#64748b;">👤 Booked by:</span>
                   <strong style="color:#1e293b;">${escapeHtml(o.salespersonName || "-")}</strong>
                 </div>
+                ${readyDispatchSubHtml}
                 <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #e2e8f0;">
                   <div style="font-size:0.68rem;text-transform:uppercase;font-weight:700;color:#64748b;margin-bottom:3px;">Ordered Items:</div>
                   ${cardItemsHtml}
@@ -20112,7 +20232,9 @@ Thank you!`;
       const memoDisplay = ord.memoNo ? ord.memoNo : `OB-${ord.orderNo}`;
       const pending = Number(ord.orderQty || 0) - Number(ord.dispatchedQty || 0);
       const isDispatched = Number(ord.dispatchedQty || 0) > 0;
-      const isCompleted = (pending === 0 && Number(ord.orderQty || 0) > 0);
+      const regStatus = getOrderRegisterStatus(ord);
+      const isBilledReady = (regStatus === "ReadyToDispatch");
+      const isCompleted = (regStatus === "Completed");
       const lineTotal = Number(ord.totalAmt || (Number(ord.orderQty || 0) * Number(ord.rate || 0)) || 0);
 
       if (titleEl) titleEl.textContent = `Order Memo #${memoDisplay}`;
@@ -20121,13 +20243,16 @@ Thank you!`;
       if (badgeEl) {
         if (isCompleted) {
           badgeEl.className = "pill pill-green";
-          badgeEl.textContent = "Fully Dispatched";
+          badgeEl.textContent = "Dispatched";
+        } else if (isBilledReady) {
+          badgeEl.className = "pill pill-yellow";
+          badgeEl.textContent = "Ready to Dispatch (Billed)";
         } else if (isDispatched) {
           badgeEl.className = "pill pill-yellow";
-          badgeEl.textContent = `Partially Dispatched (${ord.dispatchedQty}/${ord.orderQty})`;
+          badgeEl.textContent = `Partial Bill (${ord.dispatchedQty}/${ord.orderQty})`;
         } else {
           badgeEl.className = "pill pill-red";
-          badgeEl.textContent = "Pending Dispatch";
+          badgeEl.textContent = "Pending Bill";
         }
       }
 
@@ -20191,7 +20316,8 @@ Thank you!`;
             <div style="font-size:0.7rem;text-transform:uppercase;color:#64748b;font-weight:700;">Order Info</div>
             <div style="font-size:0.85rem;font-weight:600;color:#334155;"><strong>Date:</strong> ${fmtDate(ord.date)}</div>
             <div style="font-size:0.85rem;font-weight:600;color:#334155;"><strong>Salesperson:</strong> ${escapeHtml(ord.salespersonName || "-")}</div>
-            ${ord.dispatchDate ? `<div style="font-size:0.85rem;font-weight:600;color:#15803d;"><strong>Dispatched On:</strong> ${fmtDate(ord.dispatchDate)}</div>` : ''}
+            ${(ord.billDate || ord.dispatchDate) ? `<div style="font-size:0.85rem;font-weight:600;color:#0284c7;"><strong>Bill Date:</strong> ${fmtDate(ord.billDate || ord.dispatchDate)}</div>` : ''}
+            ${(isCompleted && (ord.actualDispatchDate || ord.dispatchDate)) ? `<div style="font-size:0.85rem;font-weight:600;color:#15803d;"><strong>Dispatched On:</strong> ${fmtDate(ord.actualDispatchDate || ord.dispatchDate)}</div>` : ''}
             ${ord.gstInvoiceNo ? `<div style="font-size:0.85rem;font-weight:600;color:#0284c7;"><strong>Invoice No:</strong> ${escapeHtml(ord.gstInvoiceNo)}</div>` : ''}
           </div>
         </div>
@@ -20235,7 +20361,12 @@ Thank you!`;
           </button>
           ${(pending > 0 && canDispatch) ? `
             <button type="button" class="btn btn-amber btn-sm" style="font-weight:700;padding:6px 14px;" onclick="closeModal('quickOrderPreviewModal');openDispatchModal('${ord.id}')">
-              🚚 Dispatch Order
+              🧾 Generate Bill
+            </button>
+          ` : ''}
+          ${(isBilledReady && canDispatch) ? `
+            <button type="button" class="btn btn-amber btn-sm" style="font-weight:700;padding:6px 14px;" onclick="closeModal('quickOrderPreviewModal');openMarkPhysicalDispatchModal('${ord.id}')">
+              🚚 Mark Dispatched
             </button>
           ` : ''}
         `;
@@ -20593,6 +20724,9 @@ Thank you!`;
 					}
 
 					ord.dispatchDate = dispDate;
+					ord.billDate = ord.billDate || dispDate;
+					ord.physicalDispatched = true;
+					ord.actualDispatchDate = dispDate;
 					if (vehicleNo) ord.dispatchVehicle = vehicleNo;
 					if (remarks) ord.dispatchRemarks = remarks;
 
@@ -24906,7 +25040,7 @@ ${closingNote}`;
 			function openDispatchModal(orderId) {
 				const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
 				if (!canDispatch) {
-					alert("Only Owner and Manager (Prashik Hajare) are authorized to dispatch orders.");
+					alert("Only Owner and Manager (Prashik Hajare) are authorized to generate bills and dispatch orders.");
 					return;
 				}
 				const ord = state.orders.find((o) => o.id === orderId);
@@ -24914,9 +25048,11 @@ ${closingNote}`;
 				const pending = Math.max(0, Number(ord.orderQty || 0) - Number(ord.dispatchedQty || 0));
 				document.getElementById("dispatchOrderId").value = orderId;
 				const dispDateEl = document.getElementById("dispatchDateInput");
-				if (dispDateEl) dispDateEl.value = ord.dispatchDate || getLocalTodayStr();
+				if (dispDateEl) dispDateEl.value = ord.billDate || ord.dispatchDate || getLocalTodayStr();
+				const markSentChk = document.getElementById("dispatchMarkSentNowChk");
+				if (markSentChk) markSentChk.checked = false;
 				document.getElementById("dispatchModalInfo").textContent =
-					`Bill #${ord.orderNo} — ${ord.partyName} (Total Pending: ${pending} units)`;
+					`Order #${ord.orderNo} — ${ord.partyName} (Total Pending to Bill: ${pending} units)`;
 
 				const computedParties = typeof getComputedParties === "function" ? getComputedParties() : [];
 				const ordParty = computedParties.find(
@@ -25083,22 +25219,34 @@ ${closingNote}`;
 					totalDispatchedNow = safeQty;
 				}
 
-				// Record actual Dispatch Date (from modal datepicker or fallback)
+				// Record Bill Date (stored in dispatchDate for Invoice/GST/Ledger compatibility + billDate)
 				const chosenDispDate = document.getElementById("dispatchDateInput")?.value;
 				if (chosenDispDate) {
 					ord.dispatchDate = chosenDispDate;
 				} else if (!ord.dispatchDate) {
 					ord.dispatchDate = getLocalTodayStr();
 				}
-				// Generate Official GST Tax Invoice Bill Number upon Dispatch
+				ord.billDate = ord.dispatchDate;
+
+				// Generate Official GST Tax Invoice Bill Number upon Billing
 				if (!ord.gstInvoiceNo) {
 					ord.gstInvoiceNo = generateNextGstInvoiceNo(activeCompany, ord.dispatchDate, ord.id);
 				}
-				// Generate Delivery Challan Number upon Dispatch
+				// Generate Delivery Challan Number upon Billing
 				if (!ord.dcNo) {
 					const cleanInvSuffix =
 						(ord.gstInvoiceNo.split("/").pop() || ord.orderNo || "001").replace(/\D/g, "") || "001";
 					ord.dcNo = `DC-${cleanInvSuffix.padStart(3, "0")}`;
+				}
+
+				const markSentNow = !!document.getElementById("dispatchMarkSentNowChk")?.checked;
+				const remainingAfterBill = Math.max(0, Number(ord.orderQty || 0) - Number(ord.dispatchedQty || 0));
+				if (markSentNow && remainingAfterBill === 0) {
+					ord.physicalDispatched = true;
+					ord.actualDispatchDate = ord.dispatchDate;
+				} else {
+					ord.physicalDispatched = false;
+					ord.actualDispatchDate = null;
 				}
 
 				const compParty = (typeof getComputedParties === "function" ? getComputedParties() : (state.parties || [])).find(
@@ -25112,9 +25260,85 @@ ${closingNote}`;
 				}
 				closeModal("dispatchModal");
 				playSuccessFeedback("dispatch");
-				showToast(
-					`✅ Dispatched ${totalDispatchedNow} units! Bill #${ord.gstInvoiceNo} generated on ${fmtDate(ord.dispatchDate)}.`,
-				);
+				if (markSentNow && remainingAfterBill === 0) {
+					showToast(
+						`✅ Bill #${ord.gstInvoiceNo} generated & marked Dispatched on ${fmtDate(ord.actualDispatchDate)}.`,
+					);
+				} else if (remainingAfterBill === 0) {
+					showToast(
+						`🧾 Bill #${ord.gstInvoiceNo} generated on ${fmtDate(ord.billDate)}! Order moved to Ready to Dispatch.`,
+					);
+				} else {
+					showToast(
+						`🧾 Partial Bill #${ord.gstInvoiceNo} generated for ${totalDispatchedNow} units (${remainingAfterBill} still pending).`,
+					);
+				}
+			}
+
+			function openMarkPhysicalDispatchModal(orderId) {
+				const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+				if (!canDispatch) {
+					alert("Only Owner and Manager (Prashik Hajare) are authorized to dispatch orders.");
+					return;
+				}
+				const ord = state.orders.find((o) => o.id === orderId);
+				if (!ord) return;
+				const idEl = document.getElementById("markPhysicalDispatchOrderId");
+				const infoEl = document.getElementById("markPhysicalDispatchInfo");
+				const dateEl = document.getElementById("markPhysicalDispatchDateInput");
+				const vehEl = document.getElementById("markPhysicalDispatchVehicleInput");
+				const remEl = document.getElementById("markPhysicalDispatchRemarksInput");
+				if (idEl) idEl.value = orderId;
+				const billLabel = ord.gstInvoiceNo ? `Bill #${ord.gstInvoiceNo}` : (ord.memoNo || `Order #${ord.orderNo}`);
+				if (infoEl) {
+					infoEl.textContent = `${billLabel} — ${ord.partyName} (${ord.orderQty} units | Billed on ${fmtDate(ord.billDate || ord.dispatchDate || ord.date)})`;
+				}
+				if (dateEl) dateEl.value = getLocalTodayStr();
+				if (vehEl) vehEl.value = ord.dispatchVehicle || "";
+				if (remEl) remEl.value = ord.dispatchRemarks || "";
+				openModal("markPhysicalDispatchModal");
+			}
+
+			async function submitMarkPhysicalDispatch(e) {
+				e.preventDefault();
+				const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+				if (!canDispatch) {
+					alert("Only Owner and Manager (Prashik Hajare) are authorized to dispatch orders.");
+					return;
+				}
+				const orderId = document.getElementById("markPhysicalDispatchOrderId")?.value;
+				const ord = state.orders.find((o) => o.id === orderId);
+				if (!ord) return;
+
+				const chosenDate = document.getElementById("markPhysicalDispatchDateInput")?.value || getLocalTodayStr();
+				const veh = (document.getElementById("markPhysicalDispatchVehicleInput")?.value || "").trim();
+				const rem = (document.getElementById("markPhysicalDispatchRemarksInput")?.value || "").trim();
+
+				ord.billDate = ord.billDate || ord.dispatchDate || ord.date;
+				ord.physicalDispatched = true;
+				ord.actualDispatchDate = chosenDate;
+				if (veh) ord.dispatchVehicle = veh;
+				if (rem) ord.dispatchRemarks = rem;
+
+				await saveRecord("orders", ord);
+				closeModal("markPhysicalDispatchModal");
+				playSuccessFeedback("dispatch");
+				showToast(`🚚 Marked Dispatched on ${fmtDate(chosenDate)}! Moved to Dispatched Orders.`);
+			}
+
+			async function moveOrderBackToReadyToDispatch(orderId) {
+				const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+				if (!canDispatch) {
+					alert("Only Owner and Manager (Prashik Hajare) are authorized to update dispatch status.");
+					return;
+				}
+				const ord = state.orders.find((o) => o.id === orderId);
+				if (!ord) return;
+				ord.billDate = ord.billDate || ord.dispatchDate || ord.date;
+				ord.physicalDispatched = false;
+				ord.actualDispatchDate = null;
+				await saveRecord("orders", ord);
+				showToast(`↩️ Moved ${ord.gstInvoiceNo || ord.memoNo || `#${ord.orderNo}`} back to Ready to Dispatch.`);
 			}
 
 			async function handleCreateCollection(e) {
@@ -33574,9 +33798,12 @@ ${closingNote}`;
 						});
 					}
 					const pendingCount = ordersList.filter(
-						(o) => Number(o.orderQty || 0) - Number(o.dispatchedQty || 0) > 0,
+						(o) => getOrderRegisterStatus(o) === "Pending",
 					).length;
-					ordBadge.textContent = `${pendingCount} Pending`;
+					const readyCount = ordersList.filter(
+						(o) => getOrderRegisterStatus(o) === "ReadyToDispatch",
+					).length;
+					ordBadge.textContent = readyCount > 0 ? `${pendingCount} Pending · ${readyCount} Ready` : `${pendingCount} Pending`;
 				}
 				const colBadge = document.getElementById("subtabColCountBadge");
 				if (colBadge && state.collections) {
