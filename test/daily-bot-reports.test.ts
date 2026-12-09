@@ -28,6 +28,12 @@ function createSampleSnapshot(company: "MADHAV" | "SHIVOM" = "MADHAV"): ErpState
 				name: "GANESH TRADERS",
 				openingBalance: 1000,
 			},
+			{
+				id: "PTY2",
+				name: "MAHALAXMI HARDWARE",
+				openingBalance: 1500,
+				lastPaymentDate: "2026-09-15",
+			},
 		],
 		salespersons: [],
 		orders: [
@@ -37,6 +43,7 @@ function createSampleSnapshot(company: "MADHAV" | "SHIVOM" = "MADHAV"): ErpState
 				memoNo: "M-501",
 				partyId: "PTY1",
 				partyName: "GANESH TRADERS",
+				salespersonName: "GOPAL AMBAGADE",
 				productId: "PROD1",
 				productName: "Greenchef Cooker 3L",
 				orderQty: 10,
@@ -46,12 +53,28 @@ function createSampleSnapshot(company: "MADHAV" | "SHIVOM" = "MADHAV"): ErpState
 				status: "PARTIAL",
 			},
 			{
-				id: "ORD_YEST",
-				date: "2026-12-08",
-				dispatchDate: "2026-12-08",
-				memoNo: "M-500",
+				id: "ORD2",
+				date: "2026-12-09",
+				memoNo: "M-502",
 				partyId: "PTY1",
 				partyName: "GANESH TRADERS",
+				salespersonName: "VIKRAM SINGH CHOUHAN",
+				productId: "PROD1",
+				productName: "Greenchef Cooker 3L",
+				orderQty: 2,
+				dispatchedQty: 0,
+				rate: 1000,
+				totalAmt: 2000,
+				status: "BOOKED",
+			},
+			{
+				id: "ORD_YEST",
+				date: "2026-10-01",
+				dispatchDate: "2026-10-01",
+				memoNo: "M-400",
+				partyId: "PTY1",
+				partyName: "GANESH TRADERS",
+				salespersonName: "PRASHIK HAJARE",
 				productId: "PROD1",
 				productName: "Greenchef Cooker 3L",
 				orderQty: 2,
@@ -78,6 +101,7 @@ function createSampleSnapshot(company: "MADHAV" | "SHIVOM" = "MADHAV"): ErpState
 				partyName: "GANESH TRADERS",
 				amount: 1500,
 				mode: "Bank",
+				depositAccount: company === "MADHAV" ? "MADHAV_QR" : "SAVITA",
 				salespersonName: "PRASHIK HAJARE",
 			},
 			{
@@ -87,8 +111,11 @@ function createSampleSnapshot(company: "MADHAV" | "SHIVOM" = "MADHAV"): ErpState
 				partyName: "GANESH TRADERS",
 				amount: 500,
 				mode: "Cheque",
+				chequeNo: "451201",
+				chequeDate: "2026-12-09",
 				chequeStatus: "Pending",
 				chequeLocation: "AT_OFFICE",
+				salespersonName: "VIKRAM SINGH CHOUHAN",
 			},
 		],
 		cashHandovers: [
@@ -99,12 +126,20 @@ function createSampleSnapshot(company: "MADHAV" | "SHIVOM" = "MADHAV"): ErpState
 				amount: 1200,
 				status: "Accepted",
 			},
+			{
+				id: "CH2",
+				date: "2026-12-09",
+				fromStaffName: "GOPAL AMBAGADE",
+				amount: 300,
+				status: "Pending",
+			},
 		],
 		bankDeposits: [
 			{
 				id: "BD1",
 				date: "2026-12-09",
 				amount: 500,
+				depositAccount: company === "MADHAV" ? "IOB" : "ROSHAN",
 			},
 		],
 		purchaseBills: [],
@@ -124,11 +159,43 @@ function createSampleSnapshot(company: "MADHAV" | "SHIVOM" = "MADHAV"): ErpState
 				date: "2026-12-09",
 				mode: "PettyCash",
 				amount: 150,
+				status: "Paid",
+			},
+			{
+				id: "EXP3",
+				date: "2026-12-09",
+				mode: "Bank",
+				bankAccount: company === "MADHAV" ? "IOB" : "ROSHAN",
+				amount: 400,
+				status: "Paid",
+			},
+			{
+				id: "EXP4",
+				date: "2026-12-09",
+				mode: "PettyCash",
+				amount: 100,
 				status: "Pending",
 			},
 		],
-		pettyCashTopups: [],
-		pettyCashKmLogs: [{ id: "PKM1", status: "Pending" }],
+		pettyCashTopups: [{ id: "PCT1", date: "2026-12-09", amount: 2000 }],
+		pettyCashKmLogs: [
+			{
+				id: "PKM1",
+				date: "2026-12-09",
+				totalKm: 30,
+				amount: 105,
+				mode: "PettyCash",
+				status: "Paid",
+			},
+			{
+				id: "PKM2",
+				date: "2026-12-09",
+				totalKm: 10,
+				amount: 35,
+				mode: "PettyCash",
+				status: "Pending",
+			},
+		],
 		suppliers: [],
 		supplierPayments: [],
 		debitNotes: [],
@@ -136,51 +203,54 @@ function createSampleSnapshot(company: "MADHAV" | "SHIVOM" = "MADHAV"): ErpState
 		auditLogs: [],
 		chatMessages: [],
 		trash: [],
-		settings: { cashOpeningBalance: 1000 },
+		settings: {
+			cashOpeningBalance: 1000,
+			bankOpeningBalances:
+				company === "MADHAV"
+					? { IOB: 10000, MADHAV_QR: 500 }
+					: { SAVITA: 3000, ROSHAN: 4000, PRASHIK: 1000 },
+		},
 		system: {},
 	};
 }
 
 describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 	it("maps UTC cron schedules and IST timestamps accurately", () => {
-		// 03:00 UTC = 08:30 AM IST -> morning
 		expect(resolveScheduledReportType("0 3 * * *", Date.UTC(2026, 11, 10, 3, 0, 0))).toBe("morning");
 		expect(toIstDateStr(Date.UTC(2026, 11, 10, 3, 0, 0))).toBe("2026-12-10");
-
-		// 16:00 UTC = 09:30 PM IST -> closing
 		expect(resolveScheduledReportType("0 16 * * *", Date.UTC(2026, 11, 10, 16, 0, 0))).toBe("closing");
 		expect(toIstDateStr(Date.UTC(2026, 11, 10, 16, 0, 0))).toBe("2026-12-10");
-
-		// 20:00 UTC = 01:30 AM IST next calendar day
 		expect(toIstDateStr(Date.UTC(2026, 11, 10, 20, 0, 0))).toBe("2026-12-11");
 	});
 
-	it("builds comprehensive Morning Opening Brief (8:30 AM) with accurate cash, stock, backlog, and approvals", () => {
+	it("builds Madhav Morning Opening Brief with unified Madhav IOB Account, no Total Bank line, Petty Cash, Prashik/Gopal cash, and date-wise cheques", () => {
 		const snap = createSampleSnapshot("MADHAV");
 		const text = buildMorningOpeningReport(snap, "2026-12-09");
 
 		expect(text).toContain("Morning Opening Brief (8:30 AM)");
 		expect(text).toContain("Madhav Enterprises");
-		expect(text).toContain("09 Dec 2026");
-		// Office Cash = 1000 (opening) + 1200 (handover) - 500 (deposit) - 200 (cash exp) = 1500.00
-		expect(text).toContain("Office Cash Box (Prashik): ₹1,500.00");
-		// Field Cash = 2000 (Gopal) - 1200 (handover) = 800.00
-		expect(text).toContain("Field Cash in Hand: ₹800.00 (Gopal: ₹800.00)");
-		// Pending dispatch = ORD1 (10 - 8 = 2 qty * 500 = 1000.00)
-		expect(text).toContain("Pending Dispatch Backlog (1 Orders • ₹1,000.00)");
-		expect(text).toContain("#M-501 • GANESH TRADERS");
-		// Pending approvals
-		expect(text).toContain("Pending Expenses: 1 (₹150.00)");
-		expect(text).toContain("Return Requests: 1 Pending");
-		expect(text).toContain("Replacements: 1 Pending");
-		expect(text).toContain("Petrol KM Logs: 1 Pending");
-		// Low stock: 10+2 - 10 dispatched (8+2) = 2 physical - 2 booked = 0 available <= limit 5
-		expect(text).toContain("Greenchef Cooker 3L — Avail: 0 (Min: 5)");
-		// Yesterday recap
-		expect(text).toContain("Yesterday (08 Dec 2026): Orders 1 (₹1,000.00)");
+		// Unified IOB = 10000 + 500 (MADHAV_QR opening) + 1500 (QR col) + 500 (dep) - 400 (Bank exp) = 12100.00
+		expect(text).toContain("• Madhav IOB Account: ₹12,100.00");
+		expect(text).not.toContain("Total Bank Balance:");
+		// Petty Cash = 2000 topup - 150 paid exp - 105 paid petrol = 1745.00
+		expect(text).toContain("💼 Expense Account (Petty Cash): ₹1,745.00");
+		// Cash in Hand: Prashik = 1000 + 1200 - 500 - 200 = 1500.00; Gopal = 2000 - 1200 = 800.00 (500 pocket + 300 pending)
+		expect(text).toContain("• Prashik Hajare (Office Cash Box): ₹1,500.00");
+		expect(text).toContain("• Gopal Ambagade (In Hand • ₹300.00 Accept Pending): ₹800.00");
+		expect(text).toContain("💼 Total Cash in Hand: ₹2,300.00");
+		expect(text).not.toContain("Vikram Singh Chouhan (In Hand)");
+		// Date-wise cheque due today
+		expect(text).toContain("1. 📅 09 Dec 2026 ⚠️ DUE TODAY • GANESH TRADERS — ₹500.00 (#451201 • At Office)");
+		// Pending orders & approvals & low stock
+		expect(text).toContain("🚚 Pending Orders to Dispatch: 2 Orders (₹3,000.00)");
+		expect(text).toContain("⏳ Pending Approvals: Expenses 1 (₹100.00) | Returns 1 | Replacements 1 | KM 1");
+		expect(text).toContain("📦 Low Stock Alert: 1 Item (Top: Greenchef Cooker 3L — Avail: 0)");
+		// Market Due (PTY1 2500 + PTY2 1500 = 4000) & 60+ Overdue (PTY2 2026-09-15 -> 85 days)
+		expect(text).toContain("🔴 Total Market Dues: ₹4,000.00 (2 Parties)");
+		expect(text).toContain("⚠️ Overdue 60+ Days: ₹1,500.00 (1 Party)");
 	});
 
-	it("builds comprehensive Night Closing Report (9:30 PM) with orders, collections, expenses, and dues", () => {
+	it("builds Shivom Night Closing Report with 3 bank accounts + Total, staff/party breakup, and totals right below lists", () => {
 		const snap = createSampleSnapshot("SHIVOM");
 		const record = buildDailyBotChatRecord(
 			snap,
@@ -197,12 +267,48 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		const text = buildNightClosingReport(snap, "2026-12-09");
 		expect(text).toContain("Daily Business Closing Report (9:30 PM)");
 		expect(text).toContain("Shivom Sales & Services");
-		expect(text).toContain("Orders Booked Today (1 Bills • ₹5,000.00)");
-		expect(text).toContain("Realized Collection: ₹3,500.00");
-		expect(text).toContain("Cash: ₹2,000.00 | Bank/UPI/Clr Chq: ₹1,500.00 | Pending Chq: 1 (₹500.00)");
-		expect(text).toContain("Expenses: 2 Entries (₹350.00 | Cash Paid: ₹200.00 | Pending: 1)");
-		expect(text).toContain("Bank Deposits: 1 (₹500.00) | Handovers: 1 (₹1,200.00)");
-		// Market Due: 1000 opening + 4000 (ORD1 disp) + 1000 (ORD_YEST disp) - 3500 realized = 2500.00
-		expect(text).toContain("Total Market Dues: ₹2,500.00 (1 Parties)");
+		// Prashik without (Office) suffix in Staff-wise section
+		expect(text).toContain("1. 👔 Prashik Hajare:");
+		expect(text).not.toContain("Prashik Hajare (Office):");
+		expect(text).toContain("- GANESH TRADERS — ₹1,500.00 (UPI/Bank • Savita A/c)");
+		expect(text).toContain("➜ Total Collection: ₹1,500.00 (UPI/Bank: ₹1,500.00)");
+		// Gopal orders & collection totals right below lists
+		expect(text).toContain("- #M-501 • GANESH TRADERS — ₹5,000.00");
+		expect(text).toContain("➜ Total Orders: ₹5,000.00");
+		expect(text).toContain("- GANESH TRADERS — ₹2,000.00 (Cash)");
+		// Vikram has no Cash in collection breakup
+		expect(text).toContain("3. 🚶 Vikram Singh Chouhan:");
+		expect(text).toContain("➜ Total Collection: ₹500.00 (Chq: ₹500.00)");
+		// Summary & Banking
+		expect(text).toContain("• Bank Deposits Today: 1 Deposit (₹500.00 → Roshan A/c)");
+		expect(text).toContain("• Expenses Today: Petty Cash ₹450.00 (3) | Bank Direct ₹400.00 (1 → Roshan A/c) | Petrol KM: 40 km (₹140.00)");
+		// Shivom 3 bank accounts + Total Bank Balance
+		expect(text).toContain("• Savita Choudhari A/c: ₹4,500.00");
+		expect(text).toContain("• Roshan Thakre A/c: ₹4,100.00");
+		expect(text).toContain("• Prashik Hajare A/c: ₹1,000.00");
+		expect(text).toContain("💰 Total Bank Balance: ₹9,600.00");
+		// Cash in hand uses Office Cash Box label
+		expect(text).toContain("• Prashik Hajare (Office Cash Box): ₹1,500.00");
+		expect(text).toContain("🔴 Total Market Dues: ₹4,000.00 (2 Parties)");
+	});
+
+	it("renders Nil cleanly when approvals, pending orders, cheques, and low stock are empty", () => {
+		const emptySnap: ErpStateSnapshot = {
+			...createSampleSnapshot("MADHAV"),
+			parties: [{ id: "PTY1", name: "GANESH TRADERS", openingBalance: 0 }],
+			orders: [],
+			collections: [],
+			returnRequests: [],
+			replacements: [],
+			expenses: [],
+			pettyCashKmLogs: [],
+			products: [{ id: "P1", name: "Cooker", openingStock: 20, lowStockLimit: 2 }],
+		};
+		const morning = buildMorningOpeningReport(emptySnap, "2026-12-09");
+		expect(morning).toContain("📝 Pending Cheques: Nil");
+		expect(morning).toContain("🚚 Pending Orders to Dispatch: Nil");
+		expect(morning).toContain("⏳ Pending Approvals: Nil");
+		expect(morning).toContain("📦 Low Stock Alert: Nil");
+		expect(morning).toContain("⚠️ Overdue 60+ Days: Nil");
 	});
 });

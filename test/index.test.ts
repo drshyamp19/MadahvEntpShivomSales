@@ -671,6 +671,8 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 		expect(morningJson.istDateStr).toBe("2026-12-09");
 		expect(morningJson.posted).toEqual(["MADHAV", "SHIVOM"]);
 		expect(morningJson.reports[0].text).toContain("Morning Opening Brief (8:30 AM)");
+		expect(morningJson.reports[0].text).toContain("Madhav IOB Account");
+		expect(morningJson.reports[1].text).toContain("Savita Choudhari A/c");
 
 		// Second call with force: false must skip duplicates (idempotency)
 		const morningRepeat = await SELF.fetch(`${MADHAV_ORIGIN}/api/reports/daily-bot`, {

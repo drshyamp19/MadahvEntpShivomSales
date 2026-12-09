@@ -3901,6 +3901,31 @@
 							>
 								🤖 Bot
 							</button>
+							<div
+								id="ownerManualBotReportWrap"
+								style="display: none; margin-left: auto; gap: 6px; align-items: center; flex-wrap: wrap;"
+							>
+								<button
+									type="button"
+									id="ownerPostMorningBotBtn"
+									class="chat-filter-pill"
+									style="background: #fef3c7; color: #92400e; border-color: #fde68a; font-weight: 700;"
+									onclick="triggerOwnerManualDailyBot('morning')"
+									title="Post Morning Opening Brief Now"
+								>
+									🌅 Morning Bot
+								</button>
+								<button
+									type="button"
+									id="ownerPostClosingBotBtn"
+									class="chat-filter-pill"
+									style="background: #ede9fe; color: #5b21b6; border-color: #ddd6fe; font-weight: 700;"
+									onclick="triggerOwnerManualDailyBot('closing')"
+									title="Post Daily Business Closing Report Now"
+								>
+									🌙 Closing Bot
+								</button>
+							</div>
 						</div>
 
 						<!-- Chat Message Scrollable Body -->
@@ -35230,6 +35255,98 @@ ${closingNote}`;
 						el.classList.toggle("active", currentChatFilter === f);
 					}
 				});
+				const ownerBotWrap = document.getElementById("ownerManualBotReportWrap");
+				if (ownerBotWrap) {
+					ownerBotWrap.style.display = isAdminLoggedIn ? "inline-flex" : "none";
+				}
+			}
+
+			async function triggerOwnerManualDailyBot(reportType) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can post automated daily bot reports.");
+					return;
+				}
+				const type = reportType === "morning" ? "morning" : "closing";
+				const targetCo =
+					currentChatChannel === "MADHAV" || currentChatChannel === "SHIVOM"
+						? currentChatChannel
+						: "ALL";
+				const label =
+					type === "morning"
+						? "Morning Opening Brief (8:30 AM)"
+						: "Daily Business Closing Report (9:30 PM)";
+				const coLabel =
+					targetCo === "ALL"
+						? "BOTH Madhav & Shivom channels"
+						: targetCo === "SHIVOM"
+							? "Shivom Sales channel"
+							: "Madhav Enterprises channel";
+				if (!confirm(`Post today's ${label} to ${coLabel}?`)) {
+					return;
+				}
+
+				const btnId = type === "morning" ? "ownerPostMorningBotBtn" : "ownerPostClosingBotBtn";
+				const btn = document.getElementById(btnId);
+				const prevText = btn ? btn.textContent : "";
+				if (btn) {
+					btn.disabled = true;
+					btn.textContent = "⏳ Posting...";
+				}
+
+				try {
+					const res = await apiFetch("/api/reports/daily-bot", {
+						method: "POST",
+						body: JSON.stringify({
+							type,
+							co: targetCo,
+							date: getLocalTodayStr(),
+							force: true,
+							sendPush: true,
+						}),
+					});
+					const data = await res.json().catch(() => null);
+					if (!res.ok || !data || !data.ok) {
+						showToast(`❌ ${data?.error || "Failed to post daily bot report"}`);
+						return;
+					}
+
+					if (Array.isArray(data.reports) && data.reports.length > 0) {
+						if (!Array.isArray(state.chatMessages)) state.chatMessages = [];
+						const nowTs = Date.now();
+						data.reports.forEach((rep, idx) => {
+							if (!rep || !rep.id) return;
+							const msgObj = {
+								id: rep.id,
+								channel: rep.company,
+								senderId: "ERP_BOT",
+								senderName: "🤖 ERP BOT",
+								senderRole: "System Bot",
+								isBot: true,
+								text: rep.text,
+								createdAt: new Date(nowTs + idx).toISOString(),
+								timestamp: nowTs + idx,
+							};
+							const existingIdx = state.chatMessages.findIndex((m) => m && m.id === rep.id);
+							if (existingIdx >= 0) state.chatMessages[existingIdx] = msgObj;
+							else state.chatMessages.push(msgObj);
+						});
+						state.chatMessages.sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0));
+						persistLocal();
+						if (typeof renderChatMessages === "function") {
+							renderChatMessages();
+							scrollChatToBottom(true);
+						}
+					}
+					showToast(`✅ ${label} posted to ${coLabel}!`);
+				} catch (err) {
+					console.error("triggerOwnerManualDailyBot error", err);
+					showToast("⚠️ Network error posting daily bot report.");
+				} finally {
+					if (btn) {
+						btn.disabled = false;
+						btn.textContent = prevText;
+					}
+				}
 			}
 
 			function switchChatChannel(ch) {
