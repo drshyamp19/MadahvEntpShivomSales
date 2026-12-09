@@ -3331,7 +3331,7 @@
 						data-tab="admin-expenses"
 						onclick="switchTab('admin-expenses', this)"
 					>
-						💸 Expenses &amp; Profit
+						💸 Expenses
 					</button>
 					<button
 						class="nav-tab admin-nav-item admin-only-item"
@@ -14690,7 +14690,7 @@
 							{
 								title: "Accounts & Tax",
 								items: [
-									{ id: "admin-expenses", icon: "💸", label: "Expenses & Profit" },
+									{ id: "admin-expenses", icon: "💸", label: "Expenses" },
 									{ id: "admin-gst", icon: "🧾", label: "GST & GSTR-1" },
 									{ id: "admin-reports", icon: "📈", label: "Reports" },
 									{ id: "admin-accounting", icon: "📒", label: "Accounting" },
@@ -30005,7 +30005,7 @@ ${closingNote}`;
 					const catCard = document.getElementById("expCategorySummaryCard");
 					if (catCard) catCard.style.display = "none";
 				} else {
-					if (titleEl) titleEl.textContent = "💸 Daily Business Expenses, Cash-in-Hand & Profit Tracker";
+					if (titleEl) titleEl.textContent = "💸 Expenses";
 					if (subEl) subEl.textContent = "Track petrol, tempo freight, hamali, godown rent, salary & daily expenses to know real Cash-in-Hand and Net Profit";
 					if (formTitle) formTitle.textContent = "+ Record New Daily Expense";
 					if (staffSelect) staffSelect.style.display = "block";
