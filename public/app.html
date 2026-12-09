@@ -22283,7 +22283,7 @@ Thank you!`;
 
 				let totalBankExpenses = 0;
 				(state.expenses || [])
-					.filter((e) => e.mode !== "Cash" && (e.status === "Paid" || e.status === "Salary Advance" || !e.status))
+					.filter((e) => e.mode === "Bank" && (e.status === "Paid" || e.status === "Salary Advance" || !e.status))
 					.forEach((e) => {
 						const amt = Number(e.amount || 0);
 						totalBankExpenses += amt;
