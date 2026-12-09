@@ -6523,13 +6523,6 @@
 							<div class="kpi-val" id="expKpiPaidVal">₹0</div>
 							<div class="kpi-sub" id="expKpiPaidSub">0 settled entries</div>
 						</div>
-						<div class="kpi-card" id="expKpiProfitCard">
-							<div class="kpi-label">Net Profit (Taxable Sales − COGS − Exp.)</div>
-							<div class="kpi-val" id="expKpiNetProfit">₹0</div>
-							<div class="kpi-sub" id="expKpiProfitSub">
-								Net Taxable Sales − COGS − Expenses
-							</div>
-						</div>
 						<div class="kpi-card" id="expKpiPendingReimbCard" style="background: #fff1f2; border: 1px solid #fecdd3;">
 							<div class="kpi-label" style="color: #be123c;">Pending Staff Claims (देणे बाकी)</div>
 							<div class="kpi-val" id="expKpiPendingReimbVal" style="color: #e11d48;">₹0</div>
@@ -6656,8 +6649,8 @@
 							</div>
 						</div>
 
-						<!-- Petrol KM Entry Form -->
-						<form class="form-grid" onsubmit="handleSavePetrolKm(event)" style="margin-bottom: 14px;">
+						<!-- Petrol KM Entry Form (Manager/Prashik Only) -->
+						<form id="petrolKmEntryForm" class="form-grid" onsubmit="handleSavePetrolKm(event)" style="margin-bottom: 14px;">
 							<input type="hidden" id="petrolEditId" value="" />
 							<div class="form-group">
 								<label>Date *</label>
@@ -30979,6 +30972,9 @@ ${closingNote}`;
 				const petrolCardEl = document.getElementById("petrolKmCard");
 				if (petrolCardEl) petrolCardEl.style.display = canUsePetrolKm ? "block" : "none";
 				if (!canUsePetrolKm) return;
+
+				const petrolFormEl = document.getElementById("petrolKmEntryForm");
+				if (petrolFormEl) petrolFormEl.style.display = isAdmin ? "none" : "grid";
 
 				const tbody = document.getElementById("petrolKmTableBody");
 				if (!tbody) return;
