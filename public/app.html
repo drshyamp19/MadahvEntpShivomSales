@@ -6485,8 +6485,8 @@
 						</div>
 					</div>
 
-					<!-- EXPENSE ACCOUNT (PETTY CASH) WALLET CARD -->
-					<div class="card admin-or-staff-item" id="pettyCashWalletCard" style="border-left: 4px solid #0f766e; background: linear-gradient(135deg, #f0fdfa 0%, #ffffff 100%); margin-bottom: 16px; display: none;">
+					<!-- EXPENSE ACCOUNT (PETTY CASH) WALLET CARD (OWNER ONLY) -->
+					<div class="card admin-only-item" id="pettyCashWalletCard" style="border-left: 4px solid #0f766e; background: linear-gradient(135deg, #f0fdfa 0%, #ffffff 100%); margin-bottom: 16px; display: none;">
 						<div class="card-header" style="flex-wrap: wrap; gap: 12px; align-items: center; background: transparent;">
 							<div>
 								<div style="font-size: 0.78rem; font-weight: 800; color: #0f766e; text-transform: uppercase; letter-spacing: 0.5px;">
@@ -30357,7 +30357,7 @@ ${closingNote}`;
 			function renderPettyCashWalletCard(selMonth, allTime, isSalesperson, isAdmin) {
 				const card = document.getElementById("pettyCashWalletCard");
 				if (!card) return;
-				if (isSalesperson) {
+				if (!isAdmin) {
 					card.style.display = "none";
 					return;
 				}
@@ -30507,6 +30507,10 @@ ${closingNote}`;
 			}
 
 			function openPettyCashPassbookModal() {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can view the Expense Account Passbook.");
+					return;
+				}
 				const body = document.getElementById("pcPassbookBody");
 				const sub = document.getElementById("pcPassbookSub");
 				if (!body) return;
