@@ -7462,6 +7462,54 @@
 									</select>
 								</div>
 
+								<div id="repPartyFilterGroup" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end">
+									<div>
+										<label style="font-size: 0.72rem; font-weight: 700; color: var(--muted); display: block; margin-bottom: 3px"
+											>Party Rule (Outstanding)</label
+										>
+										<select
+											id="repOutstandingRuleFilter"
+											class="form-control"
+											style="width: 195px; font-size: 0.82rem; font-weight: 600"
+											onchange="handleReportOutstandingRuleChange()"
+										>
+											<option value="ALL">📋 All Parties</option>
+											<option value="DUE_ONLY">⏳ Pending Dues (&gt; ₹0)</option>
+											<option value="Red">🔴 Red Alert (≥60d / ≥₹20k)</option>
+											<option value="Yellow">🟡 Yellow Alert (30-60d / ₹10-20k)</option>
+											<option value="Green">🟢 Safe / Active (&lt;30d / &lt;₹10k)</option>
+											<option value="Settled">⚪ Settled (₹0)</option>
+											<option value="Advance">🔵 Advance / Credit</option>
+										</select>
+									</div>
+									<div>
+										<label style="font-size: 0.72rem; font-weight: 700; color: var(--muted); display: block; margin-bottom: 3px"
+											>Selected Parties</label
+										>
+										<div style="display: flex; gap: 6px; align-items: center">
+											<button
+												type="button"
+												id="repSelectPartiesBtn"
+												class="btn btn-outline btn-sm"
+												style="font-weight: 700; padding: 7px 12px; white-space: nowrap"
+												onclick="openReportPartyPickerModal()"
+											>
+												☑ Select Parties
+											</button>
+											<button
+												type="button"
+												id="repClearPartiesBtn"
+												class="btn btn-sm"
+												style="display: none; background: #fee2e2; color: #b91c1c; font-weight: 700; padding: 7px 10px"
+												onclick="clearReportSelectedParties()"
+												title="Clear selected parties"
+											>
+												✕ Clear
+											</button>
+										</div>
+									</div>
+								</div>
+
 								<div style="flex: 1; min-width: 190px">
 									<label style="font-size: 0.72rem; font-weight: 700; color: var(--muted); display: block; margin-bottom: 3px"
 										>Search</label
@@ -10914,6 +10962,91 @@
 				>
 					Close
 				</button>
+			</div>
+		</div>
+
+		<!-- ==================== REPORT MULTI-PARTY PICKER MODAL ==================== -->
+		<div class="modal-backdrop" id="reportPartyPickerModal">
+			<div class="modal" style="max-width: 620px; text-align: left">
+				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border)">
+					<div>
+						<h3 style="margin: 0; color: var(--primary); font-size: 1.1rem">☑ Select Parties for Report</h3>
+						<div id="repPickerSubtitle" style="font-size: 0.76rem; color: var(--muted); margin-top: 2px">
+							Showing parties matching: All Parties
+						</div>
+					</div>
+					<button
+						type="button"
+						class="btn btn-sm"
+						style="background: #e2e8f0"
+						onclick="closeModal('reportPartyPickerModal')"
+					>
+						✕ Close
+					</button>
+				</div>
+
+				<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px">
+					<input
+						type="text"
+						id="repPickerSearchInput"
+						class="form-control"
+						style="flex: 1; min-width: 180px; font-size: 0.84rem"
+						placeholder="Search party name, area, mobile..."
+						oninput="renderReportPartyPickerList()"
+					/>
+					<button
+						type="button"
+						class="btn btn-outline btn-sm"
+						style="font-weight: 700"
+						onclick="selectAllVisibleReportParties()"
+					>
+						☑ Select All Shown
+					</button>
+					<button
+						type="button"
+						class="btn btn-outline btn-sm"
+						style="font-weight: 700; color: #b91c1c; border-color: #fecaca"
+						onclick="clearPickerReportParties()"
+					>
+						✖ Clear
+					</button>
+					<span id="repPickerCountBadge" class="pill pill-green" style="font-size: 0.75rem; font-weight: 700">
+						0 Selected
+					</span>
+				</div>
+
+				<div
+					id="repPickerList"
+					style="max-height: 340px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: #f8fafc; padding: 6px"
+				></div>
+
+				<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px">
+					<button
+						type="button"
+						class="btn btn-sm"
+						style="background: #f1f5f9; color: #334155; font-weight: 700"
+						onclick="resetReportPartyPicker()"
+					>
+						Show All (No Selection)
+					</button>
+					<div style="display: flex; gap: 8px">
+						<button
+							type="button"
+							class="btn btn-secondary btn-sm"
+							onclick="closeModal('reportPartyPickerModal')"
+						>
+							Cancel
+						</button>
+						<button
+							type="button"
+							class="btn btn-primary btn-sm"
+							style="font-weight: 700"
+							onclick="applyReportPartyPicker()"
+						>
+							✅ Apply Selection
+						</button>
+					</div>
+				</div>
 			</div>
 		</div>
 
@@ -36666,6 +36799,261 @@ ${closingNote}`;
 			let lastReportTitle = "Sale Report";
 			let expandedPartyReportKeys = new Set();
 			let visiblePartyReportKeys = [];
+			let selectedReportPartyKeys = new Set();
+			let draftReportPartyKeys = new Set();
+			let lastReportFilterCompany = "";
+
+			function getReportPartyKey(id, name) {
+				return id ? `ID:${id}` : `NAME:${String(name || "UNKNOWN").trim().toUpperCase()}`;
+			}
+
+			function getReportPartyCatalog() {
+				const computed = typeof getComputedParties === "function" ? getComputedParties() : computePartiesForState(state);
+				const byKey = new Map();
+				const byId = new Map();
+				const byName = new Map();
+
+				const registerEntry = (entry) => {
+					byKey.set(entry.key, entry);
+					if (entry.partyId) byId.set(entry.partyId, entry);
+					const cleanName = (entry.partyName || "").trim().toUpperCase();
+					if (cleanName && !byName.has(cleanName)) byName.set(cleanName, entry);
+				};
+
+				computed.forEach((p) => {
+					const key = getReportPartyKey(p.id, p.name);
+					registerEntry({
+						key,
+						partyId: p.id || "",
+						partyName: p.name || "",
+						area: p.area || "",
+						mobile: p.mobile || "",
+						netBalance: Number(p.netBalance || 0),
+						pendingDays: Number(p.pendingDays || 0),
+						category: p.category || "Settled",
+						alertBadge: p.alertBadge || "",
+					});
+				});
+
+				const ensureTxnParty = (partyId, partyName) => {
+					if (partyId && byId.has(partyId)) return;
+					const cleanName = String(partyName || "").trim().toUpperCase();
+					if (cleanName && byName.has(cleanName)) return;
+					const key = getReportPartyKey(partyId, partyName);
+					if (byKey.has(key)) return;
+					registerEntry({
+						key,
+						partyId: partyId || "",
+						partyName: partyName || "Walk-in / Unknown",
+						area: "",
+						mobile: "",
+						netBalance: 0,
+						pendingDays: 0,
+						category: "Settled",
+						alertBadge: "✓ Settled (₹0 Balance)",
+					});
+				};
+
+				(state.orders || []).forEach((o) => ensureTxnParty(o.partyId, o.partyName));
+				(state.collections || []).forEach((c) => ensureTxnParty(c.partyId, c.partyName));
+				(state.salesReturns || []).forEach((r) => ensureTxnParty(r.partyId, r.partyName));
+
+				const list = Array.from(byKey.values()).sort((a, b) =>
+					(a.partyName || "").localeCompare(b.partyName || ""),
+				);
+				return { list, byKey, byId, byName };
+			}
+
+			function matchesReportOutstandingRule(entry, rule) {
+				if (!rule || rule === "ALL") return true;
+				if (!entry) return false;
+				if (rule === "DUE_ONLY") return Number(entry.netBalance || 0) > 0;
+				return entry.category === rule;
+			}
+
+			function getReportRuleLabel(rule) {
+				const labels = {
+					ALL: "All Parties",
+					DUE_ONLY: "Pending Dues (> ₹0)",
+					Red: "Red Alert (≥60d / ≥₹20k / Over Limit)",
+					Yellow: "Yellow Alert (30-60d / ₹10k-20k)",
+					Green: "Safe / Active (<30d / <₹10k)",
+					Settled: "Settled (₹0)",
+					Advance: "Advance / Credit",
+				};
+				return labels[rule] || "All Parties";
+			}
+
+			function getActiveReportPartyFilter() {
+				const rule = document.getElementById("repOutstandingRuleFilter")?.value || "ALL";
+				const catalog = getReportPartyCatalog();
+				const ruleMatchedKeys = new Set();
+				catalog.list.forEach((entry) => {
+					if (matchesReportOutstandingRule(entry, rule)) {
+						ruleMatchedKeys.add(entry.key);
+					}
+				});
+				const hasSelection = selectedReportPartyKeys.size > 0;
+
+				const resolveEntry = (partyId, partyName) => {
+					if (partyId && catalog.byId.has(partyId)) return catalog.byId.get(partyId);
+					const cleanName = String(partyName || "").trim().toUpperCase();
+					if (cleanName && catalog.byName.has(cleanName)) return catalog.byName.get(cleanName);
+					return catalog.byKey.get(getReportPartyKey(partyId, partyName)) || null;
+				};
+
+				const matches = (partyId, partyName) => {
+					const entry = resolveEntry(partyId, partyName);
+					if (!entry) return rule === "ALL" && !hasSelection;
+					if (!ruleMatchedKeys.has(entry.key)) return false;
+					if (hasSelection && !selectedReportPartyKeys.has(entry.key)) return false;
+					return true;
+				};
+
+				return { rule, catalog, ruleMatchedKeys, hasSelection, resolveEntry, matches };
+			}
+
+			function updateReportPartyFilterUI() {
+				const btn = document.getElementById("repSelectPartiesBtn");
+				const clearBtn = document.getElementById("repClearPartiesBtn");
+				const count = selectedReportPartyKeys.size;
+				if (btn) {
+					btn.textContent = count > 0 ? `☑ ${count} Selected` : "☑ Select Parties";
+					btn.style.background = count > 0 ? "#dbeafe" : "";
+					btn.style.color = count > 0 ? "#1d4ed8" : "";
+					btn.style.borderColor = count > 0 ? "#2563eb" : "";
+				}
+				if (clearBtn) {
+					clearBtn.style.display = count > 0 ? "inline-flex" : "none";
+				}
+			}
+
+			function handleReportOutstandingRuleChange() {
+				const rule = document.getElementById("repOutstandingRuleFilter")?.value || "ALL";
+				if (selectedReportPartyKeys.size > 0) {
+					const catalog = getReportPartyCatalog();
+					Array.from(selectedReportPartyKeys).forEach((key) => {
+						const entry = catalog.byKey.get(key);
+						if (!matchesReportOutstandingRule(entry, rule)) {
+							selectedReportPartyKeys.delete(key);
+						}
+					});
+				}
+				updateReportPartyFilterUI();
+				renderActiveReport();
+			}
+
+			function clearReportSelectedParties() {
+				selectedReportPartyKeys.clear();
+				updateReportPartyFilterUI();
+				renderActiveReport();
+			}
+
+			function openReportPartyPickerModal() {
+				draftReportPartyKeys = new Set(selectedReportPartyKeys);
+				const searchEl = document.getElementById("repPickerSearchInput");
+				if (searchEl) searchEl.value = "";
+				renderReportPartyPickerList();
+				openModal("reportPartyPickerModal");
+			}
+
+			function getReportPickerFilteredEntries() {
+				const rule = document.getElementById("repOutstandingRuleFilter")?.value || "ALL";
+				const q = (document.getElementById("repPickerSearchInput")?.value || "").trim().toLowerCase();
+				const catalog = getReportPartyCatalog();
+				const ruleEntries = catalog.list.filter((e) => matchesReportOutstandingRule(e, rule));
+				const visibleEntries = ruleEntries.filter((e) => {
+					if (!q) return true;
+					return (
+						(e.partyName || "").toLowerCase().includes(q) ||
+						(e.area || "").toLowerCase().includes(q) ||
+						(e.mobile || "").toLowerCase().includes(q)
+					);
+				});
+				return { rule, ruleEntries, visibleEntries };
+			}
+
+			function renderReportPartyPickerList() {
+				const { rule, ruleEntries, visibleEntries } = getReportPickerFilteredEntries();
+				const subEl = document.getElementById("repPickerSubtitle");
+				if (subEl) {
+					subEl.textContent = `Showing parties matching: ${getReportRuleLabel(rule)} (${ruleEntries.length} parties)`;
+				}
+				const badgeEl = document.getElementById("repPickerCountBadge");
+				if (badgeEl) {
+					badgeEl.textContent = `${draftReportPartyKeys.size} Selected`;
+				}
+				const listEl = document.getElementById("repPickerList");
+				if (!listEl) return;
+
+				if (visibleEntries.length === 0) {
+					listEl.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted);font-size:0.84rem;">No parties match this rule/search filter.</div>`;
+					return;
+				}
+
+				listEl.innerHTML = visibleEntries
+					.map((e) => {
+						const checked = draftReportPartyKeys.has(e.key) ? "checked" : "";
+						const encKey = encodeURIComponent(e.key);
+						const catPill =
+							e.category === "Red"
+								? `<span class="pill pill-red" style="font-size:0.68rem;">🔴 Red</span>`
+								: e.category === "Yellow"
+									? `<span class="pill pill-yellow" style="font-size:0.68rem;">🟡 Yellow</span>`
+									: e.category === "Green"
+										? `<span class="pill pill-green" style="font-size:0.68rem;">🟢 Green</span>`
+										: e.category === "Advance"
+											? `<span class="pill" style="background:#dbeafe;color:#1d4ed8;font-size:0.68rem;">🔵 Advance</span>`
+											: `<span class="pill" style="background:#f1f5f9;color:#475569;font-size:0.68rem;">⚪ Settled</span>`;
+						return `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;margin-bottom:4px;background:${checked ? "#eff6ff" : "#fff"};border:1px solid ${checked ? "#93c5fd" : "#e2e8f0"};border-radius:6px;cursor:pointer;">
+							<span style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+								<input type="checkbox" ${checked} onchange="toggleDraftReportParty('${encKey}', this.checked)" style="width:16px;height:16px;accent-color:#2563eb;flex-shrink:0;" />
+								<span style="min-width:0;">
+									<strong style="display:block;font-size:0.84rem;color:#0f172a;">${escapeHtml(e.partyName)}</strong>
+									<span style="font-size:0.72rem;color:var(--muted);">${escapeHtml(e.area || "-")}${e.mobile ? " • " + escapeHtml(e.mobile) : ""}</span>
+								</span>
+							</span>
+							<span style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+								${catPill}
+								<span style="font-size:0.78rem;font-weight:700;color:${e.netBalance > 0 ? "#dc2626" : "#15803d"};min-width:74px;text-align:right;">${fmtINR(e.netBalance)}</span>
+							</span>
+						</label>`;
+					})
+					.join("");
+			}
+
+			function toggleDraftReportParty(encodedKey, isChecked) {
+				const key = decodeURIComponent(encodedKey);
+				if (isChecked) draftReportPartyKeys.add(key);
+				else draftReportPartyKeys.delete(key);
+				renderReportPartyPickerList();
+			}
+
+			function selectAllVisibleReportParties() {
+				const { visibleEntries } = getReportPickerFilteredEntries();
+				visibleEntries.forEach((e) => draftReportPartyKeys.add(e.key));
+				renderReportPartyPickerList();
+			}
+
+			function clearPickerReportParties() {
+				draftReportPartyKeys.clear();
+				renderReportPartyPickerList();
+			}
+
+			function resetReportPartyPicker() {
+				selectedReportPartyKeys.clear();
+				draftReportPartyKeys.clear();
+				updateReportPartyFilterUI();
+				closeModal("reportPartyPickerModal");
+				renderActiveReport();
+			}
+
+			function applyReportPartyPicker() {
+				selectedReportPartyKeys = new Set(draftReportPartyKeys);
+				updateReportPartyFilterUI();
+				closeModal("reportPartyPickerModal");
+				renderActiveReport();
+			}
 
 			function initReportsHub() {
 				const fromEl = document.getElementById("repFromDate");
@@ -36688,9 +37076,12 @@ ${closingNote}`;
 				});
 				const dateGroup = document.getElementById("repDateRangeGroup");
 				const stockWrap = document.getElementById("repStockFilterWrap");
+				const partyGroup = document.getElementById("repPartyFilterGroup");
 				const expandWrap = document.getElementById("repPartyExpandWrap");
+				const isPartyReport = ["sale", "party-sale", "collection"].includes(activeReportType);
 				if (dateGroup) dateGroup.style.display = activeReportType === "stock" ? "none" : "flex";
 				if (stockWrap) stockWrap.style.display = activeReportType === "stock" ? "block" : "none";
+				if (partyGroup) partyGroup.style.display = isPartyReport ? "flex" : "none";
 				if (expandWrap) expandWrap.style.display = activeReportType === "party-sale" ? "block" : "none";
 				renderActiveReport();
 			}
@@ -36767,21 +37158,36 @@ ${closingNote}`;
 			}
 
 			function renderActiveReport() {
+				if (lastReportFilterCompany && lastReportFilterCompany !== activeCompany) {
+					selectedReportPartyKeys.clear();
+					draftReportPartyKeys.clear();
+				}
+				lastReportFilterCompany = activeCompany;
 				const fromDate = (document.getElementById("repFromDate")?.value || "").trim();
 				const toDate = (document.getElementById("repToDate")?.value || "").trim();
 				const q = (document.getElementById("repSearchInput")?.value || "").trim().toLowerCase();
 				const co = COMPANIES[activeCompany] || { name: activeCompany };
+				updateReportPartyFilterUI();
+				const isPartyReport = ["sale", "party-sale", "collection"].includes(activeReportType);
+				const partyFilter = isPartyReport ? getActiveReportPartyFilter() : null;
+				const filterTags = [];
+				if (partyFilter) {
+					if (partyFilter.rule !== "ALL") filterTags.push(`Rule: ${getReportRuleLabel(partyFilter.rule)}`);
+					if (partyFilter.hasSelection) filterTags.push(`${selectedReportPartyKeys.size} Selected Parties`);
+				}
+				const filterSuffix = filterTags.length > 0 ? ` | ${filterTags.join(" • ")}` : "";
 
 				const coTitleEl = document.getElementById("repPrintCoTitle");
 				if (coTitleEl) coTitleEl.textContent = co.name;
 				const periodEl = document.getElementById("repPrintPeriod");
 				if (periodEl) {
-					periodEl.textContent =
+					const basePeriod =
 						activeReportType === "stock"
 							? `As of: ${fmtDate(getLocalTodayStr())}`
 							: fromDate || toDate
 								? `Period: ${fromDate ? fmtDate(fromDate) : "Start"} to ${toDate ? fmtDate(toDate) : "Today"}`
 								: "Period: All Time";
+					periodEl.textContent = basePeriod + filterSuffix;
 				}
 
 				const thead = document.getElementById("reportsTableHead");
@@ -36799,6 +37205,7 @@ ${closingNote}`;
 							const effDate = getOrderDispatchedAmount(o) > 0 ? o.dispatchDate || o.date : o.date;
 							return isDateInReportRange(effDate, fromDate, toDate);
 						})
+						.filter((o) => partyFilter.matches(o.partyId, o.partyName))
 						.filter((o) => {
 							if (!q) return true;
 							const itemsTxt = Array.isArray(o.items)
@@ -36916,22 +37323,24 @@ ${closingNote}`;
 					const expandWrap = document.getElementById("repPartyExpandWrap");
 					if (expandWrap) expandWrap.style.display = "block";
 
-					const computedParties = computePartiesForState(state);
-					const orders = (state.orders || []).filter((o) =>
-						isDateInReportRange(o.dispatchDate || o.date, fromDate, toDate),
-					);
-					const cols = (state.collections || []).filter((c) => isDateInReportRange(c.date, fromDate, toDate));
-					const returns = (state.salesReturns || []).filter((r) => isDateInReportRange(r.date, fromDate, toDate));
+					const orders = (state.orders || [])
+						.filter((o) => isDateInReportRange(o.dispatchDate || o.date, fromDate, toDate))
+						.filter((o) => partyFilter.matches(o.partyId, o.partyName));
+					const cols = (state.collections || [])
+						.filter((c) => isDateInReportRange(c.date, fromDate, toDate))
+						.filter((c) => partyFilter.matches(c.partyId, c.partyName));
+					const returns = (state.salesReturns || [])
+						.filter((r) => isDateInReportRange(r.date, fromDate, toDate))
+						.filter((r) => partyFilter.matches(r.partyId, r.partyName));
 
 					const partyMap = new Map();
-					const getKey = (id, name) => (id ? `ID:${id}` : `NAME:${(name || "UNKNOWN").trim().toUpperCase()}`);
 
-					computedParties.forEach((p) => {
-						const key = getKey(p.id, p.name);
-						partyMap.set(key, {
-							key,
-							partyId: p.id,
-							partyName: p.name || "",
+					partyFilter.catalog.list.forEach((p) => {
+						if (!partyFilter.matches(p.partyId, p.partyName)) return;
+						partyMap.set(p.key, {
+							key: p.key,
+							partyId: p.partyId,
+							partyName: p.partyName || "",
 							area: p.area || "",
 							mobile: p.mobile || "",
 							billCount: 0,
@@ -36946,7 +37355,9 @@ ${closingNote}`;
 					});
 
 					const findOrCreateEntry = (id, name) => {
-						const key = getKey(id, name);
+						const resolved = partyFilter.resolveEntry(id, name);
+						if (resolved && partyMap.has(resolved.key)) return partyMap.get(resolved.key);
+						const key = getReportPartyKey(id, name);
 						if (!partyMap.has(key)) {
 							const byName = Array.from(partyMap.values()).find(
 								(e) => e.partyName.trim().toUpperCase() === (name || "").trim().toUpperCase(),
@@ -36964,7 +37375,7 @@ ${closingNote}`;
 								bankAmt: 0,
 								chequeAmt: 0,
 								collectedAmt: 0,
-								netBalance: 0,
+								netBalance: resolved ? Number(resolved.netBalance || 0) : 0,
 								txns: [],
 							};
 							partyMap.set(key, entry);
@@ -37050,7 +37461,7 @@ ${closingNote}`;
 					});
 
 					const rows = Array.from(partyMap.values())
-						.filter((e) => e.billCount > 0 || e.txns.length > 0 || e.netBalance !== 0)
+						.filter((e) => partyFilter.hasSelection || e.billCount > 0 || e.txns.length > 0 || e.netBalance !== 0)
 						.filter((e) => {
 							if (!q) return true;
 							const txnHit = e.txns.some(
@@ -37231,6 +37642,7 @@ ${closingNote}`;
 
 					const cols = (state.collections || [])
 						.filter((c) => isDateInReportRange(c.date, fromDate, toDate))
+						.filter((c) => partyFilter.matches(c.partyId, c.partyName))
 						.filter((c) => {
 							if (!q) return true;
 							return (
