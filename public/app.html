@@ -6467,45 +6467,21 @@
 
 				<!-- ==================== TAB: EXPENSES, REIMBURSEMENTS & PROFIT ==================== -->
 				<section id="tab-admin-expenses" class="tab-panel">
-					<div class="card" style="border-left: 4px solid #b45309; margin-bottom: 16px">
-						<div class="card-header" style="background: #fffbeb; flex-wrap: wrap; gap: 10px">
-							<div>
-								<span class="card-title" id="expTabHeaderTitle" style="color: #92400e"
-									>💸 Daily Business Expenses, Cash-in-Hand &amp; Profit Tracker</span
-								>
-								<div id="expTabHeaderSubtitle" style="font-size: 0.76rem; color: #78350f; margin-top: 2px">
-									Track petrol, tempo freight, hamali, godown rent, salary &amp; daily expenses to
-									know real Cash-in-Hand and Net Profit
-								</div>
-							</div>
-							<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
-								<label style="font-size: 0.78rem; font-weight: 700; color: #78350f">Month:</label>
-								<input
-									type="month"
-									id="expReportMonth"
-									class="form-control"
-									style="width: 160px; font-weight: 600"
-									onchange="renderExpensesTab()"
-								/>
-								<label
-									style="
-										display: inline-flex;
-										align-items: center;
-										gap: 5px;
-										font-size: 0.78rem;
-										font-weight: 700;
-										color: #78350f;
-										background: #fff;
-										border: 1px solid var(--border);
-										border-radius: 6px;
-										padding: 6px 10px;
-										cursor: pointer;
-									"
-								>
-									<input type="checkbox" id="expAllTimeChk" onchange="renderExpensesTab()" /> All
-									Time
-								</label>
-							</div>
+					<!-- Compact Month & All-Time Filter Row -->
+					<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+						<span id="expTabHeaderTitle" style="font-size: 1rem; font-weight: 800; color: #0f172a;">💸 Daily Expenses</span>
+						<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+							<label style="font-size: 0.78rem; font-weight: 700; color: #475569;">Month:</label>
+							<input
+								type="month"
+								id="expReportMonth"
+								class="form-control"
+								style="width: 155px; font-weight: 600;"
+								onchange="renderExpensesTab()"
+							/>
+							<label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; font-weight: 700; color: #475569; background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; cursor: pointer;">
+								<input type="checkbox" id="expAllTimeChk" onchange="renderExpensesTab()" /> All Time
+							</label>
 						</div>
 					</div>
 
@@ -6540,17 +6516,7 @@
 						<div class="kpi-card red">
 							<div class="kpi-label">Total Expenses</div>
 							<div class="kpi-val" id="expKpiTotal">₹0</div>
-							<div class="kpi-sub" id="expKpiSplit">Cash: ₹0 | Bank/UPI: ₹0</div>
-						</div>
-						<div class="kpi-card green" id="expKpiCashColCard">
-							<div class="kpi-label">Cash Collections</div>
-							<div class="kpi-val" id="expKpiCashCol">₹0</div>
-							<div class="kpi-sub" id="expKpiBankDep">Bank Deposited: ₹0</div>
-						</div>
-						<div class="kpi-card teal" id="expKpiCashInHandCard">
-							<div class="kpi-label">Office Cash-in-Hand (Live)</div>
-							<div class="kpi-val" id="expKpiCashInHand">₹0</div>
-							<div class="kpi-sub" id="expKpiCashInHandSub">Cumulative Cash Box (Net of Exp &amp; Dep)</div>
+							<div class="kpi-sub" id="expKpiSplit">Petty A/C: ₹0 | Cash: ₹0 | Bank: ₹0</div>
 						</div>
 						<div class="kpi-card" id="expKpiProfitCard">
 							<div class="kpi-label">Net Profit (Taxable Sales − COGS − Exp.)</div>
@@ -6562,7 +6528,7 @@
 						<div class="kpi-card" id="expKpiPendingReimbCard" style="background: #fff1f2; border: 1px solid #fecdd3;">
 							<div class="kpi-label" style="color: #be123c;">Pending Staff Claims (देणे बाकी)</div>
 							<div class="kpi-val" id="expKpiPendingReimbVal" style="color: #e11d48;">₹0</div>
-							<div class="kpi-sub" id="expKpiPendingReimbSub" style="color: #9f1239;">Awaiting payout</div>
+							<div class="kpi-sub" id="expKpiPendingReimbSub" style="color: #9f1239;">Awaiting Owner approval</div>
 						</div>
 					</div>
 
@@ -6619,27 +6585,6 @@
 								</select>
 							</div>
 							<div class="form-group">
-								<label>Payment Mode *</label>
-								<select id="expMode" class="form-control" onchange="toggleExpBankAccount()" required>
-									<option value="PettyCash" selected>💼 Expense Account (Petty Cash)</option>
-									<option value="Cash">💵 Cash (Counter / Pocket)</option>
-									<option value="Bank">🏦 Bank / Online UPI</option>
-								</select>
-							</div>
-							<div class="form-group" id="expBankAccountGroup" style="display: none">
-								<label>Paid From Bank Account</label>
-								<select id="expBankAccount" class="form-control"></select>
-							</div>
-							<div class="form-group" id="expStatusGroup">
-								<label>Claim / Settlement Status *</label>
-								<select id="expStatus" class="form-control" onchange="handleExpStatusChange()" required>
-									<option value="Pending">🔴 Pending Reimbursement (Paid from pocket / देणे बाकी)</option>
-									<option value="Paid">🟢 Paid / Settled (Already Paid / कंपनीने दिले)</option>
-									<option value="Adjusted">🔵 Deducted from Cash Collection (कलेक्शनमधून कापले)</option>
-									<option value="Salary Advance" class="exp-admin-mgr-opt">👤 Salary Advance (पगार उचल)</option>
-								</select>
-							</div>
-							<div class="form-group">
 								<label>Amount (₹) *</label>
 								<input
 									type="number"
@@ -6648,20 +6593,6 @@
 									min="1"
 									step="0.01"
 									placeholder="e.g. 500"
-									required
-								/>
-							</div>
-							<div class="form-group" id="expStaffGroup">
-								<label>Paid By / Staff *</label>
-								<select id="expStaffSelect" class="form-control" oninput="syncExpStaffInput(this.value)" onchange="syncExpStaffInput(this.value)" style="margin-bottom: 4px;">
-									<option value="Roshan Thakre">👑 Roshan Thakre (Owner)</option>
-								</select>
-								<input
-									type="text"
-									id="expStaff"
-									class="form-control"
-									placeholder="Staff name..."
-									value="Roshan Thakre"
 									required
 								/>
 							</div>
@@ -29560,42 +29491,16 @@ ${closingNote}`;
 					(document.getElementById("expDate")?.value || "").trim() ||
 					getLocalTodayStr();
 				const category = document.getElementById("expCategory")?.value || "Other";
-				const mode = document.getElementById("expMode")?.value || "PettyCash";
+				const mode = "PettyCash";
 				const amount = Number(document.getElementById("expAmount")?.value || 0);
-				let status = document.getElementById("expStatus")?.value || "Pending";
-				if (category === "Staff Salary / Advance") status = "Salary Advance";
-
-				if (isCurrentUserCashRestricted() && (mode === "Cash" || status === "Adjusted")) {
-					alert(
-						"⚠️ Security Rule: " +
-							(currentStaff?.name || "This staff member") +
-							" is not authorized for Cash transactions or Cash-collection deductions.",
-					);
-					toggleExpBankAccount(true);
-					handleExpStatusChange(true);
-					return;
-				}
-
-				if ((mode === "PettyCash" || mode === "Cash") && amount > 10000) {
-					alert(
-						"⚠️ GST & Income Tax Rule (Sec 40A(3)): Expenses above ₹10,000 cannot be paid in Cash or Expense Account (Petty Cash). Please use Bank / Online UPI.",
-					);
-					return;
-				}
+				const status = category === "Staff Salary / Advance" ? "Salary Advance" : "Pending";
 
 				if (!expProofBase64) {
 					alert("📸 Photo Proof is mandatory for every expense! Please capture via Camera or select from Gallery.");
 					return;
 				}
 
-				let staff = "";
-				if (!isAdminLoggedIn && currentStaff) {
-					staff = currentStaff.name;
-					if (status !== "Adjusted" && status !== "Salary Advance") status = "Pending";
-				} else {
-					staff = (document.getElementById("expStaff")?.value || "").trim() || "Roshan Thakre";
-				}
-
+				const staff = currentStaff ? currentStaff.name : "Roshan Thakre (Owner)";
 				const note = (document.getElementById("expNote")?.value || "").trim();
 
 				if (amount <= 0) {
@@ -29603,18 +29508,7 @@ ${closingNote}`;
 					return;
 				}
 
-				const bankAccount =
-					mode === "Bank"
-						? document.getElementById("expBankAccount")?.value ||
-							(activeCompany === "SHIVOM" ? "ROSHAN" : "IOB")
-						: null;
-
-				const modeLabel =
-					mode === "PettyCash"
-						? "💼 Expense Account (Petty Cash)"
-						: mode === "Bank"
-							? "🏦 Bank / Online UPI"
-							: "💵 Cash";
+				const bankAccount = null;
 
 				const expConfirmed = await confirmEntrySubmission({
 					icon: "💸",
@@ -29624,10 +29518,8 @@ ${closingNote}`;
 					rows: [
 						{ label: "Category", value: category, highlight: true },
 						{ label: "Date", value: fmtDate(dateVal) },
-						{ label: "Payment Mode", value: modeLabel },
-						{ label: "Account", value: mode === "PettyCash" ? "Expense Account (Petty Cash)" : (bankAccount || "Cash") },
-						{ label: "Staff", value: staff },
-						{ label: "Status", value: status },
+						{ label: "Submitted By", value: staff },
+						{ label: "Status", value: status === "Pending" ? "🔴 Pending (Owner Approval)" : status },
 						{ label: "Proof", value: "📸 Attached" },
 						{ label: "Note", value: note || "-" },
 					],
@@ -30063,10 +29955,18 @@ ${closingNote}`;
 					if (pCard) pCard.style.display = isAdmin ? "block" : "none";
 
 					const advCard = document.getElementById("staffAdvanceSummaryCard");
-					if (advCard) advCard.style.display = "block";
+					if (advCard) advCard.style.display = isAdmin ? "block" : "none";
 					const catCard = document.getElementById("expCategorySummaryCard");
 					if (catCard) catCard.style.display = "block";
 				}
+
+				const canUsePetrolKm =
+					isAdmin ||
+					(currentStaff &&
+						(currentStaff.role === "Manager" ||
+							String(currentStaff.name || "").toUpperCase().includes("PRASHIK")));
+				const petrolCardEl = document.getElementById("petrolKmCard");
+				if (petrolCardEl) petrolCardEl.style.display = canUsePetrolKm ? "block" : "none";
 
 				const dateInp = document.getElementById("expDate");
 				if (dateInp && !dateInp.value) dateInp.value = getLocalTodayStr();
@@ -30929,6 +30829,15 @@ ${closingNote}`;
 			}
 
 			function renderPetrolKmSection(selMonth, allTime, isSalesperson, isAdmin) {
+				const canUsePetrolKm =
+					isAdmin ||
+					(currentStaff &&
+						(currentStaff.role === "Manager" ||
+							String(currentStaff.name || "").toUpperCase().includes("PRASHIK")));
+				const petrolCardEl = document.getElementById("petrolKmCard");
+				if (petrolCardEl) petrolCardEl.style.display = canUsePetrolKm ? "block" : "none";
+				if (!canUsePetrolKm) return;
+
 				const tbody = document.getElementById("petrolKmTableBody");
 				if (!tbody) return;
 				const rateBadge = document.getElementById("petrolRateDisplayBadge");
@@ -30939,14 +30848,15 @@ ${closingNote}`;
 
 				const sSel = document.getElementById("petrolStaffSelect");
 				if (sSel) {
-					if (isSalesperson && currentStaff) {
+					if (!isAdmin && currentStaff) {
 						sSel.innerHTML = `<option value="${escapeHtml(currentStaff.name)}">${escapeHtml(currentStaff.name)}</option>`;
 						sSel.disabled = true;
 					} else {
 						const curVal = sSel.value;
 						const allMembers = typeof getAllStaffMembers === "function" ? getAllStaffMembers() : [];
 						sSel.innerHTML = allMembers
-							.map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)} (${escapeHtml(m.role || "Staff")})</option>`)
+							.filter((m) => m.role === "Manager" || String(m.name || "").toUpperCase().includes("PRASHIK"))
+							.map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)} (${escapeHtml(m.role || "Manager")})</option>`)
 							.join("");
 						sSel.disabled = false;
 						if (curVal && Array.from(sSel.options).some((o) => o.value === curVal)) sSel.value = curVal;
@@ -30955,15 +30865,15 @@ ${closingNote}`;
 
 				const inPeriod = (d) => allTime || !selMonth || String(d || "").startsWith(selMonth);
 				let logs = (state.pettyCashKmLogs || []).filter((k) => inPeriod(k.date));
-				if (isSalesperson && currentStaff) {
+				if (!isAdmin && currentStaff) {
 					logs = logs.filter((k) => k.staff === currentStaff.name);
 				}
 
-				// Monthly Summary per Salesperson (Owner / Manager / Accountant)
+				// Monthly Summary (Owner only)
 				const sumWrap = document.getElementById("petrolMonthlySummaryWrap");
 				const sumBody = document.getElementById("petrolSummaryBody");
 				if (sumWrap && sumBody) {
-					if (isSalesperson) {
+					if (!isAdmin) {
 						sumWrap.style.display = "none";
 					} else {
 						sumWrap.style.display = "block";
