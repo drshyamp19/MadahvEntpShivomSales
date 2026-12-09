@@ -6518,6 +6518,11 @@
 							<div class="kpi-val" id="expKpiTotal">₹0</div>
 							<div class="kpi-sub" id="expKpiSplit">Petty A/C: ₹0 | Cash: ₹0 | Bank: ₹0</div>
 						</div>
+						<div class="kpi-card green" id="expKpiPaidCard">
+							<div class="kpi-label">✅ Paid / Settled (दिलेले)</div>
+							<div class="kpi-val" id="expKpiPaidVal">₹0</div>
+							<div class="kpi-sub" id="expKpiPaidSub">0 settled entries</div>
+						</div>
 						<div class="kpi-card" id="expKpiProfitCard">
 							<div class="kpi-label">Net Profit (Taxable Sales − COGS − Exp.)</div>
 							<div class="kpi-val" id="expKpiNetProfit">₹0</div>
@@ -30119,10 +30124,18 @@ ${closingNote}`;
 					if (el) el.textContent = v;
 				};
 
-				setTxt("expKpiTotal", fmtINR(totalExp));
+				const periodPendingTotal = periodExpenses
+					.filter((x) => x.status === "Pending")
+					.reduce((s, x) => s + Number(x.amount || 0), 0);
+				setTxt("expKpiTotal", fmtINR(totalExp + periodPendingTotal));
 				setTxt(
 					"expKpiSplit",
-					`Petty A/C: ${fmtINR(pettyExp)} | Cash: ${fmtINR(cashExp)} | Bank: ${fmtINR(bankExp)} (${periodExpenses.length})`,
+					`Paid: ${fmtINR(totalExp)} | Pending: ${fmtINR(periodPendingTotal)} (${periodExpenses.length})`,
+				);
+				setTxt("expKpiPaidVal", fmtINR(totalExp));
+				setTxt(
+					"expKpiPaidSub",
+					`${paidPeriodExpenses.length} settled | Petty A/C: ${fmtINR(pettyExp)} | Bank: ${fmtINR(bankExp)}`,
 				);
 				setTxt("expKpiCashCol", fmtINR(cashCol));
 				setTxt("expKpiBankDep", `Bank Deposited: ${fmtINR(bankDep)}`);
