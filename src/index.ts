@@ -11,6 +11,13 @@ import {
 	normalizeCompanyKey,
 	resolveBrandForRequest,
 } from "./brands.ts";
+import {
+	buildAutoDailyReportId,
+	buildDailyBotChatRecord,
+	type DailyBotReportType,
+	resolveScheduledReportType,
+	toIstDateStr,
+} from "./daily-bot-reports.ts";
 import { ErpLedgerDO } from "./erp-do.ts";
 import { sendFcmPushNotification } from "./fcm.ts";
 import {
@@ -51,6 +58,108 @@ function isValidCollection(col: string): col is CollectionName {
 
 function getLedgerStub(company: CompanyKey): DurableObjectStub<ErpLedgerDO> {
 	return env.ERP_DO.getByName(company);
+}
+
+async function postAutomatedDailyBotReports(options: {
+	reportType: DailyBotReportType;
+	companies?: CompanyKey[];
+	istDateStr?: string;
+	timestampMs?: number;
+	force?: boolean;
+	actor?: string;
+	sendPush?: boolean;
+}): Promise<{
+	istDateStr: string;
+	reportType: DailyBotReportType;
+	posted: CompanyKey[];
+	skipped: CompanyKey[];
+	reports: Array<{ company: CompanyKey; id: string; text: string }>;
+}> {
+	const baseTs = options.timestampMs || Date.now();
+	const istDateStr = options.istDateStr || toIstDateStr(baseTs);
+	const targets: CompanyKey[] =
+		options.companies && options.companies.length > 0 ? options.companies : ["MADHAV", "SHIVOM"];
+	const actor = options.actor || "🤖 ERP BOT";
+	const posted: CompanyKey[] = [];
+	const skipped: CompanyKey[] = [];
+	const reports: Array<{ company: CompanyKey; id: string; text: string }> = [];
+	const postedBotMessages: Array<{ company: CompanyKey; id: string; text: string }> = [];
+
+	for (let i = 0; i < targets.length; i++) {
+		const co = targets[i];
+		const stub = getLedgerStub(co);
+		const snapshot = await stub.getSnapshot(co);
+		const expectedId = buildAutoDailyReportId(options.reportType, co, istDateStr);
+		const alreadyExists = (snapshot.chatMessages || []).some(
+			(m: ErpRecord) => m && m.id === expectedId,
+		);
+
+		if (alreadyExists && !options.force) {
+			skipped.push(co);
+			continue;
+		}
+
+		const botMsg = buildDailyBotChatRecord(snapshot, options.reportType, istDateStr, baseTs + i);
+		await stub.upsertRecord(co, "chatMessages", botMsg, actor, true, "System Bot");
+
+		const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
+		await getLedgerStub(otherCo)
+			.upsertRecord(otherCo, "chatMessages", botMsg, actor, true, "System Bot")
+			.catch((err: unknown) => {
+				console.error(
+					JSON.stringify({
+						message: "daily_bot_chat_cross_sync_failed",
+						company: co,
+						otherCo,
+						id: botMsg.id,
+						error: err instanceof Error ? err.message : String(err),
+					}),
+				);
+			});
+
+		posted.push(co);
+		reports.push({ company: co, id: botMsg.id, text: botMsg.text });
+		postedBotMessages.push({ company: co, id: botMsg.id, text: botMsg.text });
+	}
+
+	if (options.sendPush !== false && postedBotMessages.length > 0) {
+		try {
+			const [mTokens, sTokens] = await Promise.all([
+				getLedgerStub("MADHAV").getFcmTokens(),
+				getLedgerStub("SHIVOM").getFcmTokens(),
+			]);
+			const uniqueTokens = Array.from(new Set([...mTokens, ...sTokens]));
+			if (uniqueTokens.length > 0) {
+				await Promise.allSettled(
+					postedBotMessages.map((msg) => {
+						const coLabel = msg.company === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+						const previewLines = msg.text.split("\n").slice(0, 3).join(" • ");
+						const preview =
+							previewLines.length > 140 ? `${previewLines.slice(0, 137)}...` : previewLines;
+						return sendFcmPushNotification(uniqueTokens, {
+							title: `🤖 ERP BOT • ${coLabel}`,
+							body: preview,
+							data: {
+								type: "chat",
+								company: msg.company,
+								id: msg.id,
+							},
+						});
+					}),
+				);
+			}
+		} catch (pushErr) {
+			console.error("Scheduled daily bot FCM push failed:", pushErr);
+		}
+	}
+
+	return {
+		istDateStr,
+		reportType: options.reportType,
+		posted,
+		skipped,
+		reports,
+	};
 }
 
 function jsonNoStore(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
@@ -1229,6 +1338,47 @@ export default {
 				return jsonNoStore({ ok: true, ...result });
 			}
 
+			if (pathname === "/api/reports/daily-bot" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin)
+					return jsonNoStore({ ok: false, error: "Admin permission required" }, 403);
+
+				const body = (await request.json().catch(() => ({}))) as {
+					type?: string;
+					co?: string;
+					date?: string;
+					force?: boolean;
+					sendPush?: boolean;
+				};
+				const rawType = String(body.type || url.searchParams.get("type") || "").toLowerCase();
+				const reportType: DailyBotReportType =
+					rawType === "morning" || rawType === "closing"
+						? rawType
+						: resolveScheduledReportType(undefined, Date.now());
+
+				const rawCo = String(body.co || url.searchParams.get("co") || "ALL").toUpperCase();
+				const companies: CompanyKey[] =
+					rawCo === "MADHAV"
+						? ["MADHAV"]
+						: rawCo === "SHIVOM"
+							? ["SHIVOM"]
+							: ["MADHAV", "SHIVOM"];
+
+				const rawDate = String(body.date || "").trim();
+				const istDateStr = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : undefined;
+
+				const result = await postAutomatedDailyBotReports({
+					reportType,
+					companies,
+					istDateStr,
+					force: body.force !== false,
+					actor: session.name || "🤖 ERP BOT",
+					sendPush: body.sendPush !== false,
+				});
+				return jsonNoStore({ ok: true, ...result });
+			}
+
 			// 9. Serve Dynamic Brand-Aware HTML App Shell on "/" or "/index.html"
 			if (pathname === "/" || pathname === "/index.html") {
 				const assetReq = new Request(new URL("/app.html", url.origin).toString(), {
@@ -1305,5 +1455,31 @@ export default {
 			console.error(JSON.stringify({ message: "worker_error", path: pathname, error: message }));
 			return jsonNoStore({ ok: false, error: message }, 500);
 		}
+	},
+
+	async scheduled(
+		controller: ScheduledController,
+		_env: Env,
+		_ctx: ExecutionContext,
+	): Promise<void> {
+		const scheduledTimeMs = Number(controller.scheduledTime || Date.now());
+		const reportType = resolveScheduledReportType(controller.cron, scheduledTimeMs);
+		const result = await postAutomatedDailyBotReports({
+			reportType,
+			timestampMs: scheduledTimeMs,
+			force: false,
+			actor: "🤖 ERP BOT",
+			sendPush: true,
+		});
+		console.log(
+			JSON.stringify({
+				message: "scheduled_daily_bot_report",
+				cron: controller.cron,
+				reportType: result.reportType,
+				istDateStr: result.istDateStr,
+				posted: result.posted,
+				skipped: result.skipped,
+			}),
+		);
 	},
 } satisfies ExportedHandler<Env>;

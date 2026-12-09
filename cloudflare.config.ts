@@ -1,5 +1,5 @@
 // Cloudflare Workers dual-brand ERP deployment configuration (Madhav Enterprises & Shivom Sales)
-import { bindings, defineConfig, defineWorker, exports } from "cf/config";
+import { bindings, defineConfig, defineWorker, exports, triggers } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 const erpDoHost = defineWorker({
@@ -42,6 +42,12 @@ export default defineConfig(({ mode }) => {
 			...(isShivom
 				? {}
 				: {
+						triggers: [
+							// 08:30 AM IST (UTC+05:30) = 03:00 UTC
+							triggers.scheduled({ schedule: "0 3 * * *" }),
+							// 09:30 PM IST (UTC+05:30) = 16:00 UTC
+							triggers.scheduled({ schedule: "0 16 * * *" }),
+						],
 						exports: {
 							ErpLedgerDO: exports.durableObject({ storage: "sqlite" }),
 						},

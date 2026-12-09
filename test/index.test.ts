@@ -630,4 +630,123 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 		expect(snap.pettyCashKmLogs?.some((k) => k.id === "PKM_TEST_1" && k.totalKm === 40)).toBe(true);
 		expect(snap.settings?.pettyCashPetrolRate).toBe(3.5);
 	});
+
+	it("posts automated Morning (8:30 AM) and Closing (9:30 PM) daily bot reports to Team Chat", async () => {
+		const unauthRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/reports/daily-bot`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ type: "morning", date: "2026-12-09", sendPush: false }),
+		});
+		expect(unauthRes.status).toBe(401);
+
+		const ownerLogin = await loginAs("9309543825", "9850", "unified");
+		expect(ownerLogin.res.status).toBe(200);
+		const ownerToken = ownerLogin.data.token!;
+
+		const morningRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/reports/daily-bot`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${ownerToken}`,
+			},
+			body: JSON.stringify({
+				type: "morning",
+				co: "ALL",
+				date: "2026-12-09",
+				force: false,
+				sendPush: false,
+			}),
+		});
+		expect(morningRes.status).toBe(200);
+		const morningJson = (await morningRes.json()) as {
+			ok: boolean;
+			reportType: string;
+			istDateStr: string;
+			posted: string[];
+			skipped: string[];
+			reports: Array<{ company: string; id: string; text: string }>;
+		};
+		expect(morningJson.ok).toBe(true);
+		expect(morningJson.reportType).toBe("morning");
+		expect(morningJson.istDateStr).toBe("2026-12-09");
+		expect(morningJson.posted).toEqual(["MADHAV", "SHIVOM"]);
+		expect(morningJson.reports[0].text).toContain("Morning Opening Brief (8:30 AM)");
+
+		// Second call with force: false must skip duplicates (idempotency)
+		const morningRepeat = await SELF.fetch(`${MADHAV_ORIGIN}/api/reports/daily-bot`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${ownerToken}`,
+			},
+			body: JSON.stringify({
+				type: "morning",
+				co: "ALL",
+				date: "2026-12-09",
+				force: false,
+				sendPush: false,
+			}),
+		});
+		expect(morningRepeat.status).toBe(200);
+		const repeatJson = (await morningRepeat.json()) as {
+			posted: string[];
+			skipped: string[];
+		};
+		expect(repeatJson.posted).toEqual([]);
+		expect(repeatJson.skipped).toEqual(["MADHAV", "SHIVOM"]);
+
+		// Trigger night closing report
+		const closingRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/reports/daily-bot`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${ownerToken}`,
+			},
+			body: JSON.stringify({
+				type: "closing",
+				co: "ALL",
+				date: "2026-12-09",
+				force: true,
+				sendPush: false,
+			}),
+		});
+		expect(closingRes.status).toBe(200);
+		const closingJson = (await closingRes.json()) as {
+			ok: boolean;
+			reportType: string;
+			posted: string[];
+			reports: Array<{ company: string; id: string; text: string }>;
+		};
+		expect(closingJson.ok).toBe(true);
+		expect(closingJson.reportType).toBe("closing");
+		expect(closingJson.posted).toEqual(["MADHAV", "SHIVOM"]);
+		expect(closingJson.reports[0].text).toContain("Daily Business Closing Report (9:30 PM)");
+
+		// Verify messages appear in /api/state chatMessages
+		const stateRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/state?co=MADHAV`, {
+			headers: { Authorization: `Bearer ${ownerToken}` },
+		});
+		expect(stateRes.status).toBe(200);
+		const stateJson = (await stateRes.json()) as {
+			chatMessages?: Array<{ id: string; channel: string; senderId: string; isBot?: boolean }>;
+		};
+		expect(
+			stateJson.chatMessages?.some(
+				(m) =>
+					m.id === "bot_auto_morning_MADHAV_2026-12-09" &&
+					m.channel === "MADHAV" &&
+					m.senderId === "ERP_BOT" &&
+					m.isBot === true,
+			),
+		).toBe(true);
+		expect(
+			stateJson.chatMessages?.some(
+				(m) =>
+					m.id === "bot_auto_closing_SHIVOM_2026-12-09" &&
+					m.channel === "SHIVOM" &&
+					m.senderId === "ERP_BOT" &&
+					m.isBot === true,
+			),
+		).toBe(true);
+	});
 });
