@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+	buildAutoChequeAlertId,
 	buildAutoDailyReportId,
+	buildChequeAlertChatRecord,
 	buildDailyBotChatRecord,
 	buildMorningOpeningReport,
 	buildNightClosingReport,
+	buildTargetedChequePushPlans,
+	getDueTodayAndOverdueCheques,
+	getTomorrowUndepositedCheques,
+	nextDateStr,
 	resolveScheduledReportType,
+	resolveScheduledTaskKind,
 	toIstDateStr,
 } from "../src/daily-bot-reports.ts";
 import type { ErpStateSnapshot } from "../src/types.ts";
@@ -358,5 +365,115 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		const closing = buildNightClosingReport(snap, "2026-12-09");
 		expect(closing).toContain("Dispatched: 1 Bill (₹1,000.00)");
 		expect(closing).toContain("• Ready to Dispatch (Goods Pending): 1 Bill (₹1,500.00)");
+	});
+
+	it("resolves scheduled task kinds for daily reports and 8:40 AM / 5:00 PM cheque alerts", () => {
+		expect(resolveScheduledTaskKind("0 3 * * *")).toBe("morning_report");
+		expect(resolveScheduledTaskKind("10 3 * * *")).toBe("morning_cheque_alert");
+		expect(resolveScheduledTaskKind("30 11 * * *")).toBe("evening_cheque_alert");
+		expect(resolveScheduledTaskKind("0 16 * * *")).toBe("closing_report");
+		expect(nextDateStr("2026-12-31")).toBe("2027-01-01");
+	});
+
+	it("builds 5:00 PM evening-before alerts for undeposited tomorrow cheques and 8:40 AM due/overdue alerts targeted to collector + Prashik + Owner", () => {
+		const snap = createSampleSnapshot("MADHAV");
+		snap.collections.push(
+			{
+				id: "CHQ_TOM_GOPAL",
+				date: "2026-12-09",
+				partyId: "PTY1",
+				partyName: "GANESH TRADERS",
+				amount: 3500,
+				mode: "Cheque",
+				chequeNo: "778801",
+				chequeBank: "SBI",
+				chequeDate: "2026-12-11",
+				chequeStatus: "Pending",
+				chequeLocation: "WITH_SALESPERSON",
+				salespersonName: "GOPAL AMBAGADE",
+			},
+			{
+				id: "CHQ_TOM_BANK",
+				date: "2026-12-09",
+				partyId: "PTY2",
+				partyName: "MAHALAXMI HARDWARE",
+				amount: 4200,
+				mode: "Cheque",
+				chequeNo: "778802",
+				chequeBank: "HDFC",
+				chequeDate: "2026-12-11",
+				chequeStatus: "Pending",
+				chequeLocation: "DEPOSITED_BANK",
+				salespersonName: "VIKRAM SINGH CHOUHAN",
+			},
+			{
+				id: "CHQ_TODAY_VIKRAM",
+				date: "2026-12-08",
+				partyId: "PTY2",
+				partyName: "MAHALAXMI HARDWARE",
+				amount: 2100,
+				mode: "Cheque",
+				chequeNo: "778803",
+				chequeBank: "ICICI",
+				chequeDate: "2026-12-10",
+				chequeStatus: "Pending",
+				chequeLocation: "AT_OFFICE",
+				salespersonName: "VIKRAM SINGH CHOUHAN",
+			},
+		);
+
+		const tokenEntries = [
+			{ token: "tok_gopal", staff: "GOPAL AMBAGADE" },
+			{ token: "tok_vikram", staff: "VIKRAM SINGH CHOUHAN" },
+			{ token: "tok_prashik", staff: "PRASHIK HAJARE" },
+			{ token: "tok_shyam", staff: "SHYAM PIMPLKAR" },
+			{ token: "tok_roshan", staff: "ROSHAN THAKRE" },
+			{ token: "tok_dipali", staff: "DIPALI" },
+		];
+
+		// 5:00 PM on 2026-12-10: only undeposited cheques due tomorrow (2026-12-11)
+		const tomorrowUndeposited = getTomorrowUndepositedCheques(snap, "2026-12-10");
+		expect(tomorrowUndeposited).toHaveLength(1);
+		expect(tomorrowUndeposited[0].chequeNo).toBe("778801");
+
+		const eveningPlans = buildTargetedChequePushPlans({
+			company: "MADHAV",
+			mode: "evening",
+			items: tomorrowUndeposited,
+			istDateStr: "2026-12-10",
+			tokenEntries,
+		});
+		const eveningTokens = eveningPlans.map((p) => p.token).sort();
+		expect(eveningTokens).toEqual(["tok_gopal", "tok_prashik", "tok_roshan", "tok_shyam"]);
+		expect(eveningPlans[0].title).toContain("Cheque Due Tomorrow");
+		expect(eveningPlans[0].body).toContain("#778801");
+
+		// 8:40 AM on 2026-12-10: overdue (COL3 on 2026-12-09) + due today (CHQ_TODAY_VIKRAM on 2026-12-10)
+		const morningItems = getDueTodayAndOverdueCheques(snap, "2026-12-10");
+		expect(morningItems.map((c) => c.chequeNo)).toEqual(["451201", "778803"]);
+
+		const chatMsg = buildChequeAlertChatRecord(snap, "2026-12-10", Date.UTC(2026, 11, 10, 3, 10, 0));
+		expect(chatMsg).not.toBeNull();
+		expect(chatMsg!.id).toBe(buildAutoChequeAlertId("MADHAV", "2026-12-10"));
+		expect(chatMsg!.text).toContain("Cheque Due & Overdue Alert (8:40 AM)");
+		expect(chatMsg!.text).toContain("⚠️ DUE TODAY (1):");
+		expect(chatMsg!.text).toContain("🔴 OVERDUE (1):");
+		expect(chatMsg!.text).toContain("#451201");
+		expect(chatMsg!.text).toContain("#778803");
+
+		const morningPlans = buildTargetedChequePushPlans({
+			company: "MADHAV",
+			mode: "morning",
+			items: morningItems,
+			istDateStr: "2026-12-10",
+			tokenEntries,
+		});
+		// Only Vikram collected these two cheques; Gopal & Dipali should NOT get them
+		expect(morningPlans.map((p) => p.token).sort()).toEqual([
+			"tok_prashik",
+			"tok_roshan",
+			"tok_shyam",
+			"tok_vikram",
+		]);
 	});
 });

@@ -12,10 +12,17 @@ import {
 	resolveBrandForRequest,
 } from "./brands.ts";
 import {
+	buildAutoChequeAlertId,
 	buildAutoDailyReportId,
+	buildChequeAlertChatRecord,
 	buildDailyBotChatRecord,
+	buildTargetedChequePushPlans,
 	type DailyBotReportType,
+	type FcmTokenEntry,
+	getDueTodayAndOverdueCheques,
+	getTomorrowUndepositedCheques,
 	resolveScheduledReportType,
+	resolveScheduledTaskKind,
 	toIstDateStr,
 } from "./daily-bot-reports.ts";
 import { ErpLedgerDO } from "./erp-do.ts";
@@ -159,6 +166,165 @@ async function postAutomatedDailyBotReports(options: {
 		posted,
 		skipped,
 		reports,
+	};
+}
+
+async function getMergedFcmTokenEntries(): Promise<FcmTokenEntry[]> {
+	const [mEntries, sEntries] = await Promise.all([
+		getLedgerStub("MADHAV").getFcmTokenEntries(),
+		getLedgerStub("SHIVOM").getFcmTokenEntries(),
+	]);
+	const byToken = new Map<string, FcmTokenEntry>();
+	for (const entry of [...mEntries, ...sEntries]) {
+		const token = String(entry.token || "").trim();
+		if (!token) continue;
+		const existing = byToken.get(token);
+		if (!existing || Number(entry.updated || 0) >= Number(existing.updated || 0)) {
+			byToken.set(token, {
+				token,
+				staff: String(entry.staff || "Unknown"),
+				updated: Number(entry.updated || 0),
+			});
+		}
+	}
+	return Array.from(byToken.values());
+}
+
+async function runScheduledChequeAlerts(
+	mode: "morning" | "evening",
+	timestampMs: number,
+): Promise<{
+	mode: "morning" | "evening";
+	istDateStr: string;
+	alertedCompanies: CompanyKey[];
+	pushSentCount: number;
+	skipped: CompanyKey[];
+}> {
+	const istDateStr = toIstDateStr(timestampMs);
+	const targets: CompanyKey[] = ["MADHAV", "SHIVOM"];
+	const actor = "🤖 ERP BOT";
+	const alertedCompanies: CompanyKey[] = [];
+	const skipped: CompanyKey[] = [];
+	const allPlans: Array<{
+		company: CompanyKey;
+		token: string;
+		title: string;
+		body: string;
+		chatId: string;
+	}> = [];
+
+	let tokenEntries: FcmTokenEntry[] = [];
+	try {
+		tokenEntries = await getMergedFcmTokenEntries();
+	} catch (err) {
+		console.error("Failed to load FCM token entries for cheque alert:", err);
+	}
+
+	for (let i = 0; i < targets.length; i++) {
+		const co = targets[i];
+		const stub = getLedgerStub(co);
+		const snapshot = await stub.getSnapshot(co);
+
+		if (mode === "morning") {
+			const expectedId = buildAutoChequeAlertId(co, istDateStr);
+			const alreadyExists = (snapshot.chatMessages || []).some(
+				(m: ErpRecord) => m && m.id === expectedId,
+			);
+			if (alreadyExists) {
+				skipped.push(co);
+				continue;
+			}
+
+			const chatMsg = buildChequeAlertChatRecord(snapshot, istDateStr, timestampMs + i);
+			if (!chatMsg) {
+				skipped.push(co);
+				continue;
+			}
+
+			await stub.upsertRecord(co, "chatMessages", chatMsg, actor, true, "System Bot");
+			const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
+			await getLedgerStub(otherCo)
+				.upsertRecord(otherCo, "chatMessages", chatMsg, actor, true, "System Bot")
+				.catch((err: unknown) => {
+					console.error(
+						JSON.stringify({
+							message: "cheque_alert_chat_cross_sync_failed",
+							company: co,
+							otherCo,
+							id: chatMsg.id,
+							error: err instanceof Error ? err.message : String(err),
+						}),
+					);
+				});
+
+			const items = getDueTodayAndOverdueCheques(snapshot, istDateStr);
+			const plans = buildTargetedChequePushPlans({
+				company: co,
+				mode: "morning",
+				items,
+				istDateStr,
+				tokenEntries,
+			});
+			plans.forEach((p) => {
+				allPlans.push({
+					company: co,
+					token: p.token,
+					title: p.title,
+					body: p.body,
+					chatId: chatMsg.id,
+				});
+			});
+			alertedCompanies.push(co);
+		} else {
+			const items = getTomorrowUndepositedCheques(snapshot, istDateStr);
+			if (items.length === 0) {
+				skipped.push(co);
+				continue;
+			}
+			const plans = buildTargetedChequePushPlans({
+				company: co,
+				mode: "evening",
+				items,
+				istDateStr,
+				tokenEntries,
+			});
+			plans.forEach((p) => {
+				allPlans.push({
+					company: co,
+					token: p.token,
+					title: p.title,
+					body: p.body,
+					chatId: `cheque_eve_${co}_${istDateStr}`,
+				});
+			});
+			alertedCompanies.push(co);
+		}
+	}
+
+	let pushSentCount = 0;
+	if (allPlans.length > 0) {
+		const results = await Promise.allSettled(
+			allPlans.map((plan) =>
+				sendFcmPushNotification([plan.token], {
+					title: plan.title,
+					body: plan.body,
+					data: {
+						type: mode === "morning" ? "chat" : "cheque_alert",
+						company: plan.company,
+						id: plan.chatId,
+					},
+				}),
+			),
+		);
+		pushSentCount = results.filter((r) => r.status === "fulfilled").length;
+	}
+
+	return {
+		mode,
+		istDateStr,
+		alertedCompanies,
+		pushSentCount,
+		skipped,
 	};
 }
 
@@ -1463,7 +1629,27 @@ export default {
 		_ctx: ExecutionContext,
 	): Promise<void> {
 		const scheduledTimeMs = Number(controller.scheduledTime || Date.now());
-		const reportType = resolveScheduledReportType(controller.cron, scheduledTimeMs);
+		const taskKind = resolveScheduledTaskKind(controller.cron, scheduledTimeMs);
+
+		if (taskKind === "morning_cheque_alert" || taskKind === "evening_cheque_alert") {
+			const alertMode = taskKind === "morning_cheque_alert" ? "morning" : "evening";
+			const alertResult = await runScheduledChequeAlerts(alertMode, scheduledTimeMs);
+			console.log(
+				JSON.stringify({
+					message: "scheduled_cheque_alert",
+					cron: controller.cron,
+					taskKind,
+					mode: alertResult.mode,
+					istDateStr: alertResult.istDateStr,
+					alertedCompanies: alertResult.alertedCompanies,
+					pushSentCount: alertResult.pushSentCount,
+					skipped: alertResult.skipped,
+				}),
+			);
+			return;
+		}
+
+		const reportType: DailyBotReportType = taskKind === "closing_report" ? "closing" : "morning";
 		const result = await postAutomatedDailyBotReports({
 			reportType,
 			timestampMs: scheduledTimeMs,
@@ -1475,6 +1661,7 @@ export default {
 			JSON.stringify({
 				message: "scheduled_daily_bot_report",
 				cron: controller.cron,
+				taskKind,
 				reportType: result.reportType,
 				istDateStr: result.istDateStr,
 				posted: result.posted,

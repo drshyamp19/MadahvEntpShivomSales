@@ -2,6 +2,11 @@ import { BRANDS } from "./brands.ts";
 import type { ChatMessageRecord, CompanyKey, ErpRecord, ErpStateSnapshot } from "./types.ts";
 
 export type DailyBotReportType = "morning" | "closing";
+export type ScheduledTaskKind =
+	| "morning_report"
+	| "closing_report"
+	| "morning_cheque_alert"
+	| "evening_cheque_alert";
 
 const IST_OFFSET_MS = 330 * 60 * 1000; // UTC +05:30
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -50,6 +55,13 @@ export function prevDateStr(yyyyMmDd: string): string {
 	return new Date(utc - DAY_MS).toISOString().slice(0, 10);
 }
 
+export function nextDateStr(yyyyMmDd: string): string {
+	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(yyyyMmDd || "").trim());
+	if (!m) return toIstDateStr(Date.now() + DAY_MS);
+	const utc = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+	return new Date(utc + DAY_MS).toISOString().slice(0, 10);
+}
+
 export function fmtDateDisplay(yyyyMmDd: string): string {
 	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(yyyyMmDd || "").trim());
 	if (!m) return String(yyyyMmDd || "-");
@@ -86,6 +98,21 @@ export function resolveScheduledReportType(
 	if (normalizedCron === "0 16 * * *") return "closing";
 	const { hour } = getIstHourMinute(scheduledTimeMs || Date.now());
 	return hour < 14 ? "morning" : "closing";
+}
+
+export function resolveScheduledTaskKind(
+	cron: string | undefined,
+	scheduledTimeMs?: number,
+): ScheduledTaskKind {
+	const normalizedCron = String(cron || "").trim();
+	if (normalizedCron === "0 3 * * *") return "morning_report";
+	if (normalizedCron === "10 3 * * *") return "morning_cheque_alert";
+	if (normalizedCron === "30 11 * * *") return "evening_cheque_alert";
+	if (normalizedCron === "0 16 * * *") return "closing_report";
+	const { hour, minute } = getIstHourMinute(scheduledTimeMs || Date.now());
+	if (hour === 8 && minute >= 35) return "morning_cheque_alert";
+	if (hour >= 16 && hour < 19) return "evening_cheque_alert";
+	return hour < 14 ? "morning_report" : "closing_report";
 }
 
 function recordDateOnly(val: unknown): string {
@@ -1205,4 +1232,254 @@ export function buildDailyBotChatRecord(
 		createdAt: new Date(timestampMs).toISOString(),
 		timestamp: timestampMs,
 	};
+}
+
+export type ChequeLocationCode = "WITH_SALESPERSON" | "AT_OFFICE" | "DEPOSITED_BANK";
+
+export interface ChequeAlertItem {
+	id: string;
+	partyName: string;
+	amount: number;
+	chequeNo: string;
+	chequeBank: string;
+	chequeDate: string;
+	salespersonName: string;
+	location: ChequeLocationCode;
+	locationLabel: string;
+}
+
+export interface FcmTokenEntry {
+	token: string;
+	staff: string;
+	updated?: number;
+}
+
+export interface ChequePushPlan {
+	token: string;
+	staff: string;
+	title: string;
+	body: string;
+}
+
+export function buildAutoChequeAlertId(company: CompanyKey, istDateStr: string): string {
+	return `bot_auto_cheque_alert_${company}_${istDateStr}`;
+}
+
+export function getPendingChequeAlertItems(snapshot: ErpStateSnapshot): ChequeAlertItem[] {
+	const collections = asArray(snapshot.collections);
+	return collections
+		.filter((c) => c.mode === "Cheque" && (c.chequeStatus || "Pending") === "Pending")
+		.map((c) => {
+			let location: ChequeLocationCode = "WITH_SALESPERSON";
+			let locationLabel = "With Staff";
+			if (c.chequeLocation === "DEPOSITED_BANK") {
+				location = "DEPOSITED_BANK";
+				locationLabel = "In Bank";
+			} else if (c.chequeLocation === "AT_OFFICE" || Boolean(c.chequeHandedToPrashik)) {
+				location = "AT_OFFICE";
+				locationLabel = "At Office";
+			} else if (c.salespersonName) {
+				locationLabel = `With ${formatStaffShortName(c.salespersonName)}`;
+			}
+			return {
+				id: String(c.id || ""),
+				partyName: String(c.partyName || "Party"),
+				amount: Number(c.amount || 0),
+				chequeNo: String(c.chequeNo || "-"),
+				chequeBank: String(c.chequeBank || ""),
+				chequeDate: recordDateOnly(c.chequeDate || c.date),
+				salespersonName: String(c.salespersonName || ""),
+				location,
+				locationLabel,
+			};
+		})
+		.sort((a, b) => a.chequeDate.localeCompare(b.chequeDate));
+}
+
+export function getDueTodayAndOverdueCheques(
+	snapshot: ErpStateSnapshot,
+	istDateStr: string,
+): ChequeAlertItem[] {
+	return getPendingChequeAlertItems(snapshot).filter(
+		(c) => Boolean(c.chequeDate) && c.chequeDate <= istDateStr,
+	);
+}
+
+export function getTomorrowUndepositedCheques(
+	snapshot: ErpStateSnapshot,
+	istDateStr: string,
+): ChequeAlertItem[] {
+	const tomorrowStr = nextDateStr(istDateStr);
+	return getPendingChequeAlertItems(snapshot).filter(
+		(c) => c.chequeDate === tomorrowStr && c.location !== "DEPOSITED_BANK",
+	);
+}
+
+export function buildMorningChequeAlertReport(
+	snapshot: ErpStateSnapshot,
+	istDateStr: string,
+): { text: string; items: ChequeAlertItem[] } | null {
+	const items = getDueTodayAndOverdueCheques(snapshot, istDateStr);
+	if (items.length === 0) return null;
+
+	const co = snapshot.company;
+	const coName = co === "SHIVOM" ? "Shivom Sales & Services" : "Madhav Enterprises";
+	const dueToday = items.filter((c) => c.chequeDate === istDateStr);
+	const overdue = items.filter((c) => c.chequeDate < istDateStr);
+	const totalAmt = items.reduce((s, c) => s + c.amount, 0);
+
+	const formatRow = (c: ChequeAlertItem, idx: number, tag: string) => {
+		const collector = c.salespersonName ? `By ${formatStaffShortName(c.salespersonName)}` : "By Office";
+		const bankPart = c.chequeBank ? ` (${c.chequeBank})` : "";
+		return `${idx + 1}. ${tag} • 📅 ${fmtDateDisplay(c.chequeDate)} • ${c.partyName} — ${fmtINR(c.amount)} (#${c.chequeNo}${bankPart} • ${c.locationLabel} • ${collector})`;
+	};
+
+	const lines: string[] = [
+		`=========================================`,
+		`🏦 ERP BOT • Cheque Due & Overdue Alert (8:40 AM)`,
+		`🏢 ${coName}`,
+		`📅 Date: ${fmtDateDisplay(istDateStr)}`,
+		`=========================================`,
+	];
+
+	if (dueToday.length > 0) {
+		lines.push(`⚠️ DUE TODAY (${dueToday.length}):`);
+		dueToday.forEach((c, idx) => lines.push(formatRow(c, idx, "⚠️ DUE TODAY")));
+	}
+
+	if (overdue.length > 0) {
+		if (dueToday.length > 0) lines.push(`────────────────────`);
+		lines.push(`🔴 OVERDUE (${overdue.length}):`);
+		overdue.forEach((c, idx) => lines.push(formatRow(c, idx, "🔴 OVERDUE")));
+	}
+
+	lines.push(
+		`────────────────────`,
+		`💰 Total Alert Value: ${fmtINR(totalAmt)} (${items.length} ${items.length === 1 ? "Cheque" : "Cheques"})`,
+		`📌 Action: Collect / Deposit & update Cheque Clearance Hub`,
+		`🕒 Auto-Alert at 08:40 AM IST`,
+		`=========================================`,
+	);
+
+	return { text: lines.join("\n"), items };
+}
+
+export function buildChequeAlertChatRecord(
+	snapshot: ErpStateSnapshot,
+	istDateStr: string,
+	timestampMs: number,
+): ChatMessageRecord | null {
+	const report = buildMorningChequeAlertReport(snapshot, istDateStr);
+	if (!report) return null;
+	const co = snapshot.company;
+	return {
+		id: buildAutoChequeAlertId(co, istDateStr),
+		channel: co,
+		senderId: "ERP_BOT",
+		senderName: "🤖 ERP BOT",
+		senderRole: "System Bot",
+		isBot: true,
+		text: report.text,
+		metadata: {
+			type: "AUTO_CHEQUE_ALERT",
+			date: istDateStr,
+			scheduled: true,
+			company: co,
+			chequeCount: report.items.length,
+		},
+		createdAt: new Date(timestampMs).toISOString(),
+		timestamp: timestampMs,
+	};
+}
+
+function normalizeStaffMatchKey(name: unknown): string {
+	return String(name || "")
+		.trim()
+		.toUpperCase()
+		.replace(/\s+/g, " ");
+}
+
+export function isOwnerOrPrashikStaffName(staffName: string): boolean {
+	const norm = normalizeStaffMatchKey(staffName);
+	if (!norm) return false;
+	return (
+		norm.includes("PRASHIK") ||
+		norm.includes("SHYAM") ||
+		norm.includes("ROSHAN") ||
+		norm.includes("OWNER") ||
+		norm.includes("ADMIN")
+	);
+}
+
+export function doesTokenMatchCollector(tokenStaff: string, collectorName: string): boolean {
+	const tok = normalizeStaffMatchKey(tokenStaff);
+	const col = normalizeStaffMatchKey(collectorName);
+	if (!tok || !col) return false;
+	if (tok === col) return true;
+	if ((tok.includes("VIKRAM") || tok.includes("VIKARAM")) && (col.includes("VIKRAM") || col.includes("VIKARAM"))) {
+		return true;
+	}
+	const colFirst = col.split(" ")[0] || "";
+	const tokFirst = tok.split(" ")[0] || "";
+	if (colFirst.length >= 3 && (tok.includes(colFirst) || colFirst === tokFirst)) return true;
+	if (tokFirst.length >= 3 && col.includes(tokFirst)) return true;
+	return false;
+}
+
+export function buildTargetedChequePushPlans(options: {
+	company: CompanyKey;
+	mode: "morning" | "evening";
+	items: ChequeAlertItem[];
+	istDateStr: string;
+	tokenEntries: FcmTokenEntry[];
+}): ChequePushPlan[] {
+	if (!options.items || options.items.length === 0 || !options.tokenEntries || options.tokenEntries.length === 0) {
+		return [];
+	}
+
+	const coLabel = options.company === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+	const plans: ChequePushPlan[] = [];
+
+	for (const entry of options.tokenEntries) {
+		const token = String(entry.token || "").trim();
+		if (!token) continue;
+		const isLeader = isOwnerOrPrashikStaffName(entry.staff);
+		const relevant = options.items.filter(
+			(item) => isLeader || doesTokenMatchCollector(entry.staff, item.salespersonName),
+		);
+		if (relevant.length === 0) continue;
+
+		const total = relevant.reduce((s, c) => s + c.amount, 0);
+		if (options.mode === "evening") {
+			const lines = relevant.slice(0, 4).map((c, idx) => {
+				const by = c.salespersonName ? ` • By ${formatStaffShortName(c.salespersonName)}` : "";
+				return `${idx + 1}. ${c.partyName} — ${fmtINR(c.amount)} (#${c.chequeNo} • ${c.locationLabel}${by})`;
+			});
+			if (relevant.length > 4) {
+				lines.push(`+${relevant.length - 4} more cheque(s)`);
+			}
+			plans.push({
+				token,
+				staff: entry.staff,
+				title: `⏰ Cheque Due Tomorrow • ${coLabel}`,
+				body: `${relevant.length} ${relevant.length === 1 ? "Cheque" : "Cheques"} (${fmtINR(total)}) due on ${fmtDateDisplay(nextDateStr(options.istDateStr))}:\n${lines.join("\n")}`,
+			});
+		} else {
+			const lines = relevant.slice(0, 4).map((c, idx) => {
+				const tag = c.chequeDate < options.istDateStr ? "🔴 OVERDUE" : "⚠️ DUE TODAY";
+				return `${idx + 1}. ${tag} • ${c.partyName} — ${fmtINR(c.amount)} (#${c.chequeNo} • ${c.locationLabel})`;
+			});
+			if (relevant.length > 4) {
+				lines.push(`+${relevant.length - 4} more cheque(s)`);
+			}
+			plans.push({
+				token,
+				staff: entry.staff,
+				title: `🏦 Cheque Due Alert • ${coLabel}`,
+				body: `${relevant.length} ${relevant.length === 1 ? "Cheque" : "Cheques"} (${fmtINR(total)}) need action today:\n${lines.join("\n")}`,
+			});
+		}
+	}
+
+	return plans;
 }

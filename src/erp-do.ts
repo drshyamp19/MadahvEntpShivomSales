@@ -1637,6 +1637,15 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		return Object.keys(tokensMap);
 	}
 
+	async getFcmTokenEntries(): Promise<Array<{ token: string; staff: string; updated: number }>> {
+		const tokensMap = this.getMeta<Record<string, { staff: string; updated: number }>>("fcm_tokens", {});
+		return Object.entries(tokensMap).map(([token, info]) => ({
+			token,
+			staff: String((info && info.staff) || "Unknown"),
+			updated: Number((info && info.updated) || 0),
+		}));
+	}
+
 	async exportFullBackup(company: CompanyKey): Promise<{
 		company: CompanyKey;
 		exportedAt: string;
