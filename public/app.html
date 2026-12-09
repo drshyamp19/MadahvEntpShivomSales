@@ -12852,20 +12852,21 @@
 			const COMPANY_BANK_ACCOUNTS = [
 				{
 					id: "MADHAV_QR",
-					name: "📲 MADHAV ENTERPRISES Official QR (Scan & Pay)",
-					shortName: "Madhav Official QR",
+					name: "📲 MADHAV ENTERPRISES Official QR (Scan & Pay → IOB)",
+					shortName: "Madhav Official QR (IOB)",
 					holder: "MADHAV ENTERPRISES",
 					type: "Official QR",
-					details: "Official Greenchef & Appliances Collection QR",
+					details: "Official Greenchef & Appliances Collection QR (Settles in IOB)",
 					company: "MADHAV",
+					aliasOf: "IOB",
 				},
 				{
 					id: "IOB",
-					name: "🏢 Indian Overseas Bank (IOB Bhadravati) — MADHAV ENTERPRISES",
-					shortName: "IOB (Madhav Ent.)",
+					name: "🏢 Indian Overseas Bank (IOB + Official QR) — MADHAV ENTERPRISES",
+					shortName: "IOB (Madhav Ent. + QR)",
 					holder: "MADHAV ENTERPRISES",
-					type: "Current A/c",
-					details: "A/c: 308202000000378 | IFSC: IOBA0003082",
+					type: "Current A/c + QR",
+					details: "A/c: 308202000000378 | IFSC: IOBA0003082 | UPI: madhaventerprises19@iob",
 					company: "MADHAV",
 				},
 				{
@@ -12897,9 +12898,37 @@
 				},
 			];
 
+			function normalizeBankAccountId(accId, company = activeCompany) {
+				const raw = String(accId || "").trim();
+				const co = String(company || "MADHAV").toUpperCase();
+				if (co === "MADHAV" && raw === "MADHAV_QR") return "IOB";
+				return raw;
+			}
+
+			function getLedgerBankAccounts(company = activeCompany) {
+				const co = String(company || "MADHAV").toUpperCase();
+				return COMPANY_BANK_ACCOUNTS.filter(
+					(a) => a.company === co && !(co === "MADHAV" && a.id === "MADHAV_QR"),
+				);
+			}
+
+			function getBankAccountOpeningBalance(accId, company = activeCompany) {
+				const co = String(company || "MADHAV").toUpperCase();
+				const normId = normalizeBankAccountId(accId, co);
+				const bankOps = (state.settings && state.settings.bankOpeningBalances) || {};
+				let total = Number(bankOps[normId] || 0);
+				if (co === "MADHAV" && normId === "IOB") {
+					total += Number(bankOps.MADHAV_QR || 0);
+				}
+				return total;
+			}
+
 			function getAccShortName(accId) {
-				const found = COMPANY_BANK_ACCOUNTS.find((a) => a.id === accId);
-				return found ? found.shortName : accId || "Bank";
+				const normId = normalizeBankAccountId(accId, activeCompany);
+				const found =
+					COMPANY_BANK_ACCOUNTS.find((a) => a.id === normId) ||
+					COMPANY_BANK_ACCOUNTS.find((a) => a.id === accId);
+				return found ? found.shortName : normId || accId || "Bank";
 			}
 
 			function populateDepositAccountDropdowns() {
@@ -12946,10 +12975,11 @@
 
 				const expBank = document.getElementById("expBankAccount");
 				if (expBank) {
-					expBank.innerHTML = coAccs
+					const ledgerAccs = getLedgerBankAccounts(co);
+					expBank.innerHTML = ledgerAccs
 						.map((a) => `<option value="${a.id}">${a.name}</option>`)
 						.join("");
-					expBank.value = isMadhav ? "IOB" : (coAccs[0] ? coAccs[0].id : "SAVITA");
+					expBank.value = isMadhav ? "IOB" : (ledgerAccs[0] ? ledgerAccs[0].id : "SAVITA");
 				}
 
 				updateColQrBanner();
@@ -22250,22 +22280,22 @@ Thank you!`;
 				if (!container) return;
 
 				const accTotals = {};
-				const bankOpenings = (state.settings && state.settings.bankOpeningBalances) || {};
-				COMPANY_BANK_ACCOUNTS.forEach((a) => {
-					const op = Number(bankOpenings[a.id] || 0);
+				const coBankAccs = getLedgerBankAccounts(activeCompany);
+				coBankAccs.forEach((a) => {
+					const op = getBankAccountOpeningBalance(a.id, activeCompany);
 					accTotals[a.id] = { opening: op, directBank: 0, clearedCheques: 0, cashDeposited: 0, expenses: 0, total: op };
 				});
 
 				const defaultAccId = activeCompany === "SHIVOM" ? "ROSHAN" : "IOB";
 				(state.collections || []).forEach((c) => {
 					if (c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI") {
-						const aid = c.depositAccount || defaultAccId;
+						const aid = normalizeBankAccountId(c.depositAccount || defaultAccId, activeCompany);
 						if (accTotals[aid]) {
 							accTotals[aid].directBank += Number(c.amount || 0);
 							accTotals[aid].total += Number(c.amount || 0);
 						}
 					} else if (c.mode === "Cheque" && c.chequeStatus === "Cleared") {
-						const aid = c.depositAccount || defaultAccId;
+						const aid = normalizeBankAccountId(c.depositAccount || defaultAccId, activeCompany);
 						if (accTotals[aid]) {
 							accTotals[aid].clearedCheques += Number(c.amount || 0);
 							accTotals[aid].total += Number(c.amount || 0);
@@ -22274,7 +22304,7 @@ Thank you!`;
 				});
 
 				(state.bankDeposits || []).forEach((b) => {
-					const aid = b.depositAccount || defaultAccId;
+					const aid = normalizeBankAccountId(b.depositAccount || defaultAccId, activeCompany);
 					if (accTotals[aid]) {
 						accTotals[aid].cashDeposited += Number(b.amount || 0);
 						accTotals[aid].total += Number(b.amount || 0);
@@ -22287,7 +22317,7 @@ Thank you!`;
 					.forEach((e) => {
 						const amt = Number(e.amount || 0);
 						totalBankExpenses += amt;
-						const aid = e.bankAccount || defaultAccId;
+						const aid = normalizeBankAccountId(e.bankAccount || defaultAccId, activeCompany);
 						if (accTotals[aid]) {
 							accTotals[aid].expenses += amt;
 							accTotals[aid].total -= amt;
@@ -22299,7 +22329,7 @@ Thank you!`;
 					.forEach((p) => {
 						const amt = Number(p.amount || 0);
 						totalBankExpenses += amt;
-						const aid = p.bankAccount || defaultAccId;
+						const aid = normalizeBankAccountId(p.bankAccount || defaultAccId, activeCompany);
 						if (accTotals[aid]) {
 							accTotals[aid].expenses += amt;
 							accTotals[aid].total -= amt;
@@ -22308,20 +22338,21 @@ Thank you!`;
 
 				(state.contraEntries || []).forEach((ct) => {
 					const amt = Number(ct.amount || 0);
-					if (ct.toAccount && ct.toAccount !== "CASH" && accTotals[ct.toAccount]) {
-						accTotals[ct.toAccount].cashDeposited += amt;
-						accTotals[ct.toAccount].total += amt;
+					const toAcc = ct.toAccount === "CASH" ? "CASH" : normalizeBankAccountId(ct.toAccount, activeCompany);
+					const fromAcc = ct.fromAccount === "CASH" ? "CASH" : normalizeBankAccountId(ct.fromAccount, activeCompany);
+					if (toAcc && toAcc !== fromAcc && toAcc !== "CASH" && accTotals[toAcc]) {
+						accTotals[toAcc].cashDeposited += amt;
+						accTotals[toAcc].total += amt;
 					}
-					if (ct.fromAccount && ct.fromAccount !== "CASH" && accTotals[ct.fromAccount]) {
-						accTotals[ct.fromAccount].expenses += amt;
-						accTotals[ct.fromAccount].total -= amt;
+					if (fromAcc && fromAcc !== toAcc && fromAcc !== "CASH" && accTotals[fromAcc]) {
+						accTotals[fromAcc].expenses += amt;
+						accTotals[fromAcc].total -= amt;
 					}
 				});
 
-				const coBankAccs = COMPANY_BANK_ACCOUNTS.filter((a) => a.company === activeCompany);
 				const bankTitleEl = document.getElementById("bankAccountsSummaryTitle");
 				if (bankTitleEl) {
-					bankTitleEl.textContent = `🏦 Account-wise Direct UPI & Cash Deposits (${coBankAccs.length} ${activeCompany} Accounts)`;
+					bankTitleEl.textContent = `🏦 Account-wise Direct UPI & Cash Deposits (${coBankAccs.length} ${activeCompany} ${coBankAccs.length === 1 ? "Account" : "Accounts"})`;
 				}
 				const grandTotal = coBankAccs.reduce(
 					(sum, a) => sum + ((accTotals[a.id] && accTotals[a.id].total) || 0),
@@ -37151,7 +37182,7 @@ ${closingNote}`;
 
 			function populateAccountingBankDropdowns() {
 				const co = activeCompany || "MADHAV";
-				const coAccs = COMPANY_BANK_ACCOUNTS.filter((a) => a.company === co);
+				const coAccs = getLedgerBankAccounts(co);
 				const supPayBank = document.getElementById("supPayBankAcc");
 				if (supPayBank) {
 					supPayBank.innerHTML = coAccs.map((a) => `<option value="${a.id}">${a.shortName}</option>`).join("");
@@ -37160,24 +37191,28 @@ ${closingNote}`;
 					coAccs.map((a) => `<option value="${a.id}">🏦 ${a.shortName}</option>`).join("");
 				const cFrom = document.getElementById("contraFromAcc");
 				const cTo = document.getElementById("contraToAcc");
-				if (cFrom && cFrom.options.length === 0) {
+				if (cFrom) {
+					const prevFrom = cFrom.value;
 					cFrom.innerHTML = allAccOpts;
-					cFrom.value = "CASH";
+					if (prevFrom && Array.from(cFrom.options).some((o) => o.value === prevFrom)) cFrom.value = prevFrom;
+					else cFrom.value = "CASH";
 				}
-				if (cTo && cTo.options.length === 0) {
+				if (cTo) {
+					const prevTo = cTo.value;
 					cTo.innerHTML = allAccOpts;
-					if (coAccs[0]) cTo.value = coAccs[0].id;
+					if (prevTo && Array.from(cTo.options).some((o) => o.value === prevTo)) cTo.value = prevTo;
+					else if (coAccs[0]) cTo.value = coAccs[0].id;
 				}
 				const bbSel = document.getElementById("bankBookAccSelect");
 				if (bbSel) {
-					const prev = bbSel.value;
+					const prev = normalizeBankAccountId(bbSel.value, co);
 					bbSel.innerHTML = allAccOpts;
 					if (prev && Array.from(bbSel.options).some((o) => o.value === prev)) bbSel.value = prev;
 					else if (coAccs[0]) bbSel.value = coAccs[0].id;
 				}
 				const reconSel = document.getElementById("bankReconAccSelect");
 				if (reconSel) {
-					const prev = reconSel.value;
+					const prev = normalizeBankAccountId(reconSel.value, co);
 					reconSel.innerHTML = coAccs.map((a) => `<option value="${a.id}">🏦 ${a.shortName}</option>`).join("");
 					if (prev && Array.from(reconSel.options).some((o) => o.value === prev)) reconSel.value = prev;
 					else if (coAccs[0]) reconSel.value = coAccs[0].id;
@@ -37598,9 +37633,8 @@ ${closingNote}`;
 			function renderOpeningBalancesForm() {
 				const grid = document.getElementById("openingBalancesFormGrid");
 				if (!grid) return;
-				const coAccs = COMPANY_BANK_ACCOUNTS.filter((a) => a.company === activeCompany);
+				const coAccs = getLedgerBankAccounts(activeCompany);
 				const cashOp = Number((state.settings && state.settings.cashOpeningBalance) || 0);
-				const bankOps = (state.settings && state.settings.bankOpeningBalances) || {};
 				grid.innerHTML =
 					`<div class="form-group">
 						<label>💵 Office Cash Opening (₹)</label>
@@ -37611,7 +37645,7 @@ ${closingNote}`;
 							(a) => `
 						<div class="form-group">
 							<label>🏦 ${escapeHtml(a.shortName)} Opening (₹)</label>
-							<input type="number" id="opBal_${escapeHtml(a.id)}" class="form-control" step="0.01" value="${Number(bankOps[a.id] || 0)}" />
+							<input type="number" id="opBal_${escapeHtml(a.id)}" class="form-control" step="0.01" value="${getBankAccountOpeningBalance(a.id, activeCompany)}" />
 						</div>`,
 						)
 						.join("");
@@ -37620,9 +37654,12 @@ ${closingNote}`;
 			async function saveOpeningBalancesSettings() {
 				const cashOpeningBalance = Number(document.getElementById("opBal_CASH")?.value || 0);
 				const bankOpeningBalances = { ...((state.settings && state.settings.bankOpeningBalances) || {}) };
-				COMPANY_BANK_ACCOUNTS.filter((a) => a.company === activeCompany).forEach((a) => {
+				getLedgerBankAccounts(activeCompany).forEach((a) => {
 					bankOpeningBalances[a.id] = Number(document.getElementById("opBal_" + a.id)?.value || 0);
 				});
+				if (String(activeCompany || "MADHAV").toUpperCase() === "MADHAV") {
+					bankOpeningBalances.MADHAV_QR = 0;
+				}
 				const ok = await saveSettingsPatch({ cashOpeningBalance, bankOpeningBalances });
 				if (ok) {
 					showToast("✅ Cash & Bank Opening Balances saved!");
@@ -37693,9 +37730,10 @@ ${closingNote}`;
 			function getBankAccountTransactions(accId) {
 				const defaultAccId = activeCompany === "SHIVOM" ? "ROSHAN" : "IOB";
 				const isCash = accId === "CASH";
+				const targetAccId = isCash ? "CASH" : normalizeBankAccountId(accId, activeCompany);
 				const opening = isCash
 					? Number((state.settings && state.settings.cashOpeningBalance) || 0)
-					: Number((state.settings && state.settings.bankOpeningBalances && state.settings.bankOpeningBalances[accId]) || 0);
+					: getBankAccountOpeningBalance(targetAccId, activeCompany);
 
 				const txns = [];
 				(state.collections || []).forEach((c) => {
@@ -37703,10 +37741,11 @@ ${closingNote}`;
 					if (isCash && c.mode === "Cash") {
 						txns.push({ date: c.date || "", particulars: `${c.partyName || "Party"} (Cash Collection)`, ref: c.receiptNo || c.salespersonName || "-", inAmt: amt, outAmt: 0 });
 					} else if (!isCash) {
-						const aid = c.depositAccount || defaultAccId;
-						if (aid === accId && (c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI")) {
-							txns.push({ date: c.date || "", particulars: `${c.partyName || "Party"} (${c.mode})`, ref: c.refNo || "-", inAmt: amt, outAmt: 0 });
-						} else if (aid === accId && c.mode === "Cheque" && c.chequeStatus === "Cleared") {
+						const aid = normalizeBankAccountId(c.depositAccount || defaultAccId, activeCompany);
+						if (aid === targetAccId && (c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI")) {
+							const modeLabel = c.depositAccount === "MADHAV_QR" ? "Official QR / UPI" : c.mode;
+							txns.push({ date: c.date || "", particulars: `${c.partyName || "Party"} (${modeLabel})`, ref: c.refNo || "-", inAmt: amt, outAmt: 0 });
+						} else if (aid === targetAccId && c.mode === "Cheque" && c.chequeStatus === "Cleared") {
 							txns.push({ date: c.clearedDate || c.date || "", particulars: `${c.partyName || "Party"} (Cheque Cleared)`, ref: c.chequeNo || "-", inAmt: amt, outAmt: 0 });
 						}
 					}
@@ -37714,10 +37753,10 @@ ${closingNote}`;
 
 				(state.bankDeposits || []).forEach((b) => {
 					const amt = Number(b.amount || 0);
-					const aid = b.depositAccount || defaultAccId;
+					const aid = normalizeBankAccountId(b.depositAccount || defaultAccId, activeCompany);
 					if (isCash) {
 						txns.push({ date: b.date || "", particulars: `Cash Deposited to ${getAccShortName(aid)}`, ref: b.slipNo || "-", inAmt: 0, outAmt: amt });
-					} else if (aid === accId) {
+					} else if (aid === targetAccId) {
 						txns.push({ date: b.date || "", particulars: `Cash Deposit from Office`, ref: b.slipNo || "-", inAmt: amt, outAmt: 0 });
 					}
 				});
@@ -37728,7 +37767,7 @@ ${closingNote}`;
 						const amt = Number(e.amount || 0);
 						if (isCash && e.mode === "Cash") {
 							txns.push({ date: e.date || "", particulars: `Expense: ${e.category || "Misc"} (${e.note || e.staff || ""})`, ref: "Cash", inAmt: 0, outAmt: amt });
-						} else if (!isCash && e.mode === "Bank" && (e.bankAccount || defaultAccId) === accId) {
+						} else if (!isCash && e.mode === "Bank" && normalizeBankAccountId(e.bankAccount || defaultAccId, activeCompany) === targetAccId) {
 							txns.push({ date: e.date || "", particulars: `Expense: ${e.category || "Misc"} (${e.note || e.staff || ""})`, ref: e.mode || "Bank", inAmt: 0, outAmt: amt });
 						}
 					});
@@ -37737,18 +37776,21 @@ ${closingNote}`;
 					const amt = Number(p.amount || 0);
 					if (isCash && p.mode === "Cash") {
 						txns.push({ date: p.date || "", particulars: `Supplier Paid: ${p.supplierName || "-"}`, ref: p.refNo || "-", inAmt: 0, outAmt: amt });
-					} else if (!isCash && p.mode !== "Cash" && (p.bankAccount || defaultAccId) === accId) {
+					} else if (!isCash && p.mode !== "Cash" && normalizeBankAccountId(p.bankAccount || defaultAccId, activeCompany) === targetAccId) {
 						txns.push({ date: p.date || "", particulars: `Supplier Paid: ${p.supplierName || "-"}`, ref: p.refNo || "-", inAmt: 0, outAmt: amt });
 					}
 				});
 
 				(state.contraEntries || []).forEach((ct) => {
 					const amt = Number(ct.amount || 0);
-					if (ct.toAccount === accId) {
-						txns.push({ date: ct.date || "", particulars: `Contra In from ${ct.fromAccount === "CASH" ? "Cash Box" : getAccShortName(ct.fromAccount)}`, ref: ct.refNo || "-", inAmt: amt, outAmt: 0 });
+					const normTo = ct.toAccount === "CASH" ? "CASH" : normalizeBankAccountId(ct.toAccount, activeCompany);
+					const normFrom = ct.fromAccount === "CASH" ? "CASH" : normalizeBankAccountId(ct.fromAccount, activeCompany);
+					if (normTo === normFrom) return;
+					if (normTo === targetAccId) {
+						txns.push({ date: ct.date || "", particulars: `Contra In from ${normFrom === "CASH" ? "Cash Box" : getAccShortName(normFrom)}`, ref: ct.refNo || "-", inAmt: amt, outAmt: 0 });
 					}
-					if (ct.fromAccount === accId) {
-						txns.push({ date: ct.date || "", particulars: `Contra Out to ${ct.toAccount === "CASH" ? "Cash Box" : getAccShortName(ct.toAccount)}`, ref: ct.refNo || "-", inAmt: 0, outAmt: amt });
+					if (normFrom === targetAccId) {
+						txns.push({ date: ct.date || "", particulars: `Contra Out to ${normTo === "CASH" ? "Cash Box" : getAccShortName(normTo)}`, ref: ct.refNo || "-", inAmt: 0, outAmt: amt });
 					}
 				});
 
@@ -37870,7 +37912,7 @@ ${closingNote}`;
 				});
 
 				let bankBalance = 0;
-				COMPANY_BANK_ACCOUNTS.filter((a) => a.company === activeCompany).forEach((a) => {
+				getLedgerBankAccounts(activeCompany).forEach((a) => {
 					const { opening, txns } = getBankAccountTransactions(a.id);
 					let bal = opening;
 					txns.filter((t) => upTo(t.date)).forEach((t) => {
