@@ -12636,7 +12636,7 @@
 				return `
         <div class="inv-top">
           ${logoHtml}
-          <div class="inv-company">
+          <div class="inv-company" style="text-align:center;flex:1;">
             <h2>${co.name}</h2>
             <div>${co.sub}</div>
             <div>${co.gstin ? `State: ${co.stateCode || "27"}-${co.stateName || "Maharashtra"} | <strong>GSTIN: ${co.gstin}</strong>` : "Nagpur, Maharashtra | Ph: 7499477581"}</div>
@@ -12696,7 +12696,7 @@
               <strong style="color:#64748b;">(Sign / Stamp)</strong>
             </div>
             <div style="text-align:center;font-size:9.5px;color:#64748b;">
-              <div style="font-weight:700;color:#16a34a;">[ ✓ DIGITALLY VERIFIED BOOKING ]</div>
+              <div>${renderVerifiedBadgeHtml("DIGITALLY VERIFIED BOOKING")}</div>
               This is a computer-generated memo, valid without physical signature.
             </div>
             <div style="text-align:right;">
@@ -22026,7 +22026,7 @@ Thank you!`;
 
           <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:20px;padding-top:14px;border-top:1px solid #cbd5e1;">
             <div style="font-size:0.75rem;color:#64748b;line-height:1.5;">
-              <div style="font-weight:700;color:#16a34a;">[ ✓ DIGITALLY VERIFIED PAYMENT RECEIPT ]</div>
+              <div>${renderVerifiedBadgeHtml("DIGITALLY VERIFIED PAYMENT RECEIPT")}</div>
               <div>• This is a computer-generated receipt, valid without physical signature.</div>
               <div>• Payment received &amp; verified by <strong>${staffName}</strong>.</div>
             </div>
@@ -26818,16 +26818,21 @@ ${closingNote}`;
 						.join("");
 
 					const qrImg = getCompanyQrImage("SHIVOM");
+					const verifyQrUrl = generateBillVerifyQrDataUrl(ord.id || ord.orderNo || ord.memoNo, "SHIVOM", "invoice");
 					const shivomReceived = Math.max(0, Number(ord.receivedAmount || ord.paidAmount || 0));
 					const shivomBalance = Math.max(0, totalVal - shivomReceived);
 
 					contentHtml = `
           <div class="inv-top">
             ${logoHtml}
-            <div class="inv-company">
+            <div class="inv-company" style="text-align:center;flex:1;">
               <h2>${co.name}</h2>
               <div>${co.sub}</div>
               <div>Nagpur, Maharashtra | Contact: 7499477581</div>
+            </div>
+            <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:3px;border-radius:5px;background:#fff;">
+              <img src="${verifyQrUrl}" alt="Verify Bill QR" style="width:58px;height:58px;object-fit:contain;display:block;margin:0 auto;" />
+              <div style="font-size:7.5px;font-weight:700;color:#0f766e;margin-top:1px;line-height:1.1;">Scan to Verify</div>
             </div>
           </div>
           <div class="inv-title-bar" style="background:#0f766e;color:#fff;text-align:center;padding:7px;font-weight:800;font-size:13.5px;letter-spacing:1px;margin:10px 0;">
@@ -26900,7 +26905,7 @@ ${closingNote}`;
                 <div style="font-size:11.5px;font-weight:700;color:#0f172a;">Balance: ₹${shivomBalance.toFixed(2)}</div>
               </div>
               <div style="margin-top:16px;">
-                <div style="font-size:9.5px;font-weight:700;color:#16a34a;margin-bottom:4px;">[ ✓ DIGITALLY VERIFIED INVOICE ]</div>
+                <div style="margin-bottom:4px;">${renderVerifiedBadgeHtml("DIGITALLY VERIFIED INVOICE")}</div>
                 <div style="font-size:9px;color:#64748b;margin-bottom:6px;">This is a computer-generated commercial document.<br/>Valid without physical signature.</div>
                 <strong>For ${co.name}</strong><br/>
                 <span style="font-size:10px;color:#475569;">Authorized Signatory (${ord.salespersonName || "Roshan Thakre"})</span>
@@ -27006,16 +27011,21 @@ ${closingNote}`;
 
 					const roundOffSign = gst.roundOff >= 0 ? "+" : "";
 					const qrImg = getCompanyQrImage("MADHAV");
+					const verifyQrUrl = generateBillVerifyQrDataUrl(ord.id || ord.orderNo || ord.memoNo, "MADHAV", "invoice");
 					const madhavReceived = Math.max(0, Number(ord.receivedAmount || ord.paidAmount || 0));
 					const madhavBalance = Math.max(0, gst.roundedGrandTotal - madhavReceived);
 
 					contentHtml = `
           <div class="inv-top">
             ${logoHtml}
-            <div class="inv-company">
+            <div class="inv-company" style="text-align:center;flex:1;">
               <h2>${co.name}</h2>
               <div>${co.sub}</div>
               <div>State: ${co.stateCode || "27"}-${co.stateName || "Maharashtra"}${co.gstin ? ` | <strong>GSTIN: ${co.gstin}</strong>` : ""}</div>
+            </div>
+            <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:3px;border-radius:5px;background:#fff;">
+              <img src="${verifyQrUrl}" alt="Verify Bill QR" style="width:58px;height:58px;object-fit:contain;display:block;margin:0 auto;" />
+              <div style="font-size:7.5px;font-weight:700;color:#0284c7;margin-top:1px;line-height:1.1;">Scan to Verify</div>
             </div>
           </div>
           <div class="inv-title-bar" style="background:#0284c7;color:#fff;text-align:center;padding:7px;font-weight:800;font-size:13.5px;letter-spacing:1px;margin:10px 0;">
@@ -27120,7 +27130,7 @@ ${closingNote}`;
                 <div style="font-size:11.5px;font-weight:700;color:#0f172a;">Balance: ₹${madhavBalance.toFixed(2)}</div>
               </div>
               <div style="margin-top:14px;">
-                <div style="font-size:9.5px;font-weight:700;color:#16a34a;margin-bottom:2px;">[ ✓ DIGITALLY VERIFIED INVOICE ]</div>
+                <div style="margin-bottom:2px;">${renderVerifiedBadgeHtml("DIGITALLY VERIFIED INVOICE")}</div>
                 <div style="font-size:8.5px;color:#64748b;margin-bottom:4px;">This is a computer-generated invoice as per Rule 46 of CGST Rules, 2017.<br/>Valid without physical signature.</div>
                 <strong>For ${co.name}</strong><br/>
                 <span style="font-size:10px;color:#475569;">Authorized Signatory</span>
@@ -27162,6 +27172,32 @@ ${closingNote}`;
 					console.warn("Local QR gen fallback:", e);
 				}
 				return `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(upiUri)}`;
+			}
+
+			function generateBillVerifyQrDataUrl(docId, companyKey, viewType) {
+				const origin =
+					window.location && window.location.origin && window.location.origin.startsWith("http")
+						? window.location.origin
+						: "https://madhav-enterprises.mserp.workers.dev";
+				const co = companyKey || activeCompany || "MADHAV";
+				const vt = viewType || "invoice";
+				const verifyUrl = `${origin}/verify?co=${encodeURIComponent(co)}&id=${encodeURIComponent(docId || "")}&type=${encodeURIComponent(vt)}`;
+				try {
+					if (typeof qrcode === "function") {
+						const qr = qrcode(0, "M");
+						qr.addData(verifyUrl);
+						qr.make();
+						return qr.createDataURL(3, 1);
+					}
+				} catch (e) {
+					console.warn("Verify QR gen fallback:", e);
+				}
+				return `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(verifyUrl)}`;
+			}
+
+			function renderVerifiedBadgeHtml(label) {
+				const text = label || "DIGITALLY VERIFIED";
+				return `<span style="display:inline-flex;align-items:center;gap:4px;background:#ecfdf5;color:#15803d;border:1px solid #86efac;padding:2px 8px;border-radius:999px;font-size:9px;font-weight:800;letter-spacing:0.3px;"><span style="display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;border-radius:50%;background:#16a34a;color:#fff;font-size:8px;line-height:1;font-weight:900;">✓</span>${text}</span>`;
 			}
 
 			function shareCurrentInvoiceWhatsApp() {
@@ -33973,7 +34009,7 @@ ${closingNote}`;
 				document.getElementById("statementPrintArea").innerHTML = `
         <div class="inv-top">
           ${logoHtml}
-          <div class="inv-company">
+          <div class="inv-company" style="text-align:center;flex:1;">
             <h2>${co.name}</h2>
             <div>${co.sub}</div>
             <div>${co.gstin ? `State: ${co.stateCode || "27"}-${co.stateName || "Maharashtra"} | <strong>GSTIN: ${co.gstin}</strong>` : "Nagpur, Maharashtra | Ph: 7499477581"}</div>
@@ -34045,7 +34081,7 @@ ${closingNote}`;
             </div>
           </div>
           <div style="text-align:right;min-width:180px;">
-            <div style="font-size:9.5px;font-weight:700;color:#16a34a;margin-bottom:2px;">[ ✓ DIGITALLY VERIFIED LEDGER ]</div>
+            <div style="margin-bottom:2px;">${renderVerifiedBadgeHtml("DIGITALLY VERIFIED LEDGER")}</div>
             <div style="font-size:8.5px;color:#64748b;margin-bottom:4px;">Computer-generated statement.<br/>Valid without physical signature.</div>
             <strong>For ${co.name}</strong><br/>
             <span style="font-size:9.5px;color:#64748b;">Authorized Signatory</span>
@@ -34122,7 +34158,7 @@ ${closingNote}`;
 				document.getElementById("invoicePrintArea").innerHTML = `
         <div class="inv-top">
           ${logoHtml}
-          <div class="inv-company">
+          <div class="inv-company" style="text-align:center;flex:1;">
             <h2>${co.name}</h2>
             <div>${co.sub}</div>
             <div>${co.gstin ? `State: ${co.stateCode || "27"}-${co.stateName || "Maharashtra"} | <strong>GSTIN: ${co.gstin}</strong>` : "Nagpur, Maharashtra | Ph: 7499477581"}</div>
@@ -34184,7 +34220,7 @@ ${closingNote}`;
               <strong style="color:#64748b;">(Sign / Stamp)</strong>
             </div>
             <div style="text-align:center;font-size:9.5px;color:#64748b;">
-              <div style="font-weight:700;color:#16a34a;">[ ✓ DIGITALLY VERIFIED DISPATCH ]</div>
+              <div>${renderVerifiedBadgeHtml("DIGITALLY VERIFIED DISPATCH")}</div>
               This is a computer-generated challan, valid without physical signature.
             </div>
             <div style="text-align:right;">

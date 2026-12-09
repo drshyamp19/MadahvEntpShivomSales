@@ -390,6 +390,131 @@ export default {
 				return jsonNoStore({ ok: result.found, ...result }, result.found ? 200 : 404);
 			}
 
+			// 5.5 Live Bill Verification Page (?co=...&id=...&type=invoice|receipt|memo|challan)
+			if (pathname === "/verify" && request.method === "GET") {
+				const co = normalizeCompanyKey(url.searchParams.get("co"), brand.key);
+				const viewType = url.searchParams.get("type") || "invoice";
+				const id = url.searchParams.get("id") || url.searchParams.get("bill") || "";
+				const coBrand = BRANDS[co];
+				const companyName = co === "SHIVOM" ? "SHIVOM SALES & SERVICES" : "MADHAV ENTERPRISES";
+				const companySub = coBrand.addressLine;
+				const themeColor = co === "SHIVOM" ? "#0f766e" : "#0284c7";
+
+				let result: Awaited<ReturnType<DurableObjectStub<ErpLedgerDO>["getPublicDocument"]>> | null =
+					null;
+				if (id) {
+					result = await getLedgerStub(co).getPublicDocument(co, viewType, id, null, null);
+				}
+
+				if (result && result.found && (result.order || result.collection)) {
+					const ord = result.order;
+					const col = result.collection;
+					const docNo = ord
+						? String(ord.memoNo || ord.orderNo || ord.id || id)
+						: String(col?.receiptNo || col?.id || id);
+					const docDate = String(ord?.date || col?.date || "-");
+					const partyName = String(
+						result.party?.name || ord?.partyName || col?.partyName || "Customer",
+					);
+					let amountVal = Number(
+						ord?.roundedGrandTotal || ord?.grandTotal || ord?.totalAmt || col?.amount || 0,
+					);
+					if (ord && Array.isArray(ord.items) && ord.items.length > 0 && !ord.roundedGrandTotal && !ord.grandTotal) {
+						const hasDispatch =
+							ord.items.some((it) => Number((it as Record<string, unknown>).dispatchedQty || 0) > 0) ||
+							Number(ord.dispatchedQty || 0) > 0;
+						let sum = 0;
+						for (const it of ord.items as Array<Record<string, unknown>>) {
+							if (it.isFoc) continue;
+							const q = hasDispatch ? Number(it.dispatchedQty || 0) : Number(it.qty || 0);
+							const r = Number(it.rate || 0);
+							sum += q * r;
+						}
+						if (sum > 0) amountVal = sum;
+					}
+					const formattedAmt = `₹${amountVal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+					const docStatus = String(ord?.status || col?.status || "Verified");
+
+					const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Verified Official Bill — ${escapeHtmlAttr(companyName)}</title>
+<style>
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:#f1f5f9; color:#0f172a; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px; box-sizing:border-box; }
+  .card { background:#fff; max-width:440px; width:100%; border-radius:14px; box-shadow:0 10px 28px rgba(15,23,42,0.10); overflow:hidden; border:1px solid #e2e8f0; }
+  .top { background:${themeColor}; color:#fff; padding:20px; text-align:center; }
+  .top h1 { margin:0; font-size:18px; letter-spacing:0.4px; }
+  .top p { margin:4px 0 0; font-size:12px; opacity:0.9; }
+  .badge { margin:20px auto 12px; width:fit-content; display:flex; align-items:center; gap:8px; background:#ecfdf5; color:#15803d; border:1.5px solid #86efac; padding:8px 16px; border-radius:999px; font-weight:800; font-size:14px; }
+  .tick { width:22px; height:22px; border-radius:50%; background:#16a34a; color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:900; }
+  .rows { padding:8px 22px 22px; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px dashed #e2e8f0; font-size:13.5px; }
+  .row:last-child { border-bottom:none; }
+  .lbl { color:#64748b; font-weight:600; }
+  .val { color:#0f172a; font-weight:700; text-align:right; }
+  .amt { color:${themeColor}; font-size:16px; font-weight:800; }
+  .foot { background:#f8fafc; padding:12px 18px; text-align:center; font-size:11.5px; color:#64748b; border-top:1px solid #e2e8f0; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <h1>${escapeHtmlAttr(companyName)}</h1>
+      <p>${escapeHtmlAttr(companySub)}</p>
+    </div>
+    <div class="badge"><span class="tick">✓</span> VERIFIED OFFICIAL BILL</div>
+    <div class="rows">
+      <div class="row"><span class="lbl">Document No.</span><span class="val">${escapeHtmlAttr(docNo)}</span></div>
+      <div class="row"><span class="lbl">Bill Date</span><span class="val">${escapeHtmlAttr(docDate)}</span></div>
+      <div class="row"><span class="lbl">Party / Dealer</span><span class="val">${escapeHtmlAttr(partyName)}</span></div>
+      <div class="row"><span class="lbl">Bill Amount</span><span class="val amt">${escapeHtmlAttr(formattedAmt)}</span></div>
+      <div class="row"><span class="lbl">Record Status</span><span class="val" style="color:#16a34a;">${escapeHtmlAttr(docStatus)}</span></div>
+    </div>
+    <div class="foot">Authenticated live from ${escapeHtmlAttr(coBrand.shortName)} ERP Ledger.</div>
+  </div>
+</body>
+</html>`;
+					return new Response(html, {
+						status: 200,
+						headers: {
+							"Content-Type": "text/html; charset=utf-8",
+							"Cache-Control": "no-store, no-cache, must-revalidate",
+						},
+					});
+				}
+
+				const notFoundHtml = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Bill Verification — ${escapeHtmlAttr(companyName)}</title>
+<style>
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:#f1f5f9; color:#0f172a; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px; box-sizing:border-box; }
+  .card { background:#fff; max-width:420px; width:100%; border-radius:14px; box-shadow:0 10px 28px rgba(15,23,42,0.10); padding:26px 22px; text-align:center; border:1px solid #fecaca; }
+  .badge { display:inline-flex; align-items:center; gap:8px; background:#fef2f2; color:#b91c1c; border:1.5px solid #fca5a5; padding:8px 16px; border-radius:999px; font-weight:800; font-size:14px; margin-bottom:12px; }
+  p { color:#475569; font-size:13.5px; line-height:1.5; margin:8px 0 0; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">✕ BILL NOT FOUND</div>
+    <h2 style="margin:6px 0;font-size:17px;">Unable to Verify Document</h2>
+    <p>No matching record was found in <strong>${escapeHtmlAttr(companyName)}</strong> ERP for ID: <code>${escapeHtmlAttr(id || "N/A")}</code>.</p>
+  </div>
+</body>
+</html>`;
+				return new Response(notFoundHtml, {
+					status: 404,
+					headers: {
+						"Content-Type": "text/html; charset=utf-8",
+						"Cache-Control": "no-store, no-cache, must-revalidate",
+					},
+				});
+			}
+
 			// 6. Media (Cheque / Payment Proof photos stored inside Durable Object SQLite)
 			if (pathname.startsWith("/api/media/") && request.method === "GET") {
 				const session = await requireSession(request);
