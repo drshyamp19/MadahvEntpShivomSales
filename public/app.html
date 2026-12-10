@@ -15490,6 +15490,20 @@
 				}
 			}
 
+			function rollbackOptimisticRecord(col, itemId, prevItem) {
+				if (prevItem) {
+					const curIdx = state[col].findIndex((x) => x && x.id === itemId);
+					if (curIdx >= 0) state[col][curIdx] = prevItem;
+				} else {
+					state[col] = state[col].filter((x) => x && x.id !== itemId);
+				}
+				if (col === "orders") {
+					state.orders.sort((a, b) => Number(b.orderNo || 0) - Number(a.orderNo || 0));
+				}
+				persistLocalNow();
+				refreshAll();
+			}
+
 			async function saveRecord(col, item) {
 				if (!Array.isArray(state[col])) state[col] = [];
 				const idx = state[col].findIndex((x) => x && x.id === item.id);
@@ -15520,23 +15534,13 @@
 						return true;
 					}
 					const errData = await res.json().catch(() => null);
-					// Rollback optimistic change on server rejection
-					if (prevItem) {
-						const curIdx = state[col].findIndex((x) => x && x.id === item.id);
-						if (curIdx >= 0) state[col][curIdx] = prevItem;
-					} else {
-						state[col] = state[col].filter((x) => x && x.id !== item.id);
-					}
-					if (col === "orders") {
-						state.orders.sort((a, b) => Number(b.orderNo || 0) - Number(a.orderNo || 0));
-					}
-					persistLocalNow();
-					refreshAll();
+					rollbackOptimisticRecord(col, item.id, prevItem);
 					showToast(`❌ ${errData?.error || `Save failed (${res.status})`}`);
 					if (res.status === 401) await handleUnauthorizedResponse();
 					return false;
 				} catch (err) {
 					console.error("saveRecord sync error:", err);
+					rollbackOptimisticRecord(col, item.id, prevItem);
 					showToast("⚠️ Network error: could not sync save to server.");
 					return false;
 				}
@@ -18695,6 +18699,18 @@
 					if (!confirmDuplicateWithinWindow(_lastOrderSubmit, party, totalAmt, "order")) {
 						return;
 					}
+					const existingDupOrder = findExistingPendingDuplicateOrder(party, ordDate, totalAmt);
+					if (existingDupOrder) {
+						const dupMemo = existingDupOrder.memoNo || existingDupOrder.orderNo || existingDupOrder.id;
+						const dupDate = existingDupOrder.date ? fmtDate(existingDupOrder.date) : "recent date";
+						if (
+							!confirm(
+								`⚠️ Duplicate Pending Order Alert!\n\nA Pending order (${dupMemo}) for "${party.name}" of ${fmtINR(totalAmt)} on ${dupDate} already exists.\n\nDo you still want to book another order?`,
+							)
+						) {
+							return;
+						}
+					}
 
 					const itemSummaryText =
 						savedItems
@@ -18758,7 +18774,18 @@
 						totalAmt: totalAmt,
 					};
 
-					// 1. Instantly clear memo cart and reset order form inputs
+					const compParty = (typeof getComputedParties === "function" ? getComputedParties() : (state.parties || [])).find(
+						(p) => p.id === party.id || (p.name && party.name && p.name.trim().toUpperCase() === party.name.trim().toUpperCase())
+					);
+					const oldBal = compParty ? Number(compParty.netBalance || 0) : Number(party.openingBalance || 0);
+
+					const saved = await saveRecord("orders", newOrder);
+					if (!saved) {
+						showToast("⚠️ Order was NOT saved to server. Please check internet and try again.");
+						return;
+					}
+
+					// Clear memo cart and reset order form inputs only after confirmed server save
 					memoCart = [];
 					renderMemoCart();
 					if (partyInput) partyInput.value = "";
@@ -18771,13 +18798,6 @@
 					const dueAlert = document.getElementById("ordPartyDueAlert");
 					if (dueAlert) dueAlert.innerHTML = "";
 
-					const compParty = (typeof getComputedParties === "function" ? getComputedParties() : (state.parties || [])).find(
-						(p) => p.id === party.id || (p.name && party.name && p.name.trim().toUpperCase() === party.name.trim().toUpperCase())
-					);
-					const oldBal = compParty ? Number(compParty.netBalance || 0) : Number(party.openingBalance || 0);
-
-					const saved = await saveRecord("orders", newOrder);
-					if (!saved) return;
 					_lastOrderSubmit = { partyId: party.id, amount: totalAmt, ts: Date.now() };
 					showToast(`Order Booking Memo #${newOrder.memoNo} Saved Successfully!`);
 					if (typeof notifyOrderBookingBot === "function") {
@@ -18958,6 +18978,29 @@ Thank you!`;
 			let _lastOrderSubmit = null;
 			let _lastCollectionSubmit = null;
 			const DUPLICATE_SUBMIT_WINDOW_MS = 60000;
+
+			function findExistingPendingDuplicateOrder(party, ordDate, totalAmt) {
+				if (!party) return null;
+				const targetName = String(party.name || "").trim().toUpperCase();
+				const targetAmt = Number(totalAmt || 0);
+				const targetTime = ordDate ? new Date(ordDate).getTime() : NaN;
+				return (
+					(state.orders || []).find((o) => {
+						if (!o || o.isReplacementDiff) return false;
+						const pendingQty = Number(o.orderQty || 0) - Number(o.dispatchedQty || 0);
+						if (pendingQty <= 0) return false;
+						const sameParty =
+							(o.partyId && party.id && o.partyId === party.id) ||
+							(targetName && String(o.partyName || "").trim().toUpperCase() === targetName);
+						if (!sameParty) return false;
+						if (Math.abs(Number(o.totalAmt || 0) - targetAmt) >= 1) return false;
+						if (!ordDate || !o.date || o.date === ordDate) return true;
+						const oTime = new Date(o.date).getTime();
+						if (Number.isNaN(targetTime) || Number.isNaN(oTime)) return false;
+						return Math.abs(targetTime - oTime) <= 2 * 86400000;
+					}) || null
+				);
+			}
 
 			function confirmDuplicateWithinWindow(lastSubmit, party, amount, docLabel) {
 				if (!lastSubmit || !party) return true;
@@ -33800,12 +33843,31 @@ ${closingNote}`;
 				} catch (e) {}
 			}
 
+			let lastResumeCloudSyncTime = 0;
+			function syncCloudOnResume() {
+				const now = Date.now();
+				if (now - lastResumeCloudSyncTime < 5000) return;
+				if ((!isAdminLoggedIn && !currentStaff) || !activeCompany || isResetInProgress) return;
+				lastResumeCloudSyncTime = now;
+				if (!erpWebSocket || erpWebSocket.readyState !== WebSocket.OPEN) {
+					openCompanyWebSocket(activeCompany);
+				}
+				fetchCompanyStateFromCloud(activeCompany).catch(() => {});
+			}
+
 			document.addEventListener("visibilitychange", () => {
 				if (!document.hidden) {
 					checkServerForAppUpdates();
+					syncCloudOnResume();
 				}
 			});
-			window.addEventListener("focus", checkServerForAppUpdates);
+			window.addEventListener("focus", () => {
+				checkServerForAppUpdates();
+				syncCloudOnResume();
+			});
+			window.addEventListener("online", () => {
+				syncCloudOnResume();
+			});
 			setInterval(checkServerForAppUpdates, 60000);
 
 			// Register Service Worker for PWA installability & offline shell
