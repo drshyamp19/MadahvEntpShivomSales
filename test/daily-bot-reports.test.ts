@@ -230,15 +230,16 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		expect(toIstDateStr(Date.UTC(2026, 11, 10, 20, 0, 0))).toBe("2026-12-11");
 	});
 
-	it("builds Madhav Morning Opening Brief with unified Madhav IOB Account, no Total Bank line, Petty Cash, Prashik/Gopal cash, and date-wise cheques", () => {
+	it("builds Madhav Morning Brief with Monthly Collection at bottom (no bank balance), Petty Cash, Cash in Hand, and Today/Tomorrow cheques", () => {
 		const snap = createSampleSnapshot("MADHAV");
 		const text = buildMorningOpeningReport(snap, "2026-12-09");
 
-		expect(text).toContain("Morning Opening Brief (8:30 AM)");
-		expect(text).toContain("Madhav Enterprises");
-		// Unified IOB = 10000 + 500 (MADHAV_QR opening) + 1500 (QR col) + 500 (dep) - 400 (Bank exp) = 12100.00
-		expect(text).toContain("• Madhav IOB Account: ₹12,100.00");
+		expect(text).toContain("Morning Brief (8:30 AM)");
+		expect(text).toContain("🏢 Madhav Enterprises • 📅 09 Dec 2026");
+		expect(text).not.toContain("Madhav IOB Account:");
+		expect(text).not.toContain("Bank Balance (Opening):");
 		expect(text).not.toContain("Total Bank Balance:");
+		expect(text).not.toContain("Low Stock Alert");
 		// Petty Cash = 2000 topup - 150 paid exp - 105 paid petrol = 1745.00
 		expect(text).toContain("💼 Expense Account (Petty Cash): ₹1,745.00");
 		// Cash in Hand: Prashik = 1000 + 1200 - 500 - 200 = 1500.00; Gopal = 2000 - 1200 = 800.00 (500 pocket + 300 pending)
@@ -246,18 +247,23 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		expect(text).toContain("• Gopal Ambagade (In Hand • ₹300.00 Accept Pending): ₹800.00");
 		expect(text).toContain("💼 Total Cash in Hand: ₹2,300.00");
 		expect(text).not.toContain("Vikram Singh Chouhan (In Hand)");
-		// Date-wise cheque due today
-		expect(text).toContain("1. 📅 09 Dec 2026 ⚠️ DUE TODAY • GANESH TRADERS — ₹500.00 (#451201 • At Office)");
-		// Pending orders & approvals & low stock
-		expect(text).toContain("🚚 Pending Orders to Dispatch: 2 Orders (₹3,000.00)");
-		expect(text).toContain("⏳ Pending Approvals: Expenses 1 (₹100.00) | Returns 1 | Replacements 1 | KM 1");
-		expect(text).toContain("📦 Low Stock Alert: 1 Item (Top: Greenchef Cooker 3L — Avail: 0)");
+		// Today's & Tomorrow's cheques
+		expect(text).toContain("• Today's Cheques (1 • ₹500.00):");
+		expect(text).toContain("1. GANESH TRADERS — ₹500.00 (#451201 • At Office)");
+		expect(text).toContain("• Tomorrow's Cheques: Nil");
+		// Pending orders & approvals
+		expect(text).toContain("• Dispatch Pending: 2 Orders (₹3,000.00)");
+		expect(text).toContain("• Pending Approvals: Expenses 1 (₹100.00) | Returns 1 | Replacements 1 | KM 1");
 		// Market Due (PTY1 2500 + PTY2 1500 = 4000) & 60+ Overdue (PTY2 2026-09-15 -> 85 days)
 		expect(text).toContain("🔴 Total Market Dues: ₹4,000.00 (2 Parties)");
-		expect(text).toContain("⚠️ Overdue 60+ Days: ₹1,500.00 (1 Party)");
+		expect(text).toContain("⚠️ 60+ Overdue: ₹1,500.00 (1 Party)");
+		// Monthly Collection at bottom
+		expect(text).toContain("📅 Monthly Collection (Dec 2026): ₹3,500.00");
+		expect(text).toContain(" (Cash: ₹2,000.00 | UPI/Bank: ₹1,500.00 | Clr Chq: Nil)");
+		expect(text.indexOf("📅 Monthly Collection")).toBeGreaterThan(text.indexOf("🔴 Total Market Dues"));
 	});
 
-	it("builds Shivom Night Closing Report with 3 bank accounts + Total, staff/party breakup, and totals right below lists", () => {
+	it("builds Shivom Daily Closing Report with Monthly Collection (with account breakup) at bottom, staff month col, and unsubmitted cheques", () => {
 		const snap = createSampleSnapshot("SHIVOM");
 		const record = buildDailyBotChatRecord(
 			snap,
@@ -272,34 +278,41 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		expect(record.isBot).toBe(true);
 
 		const text = buildNightClosingReport(snap, "2026-12-09");
-		expect(text).toContain("Daily Business Closing Report (9:30 PM)");
-		expect(text).toContain("Shivom Sales & Services");
-		// Prashik without (Office) suffix in Staff-wise section
-		expect(text).toContain("1. 👔 Prashik Hajare:");
-		expect(text).not.toContain("Prashik Hajare (Office):");
+		expect(text).toContain("Daily Closing Report (9:30 PM)");
+		expect(text).toContain("🏢 Shivom Sales & Services • 📅 09 Dec 2026");
+		// Staff-wise with Month Col and next-line breakup
+		expect(text).toContain("1. 👔 Prashik Hajare (Month Col: ₹1,500.00):");
 		expect(text).toContain("- GANESH TRADERS — ₹1,500.00 (UPI/Bank • Savita A/c)");
-		expect(text).toContain("➜ Total Collection: ₹1,500.00 (UPI/Bank: ₹1,500.00)");
+		expect(text).toContain("➜ Today's Collection: ₹1,500.00\n     (Cash: Nil | UPI/Bank: ₹1,500.00 | Cheque: Nil)");
 		// Gopal orders & collection totals right below lists
+		expect(text).toContain("2. 🚶 Gopal Ambagade (Month Col: ₹2,000.00):");
 		expect(text).toContain("- #M-501 • GANESH TRADERS — ₹5,000.00");
 		expect(text).toContain("➜ Total Orders: ₹5,000.00");
 		expect(text).toContain("- GANESH TRADERS — ₹2,000.00 (Cash)");
+		expect(text).toContain("➜ Today's Collection: ₹2,000.00\n     (Cash: ₹2,000.00 | UPI/Bank: Nil | Cheque: Nil)");
 		// Vikram has no Cash in collection breakup
-		expect(text).toContain("3. 🚶 Vikram Singh Chouhan:");
-		expect(text).toContain("➜ Total Collection: ₹500.00 (Chq: ₹500.00)");
-		// Summary & Banking
-		expect(text).toContain("• Bank Deposits Today: 1 Deposit (₹500.00 → Roshan A/c)");
-		expect(text).toContain("• Expenses Today: Petty Cash ₹450.00 (3) | Bank Direct ₹400.00 (1 → Roshan A/c) | Petrol KM: 40 km (₹140.00)");
-		// Shivom 3 bank accounts + Total Bank Balance
-		expect(text).toContain("• Savita Choudhari A/c: ₹4,500.00");
-		expect(text).toContain("• Roshan Thakre A/c: ₹4,100.00");
-		expect(text).toContain("• Prashik Hajare A/c: ₹1,000.00");
-		expect(text).toContain("💰 Total Bank Balance: ₹9,600.00");
-		// Cash in hand uses Office Cash Box label
+		expect(text).toContain("3. 🚶 Vikram Singh Chouhan (Month Col: ₹0.00):");
+		expect(text).toContain("➜ Today's Collection: ₹500.00\n     (UPI/Bank: Nil | Cheque: ₹500.00)");
+		// Today's Summary
+		expect(text).toContain("• Orders: 2 Bills (₹7,000.00)");
+		expect(text).toContain("• Collection: ₹3,500.00 (Cash: ₹2,000.00 | UPI/Bank: ₹1,500.00) | Chq: ₹500.00");
+		expect(text).toContain("• Expenses: Petty Cash ₹450.00 | Bank ₹400.00 (Roshan A/c) | Petrol: 40 km (₹140.00)");
+		// Cash in hand uses Office Cash Box label; COL3 is AT_OFFICE so pending office submission is Nil
 		expect(text).toContain("• Prashik Hajare (Office Cash Box): ₹1,500.00");
+		expect(text).toContain("📝 Cheques Pending Office Submission: Nil");
 		expect(text).toContain("🔴 Total Market Dues: ₹4,000.00 (2 Parties)");
+		// Monthly Collection at bottom with Shivom account breakup (no actual bank balances)
+		expect(text).toContain("📅 Monthly Collection (Dec 2026): ₹3,500.00");
+		expect(text).toContain(" (Cash: ₹2,000.00 | UPI/Bank: ₹1,500.00 | Clr Chq: Nil)");
+		expect(text).toContain(" (Savita A/c: ₹1,500.00 | Roshan A/c: Nil | Prashik A/c: Nil)");
+		expect(text).not.toContain("Savita Choudhari A/c:");
+		expect(text).not.toContain("Roshan Thakre A/c:");
+		expect(text).not.toContain("Prashik Hajare A/c:");
+		expect(text).not.toContain("Total Bank Balance:");
+		expect(text.indexOf("📅 Monthly Collection")).toBeGreaterThan(text.indexOf("🔴 Total Market Dues"));
 	});
 
-	it("renders Nil cleanly when approvals, pending orders, cheques, and low stock are empty", () => {
+	it("renders Nil cleanly when approvals, pending orders, cheques are empty", () => {
 		const emptySnap: ErpStateSnapshot = {
 			...createSampleSnapshot("MADHAV"),
 			parties: [{ id: "PTY1", name: "GANESH TRADERS", openingBalance: 0 }],
@@ -312,12 +325,56 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 			products: [{ id: "P1", name: "Cooker", openingStock: 20, lowStockLimit: 2 }],
 		};
 		const morning = buildMorningOpeningReport(emptySnap, "2026-12-09");
-		expect(morning).toContain("📝 Pending Cheques: Nil");
-		expect(morning).toContain("🚚 Pending Orders to Dispatch: Nil");
-		expect(morning).toContain("🧾 Ready to Dispatch (Billed): Nil");
-		expect(morning).toContain("⏳ Pending Approvals: Nil");
-		expect(morning).toContain("📦 Low Stock Alert: Nil");
-		expect(morning).toContain("⚠️ Overdue 60+ Days: Nil");
+		expect(morning).toContain("• Today's Cheques: Nil");
+		expect(morning).toContain("• Tomorrow's Cheques: Nil");
+		expect(morning).toContain("• Dispatch Pending: Nil");
+		expect(morning).toContain("• Ready to Dispatch (Billed): Nil");
+		expect(morning).toContain("• Pending Approvals: Nil");
+		expect(morning).toContain("⚠️ 60+ Overdue: Nil");
+		expect(morning).not.toContain("Low Stock Alert");
+	});
+
+	it("tracks unsubmitted cheques in Night Closing until submitted to office, and counts Cleared Cheques in Monthly Collection", () => {
+		const snap = createSampleSnapshot("MADHAV");
+		snap.collections.push(
+			{
+				id: "COL_WITH_STAFF",
+				date: "2026-12-09",
+				partyId: "PTY1",
+				partyName: "GANESH TRADERS",
+				amount: 1200,
+				mode: "Cheque",
+				chequeNo: "998877",
+				chequeDate: "2026-12-10",
+				chequeStatus: "Pending",
+				chequeLocation: "WITH_STAFF",
+				salespersonName: "VIKRAM SINGH CHOUHAN",
+			},
+			{
+				id: "COL_CLEARED",
+				date: "2026-12-05",
+				partyId: "PTY1",
+				partyName: "GANESH TRADERS",
+				amount: 5000,
+				mode: "Cheque",
+				chequeNo: "112233",
+				chequeDate: "2026-12-05",
+				chequeStatus: "Cleared",
+				salespersonName: "PRASHIK HAJARE",
+			},
+		);
+
+		const morning = buildMorningOpeningReport(snap, "2026-12-09");
+		expect(morning).toContain("• Tomorrow's Cheques (1 • ₹1,200.00):");
+		expect(morning).toContain("1. GANESH TRADERS — ₹1,200.00 (#998877 • With Vikram)");
+		expect(morning).toContain("📅 Monthly Collection (Dec 2026): ₹8,500.00");
+		expect(morning).toContain(" (Cash: ₹2,000.00 | UPI/Bank: ₹1,500.00 | Clr Chq: ₹5,000.00)");
+
+		const closing = buildNightClosingReport(snap, "2026-12-09");
+		expect(closing).toContain("📝 Cheques Pending Office Submission (1 • ₹1,200.00):");
+		expect(closing).toContain("1. GANESH TRADERS — ₹1,200.00 (#998877 • Dt: 10 Dec 2026 • With Vikram)");
+		const pendingSec = closing.split("📝 Cheques Pending Office Submission")[1] || "";
+		expect(pendingSec).not.toContain("#451201");
 	});
 
 	it("separates Ready to Dispatch bills (from 2026-12-08) from physically dispatched orders in morning & night reports", () => {
@@ -360,11 +417,10 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		);
 
 		const morning = buildMorningOpeningReport(snap, "2026-12-10");
-		expect(morning).toContain("🧾 Ready to Dispatch (Billed): 1 Bill (₹1,500.00)");
+		expect(morning).toContain("• Ready to Dispatch (Billed): 1 Bill (₹1,500.00)");
 
 		const closing = buildNightClosingReport(snap, "2026-12-09");
-		expect(closing).toContain("Dispatched: 1 Bill (₹1,000.00)");
-		expect(closing).toContain("• Ready to Dispatch (Goods Pending): 1 Bill (₹1,500.00)");
+		expect(closing).toContain("• Dispatched: 1 Bill (₹1,000.00)");
 	});
 
 	it("resolves scheduled task kinds for daily reports and 8:40 AM / 5:00 PM cheque alerts", () => {

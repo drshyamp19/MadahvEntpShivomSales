@@ -670,9 +670,11 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 		expect(morningJson.reportType).toBe("morning");
 		expect(morningJson.istDateStr).toBe("2026-12-09");
 		expect(morningJson.posted).toEqual(["MADHAV", "SHIVOM"]);
-		expect(morningJson.reports[0].text).toContain("Morning Opening Brief (8:30 AM)");
-		expect(morningJson.reports[0].text).toContain("Madhav IOB Account");
-		expect(morningJson.reports[1].text).toContain("Savita Choudhari A/c");
+		expect(morningJson.reports[0].text).toContain("Morning Brief (8:30 AM)");
+		expect(morningJson.reports[0].text).toContain("Monthly Collection");
+		expect(morningJson.reports[0].text).not.toContain("Madhav IOB Account");
+		expect(morningJson.reports[1].text).toContain("Monthly Collection");
+		expect(morningJson.reports[1].text).not.toContain("Savita Choudhari A/c");
 
 		// Second call with force: false must skip duplicates (idempotency)
 		const morningRepeat = await SELF.fetch(`${MADHAV_ORIGIN}/api/reports/daily-bot`, {
@@ -722,7 +724,7 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 		expect(closingJson.ok).toBe(true);
 		expect(closingJson.reportType).toBe("closing");
 		expect(closingJson.posted).toEqual(["MADHAV", "SHIVOM"]);
-		expect(closingJson.reports[0].text).toContain("Daily Business Closing Report (9:30 PM)");
+		expect(closingJson.reports[0].text).toContain("Daily Closing Report (9:30 PM)");
 
 		// Verify messages appear in /api/state chatMessages
 		const stateRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/state?co=MADHAV`, {
