@@ -9828,15 +9828,21 @@
 						<span>➕</span> Add Extra Product to Memo:
 					</div>
 					<div style="display: flex; flex-direction: column; gap: 6px">
-						<div>
+						<div class="custom-autocomplete-wrap">
 							<input
 								type="text"
 								id="editAddProdInput"
 								class="form-control"
 								placeholder="Search product name or code..."
+								autocomplete="off"
 								style="font-size: 0.86rem; padding: 6px 10px"
-								onchange="handleEditAddProdSelect(true)"
+								onchange="handleEditAddProdSelect(false)"
 							/>
+							<div
+								id="editAddProdSuggestions"
+								class="custom-autocomplete-dropdown"
+								style="display: none"
+							></div>
 							<div
 								id="editAddAvailHint"
 								style="font-size: 0.74rem; color: var(--muted); margin-top: 2px"
@@ -13501,6 +13507,26 @@
 						handleInwardProdSelected();
 					},
 				});
+
+				// 6. Edit Order Memo Extra Product Autocomplete
+				setupAutocomplete({
+					inputId: "editAddProdInput",
+					dropdownId: "editAddProdSuggestions",
+					getItems: () => getComputedStock(),
+					renderItem: (prod, q) => renderProductAutocompleteItem(prod, q),
+					onEmpty: (q) =>
+						`<div style="padding:12px;text-align:center;color:#64748b;font-size:0.85rem;background:#ffffff;">No product found matching "<strong>${escapeHtml(q)}</strong>"</div>`,
+					onSelect: () => {
+						handleEditAddProdSelect(true);
+					},
+				});
+
+				const editAddProdInpEl = document.getElementById("editAddProdInput");
+				if (editAddProdInpEl) {
+					editAddProdInpEl.addEventListener("blur", () => {
+						handleEditAddProdSelect(false);
+					});
+				}
 			}
 
 			function setupAutocomplete({ inputId, dropdownId, getItems, renderItem, onEmpty, onSelect }) {
