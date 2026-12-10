@@ -5991,13 +5991,14 @@
 						>
 							<div
 								class="card-header"
-								style="background: #f1f5f9; border-bottom: 1px solid #e2e8f0"
+								style="background: #f1f5f9; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; gap: 8px"
 							>
 								<div style="display: flex; align-items: center; gap: 8px">
 									<span style="font-size: 1.3rem">📜</span>
 									<span class="card-title" style="color: var(--primary)">Cheque Clearance Hub</span>
+									<span class="pill pill-yellow" id="badgePendingChequesCount">0 Pending</span>
 								</div>
-								<span class="pill pill-yellow" id="badgePendingChequesCount">0 Pending</span>
+								<div id="chqHubFilterTabs" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto"></div>
 							</div>
 							<div class="table-wrap">
 								<table>
@@ -6218,6 +6219,10 @@
 								<div style="color: #cbd5e1">|</div>
 								<div style="font-weight: 600; color: #2563eb">
 									Bank / UPI: <span id="colKpiBank" style="font-weight: 700">₹0</span>
+								</div>
+								<div style="color: #cbd5e1">|</div>
+								<div style="font-weight: 600; color: #7c3aed">
+									Cleared Chq: <span id="colKpiClearedChq" style="font-weight: 700">₹0 (0)</span>
 								</div>
 								<div style="color: #cbd5e1">|</div>
 								<div style="color: #64748b; font-weight: 600">
@@ -16001,10 +16006,18 @@
 				showToast(`✓ Received ${fmtINR(amount)} cash directly from ${staffName}! Receipt: #${receiptNo}`);
 			}
 
+			let chequeHubFilter = "PENDING";
+
+			function setChequeHubFilter(status) {
+				chequeHubFilter = status || "PENDING";
+				renderChequeRegister();
+			}
+
 			function renderChequeRegister() {
 				const card = document.getElementById("chequeRegisterCard");
 				const tbody = document.getElementById("chequeTableBody");
 				const badge = document.getElementById("badgePendingChequesCount");
+				const filterTabsEl = document.getElementById("chqHubFilterTabs");
 				if (!card || !tbody) return;
 
 				let cheques = (state.collections || []).filter((c) => c.mode === "Cheque");
@@ -16030,6 +16043,8 @@
 				const pendingCheques = cheques.filter(
 					(c) => (c.chequeStatus || "Pending") === "Pending",
 				);
+				const clearedCheques = cheques.filter((c) => c.chequeStatus === "Cleared");
+				const bouncedCheques = cheques.filter((c) => c.chequeStatus === "Bounced");
 				const pendingCount = pendingCheques.length;
 				if (badge) {
 					badge.textContent =
@@ -16038,11 +16053,67 @@
 							: `${pendingCount} In Hand / Pending`;
 				}
 
+				if (filterTabsEl) {
+					const tabDefs = [
+						{ key: "PENDING", label: `Pending (${pendingCheques.length})`, activeBg: "#d97706", activeBorder: "#b45309" },
+						{ key: "CLEARED", label: `Cleared (${clearedCheques.length})`, activeBg: "#15803d", activeBorder: "#166534" },
+						{ key: "BOUNCED", label: `Bounced (${bouncedCheques.length})`, activeBg: "#dc2626", activeBorder: "#b91c1c" },
+						{ key: "ALL", label: `All (${cheques.length})`, activeBg: "#1e293b", activeBorder: "#0f172a" },
+					];
+					filterTabsEl.innerHTML = tabDefs
+						.map((t) => {
+							const active = chequeHubFilter === t.key;
+							const style = active
+								? `background:${t.activeBg};color:#fff;border:1px solid ${t.activeBorder};`
+								: `background:#fff;color:#475569;border:1px solid #cbd5e1;`;
+							return `<button type="button" class="btn btn-sm" onclick="setChequeHubFilter('${t.key}')" style="${style}font-weight:700;padding:4px 10px;font-size:0.74rem;border-radius:6px;cursor:pointer;">${t.label}</button>`;
+						})
+						.join("");
+				}
+
+				let filteredCheques =
+					chequeHubFilter === "PENDING"
+						? pendingCheques
+						: chequeHubFilter === "CLEARED"
+							? clearedCheques
+							: chequeHubFilter === "BOUNCED"
+								? bouncedCheques
+								: cheques;
+
+				const statusRank = (c) => {
+					const st = c.chequeStatus || "Pending";
+					if (st === "Pending") return 0;
+					if (st === "Bounced") return 1;
+					return 2;
+				};
+				filteredCheques = [...filteredCheques].sort((a, b) => {
+					const rDiff = statusRank(a) - statusRank(b);
+					if (rDiff !== 0) return rDiff;
+					const da = String(a.chequeDate || a.date || "");
+					const db = String(b.chequeDate || b.date || "");
+					// Pending: earliest/overdue due date first; Cleared/Bounced: newest first
+					if (statusRank(a) === 0) return da.localeCompare(db);
+					return db.localeCompare(da);
+				});
+
+				if (filteredCheques.length === 0) {
+					const emptyLabel =
+						chequeHubFilter === "PENDING"
+							? "pending"
+							: chequeHubFilter === "CLEARED"
+								? "cleared"
+								: chequeHubFilter === "BOUNCED"
+									? "bounced"
+									: "";
+					tbody.innerHTML = `<tr><td colspan="8" class="text-center" style="padding:18px;color:var(--muted);font-weight:600;">No ${emptyLabel} cheques found.</td></tr>`;
+					return;
+				}
+
 				const canManageCheque =
 					isAdminLoggedIn ||
 					(currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Owner" || currentStaff.role === "Admin" || currentStaff.role === "Accountant"));
 
-				tbody.innerHTML = cheques
+				tbody.innerHTML = filteredCheques
 					.map((c) => {
 						const chqSt = c.chequeStatus || "Pending";
 						const isPending = chqSt === "Pending";
@@ -16072,6 +16143,9 @@
 						if (isPending) {
 							if (canManageCheque) {
 								if (loc === "WITH_SALESPERSON") {
+									if (c.chequeHandoverRequested) {
+										actionBtns += `<span class="pill pill-blue" style="font-size:0.68rem;margin-right:4px;" title="Salesperson requested handover">🤝 Sent</span>`;
+									}
 									actionBtns += `<button class="btn btn-sm btn-teal" style="font-weight:700;padding:3px 7px;font-size:0.75rem;margin-right:4px;" onclick="acceptChequeAtOffice('${c.id}')" title="Receive physical cheque in office">📥 Receive at Office</button>`;
 								} else if (loc === "AT_OFFICE") {
 									if (isAdminLoggedIn || (currentStaff && currentStaff.role === "Accountant")) {
@@ -16086,7 +16160,11 @@
 								}
 							} else {
 								if (loc === "WITH_SALESPERSON") {
-									actionBtns = `<button class="btn btn-sm btn-primary" style="font-weight:700;padding:3px 7px;font-size:0.75rem;" onclick="handoverChequeToPrashik('${c.id}')">🤝 Handover to Prashik</button>`;
+									if (c.chequeHandoverRequested) {
+										actionBtns = `<span class="pill pill-yellow" style="font-size:0.75rem;">⏳ Handover Pending</span>`;
+									} else {
+										actionBtns = `<button class="btn btn-sm btn-primary" style="font-weight:700;padding:3px 7px;font-size:0.75rem;" onclick="handoverChequeToPrashik('${c.id}')">🤝 Handover to Prashik</button>`;
+									}
 								} else {
 									actionBtns = `<span style="font-size:0.75rem;color:var(--muted);">${loc === "AT_OFFICE" ? "🏢 In Office" : "🏦 In Bank"}</span>`;
 								}
@@ -16137,9 +16215,9 @@
 						? "OWNER"
 						: "PRASHIK HAJARE";
 				c.chequeReceiptId = c.chequeReceiptId || ("CHQ-" + Date.now().toString().slice(-6));
-				c.bankRef = `Chq #${c.chequeNo || ""} (${c.chequeBank || "Bank"}) - Received at Office by ${c.chequeReceivedBy} (Receipt #${c.chequeReceiptId})`;
+				c.bankRef = `Chq #${c.chequeNo || ""} (${c.chequeBank || "Bank"}) - Received at Office by ${c.chequeReceivedBy}`;
 				await saveRecord("collections", c);
-				showToast(`✅ Physical Cheque #${c.chequeNo} (${fmtINR(c.amount)}) received at office by ${c.chequeReceivedBy}! Receipt: #${c.chequeReceiptId}`);
+				showToast(`✅ Physical Cheque #${c.chequeNo} (${fmtINR(c.amount)}) received at office by ${c.chequeReceivedBy}!`);
 				renderStaffCashTab();
 				renderChequeRegister();
 			}
@@ -16197,7 +16275,7 @@
 					c.chequeHandedDate = today;
 					c.chequeReceivedBy = receivedBy;
 					c.chequeReceiptId = c.chequeReceiptId || ("CHQ-" + Date.now().toString().slice(-6));
-					c.bankRef = `Chq #${c.chequeNo || ""} (${c.chequeBank || "Bank"}) - Received at Office by ${receivedBy} (Receipt #${c.chequeReceiptId})`;
+					c.bankRef = `Chq #${c.chequeNo || ""} (${c.chequeBank || "Bank"}) - Received at Office by ${receivedBy}`;
 					await saveRecord("collections", c);
 				}
 
@@ -21660,14 +21738,18 @@ Thank you!`;
 						(c) =>
 							c.mode === "Bank" ||
 							c.mode === "Online" ||
-							c.mode === "UPI" ||
-							(c.mode === "Cheque" && c.chequeStatus === "Cleared"),
+							c.mode === "UPI",
 					)
 					.reduce((s, c) => s + Number(c.amount || 0), 0);
-				const pendingChqTotal = list
-					.filter((c) => c.mode === "Cheque" && (c.chequeStatus || "Pending") === "Pending")
-					.reduce((s, c) => s + Number(c.amount || 0), 0);
-				const periodTotal = cashTotal + bankTotal;
+				const clearedChqList = list.filter(
+					(c) => c.mode === "Cheque" && c.chequeStatus === "Cleared",
+				);
+				const clearedChqTotal = clearedChqList.reduce((s, c) => s + Number(c.amount || 0), 0);
+				const pendingChqList = list.filter(
+					(c) => c.mode === "Cheque" && (c.chequeStatus || "Pending") === "Pending",
+				);
+				const pendingChqTotal = pendingChqList.reduce((s, c) => s + Number(c.amount || 0), 0);
+				const periodTotal = cashTotal + bankTotal + clearedChqTotal;
 
 				const totEl = document.getElementById("colKpiTotal");
 				if (totEl) totEl.textContent = fmtINR(periodTotal);
@@ -21675,6 +21757,8 @@ Thank you!`;
 				if (cashEl) cashEl.textContent = fmtINR(cashTotal);
 				const bankEl = document.getElementById("colKpiBank");
 				if (bankEl) bankEl.textContent = fmtINR(bankTotal);
+				const clearedChqEl = document.getElementById("colKpiClearedChq");
+				if (clearedChqEl) clearedChqEl.textContent = `${fmtINR(clearedChqTotal)} (${clearedChqList.length})`;
 				const cntEl = document.getElementById("colKpiCount");
 				if (cntEl) cntEl.textContent = list.length;
 
@@ -21702,7 +21786,7 @@ Thank you!`;
 
 				const summarySubEl = document.getElementById("colSummarySub");
 				if (summarySubEl) {
-					summarySubEl.textContent = `${list.length} receipts (${isSalesperson ? "Personal" : selectedSp !== "ALL" ? selectedSp : "All Staff"})${pendingChqTotal > 0 ? ` | Pending Chq: ${fmtINR(pendingChqTotal)}` : ""}`;
+					summarySubEl.textContent = `${list.length} receipts (${isSalesperson ? "Personal" : selectedSp !== "ALL" ? selectedSp : "All Staff"})${pendingChqList.length > 0 ? ` | Pending Chq: ${pendingChqList.length} (${fmtINR(pendingChqTotal)})` : ""}`;
 				}
 
 				// 6. Filter by search query
@@ -21793,14 +21877,27 @@ Thank you!`;
 							`
 							: '';
 
+						const cleanRef = (String(c.bankRef || "-").replace(/\s*\(Receipt\s*#CHQ-[^)]+\)/gi, "").trim()) || "-";
+						const chqAmtSubLabel = c.mode === "Cheque"
+							? ((c.chequeStatus || "Pending") === "Cleared"
+								? "CHEQUE CLEARED"
+								: c.chequeStatus === "Bounced"
+									? "CHEQUE BOUNCED"
+									: "PENDING CLEARING")
+							: "AMOUNT RECEIVED";
+						const chqDateBadge = c.mode === "Cheque"
+							? `<span style="font-size:0.72rem;color:#0369a1;background:#f0f9ff;border:1px solid #bae6fd;padding:1px 6px;border-radius:4px;font-weight:700;">📅 Chq Date: ${fmtDate(c.chequeDate || c.date)}</span>`
+							: "";
+
 						return `
 						<div class="col-card-item" style="background:#fff;border:1.5px solid #cbd5e1;border-radius:12px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,0.06);display:flex;flex-direction:column;justify-content:space-between;gap:8px;transition:all 0.15s ease;">
 							<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;padding-bottom:6px;border-bottom:1px solid #f1f5f9;">
-								<div style="display:inline-flex;align-items:center;gap:6px;">
+								<div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
 									<span style="background:#f8fafc;border:1px solid #cbd5e1;padding:2px 8px;border-radius:6px;font-weight:800;font-size:0.78rem;color:#1e293b;">
 										${c.receiptNo}
 									</span>
 									<span style="font-size:0.73rem;color:#64748b;font-weight:600;">📅 ${fmtDate(c.date)}</span>
+									${chqDateBadge}
 								</div>
 								<div>${modePill}</div>
 							</div>
@@ -21811,13 +21908,13 @@ Thank you!`;
 								</div>
 								<div style="text-align:right;white-space:nowrap;">
 									<div style="font-weight:800;font-size:1.15rem;color:#15803d;">${fmtINR(c.amount)}</div>
-									<div style="font-size:0.62rem;color:#64748b;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">${c.mode === "Cheque" ? "CHEQUE RECEIVED" : "AMOUNT RECEIVED"}</div>
+									<div style="font-size:0.62rem;color:#64748b;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">${chqAmtSubLabel}</div>
 								</div>
 							</div>
 
 							<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;font-size:0.75rem;">
 								<div style="color:#64748b;font-weight:600;">👤 Collected by: <strong style="color:#334155;">${escapeHtml(c.salespersonName || 'Admin')}</strong></div>
-								<div style="color:#64748b;font-weight:600;">🏦 Ref: <strong style="color:#334155;">${escapeHtml(c.bankRef || '-')}</strong></div>
+								<div style="color:#64748b;font-weight:600;">🏦 Ref: <strong style="color:#334155;">${escapeHtml(cleanRef)}</strong></div>
 							</div>
 
 							<div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
@@ -21863,7 +21960,7 @@ Thank you!`;
             <td>${c.salespersonName}</td>
             <td class="text-right font-bold">${fmtINR(c.amount)}</td>
             <td class="text-center">${modePill}</td>
-            <td>${c.bankRef || "-"}</td>
+            <td>${escapeHtml((String(c.bankRef || "-").replace(/\s*\(Receipt\s*#CHQ-[^)]+\)/gi, "").trim()) || "-")}</td>
             <td class="text-center" style="white-space:nowrap;display:flex;gap:4px;justify-content:center;align-items:center;">
               <button class="btn btn-whatsapp btn-sm" onclick="sendCollectionWhatsApp('${c.id}')" title="Send WhatsApp">💬 WhatsApp</button>
               <button class="btn btn-primary btn-sm" onclick="openPaymentReceipt('${c.id}')" title="Print/View Official Receipt">📄 Receipt</button>
