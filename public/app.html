@@ -5529,7 +5529,6 @@
 						</button>
 					</div>
 					<div id="colFormWrap">
-						<div id="colTopPendingChequesBar" style="display: none; margin-bottom: 14px"></div>
 						<div class="card">
 							<div class="card-header">
 								<span class="card-title">Record Payment Collection (Cash / Bank)</span>
@@ -16022,13 +16021,8 @@
 						return sp === myName || (firstName.length >= 3 && sp.includes(firstName));
 					});
 				}
-				const topBar = document.getElementById("colTopPendingChequesBar");
 				if (cheques.length === 0) {
 					card.style.display = "none";
-					if (topBar) {
-						topBar.style.display = "none";
-						topBar.innerHTML = "";
-					}
 					return;
 				}
 
@@ -16042,58 +16036,6 @@
 						cheques.length !== pendingCount
 							? `${pendingCount} Pending • ${cheques.length} Total`
 							: `${pendingCount} In Hand / Pending`;
-				}
-
-				if (topBar) {
-					if (pendingCount === 0) {
-						topBar.style.display = "none";
-						topBar.innerHTML = "";
-					} else {
-						const topItemsHtml = pendingCheques
-							.slice(0, 5)
-							.map((c) => {
-								const loc =
-									c.chequeLocation ||
-									(c.chequeHandedToPrashik ? "AT_OFFICE" : "WITH_SALESPERSON");
-								const locText =
-									loc === "AT_OFFICE"
-										? "🏢 At Office"
-										: loc === "DEPOSITED_BANK"
-											? "🏦 In Bank"
-											: `🚶 With ${c.salespersonName || "Staff"}`;
-								return `
-									<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;background:#ffffff;border:1px solid #bae6fd;border-radius:8px;font-size:0.8rem;flex-wrap:wrap;">
-										<div style="min-width:0;flex:1;">
-											<div style="font-weight:800;color:#0f172a;word-break:break-word;">${c.partyName}</div>
-											<div style="font-size:0.74rem;color:#475569;">
-												Chq <strong>#${c.chequeNo || "-"}</strong> • ${c.chequeBank || "Bank"} • ${fmtDate(c.chequeDate || c.date)}
-											</div>
-										</div>
-										<div style="text-align:right;flex-shrink:0;">
-											<div style="font-weight:800;color:#0369a1;">${fmtINR(c.amount)}</div>
-											<div style="font-size:0.7rem;color:#64748b;font-weight:600;">${locText}</div>
-										</div>
-									</div>
-								`;
-							})
-							.join("");
-						topBar.style.display = "block";
-						topBar.innerHTML = `
-							<div class="card" style="background:#f0f9ff;border:1.5px solid #7dd3fc;margin-bottom:0;padding:12px;">
-								<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-									<div style="font-weight:800;color:#0369a1;font-size:0.88rem;display:flex;align-items:center;gap:6px;">
-										<span>📝</span> Pending / Saved Cheques (${pendingCount})
-									</div>
-									<button type="button" class="btn btn-sm" onclick="switchColSubTab('ledger')" style="background:#0284c7;color:#fff;font-weight:700;padding:4px 10px;font-size:0.74rem;border-radius:6px;border:none;cursor:pointer;">
-										📜 Manage in Cheque Hub
-									</button>
-								</div>
-								<div style="display:flex;flex-direction:column;gap:6px;">
-									${topItemsHtml}
-								</div>
-							</div>
-						`;
-					}
 				}
 
 				const canManageCheque =
