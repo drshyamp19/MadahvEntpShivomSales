@@ -12707,13 +12707,7 @@
 					if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".local")) {
 						return window.location.origin;
 					}
-					// If running on a workers.dev domain, dynamically preserve current subdomain (mserp or madhavshivom)
-					const parts = host.split(".");
-					if (parts.length >= 3 && host.includes("workers.dev")) {
-						const baseDomain = parts.slice(1).join(".");
-						const workerName = co === "SHIVOM" ? "shivom-sales" : "madhav-enterprises";
-						return `https://${workerName}.${baseDomain}`;
-					}
+					// Prefer brand-configured production origin (drshyam.online) so WhatsApp shares always use the fast custom domain
 					const cfg = typeof getBrandConfig === "function" ? getBrandConfig() : null;
 					if (cfg && cfg.brands && cfg.brands[co] && cfg.brands[co].origin) {
 						return cfg.brands[co].origin;
@@ -12723,8 +12717,8 @@
 					}
 				}
 				return co === "SHIVOM"
-					? "https://shivom-sales.mserp.workers.dev"
-					: "https://madhav-enterprises.mserp.workers.dev";
+					? "https://shivom.drshyam.online"
+					: "https://madhav.drshyam.online";
 			}
 
 			function getPublicDocUrl(docType, id, companyKey) {
@@ -27709,9 +27703,11 @@ ${closingNote}`;
 
 			function generateBillVerifyQrDataUrl(docId, companyKey, viewType) {
 				const origin =
-					window.location && window.location.origin && window.location.origin.startsWith("http")
-						? window.location.origin
-						: "https://madhav-enterprises.mserp.workers.dev";
+					typeof getAppBaseUrl === "function"
+						? getAppBaseUrl(companyKey)
+						: window.location && window.location.origin && window.location.origin.startsWith("http")
+							? window.location.origin
+							: "https://madhav.drshyam.online";
 				const coCode = (companyKey || activeCompany || "MADHAV") === "SHIVOM" ? "S" : "M";
 				const vt = viewType || "invoice";
 				const typeParam = vt !== "invoice" ? `&t=${encodeURIComponent(vt)}` : "";

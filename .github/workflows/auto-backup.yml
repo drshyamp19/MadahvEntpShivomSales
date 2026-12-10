@@ -30,7 +30,7 @@ jobs:
       - name: Run ERP Backup & Upload to Google Drive
         run: node scripts/auto-backup.mjs
         env:
-          ERP_URL: https://madhav-enterprises.mserp.workers.dev
+          ERP_URL: https://madhav.drshyam.online
           BACKUP_SECRET: ${{ secrets.BACKUP_SECRET }}
           OWNER_PIN: ${{ secrets.OWNER_PIN }}
           GDRIVE_WEBHOOK_URL: ${{ secrets.GDRIVE_WEBHOOK_URL }}

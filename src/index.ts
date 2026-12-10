@@ -519,10 +519,11 @@ export default {
 			if (pathname === "/api/app-version" && request.method === "GET") {
 				return jsonNoStore({
 					ok: true,
-					versionCode: 34,
-					versionName: "3.4",
+					versionCode: 35,
+					versionName: "3.5",
 					apkUrl: "/MadhavShivomERP.apk",
-					releaseNotes: "Permanent login persistence (v3.4): Android CookieManager sync, IndexedDB vault, and Remember Me default.",
+					releaseNotes:
+						"Custom domain upgrade (v3.5): uses madhav.drshyam.online & shivom.drshyam.online for fast Airtel/all-network connectivity.",
 				});
 			}
 

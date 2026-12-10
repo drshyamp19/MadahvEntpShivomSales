@@ -51,9 +51,9 @@ import java.io.OutputStream;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String ERP_URL = "https://madhav-enterprises.mserp.workers.dev";
-    private static final String ERP_HOST = "madhav-enterprises.mserp.workers.dev";
-    private static final String ERP_HOST_ALT = "shivom-sales.mserp.workers.dev";
+    private static final String ERP_URL = "https://madhav.drshyam.online";
+    private static final String ERP_HOST = "madhav.drshyam.online";
+    private static final String ERP_HOST_ALT = "shivom.drshyam.online";
     private static final int FILE_CHOOSER_REQUEST_CODE = 1001;
     private static final int CAMERA_PERMISSION_REQUEST_CODE = 1002;
     private static final int DIRECT_CAMERA_REQUEST_CODE = 1003;
@@ -365,7 +365,7 @@ public class MainActivity extends AppCompatActivity {
 
                 // Keep our ERP portal inside the WebView over HTTPS only
                 if ("https".equals(scheme)
-                        && (host.endsWith("mserp.workers.dev") || host.endsWith(ERP_HOST) || host.endsWith(ERP_HOST_ALT) || host.endsWith("madhavshivom.workers.dev"))) {
+                        && (host.endsWith("drshyam.online") || host.endsWith(ERP_HOST) || host.endsWith(ERP_HOST_ALT) || host.endsWith("mserp.workers.dev") || host.endsWith("madhavshivom.workers.dev"))) {
                     return false;
                 }
 

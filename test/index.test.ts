@@ -72,6 +72,18 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 		expect(apkRes.status).toBe(200);
 		expect(apkRes.headers.get("Content-Type")).toBe("application/vnd.android.package-archive");
 		expect(apkRes.headers.get("Content-Disposition")).toContain("MadhavShivomERP.apk");
+
+		const customMadhavHtmlRes = await SELF.fetch("https://madhav.drshyam.online/");
+		expect(customMadhavHtmlRes.status).toBe(200);
+		const customMadhavHtml = await customMadhavHtmlRes.text();
+		expect(customMadhavHtml).toContain("<title>MADHAV ENTERPRISES - Cloud ERP Portal</title>");
+		expect(customMadhavHtml).toContain("https://madhav.drshyam.online");
+		expect(customMadhavHtml).toContain("https://shivom.drshyam.online");
+
+		const customShivomManifestRes = await SELF.fetch("https://shivom.drshyam.online/manifest.json");
+		expect(customShivomManifestRes.status).toBe(200);
+		const customShivomManifest = (await customShivomManifestRes.json()) as { short_name: string };
+		expect(customShivomManifest.short_name).toBe("Shivom ERP");
 	});
 
 	it("enforces authentication and role permissions on API routes", async () => {

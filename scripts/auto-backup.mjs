@@ -3,7 +3,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { buildBackupWorkbook } from "./backup-excel.mjs";
 
-const ERP_URL = (process.env.ERP_URL || "https://madhav-enterprises.mserp.workers.dev").replace(
+const ERP_URL = (process.env.ERP_URL || "https://madhav.drshyam.online").replace(
 	/\/+$/,
 	"",
 );
