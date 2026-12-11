@@ -25,6 +25,11 @@
 							window.AndroidApp.getAuthToken());
 					if (hasTok && String(hasTok).trim()) {
 						document.documentElement.classList.add("auth-boot-pending");
+						setTimeout(function () {
+							if (!document.body || !document.body.classList.contains("app-authenticated")) {
+								document.documentElement.classList.remove("auth-boot-pending");
+							}
+						}, 4000);
 					}
 				} catch (e) {}
 			})();
