@@ -11,6 +11,8 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.telephony.SmsManager;
+import android.telephony.SubscriptionInfo;
+import android.telephony.SubscriptionManager;
 import android.util.Log;
 
 import androidx.core.content.ContextCompat;
@@ -25,6 +27,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -166,7 +169,7 @@ public final class SmsGatewayHelper {
                     PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE
             );
 
-            SmsManager smsManager = SmsManager.getDefault();
+            SmsManager smsManager = resolveSmsManagerForPhone(context, gatewayPhone);
             if (message.length() <= 160) {
                 smsManager.sendTextMessage(mobile, null, message, sentIntent, null);
             } else {
@@ -184,6 +187,57 @@ public final class SmsGatewayHelper {
             }
             reportDelivery(token, id, company, false, gatewayPhone, e.getMessage(), false);
         }
+    }
+
+    @SuppressWarnings("MissingPermission")
+    private static SmsManager resolveSmsManagerForPhone(Context context, String gatewayPhone) {
+        try {
+            SubscriptionManager subMgr = (SubscriptionManager) context.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+            if (subMgr != null) {
+                List<SubscriptionInfo> list = subMgr.getActiveSubscriptionInfoList();
+                if (list != null && !list.isEmpty()) {
+                    String target10 = gatewayPhone != null ? gatewayPhone.replaceAll("\\D", "") : "";
+                    if (target10.length() > 10) target10 = target10.substring(target10.length() - 10);
+                    SubscriptionInfo chosen = null;
+                    for (SubscriptionInfo info : list) {
+                        String num = info.getNumber();
+                        if (num != null) {
+                            String digits = num.replaceAll("\\D", "");
+                            if (digits.length() > 10) digits = digits.substring(digits.length() - 10);
+                            if (!target10.isEmpty() && target10.equals(digits)) {
+                                chosen = info;
+                                break;
+                            }
+                        }
+                    }
+                    if (chosen == null) {
+                        int defaultSubId = SubscriptionManager.getDefaultSmsSubscriptionId();
+                        for (SubscriptionInfo info : list) {
+                            if (info.getSubscriptionId() == defaultSubId) {
+                                chosen = info;
+                                break;
+                            }
+                        }
+                    }
+                    if (chosen == null) {
+                        chosen = list.get(0);
+                    }
+                    int subId = chosen.getSubscriptionId();
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        SmsManager mgr = context.getSystemService(SmsManager.class);
+                        if (mgr != null) return mgr.createForSubscriptionId(subId);
+                    }
+                    return SmsManager.getSmsManagerForSubscriptionId(subId);
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "resolveSmsManagerForPhone fallback to default: " + e.getMessage());
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SmsManager mgr = context.getSystemService(SmsManager.class);
+            if (mgr != null) return mgr;
+        }
+        return SmsManager.getDefault();
     }
 
     private static void reportDelivery(
