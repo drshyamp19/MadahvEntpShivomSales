@@ -152,6 +152,7 @@ function getCompactBankLabel(accId: unknown, company: CompanyKey): string {
 
 interface OrderSubItem {
 	productId?: string;
+	code?: string;
 	productName?: string;
 	qty?: number;
 	dispatchedQty?: number;
@@ -711,8 +712,15 @@ function computeLowStockItems(
 	const goodReturnByProd: Record<string, number> = {};
 	const purchaseReturnByProd: Record<string, number> = {};
 
-	const resolveProdId = (pid: unknown, pname: unknown): string | undefined => {
-		if (typeof pid === "string" && pid) return pid;
+	const resolveProdId = (pid: unknown, pname: unknown, pcode?: unknown): string | undefined => {
+		if (typeof pid === "string" && pid && products.some((p) => p.id === pid)) {
+			return pid;
+		}
+		const cleanCode = String(pcode || "").trim().toLowerCase();
+		if (cleanCode) {
+			const byCode = products.find((p) => String(p.code || "").trim().toLowerCase() === cleanCode);
+			if (byCode) return byCode.id;
+		}
 		const clean = String(pname || "").trim().toLowerCase();
 		if (!clean) return undefined;
 		const found = products.find((p) => String(p.name || "").trim().toLowerCase() === clean);
@@ -734,7 +742,7 @@ function computeLowStockItems(
 					: 0;
 
 			for (const it of items) {
-				const pid = resolveProdId(it.productId, it.productName);
+				const pid = resolveProdId(it.productId, it.productName, it.code);
 				if (!pid) continue;
 				const q = Number(it.qty || 0);
 				const dq = anyItemDisp
@@ -746,7 +754,7 @@ function computeLowStockItems(
 				bookedByProd[pid] = (bookedByProd[pid] || 0) + Math.max(0, q - dq);
 			}
 		} else {
-			const pid = resolveProdId(o.productId, o.productName);
+			const pid = resolveProdId(o.productId, o.productName, o.code);
 			if (!pid) continue;
 			const q = Number(o.orderQty || 0);
 			const dq = Number(o.dispatchedQty || 0);
@@ -784,15 +792,13 @@ function computeLowStockItems(
 
 	const lowItems: Array<{ name: string; available: number; limit: number }> = [];
 	for (const p of products) {
-		const totalIn = Math.max(
-			0,
+		const totalIn =
 			Number(p.openingStock || 0) +
-				Number(p.inwardStock || 0) +
-				(goodReturnByProd[p.id] || 0) -
-				(purchaseReturnByProd[p.id] || 0),
-		);
-		const totalStock = Math.max(0, totalIn - (dispatchedByProd[p.id] || 0));
-		const available = Math.max(0, totalStock - (bookedByProd[p.id] || 0));
+			Number(p.inwardStock || 0) +
+			(goodReturnByProd[p.id] || 0) -
+			(purchaseReturnByProd[p.id] || 0);
+		const totalStock = totalIn - (dispatchedByProd[p.id] || 0);
+		const available = totalStock - (bookedByProd[p.id] || 0);
 		const limit = Number(p.lowStockLimit != null ? p.lowStockLimit : 3);
 		if (available <= limit) {
 			lowItems.push({

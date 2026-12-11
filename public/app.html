@@ -15845,163 +15845,29 @@
 				return Number(o.orderQty || 0) * Number(o.rate || 0);
 			}
 
-			function getComputedStock() {
-				// Pre-aggregate per-product dispatched & pending-booked across ALL multi-item & legacy orders
-				const dispatchedByProd = {};
-				const bookedByProd = {};
-				const goodReturnByProd = {};
-				const damagedReturnByProd = {};
-
-				(state.orders || []).forEach((o) => {
-					if (o.isReplacementDiff) return;
-					if (Array.isArray(o.items) && o.items.length > 0) {
-						const anyItemDisp = o.items.some((it) => Number(it.dispatchedQty || 0) > 0);
-						const legacyFullDisp =
-							!anyItemDisp &&
-							Number(o.dispatchedQty || 0) >= Number(o.orderQty || 0) &&
-							Number(o.orderQty || 0) > 0;
-						const legacyRatio =
-							!anyItemDisp && !legacyFullDisp && Number(o.orderQty || 0) > 0
-								? Math.min(1, Number(o.dispatchedQty || 0) / Number(o.orderQty || 1))
-								: 0;
-
-						o.items.forEach((it) => {
-							const pid =
-								it.productId ||
-								state.products.find(
-									(p) =>
-										p.name &&
-										it.productName &&
-										p.name.trim().toLowerCase() === it.productName.trim().toLowerCase(),
-								)?.id;
-							if (!pid) return;
-							const q = Number(it.qty || 0);
-							const dq = anyItemDisp
-								? Number(it.dispatchedQty || 0)
-								: legacyFullDisp
-									? q
-									: Math.round(q * legacyRatio);
-							const pend = Math.max(0, q - dq);
-							dispatchedByProd[pid] = (dispatchedByProd[pid] || 0) + dq;
-							bookedByProd[pid] = (bookedByProd[pid] || 0) + pend;
-						});
-					} else {
-						const pid =
-							o.productId ||
-							state.products.find(
-								(p) =>
-									p.name &&
-									o.productName &&
-									p.name.trim().toLowerCase() === o.productName.trim().toLowerCase(),
-							)?.id;
-						if (pid) {
-							const q = Number(o.orderQty || 0);
-							const dq = Number(o.dispatchedQty || 0);
-							dispatchedByProd[pid] = (dispatchedByProd[pid] || 0) + dq;
-							bookedByProd[pid] = (bookedByProd[pid] || 0) + Math.max(0, q - dq);
-						}
-					}
-				});
-
-				(state.salesReturns || []).forEach((r) => {
-					const pid =
-						r.productId ||
-						state.products.find(
-							(p) =>
-								p.name &&
-								r.productName &&
-								p.name.trim().toLowerCase() === r.productName.trim().toLowerCase(),
-						)?.id;
-					if (!pid) return;
-					const q = Number(r.qty || 0);
-					if (r.returnCondition === "Good") {
-						goodReturnByProd[pid] = (goodReturnByProd[pid] || 0) + q;
-					} else {
-						damagedReturnByProd[pid] = (damagedReturnByProd[pid] || 0) + q;
-					}
-				});
-
-				(state.replacements || []).forEach((rep) => {
-					const st = rep.status || "Pending";
-					if (st !== "Approved" && st !== "Sent to Company" && st !== "Settled") return;
-					const q = Number(rep.qty || 0);
-					if (q <= 0) return;
-					const defPid =
-						rep.defectiveProductId ||
-						state.products.find(
-							(p) =>
-								p.name &&
-								rep.defectiveProductName &&
-								p.name.trim().toLowerCase() === rep.defectiveProductName.trim().toLowerCase(),
-						)?.id;
-					if (defPid) {
-						damagedReturnByProd[defPid] = (damagedReturnByProd[defPid] || 0) + q;
-					}
-					const newPid =
-						rep.newProductId ||
-						state.products.find(
-							(p) =>
-								p.name &&
-								rep.newProductName &&
-								p.name.trim().toLowerCase() === rep.newProductName.trim().toLowerCase(),
-						)?.id ||
-						defPid;
-					if (newPid) {
-						dispatchedByProd[newPid] = (dispatchedByProd[newPid] || 0) + q;
-						if (st === "Settled" && rep.companyReturnedStock === true) {
-							goodReturnByProd[newPid] = (goodReturnByProd[newPid] || 0) + q;
-						}
-					}
-				});
-
-				const purchaseReturnByProd = {};
-				(state.debitNotes || []).forEach((dn) => {
-					if (dn.reduceStock === false) return;
-					const pid =
-						dn.productId ||
-						state.products.find(
-							(p) =>
-								p.name &&
-								dn.productName &&
-								p.name.trim().toLowerCase() === dn.productName.trim().toLowerCase(),
-						)?.id;
-					if (!pid) return;
-					purchaseReturnByProd[pid] = (purchaseReturnByProd[pid] || 0) + Number(dn.qty || 0);
-				});
-
-				return state.products.map((p) => {
-					// Total Inward = Opening Stock + Inward Stock + Good Sales Returns - Purchase Returns (Debit Notes)
-					const returnedGood = goodReturnByProd[p.id] || 0;
-					const damagedReturned = damagedReturnByProd[p.id] || 0;
-					const returnedToSupplier = purchaseReturnByProd[p.id] || 0;
-					const totalIn = Math.max(
-						0,
-						Number(p.openingStock || 0) + Number(p.inwardStock || 0) + returnedGood - returnedToSupplier,
+			function resolveStockProductId(products, pid, pcode, pname) {
+				if (pid && products.some((p) => p && p.id === pid)) {
+					return pid;
+				}
+				const cleanCode = String(pcode || "").trim().toLowerCase();
+				if (cleanCode) {
+					const byCode = products.find(
+						(p) => p && p.code && String(p.code).trim().toLowerCase() === cleanCode,
 					);
+					if (byCode) return byCode.id;
+				}
+				const cleanName = String(pname || "").trim().toLowerCase();
+				if (cleanName) {
+					const byName = products.find(
+						(p) => p && p.name && String(p.name).trim().toLowerCase() === cleanName,
+					);
+					if (byName) return byName.id;
+				}
+				return null;
+			}
 
-					// Dispatched = Quantity already sent out of warehouse across all single & multi-item orders
-					const dispatched = dispatchedByProd[p.id] || 0;
-
-					// Physical Total Stock currently inside warehouse
-					const totalStock = Math.max(0, totalIn - dispatched);
-
-					// Pending Booked = Orders booked by stores but not yet dispatched
-					const bookedStock = bookedByProd[p.id] || 0;
-
-					// Net Available for booking = totalStock minus bookedStock
-					const available = Math.max(0, totalStock - bookedStock);
-
-					return {
-						...p,
-						totalStock,
-						bookedStock,
-						dispatched,
-						returnedGood,
-						damagedReturned,
-						physical: totalStock,
-						available,
-					};
-				});
+			function getComputedStock() {
+				return computeStockForState(state);
 			}
 
 			function getComputedParties() {
@@ -17017,14 +16883,14 @@
                 <div class="stock-code">Code: <strong>${p.code}</strong> | HSN: ${p.hsn || "-"}</div>
               </div>
               <div>
-                <span class="stock-avail-pill" style="${pillBg}">${p.available > 0 ? p.available + (p.available === 1 ? " Unit" : " Units") : "Out of Stock"}</span>
+                <span class="stock-avail-pill" style="${pillBg}">${p.available > 0 ? p.available + (p.available === 1 ? " Unit" : " Units") : p.available < 0 ? p.available + " Units (Short)" : "Out of Stock"}</span>
               </div>
             </div>
 
             <div class="stock-stats-grid">
               <div class="stock-stat-box">
                 <span class="stock-stat-label">Total Stock</span>
-                <span class="stock-stat-val">${p.totalStock}</span>
+                <span class="stock-stat-val" style="${p.totalStock < 0 ? "color:#dc2626;" : ""}">${p.totalStock}</span>
               </div>
               <div class="stock-stat-box booked">
                 <span class="stock-stat-label">Booked</span>
@@ -18208,6 +18074,26 @@
 				}, 150);
 			}
 
+			function generateNextProductId(companyKey) {
+				const co = companyKey || (typeof activeCompany !== "undefined" ? activeCompany : "madhav");
+				const prefix = co === "shivom" ? "SS-PR" : "ME-PR";
+				let maxNum = 0;
+				const scanId = (idVal) => {
+					const m = String(idVal || "").match(/^(?:ME-PR|SS-PR|PR)(\d+)$/i);
+					if (m) {
+						const n = parseInt(m[1], 10);
+						if (!isNaN(n) && n > maxNum) maxNum = n;
+					}
+				};
+				(state.products || []).forEach((p) => scanId(p && p.id));
+				(state.trash || []).forEach((t) => {
+					if (t && t.originalCollection === "products" && t.data) {
+						scanId(t.data.id);
+					}
+				});
+				return prefix + String(maxNum + 1).padStart(3, "0");
+			}
+
 			async function handleSaveStockProduct(e) {
 				e.preventDefault();
 				if (!isAdminLoggedIn) {
@@ -18270,7 +18156,7 @@
 				const existing = editId ? (state.products || []).find((p) => p.id === editId) : null;
 				const productRec = {
 					...(existing || {}),
-					id: existing ? existing.id : "PR" + Date.now(),
+					id: existing ? existing.id : generateNextProductId(),
 					code,
 					group,
 					name,
@@ -25008,7 +24894,7 @@ ${closingNote}`;
 					);
 					if (!shouldCreate) return;
 					rawProd = {
-						id: "PR" + Date.now(),
+						id: generateNextProductId(),
 						code: effectiveSku,
 						group: "Kitchen Appliances",
 						name: typedProdName,
@@ -31908,13 +31794,17 @@ ${closingNote}`;
 				const products = (st && st.products) || [];
 				const orders = (st && st.orders) || [];
 				const returns = (st && st.salesReturns) || [];
+				const replacements = (st && st.replacements) || [];
+				const debitNotes = (st && st.debitNotes) || [];
 
 				const dispatchedByProd = {};
 				const bookedByProd = {};
 				const goodReturnByProd = {};
 				const damagedReturnByProd = {};
+				const purchaseReturnByProd = {};
 
 				orders.forEach((o) => {
+					if (o.isReplacementDiff || o.status === "CANCELLED") return;
 					if (Array.isArray(o.items) && o.items.length > 0) {
 						const anyItemDisp = o.items.some((it) => Number(it.dispatchedQty || 0) > 0);
 						const legacyFullDisp =
@@ -31927,14 +31817,7 @@ ${closingNote}`;
 								: 0;
 
 						o.items.forEach((it) => {
-							const pid =
-								it.productId ||
-								products.find(
-									(p) =>
-										p.name &&
-										it.productName &&
-										p.name.trim().toLowerCase() === it.productName.trim().toLowerCase(),
-								)?.id;
+							const pid = resolveStockProductId(products, it.productId, it.code, it.productName);
 							if (!pid) return;
 							const q = Number(it.qty || 0);
 							const dq = anyItemDisp
@@ -31947,14 +31830,7 @@ ${closingNote}`;
 							bookedByProd[pid] = (bookedByProd[pid] || 0) + pend;
 						});
 					} else {
-						const pid =
-							o.productId ||
-							products.find(
-								(p) =>
-									p.name &&
-									o.productName &&
-									p.name.trim().toLowerCase() === o.productName.trim().toLowerCase(),
-							)?.id;
+						const pid = resolveStockProductId(products, o.productId, o.code, o.productName);
 						if (pid) {
 							const q = Number(o.orderQty || 0);
 							const dq = Number(o.dispatchedQty || 0);
@@ -31965,14 +31841,7 @@ ${closingNote}`;
 				});
 
 				returns.forEach((r) => {
-					const pid =
-						r.productId ||
-						products.find(
-							(p) =>
-								p.name &&
-								r.productName &&
-								p.name.trim().toLowerCase() === r.productName.trim().toLowerCase(),
-						)?.id;
+					const pid = resolveStockProductId(products, r.productId, r.code, r.productName);
 					if (!pid) return;
 					const q = Number(r.qty || 0);
 					if (r.returnCondition === "Good") {
@@ -31982,14 +31851,55 @@ ${closingNote}`;
 					}
 				});
 
+				replacements.forEach((rep) => {
+					const stStatus = rep.status || "Pending";
+					if (stStatus !== "Approved" && stStatus !== "Sent to Company" && stStatus !== "Settled") return;
+					const q = Number(rep.qty || 0);
+					if (q <= 0) return;
+					const defPid = resolveStockProductId(
+						products,
+						rep.defectiveProductId,
+						rep.defectiveProductCode,
+						rep.defectiveProductName,
+					);
+					if (defPid) {
+						damagedReturnByProd[defPid] = (damagedReturnByProd[defPid] || 0) + q;
+					}
+					const newPid =
+						resolveStockProductId(
+							products,
+							rep.newProductId,
+							rep.newProductCode,
+							rep.newProductName,
+						) || defPid;
+					if (newPid) {
+						dispatchedByProd[newPid] = (dispatchedByProd[newPid] || 0) + q;
+						if (stStatus === "Settled" && rep.companyReturnedStock === true) {
+							goodReturnByProd[newPid] = (goodReturnByProd[newPid] || 0) + q;
+						}
+					}
+				});
+
+				debitNotes.forEach((dn) => {
+					if (dn.reduceStock === false) return;
+					const pid = resolveStockProductId(products, dn.productId, dn.code, dn.productName);
+					if (!pid) return;
+					purchaseReturnByProd[pid] = (purchaseReturnByProd[pid] || 0) + Number(dn.qty || 0);
+				});
+
 				return products.map((p) => {
 					const returnedGood = goodReturnByProd[p.id] || 0;
 					const damagedReturned = damagedReturnByProd[p.id] || 0;
-					const totalIn = Number(p.openingStock || 0) + Number(p.inwardStock || 0) + returnedGood;
+					const returnedToSupplier = purchaseReturnByProd[p.id] || 0;
+					const totalIn =
+						Number(p.openingStock || 0) +
+						Number(p.inwardStock || 0) +
+						returnedGood -
+						returnedToSupplier;
 					const dispatched = dispatchedByProd[p.id] || 0;
-					const totalStock = Math.max(0, totalIn - dispatched);
+					const totalStock = totalIn - dispatched;
 					const bookedStock = bookedByProd[p.id] || 0;
-					const available = Math.max(0, totalStock - bookedStock);
+					const available = totalStock - bookedStock;
 					return {
 						...p,
 						totalIn,
@@ -31998,6 +31908,7 @@ ${closingNote}`;
 						dispatched,
 						returnedGood,
 						damagedReturned,
+						physical: totalStock,
 						available,
 					};
 				});
