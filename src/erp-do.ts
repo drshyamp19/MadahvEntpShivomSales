@@ -9,6 +9,19 @@ import {
 } from "./auth.ts";
 import { SEED_DATA } from "./seed-data.ts";
 import {
+	type BuildSmsInput,
+	type SmsDailyState,
+	type SmsEventType,
+	type SmsGatewayConfig,
+	type SmsMessageRecord,
+	type SmsStatus,
+	buildSmsMessage,
+	createDefaultSmsConfig,
+	getIstNowParts,
+	isWithinQuietHoursIst,
+	normalizeIndianMobile,
+} from "./sms.ts";
+import {
 	COLLECTION_NAMES,
 	type CollectionName,
 	type CompanyKey,
@@ -64,6 +77,24 @@ interface MediaRow extends Record<string, SqlStorageValue> {
 	created_at: number;
 }
 
+interface SmsRow extends Record<string, SqlStorageValue> {
+	id: string;
+	company: string;
+	event_type: string;
+	party_name: string;
+	mobile: string;
+	message: string;
+	status: string;
+	segments: number;
+	attempts: number;
+	error: string | null;
+	gateway_phone: string | null;
+	failover_used: number;
+	created_at: number;
+	updated_at: number;
+	sent_at: number | null;
+}
+
 function isTrialVikramCashRecord(c: ErpRecord): boolean {
 	if (!c) return false;
 	if (c.id === "COL_RCP_157" || c.receiptNo === "RCP-157") return true;
@@ -100,6 +131,25 @@ export class ErpLedgerDO extends DurableObject<Env> {
 					size INTEGER NOT NULL,
 					created_at INTEGER NOT NULL
 				);
+
+				CREATE TABLE IF NOT EXISTS sms_messages (
+					id TEXT PRIMARY KEY,
+					company TEXT NOT NULL,
+					event_type TEXT NOT NULL,
+					party_name TEXT NOT NULL,
+					mobile TEXT NOT NULL,
+					message TEXT NOT NULL,
+					status TEXT NOT NULL,
+					segments INTEGER NOT NULL DEFAULT 1,
+					attempts INTEGER NOT NULL DEFAULT 0,
+					error TEXT,
+					gateway_phone TEXT,
+					failover_used INTEGER NOT NULL DEFAULT 0,
+					created_at INTEGER NOT NULL,
+					updated_at INTEGER NOT NULL,
+					sent_at INTEGER
+				);
+				CREATE INDEX IF NOT EXISTS idx_sms_status ON sms_messages(status, created_at);
 			`);
 		});
 		this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -1775,5 +1825,460 @@ export class ErpLedgerDO extends DurableObject<Env> {
 
 		this.broadcast({ type: "reload", company, rev, actor, ts: now });
 		return { rev, restoredCollections, restoredMedia };
+	}
+
+	private mapSmsRow(row: SmsRow): SmsMessageRecord {
+		return {
+			id: row.id,
+			company: row.company as CompanyKey,
+			eventType: row.event_type as SmsEventType,
+			partyName: row.party_name,
+			mobile: row.mobile,
+			message: row.message,
+			status: row.status as SmsStatus,
+			segments: Number(row.segments || 1),
+			attempts: Number(row.attempts || 0),
+			error: row.error,
+			gatewayPhone: row.gateway_phone,
+			failoverUsed: Boolean(row.failover_used),
+			createdAt: Number(row.created_at),
+			updatedAt: Number(row.updated_at),
+			sentAt: row.sent_at != null ? Number(row.sent_at) : null,
+		};
+	}
+
+	private getNormalizedSmsConfig(company: CompanyKey): SmsGatewayConfig {
+		const defaults = createDefaultSmsConfig(company);
+		const stored = this.getMeta<Partial<SmsGatewayConfig>>("sms_config", {});
+		const config: SmsGatewayConfig = {
+			...defaults,
+			...stored,
+			events: {
+				...defaults.events,
+				...(stored.events || {}),
+			},
+		};
+		const { dateKey } = getIstNowParts();
+		if (
+			config.resetLimitTomorrow &&
+			config.dailyLimit !== 100 &&
+			config.limitOverrideDate &&
+			config.limitOverrideDate !== dateKey
+		) {
+			config.dailyLimit = 100;
+			config.limitOverrideDate = "";
+			this.setMeta("sms_config", config);
+		}
+		return config;
+	}
+
+	private getSyncedDailyState(company: CompanyKey): {
+		config: SmsGatewayConfig;
+		daily: SmsDailyState;
+	} {
+		const config = this.getNormalizedSmsConfig(company);
+		const { dateKey } = getIstNowParts();
+		const stored = this.getMeta<Partial<SmsDailyState>>("sms_daily", {});
+		let daily: SmsDailyState;
+		if (stored.dateKey !== dateKey) {
+			daily = {
+				dateKey,
+				sentCount: 0,
+				warning85Sent: false,
+				limit100Sent: false,
+			};
+			this.setMeta("sms_daily", daily);
+		} else {
+			daily = {
+				dateKey,
+				sentCount: Number(stored.sentCount || 0),
+				warning85Sent: Boolean(stored.warning85Sent),
+				limit100Sent: Boolean(stored.limit100Sent),
+			};
+		}
+		return { config, daily };
+	}
+
+	async getSmsStatus(company: CompanyKey): Promise<{
+		config: SmsGatewayConfig;
+		daily: SmsDailyState;
+		counts: {
+			pending: number;
+			queuedLimit: number;
+			queuedQuiet: number;
+			failed: number;
+			sentToday: number;
+		};
+		logs: SmsMessageRecord[];
+	}> {
+		this.ensureSeeded(company);
+		const { config, daily } = this.getSyncedDailyState(company);
+		const rows = this.ctx.storage.sql
+			.exec<SmsRow>("SELECT * FROM sms_messages ORDER BY created_at DESC LIMIT 120")
+			.toArray();
+		const logs = rows.map((r) => this.mapSmsRow(r));
+		const countRows = this.ctx.storage.sql
+			.exec<{ status: string; cnt: number }>(
+				"SELECT status, COUNT(*) as cnt FROM sms_messages GROUP BY status",
+			)
+			.toArray();
+		const byStatus: Record<string, number> = {};
+		for (const cr of countRows) {
+			byStatus[cr.status] = Number(cr.cnt || 0);
+		}
+		return {
+			config,
+			daily,
+			counts: {
+				pending: (byStatus.pending || 0) + (byStatus.sending || 0),
+				queuedLimit: byStatus.queued_limit || 0,
+				queuedQuiet: byStatus.queued_quiet || 0,
+				failed: byStatus.failed || 0,
+				sentToday: daily.sentCount,
+			},
+			logs,
+		};
+	}
+
+	async updateSmsConfig(
+		company: CompanyKey,
+		patch: Partial<SmsGatewayConfig>,
+		actor: string,
+	): Promise<{ config: SmsGatewayConfig; daily: SmsDailyState }> {
+		this.ensureSeeded(company);
+		const current = this.getNormalizedSmsConfig(company);
+		const { dateKey } = getIstNowParts();
+		const nextLimit =
+			patch.dailyLimit !== undefined ? Math.max(0, Math.floor(Number(patch.dailyLimit) || 0)) : current.dailyLimit;
+		const limitChanged = patch.dailyLimit !== undefined && nextLimit !== current.dailyLimit;
+		const next: SmsGatewayConfig = {
+			...current,
+			...patch,
+			dailyLimit: nextLimit,
+			warningThreshold:
+				patch.warningThreshold !== undefined
+					? Math.max(1, Math.floor(Number(patch.warningThreshold) || 85))
+					: current.warningThreshold,
+			limitOverrideDate: limitChanged && nextLimit !== 100 ? dateKey : patch.limitOverrideDate ?? current.limitOverrideDate,
+			events: {
+				...current.events,
+				...(patch.events || {}),
+			},
+		};
+		this.setMeta("sms_config", next);
+
+		// If limit was increased or Unlimited (0) selected, re-open queued_limit items
+		if (next.dailyLimit === 0 || next.dailyLimit > current.dailyLimit) {
+			this.ctx.storage.sql.exec(
+				"UPDATE sms_messages SET status = 'pending', updated_at = ? WHERE status = 'queued_limit'",
+				Date.now(),
+			);
+			const dailyRes = this.getSyncedDailyState(company);
+			if (dailyRes.daily.limit100Sent && (next.dailyLimit === 0 || dailyRes.daily.sentCount < next.dailyLimit)) {
+				this.setMeta("sms_daily", { ...dailyRes.daily, limit100Sent: false });
+			}
+		}
+
+		this.appendAuditLog(
+			company,
+			"SETTINGS",
+			"sms_config",
+			"sms_gateway",
+			actor,
+			"Owner",
+			`Updated SMS Gateway config (enabled=${next.enabled}, limit=${next.dailyLimit})`,
+			null,
+			null,
+		);
+		const { daily } = this.getSyncedDailyState(company);
+		return { config: next, daily };
+	}
+
+	async enqueueSms(
+		company: CompanyKey,
+		input: BuildSmsInput & { mobile: string },
+	): Promise<{
+		ok: boolean;
+		id?: string;
+		status?: SmsStatus;
+		message?: string;
+		skippedReason?: string;
+	}> {
+		this.ensureSeeded(company);
+		const { config, daily } = this.getSyncedDailyState(company);
+		if (!config.enabled && input.eventType !== "test") {
+			return { ok: false, skippedReason: "SMS Gateway disabled for this shop" };
+		}
+		if (input.eventType !== "test") {
+			const toggleKey = input.eventType as keyof typeof config.events;
+			if (config.events[toggleKey] === false) {
+				return { ok: false, skippedReason: `Event ${input.eventType} disabled` };
+			}
+		}
+
+		const normalizedMobile = normalizeIndianMobile(input.mobile);
+		if (!normalizedMobile) {
+			return { ok: false, skippedReason: "Invalid or missing 10-digit mobile number" };
+		}
+
+		const { message, segments } = buildSmsMessage({ ...input, company });
+		const now = Date.now();
+		let initialStatus: SmsStatus = "pending";
+		if (input.eventType !== "test") {
+			if (config.quietHoursEnabled && isWithinQuietHoursIst(now)) {
+				initialStatus = "queued_quiet";
+			} else if (config.dailyLimit > 0 && daily.sentCount >= config.dailyLimit) {
+				initialStatus = "queued_limit";
+			}
+		}
+
+		const id = `sms_${now}_${crypto.randomUUID().slice(0, 8)}`;
+		this.ctx.storage.sql.exec(
+			`INSERT INTO sms_messages (
+				id, company, event_type, party_name, mobile, message, status, segments, attempts,
+				error, gateway_phone, failover_used, created_at, updated_at, sent_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, 0, ?, ?, NULL)`,
+			id,
+			company,
+			input.eventType,
+			String(input.partyName || "Customer").slice(0, 80),
+			normalizedMobile,
+			message,
+			initialStatus,
+			segments,
+			config.designatedPhone,
+			now,
+			now,
+		);
+
+		// Keep table bounded to last 500 SMS logs
+		this.ctx.storage.sql.exec(
+			"DELETE FROM sms_messages WHERE id NOT IN (SELECT id FROM sms_messages ORDER BY created_at DESC LIMIT 500)",
+		);
+
+		return { ok: true, id, status: initialStatus, message };
+	}
+
+	async claimPendingSmsForGateway(
+		company: CompanyKey,
+		gatewayPhone: string,
+		isFailoverCheck = false,
+	): Promise<{ items: SmsMessageRecord[]; blockedReason?: string; quietHours?: boolean }> {
+		this.ensureSeeded(company);
+		const { config, daily } = this.getSyncedDailyState(company);
+		if (!config.enabled) {
+			return { items: [], blockedReason: "disabled" };
+		}
+		if (isFailoverCheck && !config.crossPhoneFailover) {
+			return { items: [], blockedReason: "failover_disabled" };
+		}
+
+		const now = Date.now();
+		// Recover stuck 'sending' rows older than 2 minutes
+		this.ctx.storage.sql.exec(
+			"UPDATE sms_messages SET status = 'pending', updated_at = ? WHERE status = 'sending' AND updated_at < ?",
+			now,
+			now - 120_000,
+		);
+
+		const inQuiet = config.quietHoursEnabled && isWithinQuietHoursIst(now);
+		const limitReached = config.dailyLimit > 0 && daily.sentCount >= config.dailyLimit;
+
+		if (!inQuiet) {
+			this.ctx.storage.sql.exec(
+				"UPDATE sms_messages SET status = 'pending', updated_at = ? WHERE status = 'queued_quiet'",
+				now,
+			);
+		}
+		if (!limitReached) {
+			this.ctx.storage.sql.exec(
+				"UPDATE sms_messages SET status = 'pending', updated_at = ? WHERE status = 'queued_limit'",
+				now,
+			);
+		}
+
+		if (limitReached) {
+			this.ctx.storage.sql.exec(
+				"UPDATE sms_messages SET status = 'queued_limit', updated_at = ? WHERE status = 'pending' AND event_type != 'test'",
+				now,
+			);
+		}
+		if (inQuiet) {
+			this.ctx.storage.sql.exec(
+				"UPDATE sms_messages SET status = 'queued_quiet', updated_at = ? WHERE status = 'pending' AND event_type != 'test'",
+				now,
+			);
+		}
+
+		// For failover, only pick up items sitting pending for > 2 minutes
+		const cutoff = isFailoverCheck ? now - 120_000 : now;
+		const rows = this.ctx.storage.sql
+			.exec<SmsRow>(
+				"SELECT * FROM sms_messages WHERE status = 'pending' AND created_at <= ? AND attempts < 5 ORDER BY created_at ASC LIMIT 5",
+				cutoff,
+			)
+			.toArray();
+
+		if (rows.length === 0) {
+			return {
+				items: [],
+				quietHours: inQuiet,
+				blockedReason: limitReached ? "daily_limit" : inQuiet ? "quiet_hours" : undefined,
+			};
+		}
+
+		const remaining =
+			config.dailyLimit > 0 ? Math.max(0, config.dailyLimit - daily.sentCount) : rows.length;
+		const selected: SmsRow[] = [];
+		for (const row of rows) {
+			if (row.event_type === "test" || config.dailyLimit === 0 || selected.length < remaining) {
+				selected.push(row);
+			}
+		}
+
+		const claimed: SmsMessageRecord[] = [];
+		for (const row of selected) {
+			this.ctx.storage.sql.exec(
+				"UPDATE sms_messages SET status = 'sending', gateway_phone = ?, failover_used = ?, updated_at = ? WHERE id = ?",
+				gatewayPhone || config.designatedPhone,
+				isFailoverCheck ? 1 : 0,
+				now,
+				row.id,
+			);
+			claimed.push({
+				...this.mapSmsRow(row),
+				status: "sending",
+				gatewayPhone: gatewayPhone || config.designatedPhone,
+				failoverUsed: isFailoverCheck,
+			});
+		}
+
+		return { items: claimed, quietHours: inQuiet };
+	}
+
+	async reportSmsDelivery(
+		company: CompanyKey,
+		id: string,
+		ok: boolean,
+		gatewayPhone: string,
+		errorMsg?: string,
+		isNetworkError = false,
+	): Promise<{
+		ok: boolean;
+		triggerWarning85: boolean;
+		triggerLimit100: boolean;
+		triggerRechargeAlert: boolean;
+		daily: SmsDailyState;
+		config: SmsGatewayConfig;
+		record?: SmsMessageRecord;
+	}> {
+		this.ensureSeeded(company);
+		const { config, daily } = this.getSyncedDailyState(company);
+		const now = Date.now();
+		const rows = this.ctx.storage.sql
+			.exec<SmsRow>("SELECT * FROM sms_messages WHERE id = ?", id)
+			.toArray();
+		if (rows.length === 0) {
+			return {
+				ok: false,
+				triggerWarning85: false,
+				triggerLimit100: false,
+				triggerRechargeAlert: false,
+				daily,
+				config,
+			};
+		}
+		const row = rows[0];
+		let triggerWarning85 = false;
+		let triggerLimit100 = false;
+		let triggerRechargeAlert = false;
+
+		if (ok) {
+			this.ctx.storage.sql.exec(
+				"UPDATE sms_messages SET status = 'sent', error = NULL, gateway_phone = ?, sent_at = ?, updated_at = ? WHERE id = ?",
+				gatewayPhone || row.gateway_phone || config.designatedPhone,
+				now,
+				now,
+				id,
+			);
+			if (row.event_type !== "test") {
+				daily.sentCount += Math.max(1, Number(row.segments || 1));
+			}
+			if (
+				config.dailyLimit > 0 &&
+				daily.sentCount >= config.warningThreshold &&
+				!daily.warning85Sent
+			) {
+				daily.warning85Sent = true;
+				triggerWarning85 = true;
+			}
+			if (
+				config.dailyLimit > 0 &&
+				daily.sentCount >= config.dailyLimit &&
+				!daily.limit100Sent
+			) {
+				daily.limit100Sent = true;
+				triggerLimit100 = true;
+			}
+			this.setMeta("sms_daily", daily);
+		} else {
+			const nextAttempts = Number(row.attempts || 0) + 1;
+			if (isNetworkError && nextAttempts < 5) {
+				this.ctx.storage.sql.exec(
+					"UPDATE sms_messages SET status = 'pending', attempts = ?, error = ?, gateway_phone = ?, updated_at = ? WHERE id = ?",
+					nextAttempts,
+					errorMsg || "No mobile network — retrying",
+					gatewayPhone || row.gateway_phone || config.designatedPhone,
+					now,
+					id,
+				);
+			} else {
+				this.ctx.storage.sql.exec(
+					"UPDATE sms_messages SET status = 'failed', attempts = ?, error = ?, gateway_phone = ?, updated_at = ? WHERE id = ?",
+					nextAttempts,
+					errorMsg || (isNetworkError ? "No mobile network" : "Carrier/Recharge error"),
+					gatewayPhone || row.gateway_phone || config.designatedPhone,
+					now,
+					id,
+				);
+				if (!isNetworkError) {
+					triggerRechargeAlert = true;
+				}
+			}
+		}
+
+		const updatedRows = this.ctx.storage.sql
+			.exec<SmsRow>("SELECT * FROM sms_messages WHERE id = ?", id)
+			.toArray();
+		return {
+			ok: true,
+			triggerWarning85,
+			triggerLimit100,
+			triggerRechargeAlert,
+			daily,
+			config,
+			record: updatedRows[0] ? this.mapSmsRow(updatedRows[0]) : undefined,
+		};
+	}
+
+	async retrySms(company: CompanyKey, id: string): Promise<{ ok: boolean; error?: string }> {
+		this.ensureSeeded(company);
+		const now = Date.now();
+		this.ctx.storage.sql.exec(
+			"UPDATE sms_messages SET status = 'pending', attempts = 0, error = NULL, updated_at = ? WHERE id = ? AND status IN ('failed', 'queued_limit', 'queued_quiet')",
+			now,
+			id,
+		);
+		return { ok: true };
+	}
+
+	async cancelSms(company: CompanyKey, id: string): Promise<{ ok: boolean }> {
+		this.ensureSeeded(company);
+		this.ctx.storage.sql.exec(
+			"UPDATE sms_messages SET status = 'cancelled', updated_at = ? WHERE id = ? AND status IN ('pending', 'queued_limit', 'queued_quiet', 'failed')",
+			Date.now(),
+			id,
+		);
+		return { ok: true };
 	}
 }

@@ -58,6 +58,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int CAMERA_PERMISSION_REQUEST_CODE = 1002;
     private static final int DIRECT_CAMERA_REQUEST_CODE = 1003;
     private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 1004;
+    private static final int SMS_PERMISSION_REQUEST_CODE = 1005;
 
     private static MainActivity instance;
 
@@ -149,6 +150,7 @@ public class MainActivity extends AppCompatActivity {
         if (cachedToken != null) {
             sendFcmTokenToWebView(cachedToken);
         }
+        SmsGatewayHelper.processPendingAsync(this);
     }
 
     @Override
@@ -690,6 +692,40 @@ public class MainActivity extends AppCompatActivity {
                     Toast.makeText(MainActivity.this, "Unable to open update link", Toast.LENGTH_SHORT).show();
                 }
             });
+        }
+
+        @JavascriptInterface
+        public String getSmsGatewayConfig() {
+            return SmsGatewayHelper.getConfigJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setSmsGatewayConfig(final boolean enabled, final String company, final String phone) {
+            SmsGatewayHelper.saveConfig(MainActivity.this, enabled, company, phone);
+            if (enabled) {
+                SmsGatewayHelper.processPendingAsync(MainActivity.this);
+            }
+        }
+
+        @JavascriptInterface
+        public void requestSmsPermissions() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    boolean needSms = checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED;
+                    boolean needPhone = checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED;
+                    if (needSms || needPhone) {
+                        requestPermissions(
+                                new String[]{Manifest.permission.SEND_SMS, Manifest.permission.READ_PHONE_STATE},
+                                SMS_PERMISSION_REQUEST_CODE
+                        );
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void triggerSmsPollNow() {
+            SmsGatewayHelper.processPendingAsync(MainActivity.this);
         }
     }
 }

@@ -59,6 +59,10 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         }
 
         Map<String, String> data = remoteMessage.getData();
+        if (data != null && "sms_wake".equals(data.get("type"))) {
+            SmsGatewayHelper.processPendingAsync(getApplicationContext());
+            return;
+        }
         if (data != null && !data.isEmpty()) {
             if (data.containsKey("title") && data.get("title") != null) {
                 title = data.get("title");

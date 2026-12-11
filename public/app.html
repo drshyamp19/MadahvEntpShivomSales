@@ -8387,6 +8387,144 @@
 							</div>
 						</div>
 					</div>
+
+					<!-- SMS Gateway Control Panel (Owner/Admin) -->
+					<div class="card admin-only-item" id="smsGatewayAdminCard" style="border-left: 4px solid #0284c7; margin-top: 16px; display: none;">
+						<div class="card-header" style="background: #f0f9ff; flex-wrap: wrap; gap: 10px;">
+							<div>
+								<span class="card-title">📲 Free SMS Gateway Control (Own Queue + APK Bridge)</span>
+								<div style="font-size: 0.75rem; color: var(--muted); margin-top: 2px;">
+									Madhav: <strong>9309543825</strong> (Shyam) &nbsp;|&nbsp; Shivom: <strong>9372376310</strong> (Roshan) &nbsp;|&nbsp; Quiet Hours: 8:00 AM – 10:00 PM IST
+								</div>
+							</div>
+							<div style="display: flex; gap: 8px; flex-wrap: wrap;">
+								<button type="button" class="btn btn-sm btn-outline" onclick="refreshSmsGatewayPanel(true)">🔄 Refresh SMS Status</button>
+							</div>
+						</div>
+						<div style="padding: 14px 16px;">
+							<div id="smsGatewayAlertsWrap" style="margin-bottom: 10px;"></div>
+
+							<!-- Both Shop Live Counters -->
+							<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 14px;">
+								<div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px;">
+									<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+										<strong style="color: #1e3a5f;">Madhav Enterprises (9309543825)</strong>
+										<span id="smsMadhavStatusPill" class="pill pill-green">Active</span>
+									</div>
+									<div style="font-size: 0.85rem; font-weight: 700;" id="smsMadhavCounter">Sent Today: 0 / 100</div>
+									<div style="font-size: 0.75rem; color: var(--muted); margin-top: 3px;" id="smsMadhavSubCounts">Pending: 0 • Queued: 0 • Failed: 0</div>
+								</div>
+								<div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px;">
+									<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+										<strong style="color: #0f766e;">Shivom Sales (9372376310)</strong>
+										<span id="smsShivomStatusPill" class="pill pill-green">Active</span>
+									</div>
+									<div style="font-size: 0.85rem; font-weight: 700;" id="smsShivomCounter">Sent Today: 0 / 100</div>
+									<div style="font-size: 0.75rem; color: var(--muted); margin-top: 3px;" id="smsShivomSubCounts">Pending: 0 • Queued: 0 • Failed: 0</div>
+								</div>
+							</div>
+
+							<!-- This Android Device Gateway Mode -->
+							<div id="smsDeviceGatewayBox" style="background: #ecfdf5; border: 1px solid #86efac; border-radius: 10px; padding: 12px; margin-bottom: 14px; display: none;">
+								<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+									<div>
+										<strong style="color: #065f46;">📱 This Phone = SMS Gateway Mode</strong>
+										<div style="font-size: 0.75rem; color: #047857;" id="smsDeviceGatewayStatusText">Disabled on this device</div>
+									</div>
+									<div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+										<select id="smsDeviceGatewayCompanySel" class="form-control" style="width: auto; font-size: 0.8rem;">
+											<option value="MADHAV">Madhav (9309543825)</option>
+											<option value="SHIVOM">Shivom (9372376310)</option>
+										</select>
+										<button type="button" class="btn btn-sm btn-success" onclick="toggleThisPhoneSmsGateway(true)">✓ Enable on This Phone</button>
+										<button type="button" class="btn btn-sm btn-outline" onclick="toggleThisPhoneSmsGateway(false)">Disable</button>
+										<button type="button" class="btn btn-sm btn-primary" onclick="if (window.AndroidApp && window.AndroidApp.triggerSmsPollNow) { window.AndroidApp.triggerSmsPollNow(); showToast('🔄 Checking pending SMS now...'); }">⚡ Poll Now</button>
+									</div>
+								</div>
+							</div>
+
+							<!-- Active Shop Controls (Owner-Only Limit + Toggles) -->
+							<div style="background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 14px;">
+								<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9;">
+									<strong id="smsActiveShopTitle">Settings for Active Company</strong>
+									<div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 0.82rem;">
+										<label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 700;">
+											<input type="checkbox" id="smsCfgEnabled" onchange="saveSmsGatewayConfigPatch()" /> Auto SMS ON
+										</label>
+										<label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
+											<input type="checkbox" id="smsCfgQuietHours" onchange="saveSmsGatewayConfigPatch()" /> Quiet Hours (8 AM – 10 PM)
+										</label>
+										<label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
+											<input type="checkbox" id="smsCfgFailover" onchange="saveSmsGatewayConfigPatch()" /> Cross-Phone Auto-Failover
+										</label>
+									</div>
+								</div>
+
+								<!-- Owner-Only Daily Limit Editor -->
+								<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 10px;">
+									<div style="font-size: 0.82rem; font-weight: 700; color: #92400e;">Daily SMS Limit (0 = Unlimited):</div>
+									<input type="number" id="smsCfgDailyLimit" class="form-control" min="0" max="5000" style="width: 90px; font-weight: 700;" />
+									<button type="button" class="btn btn-sm btn-outline" onclick="setQuickSmsLimit(100)">100</button>
+									<button type="button" class="btn btn-sm btn-outline" onclick="setQuickSmsLimit(150)">150</button>
+									<button type="button" class="btn btn-sm btn-outline" onclick="setQuickSmsLimit(200)">200</button>
+									<button type="button" class="btn btn-sm btn-outline" onclick="setQuickSmsLimit(0)">Unlimited</button>
+									<label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; color: #78350f; cursor: pointer;">
+										<input type="checkbox" id="smsCfgResetTomorrow" checked /> Reset to 100 automatically tomorrow
+									</label>
+									<button type="button" class="btn btn-sm btn-primary" style="font-weight: 700;" onclick="saveSmsLimitSetting()">Save Limit</button>
+								</div>
+
+								<!-- Event Checkboxes -->
+								<div style="font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 6px;">Auto-Send Events:</div>
+								<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 6px; font-size: 0.8rem; margin-bottom: 12px;">
+									<label><input type="checkbox" class="sms-evt-chk" data-evt="order_confirm" onchange="saveSmsGatewayConfigPatch()" /> Order Confirmation</label>
+									<label><input type="checkbox" class="sms-evt-chk" data-evt="payment_cash" onchange="saveSmsGatewayConfigPatch()" /> Payment (Cash)</label>
+									<label><input type="checkbox" class="sms-evt-chk" data-evt="payment_bank" onchange="saveSmsGatewayConfigPatch()" /> Payment (Bank/UPI)</label>
+									<label><input type="checkbox" class="sms-evt-chk" data-evt="payment_cheque" onchange="saveSmsGatewayConfigPatch()" /> Payment (Cheque)</label>
+									<label><input type="checkbox" class="sms-evt-chk" data-evt="order_dispatch" onchange="saveSmsGatewayConfigPatch()" /> Order Dispatch</label>
+									<label><input type="checkbox" class="sms-evt-chk" data-evt="cheque_cleared" onchange="saveSmsGatewayConfigPatch()" /> Cheque Cleared</label>
+									<label><input type="checkbox" class="sms-evt-chk" data-evt="cheque_bounced" onchange="saveSmsGatewayConfigPatch()" /> Cheque Bounced</label>
+									<label><input type="checkbox" class="sms-evt-chk" data-evt="return_pickup" onchange="saveSmsGatewayConfigPatch()" /> Return Pickup (Staff)</label>
+									<label><input type="checkbox" class="sms-evt-chk" data-evt="sales_return" onchange="saveSmsGatewayConfigPatch()" /> Sales Return Credited</label>
+									<label><input type="checkbox" class="sms-evt-chk" data-evt="due_reminder" onchange="saveSmsGatewayConfigPatch()" /> Due Reminder Button</label>
+								</div>
+
+								<!-- Test SMS -->
+								<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+									<input type="text" id="smsTestMobileInput" class="form-control" placeholder="Test 10-digit mobile (default office phone)" style="max-width: 260px;" />
+									<button type="button" class="btn btn-sm btn-teal" style="font-weight: 700;" onclick="sendTestGatewaySms()">📤 Send Test SMS</button>
+								</div>
+							</div>
+
+							<!-- SMS Log Table -->
+							<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+								<strong style="font-size: 0.85rem;">📋 Recent SMS Log</strong>
+								<select id="smsLogFilterStatus" class="form-control" style="width: auto; font-size: 0.78rem;" onchange="renderSmsLogTable()">
+									<option value="ALL">All Statuses</option>
+									<option value="sent">Sent ✅</option>
+									<option value="pending">Pending ⏳</option>
+									<option value="queued_limit">Queued (Limit) ⏸️</option>
+									<option value="queued_quiet">Queued (8 AM) 🌙</option>
+									<option value="failed">Failed ❌</option>
+								</select>
+							</div>
+							<div class="table-wrap" style="max-height: 300px; overflow-y: auto;">
+								<table class="data-table">
+									<thead>
+										<tr>
+											<th>Time</th>
+											<th>Party &amp; Mobile</th>
+											<th>Event</th>
+											<th>Message</th>
+											<th>Status</th>
+											<th>Action</th>
+										</tr>
+									</thead>
+									<tbody id="smsGatewayLogBody"></tbody>
+								</table>
+							</div>
+						</div>
+					</div>
 				</section>
 
 				<!-- ==================== ADMIN TAB: TRASH / RECYCLE BIN (OWNER ONLY) ==================== -->
@@ -14408,6 +14546,7 @@
 				} else if (tabId === "admin-masters") {
 					if (typeof renderMasterParties === "function") renderMasterParties();
 					if (typeof renderMasterSalespersons === "function") renderMasterSalespersons();
+					if (typeof refreshSmsGatewayPanel === "function") refreshSmsGatewayPanel(false);
 				} else if (tabId === "admin-trash") {
 					if (typeof renderTrash === "function") renderTrash();
 				} else if (tabId === "team-chat") {
@@ -16681,8 +16820,19 @@
 					c.bankRef = `Chq #${c.chequeNo || ""} (${c.chequeBank || "Bank"}) - BOUNCED (${reason})`;
 					showToast(`⚠️ Cheque #${c.chequeNo} marked as Bounced.`);
 				}
-				await saveRecord("collections", c);
-				if (typeof renderStaffCashTab === "function") renderStaffCashTab();
+					await saveRecord("collections", c);
+					if (newStatus === "Cleared" || newStatus === "Bounced") {
+						const afterBal = getPartyLatestBalance(c.partyId, c.partyName);
+						enqueuePartySms({
+							eventType: newStatus === "Cleared" ? "cheque_cleared" : "cheque_bounced",
+							partyId: c.partyId,
+							partyName: c.partyName,
+							chequeNo: c.chequeNo || "",
+							amount: c.amount,
+							balance: afterBal,
+						});
+					}
+					if (typeof renderStaffCashTab === "function") renderStaffCashTab();
 			}
 
 			function refreshAll() {
@@ -17027,7 +17177,8 @@
 
               ${
 								p.netBalance > 0 && cleanPhone.length >= 10
-									? `<button type="button" class="btn btn-whatsapp btn-sm" style="font-weight:700;display:inline-flex;align-items:center;gap:4px;" onclick="openPaymentReminderModal('${p.id}')">🔔 Reminder</button>`
+									? `<button type="button" class="btn btn-whatsapp btn-sm" style="font-weight:700;display:inline-flex;align-items:center;gap:4px;" onclick="openPaymentReminderModal('${p.id}')">🔔 Reminder</button>
+                       <button type="button" class="btn btn-sm" style="background:#0284c7;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:4px;" onclick="sendDueSmsForParty('${p.id}', this)">📩 Due SMS</button>`
 									: `<button class="btn btn-sm" style="background:#e2e8f0;color:#94a3b8;" disabled>🔔 Reminder</button>`
 							}
 
@@ -18840,6 +18991,15 @@
 
 					_lastOrderSubmit = { partyId: party.id, amount: totalAmt, ts: Date.now() };
 					showToast(`Order Booking Memo #${newOrder.memoNo} Saved Successfully!`);
+					enqueuePartySms({
+						eventType: "order_confirm",
+						partyId: party.id,
+						partyName: party.name,
+						mobile: party.mobile || party.phone,
+						memoNo: newOrder.memoNo,
+						amount: newOrder.totalAmt,
+						qty: newOrder.orderQty,
+					});
 					if (typeof notifyOrderBookingBot === "function") {
 						notifyOrderBookingBot(newOrder, party, oldBal);
 					}
@@ -25490,6 +25650,15 @@ ${closingNote}`;
 				const oldBal = compParty ? Number(compParty.netBalance || 0) : 0;
 
 				await saveRecord("orders", ord);
+				enqueuePartySms({
+					eventType: "order_dispatch",
+					partyId: ord.partyId,
+					partyName: ord.partyName,
+					mobile: compParty?.mobile || compParty?.phone,
+					memoNo: ord.memoNo || ord.gstInvoiceNo || "",
+					qty: totalDispatchedNow,
+					date: fmtDate(ord.billDate || ord.dispatchDate),
+				});
 				if (typeof notifyOrderDispatchBot === "function") {
 					notifyOrderDispatchBot(ord, compParty, oldBal, totalDispatchedNow);
 				}
@@ -25789,6 +25958,25 @@ ${closingNote}`;
 					const saved = await saveRecord("collections", newCol);
 					if (!saved) return;
 					_lastCollectionSubmit = { partyId: party.id, amount: Number(newCol.amount || 0), ts: Date.now() };
+					{
+						const afterBal = getPartyLatestBalance(party.id, party.name);
+						const evt =
+							newCol.mode === "Cash"
+								? "payment_cash"
+								: newCol.mode === "Cheque"
+									? "payment_cheque"
+									: "payment_bank";
+						enqueuePartySms({
+							eventType: evt,
+							partyId: party.id,
+							partyName: party.name,
+							mobile: party.mobile || party.phone,
+							receiptNo: newCol.receiptNo,
+							chequeNo: newCol.chequeNo || "",
+							amount: newCol.amount,
+							balance: afterBal,
+						});
+					}
 					try {
 						if (typeof notifyPaymentCollectionBot === "function") {
 							notifyPaymentCollectionBot(newCol, party, beforeBal);
@@ -28774,6 +28962,14 @@ ${closingNote}`;
 
 				if (!state.salesReturns) state.salesReturns = [];
 				await saveRecord("salesReturns", rec);
+				enqueuePartySms({
+					eventType: "sales_return",
+					partyId: party.id,
+					partyName: party.name,
+					mobile: party.mobile || party.phone,
+					amount: rec.totalCreditAmt,
+					balance: getPartyLatestBalance(party.id, party.name),
+				});
 				e.target.reset();
 				const srDateEl = document.getElementById("srDate");
 				if (srDateEl) srDateEl.value = getLocalTodayStr();
@@ -29047,6 +29243,14 @@ ${closingNote}`;
 
 				if (!state.returnRequests) state.returnRequests = [];
 				await saveRecord("returnRequests", rec);
+				enqueuePartySms({
+					eventType: "return_pickup",
+					partyId: party.id,
+					partyName: party.name,
+					mobile: party.mobile || party.phone,
+					amount: rec.totalAmt,
+					staffName: submitter,
+				});
 				e.target.reset();
 				const rrDateEl = document.getElementById("rrDate");
 				if (rrDateEl) rrDateEl.value = getLocalTodayStr();
@@ -29223,6 +29427,13 @@ ${closingNote}`;
 
 				if (!state.salesReturns) state.salesReturns = [];
 				await saveRecord("salesReturns", cnRec);
+				enqueuePartySms({
+					eventType: "sales_return",
+					partyId: req.partyId,
+					partyName: req.partyName,
+					amount: cnRec.totalCreditAmt,
+					balance: getPartyLatestBalance(req.partyId, req.partyName),
+				});
 
 				const updatedReq = {
 					...req,
@@ -39491,6 +39702,346 @@ ${closingNote}`;
 				}
 				dEl?.scrollIntoView({ behavior: "smooth", block: "center" });
 				showToast("ℹ️ Contra form pre-filled from Bank Statement!");
+			}
+			// ==================== FREE SMS GATEWAY (OWN QUEUE + APK BRIDGE) ====================
+			let _smsGatewayStateCache = null;
+
+			function getPartyLatestBalance(partyId, partyName) {
+				const list = typeof getComputedParties === "function" ? getComputedParties() : state.parties || [];
+				const found = list.find(
+					(p) =>
+						(partyId && p.id === partyId) ||
+						(p.name && partyName && p.name.trim().toUpperCase() === partyName.trim().toUpperCase()),
+				);
+				return found ? Number(found.netBalance || 0) : 0;
+			}
+
+			function resolvePartyMobile(partyId, partyName, explicitMobile) {
+				if (explicitMobile) return String(explicitMobile);
+				const found = (state.parties || []).find(
+					(p) =>
+						(partyId && p.id === partyId) ||
+						(p.name && partyName && p.name.trim().toUpperCase() === partyName.trim().toUpperCase()),
+				);
+				return found ? String(found.mobile || found.phone || "") : "";
+			}
+
+			function enqueuePartySms(payload) {
+				try {
+					const mobile = resolvePartyMobile(payload.partyId, payload.partyName, payload.mobile);
+					if (!mobile) return;
+					apiFetch(`/api/sms/enqueue?co=${encodeURIComponent(activeCompany)}`, {
+						method: "POST",
+						body: JSON.stringify({ ...payload, mobile }),
+					}).catch(() => {});
+				} catch {
+					// non-blocking
+				}
+			}
+
+			async function sendDueSmsForParty(partyId, btnEl) {
+				const list = typeof getComputedParties === "function" ? getComputedParties() : state.parties || [];
+				const p = list.find((x) => x.id === partyId);
+				if (!p) return;
+				const mobile = String(p.mobile || p.phone || "");
+				if (!mobile) {
+					showToast("⚠️ Party mobile number not found.");
+					return;
+				}
+				if (btnEl) {
+					btnEl.disabled = true;
+					btnEl.textContent = "⏳ Sending...";
+				}
+				try {
+					const res = await apiFetch(`/api/sms/enqueue?co=${encodeURIComponent(activeCompany)}`, {
+						method: "POST",
+						body: JSON.stringify({
+							eventType: "due_reminder",
+							partyId: p.id,
+							partyName: p.name,
+							mobile,
+							amount: Math.round(Number(p.netBalance || 0)),
+						}),
+					});
+					const data = await res.json().catch(() => null);
+					if (data && data.ok) {
+						showToast(
+							data.status === "queued_quiet"
+								? `🌙 Due SMS queued for 8:00 AM for ${p.name}`
+								: data.status === "queued_limit"
+									? `⏸️ Daily limit reached — Due SMS queued for tomorrow`
+									: `📩 Due SMS queued for ${p.name}!`,
+						);
+					} else {
+						showToast(`⚠️ ${data?.skippedReason || data?.error || "Could not queue SMS"}`);
+					}
+				} catch {
+					showToast("⚠️ Network error while queuing Due SMS.");
+				} finally {
+					if (btnEl) {
+						btnEl.disabled = false;
+						btnEl.textContent = "📩 Due SMS";
+					}
+				}
+			}
+
+			function syncAndroidDeviceGatewayUi() {
+				const box = document.getElementById("smsDeviceGatewayBox");
+				if (!box) return;
+				if (!window.AndroidApp || typeof window.AndroidApp.getSmsGatewayConfig !== "function") {
+					box.style.display = "none";
+					return;
+				}
+				box.style.display = "block";
+				try {
+					const cfg = JSON.parse(window.AndroidApp.getSmsGatewayConfig() || "{}");
+					const statusEl = document.getElementById("smsDeviceGatewayStatusText");
+					const selEl = document.getElementById("smsDeviceGatewayCompanySel");
+					if (selEl && cfg.company) selEl.value = cfg.company;
+					if (statusEl) {
+						statusEl.textContent = cfg.enabled
+							? `ACTIVE for ${cfg.company} (${cfg.phone}) • SMS Permission: ${cfg.hasPermission ? "Granted ✅" : "Missing ⚠️"}`
+							: "Disabled on this phone (will not send SMS from this device)";
+					}
+				} catch {
+					// ignore
+				}
+			}
+
+			function toggleThisPhoneSmsGateway(enable) {
+				if (!window.AndroidApp || typeof window.AndroidApp.setSmsGatewayConfig !== "function") return;
+				const co = document.getElementById("smsDeviceGatewayCompanySel")?.value || activeCompany;
+				const phone = co === "SHIVOM" ? "9372376310" : "9309543825";
+				if (enable && typeof window.AndroidApp.requestSmsPermissions === "function") {
+					window.AndroidApp.requestSmsPermissions();
+				}
+				window.AndroidApp.setSmsGatewayConfig(Boolean(enable), co, phone);
+				syncAndroidDeviceGatewayUi();
+				showToast(enable ? `📲 SMS Gateway ENABLED on this phone for ${co} (${phone})` : "SMS Gateway disabled on this phone");
+			}
+
+			async function refreshSmsGatewayPanel(showToastMsg = false) {
+				const card = document.getElementById("smsGatewayAdminCard");
+				if (!card) return;
+				if (!isAdminLoggedIn) {
+					card.style.display = "none";
+					return;
+				}
+				card.style.display = "block";
+				syncAndroidDeviceGatewayUi();
+				try {
+					const res = await apiFetch(`/api/sms/status?co=${encodeURIComponent(activeCompany)}&all=1`);
+					if (!res.ok) return;
+					const data = await res.json();
+					if (!data || !data.ok) return;
+					_smsGatewayStateCache = data;
+					renderSmsGatewayPanel();
+					if (showToastMsg) showToast("🔄 SMS Gateway status updated");
+				} catch {
+					// ignore
+				}
+			}
+
+			function renderSmsGatewayPanel() {
+				const data = _smsGatewayStateCache;
+				if (!data) return;
+				const renderShopBox = (shopData, prefix) => {
+					const limitText = shopData.config.dailyLimit === 0 ? "Unlimited" : shopData.config.dailyLimit;
+					const cntEl = document.getElementById(`${prefix}Counter`);
+					const subEl = document.getElementById(`${prefix}SubCounts`);
+					const pillEl = document.getElementById(`${prefix}StatusPill`);
+					if (cntEl) cntEl.textContent = `Sent Today: ${shopData.daily.sentCount} / ${limitText}`;
+					if (subEl) {
+						subEl.textContent = `Pending: ${shopData.counts.pending} • Queued: ${shopData.counts.queuedLimit + shopData.counts.queuedQuiet} • Failed: ${shopData.counts.failed}`;
+					}
+					if (pillEl) {
+						if (!shopData.config.enabled) {
+							pillEl.className = "pill pill-gray";
+							pillEl.textContent = "OFF";
+						} else if (shopData.counts.failed > 0) {
+							pillEl.className = "pill pill-red";
+							pillEl.textContent = "Check Recharge/Error";
+						} else if (shopData.config.dailyLimit > 0 && shopData.daily.sentCount >= shopData.config.dailyLimit) {
+							pillEl.className = "pill pill-yellow";
+							pillEl.textContent = "Limit Reached";
+						} else {
+							pillEl.className = "pill pill-green";
+							pillEl.textContent = "Active";
+						}
+					}
+				};
+				if (data.madhav) renderShopBox(data.madhav, "smsMadhav");
+				if (data.shivom) renderShopBox(data.shivom, "smsShivom");
+
+				// Alerts banner
+				const alertsWrap = document.getElementById("smsGatewayAlertsWrap");
+				if (alertsWrap) {
+					const alerts = [];
+					for (const [label, sd] of [
+						["Madhav (9309543825)", data.madhav],
+						["Shivom (9372376310)", data.shivom],
+					]) {
+						if (!sd) continue;
+						if (sd.counts.failed > 0) {
+							alerts.push(`<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:8px 12px;border-radius:8px;font-size:0.8rem;font-weight:700;margin-bottom:6px;">❌ ${label}: ${sd.counts.failed} SMS failed — please check SIM recharge / network and click Retry.</div>`);
+						} else if (sd.config.dailyLimit > 0 && sd.daily.sentCount >= sd.config.dailyLimit) {
+							alerts.push(`<div style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;padding:8px 12px;border-radius:8px;font-size:0.8rem;font-weight:700;margin-bottom:6px;">🛑 ${label}: Daily limit (${sd.daily.sentCount}/${sd.config.dailyLimit}) reached. Remaining SMS queued for 8:00 AM tomorrow.</div>`);
+						} else if (sd.config.dailyLimit > 0 && sd.daily.sentCount >= sd.config.warningThreshold) {
+							alerts.push(`<div style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;padding:8px 12px;border-radius:8px;font-size:0.8rem;font-weight:700;margin-bottom:6px;">⚠️ ${label}: Daily SMS limit nearly reached (${sd.daily.sentCount}/${sd.config.dailyLimit}).</div>`);
+						}
+					}
+					alertsWrap.innerHTML = alerts.join("");
+				}
+
+				const activeData = activeCompany === "SHIVOM" ? data.shivom : data.madhav;
+				if (!activeData) return;
+				const cfg = activeData.config;
+				const titleEl = document.getElementById("smsActiveShopTitle");
+				if (titleEl) titleEl.textContent = `Settings for ${activeCompany === "SHIVOM" ? "Shivom Sales (9372376310)" : "Madhav Enterprises (9309543825)"}`;
+				const enEl = document.getElementById("smsCfgEnabled");
+				if (enEl) enEl.checked = !!cfg.enabled;
+				const qEl = document.getElementById("smsCfgQuietHours");
+				if (qEl) qEl.checked = !!cfg.quietHoursEnabled;
+				const fEl = document.getElementById("smsCfgFailover");
+				if (fEl) fEl.checked = !!cfg.crossPhoneFailover;
+				const limEl = document.getElementById("smsCfgDailyLimit");
+				if (limEl) limEl.value = String(cfg.dailyLimit ?? 100);
+				const rstEl = document.getElementById("smsCfgResetTomorrow");
+				if (rstEl) rstEl.checked = cfg.resetLimitTomorrow !== false;
+
+				document.querySelectorAll(".sms-evt-chk").forEach((chk) => {
+					const k = chk.getAttribute("data-evt");
+					if (k && cfg.events) chk.checked = cfg.events[k] !== false;
+				});
+
+				renderSmsLogTable();
+			}
+
+			function renderSmsLogTable() {
+				const body = document.getElementById("smsGatewayLogBody");
+				if (!body || !_smsGatewayStateCache) return;
+				const activeData = activeCompany === "SHIVOM" ? _smsGatewayStateCache.shivom : _smsGatewayStateCache.madhav;
+				const filter = document.getElementById("smsLogFilterStatus")?.value || "ALL";
+				const logs = (activeData?.logs || []).filter((r) => filter === "ALL" || r.status === filter);
+				if (logs.length === 0) {
+					body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px;">No SMS logs found.</td></tr>`;
+					return;
+				}
+				body.innerHTML = logs
+					.slice(0, 60)
+					.map((r) => {
+						const dt = new Date(r.createdAt).toLocaleString("en-IN", {
+							day: "2-digit",
+							month: "short",
+							hour: "2-digit",
+							minute: "2-digit",
+						});
+						const badge =
+							r.status === "sent"
+								? `<span class="pill pill-green">Sent ✅</span>`
+								: r.status === "failed"
+									? `<span class="pill pill-red" title="${escapeHtml(r.error || "")}">Failed ❌</span>`
+									: r.status === "queued_quiet"
+										? `<span class="pill pill-yellow">8 AM 🌙</span>`
+										: r.status === "queued_limit"
+											? `<span class="pill pill-yellow">Limit ⏸️</span>`
+											: r.status === "cancelled"
+												? `<span class="pill pill-gray">Cancelled</span>`
+												: `<span class="pill pill-blue">Pending ⏳</span>`;
+						const actions =
+							r.status === "failed" || r.status === "queued_limit" || r.status === "queued_quiet"
+								? `<button type="button" class="btn btn-sm btn-primary" onclick="retryGatewaySms('${r.id}')">Retry</button> <button type="button" class="btn btn-sm btn-outline" onclick="cancelGatewaySms('${r.id}')">Cancel</button>`
+								: r.status === "pending"
+									? `<button type="button" class="btn btn-sm btn-outline" onclick="cancelGatewaySms('${r.id}')">Cancel</button>`
+									: "";
+						return `<tr>
+							<td style="white-space:nowrap;font-size:0.75rem;">${dt}</td>
+							<td><strong>${escapeHtml(r.partyName)}</strong><div style="font-size:0.74rem;color:var(--muted);">${escapeHtml(r.mobile)}</div></td>
+							<td style="font-size:0.75rem;">${escapeHtml(r.eventType)}</td>
+							<td style="font-size:0.75rem;max-width:280px;">${escapeHtml(r.message)}${r.error ? `<div style="color:#dc2626;font-size:0.7rem;">${escapeHtml(r.error)}</div>` : ""}</td>
+							<td>${badge}</td>
+							<td style="white-space:nowrap;">${actions}</td>
+						</tr>`;
+					})
+					.join("");
+			}
+
+			async function saveSmsGatewayConfigPatch(extraPatch = {}) {
+				const events = {};
+				document.querySelectorAll(".sms-evt-chk").forEach((chk) => {
+					const k = chk.getAttribute("data-evt");
+					if (k) events[k] = !!chk.checked;
+				});
+				const patch = {
+					enabled: !!document.getElementById("smsCfgEnabled")?.checked,
+					quietHoursEnabled: !!document.getElementById("smsCfgQuietHours")?.checked,
+					crossPhoneFailover: !!document.getElementById("smsCfgFailover")?.checked,
+					events,
+					...extraPatch,
+				};
+				try {
+					const res = await apiFetch(`/api/sms/config?co=${encodeURIComponent(activeCompany)}`, {
+						method: "POST",
+						body: JSON.stringify(patch),
+					});
+					const data = await res.json().catch(() => null);
+					if (res.ok && data?.ok) {
+						showToast("✅ SMS Gateway settings saved");
+						refreshSmsGatewayPanel(false);
+					} else {
+						showToast(`❌ ${data?.error || "Failed to save SMS settings"}`);
+					}
+				} catch {
+					showToast("⚠️ Network error saving SMS settings");
+				}
+			}
+
+			function setQuickSmsLimit(val) {
+				const el = document.getElementById("smsCfgDailyLimit");
+				if (el) el.value = String(val);
+			}
+
+			async function saveSmsLimitSetting() {
+				const lim = Math.max(0, Math.floor(Number(document.getElementById("smsCfgDailyLimit")?.value || 100)));
+				const rst = !!document.getElementById("smsCfgResetTomorrow")?.checked;
+				await saveSmsGatewayConfigPatch({ dailyLimit: lim, resetLimitTomorrow: rst });
+			}
+
+			async function sendTestGatewaySms() {
+				const mobile = (document.getElementById("smsTestMobileInput")?.value || "").trim();
+				try {
+					const res = await apiFetch(`/api/sms/test?co=${encodeURIComponent(activeCompany)}`, {
+						method: "POST",
+						body: JSON.stringify({ mobile }),
+					});
+					const data = await res.json().catch(() => null);
+					if (data?.ok) {
+						showToast(`📤 Test SMS queued (${data.message ? data.message.length : 0} chars)`);
+						refreshSmsGatewayPanel(false);
+					} else {
+						showToast(`⚠️ ${data?.skippedReason || data?.error || "Failed"}`);
+					}
+				} catch {
+					showToast("⚠️ Network error queuing test SMS");
+				}
+			}
+
+			async function retryGatewaySms(id) {
+				await apiFetch(`/api/sms/retry?co=${encodeURIComponent(activeCompany)}`, {
+					method: "POST",
+					body: JSON.stringify({ id }),
+				});
+				showToast("🔄 SMS re-queued for sending");
+				refreshSmsGatewayPanel(false);
+			}
+
+			async function cancelGatewaySms(id) {
+				await apiFetch(`/api/sms/cancel?co=${encodeURIComponent(activeCompany)}`, {
+					method: "POST",
+					body: JSON.stringify({ id }),
+				});
+				showToast("Cancelled SMS");
+				refreshSmsGatewayPanel(false);
 			}
 		</script>
 

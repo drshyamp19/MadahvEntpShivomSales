@@ -158,7 +158,44 @@ export async function sendFcmPushNotification(
 					console.warn(`FCM send failed for token ${fcmToken.slice(0, 10)}...: ${res.status} ${txt}`);
 				}
 			} catch (e) {
-				console.error("FCM network error:", e);
+				console.warn(`FCM send error for token ${fcmToken.slice(0, 10)}...:`, e);
+			}
+		}),
+	);
+}
+
+export async function sendFcmDataSignal(
+	tokens: string[],
+	data: Record<string, string>,
+): Promise<void> {
+	if (!tokens || tokens.length === 0) return;
+	const accessToken = await getGoogleOAuthAccessToken();
+	if (!accessToken) return;
+
+	const url = `https://fcm.googleapis.com/v1/projects/${FIREBASE_CONFIG.project_id}/messages:send`;
+
+	await Promise.allSettled(
+		tokens.map(async (fcmToken) => {
+			const bodyPayload = {
+				message: {
+					token: fcmToken,
+					data,
+					android: {
+						priority: "HIGH",
+					},
+				},
+			};
+			try {
+				await fetch(url, {
+					method: "POST",
+					headers: {
+						Authorization: `Bearer ${accessToken}`,
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify(bodyPayload),
+				});
+			} catch {
+				// non-blocking wake signal
 			}
 		}),
 	);

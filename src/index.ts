@@ -26,7 +26,13 @@ import {
 	toIstDateStr,
 } from "./daily-bot-reports.ts";
 import { ErpLedgerDO } from "./erp-do.ts";
-import { sendFcmPushNotification } from "./fcm.ts";
+import { sendFcmDataSignal, sendFcmPushNotification } from "./fcm.ts";
+import {
+	type BuildSmsInput,
+	DEFAULT_DESIGNATED_PHONES,
+	FIRM_SMS_NAMES,
+	type SmsGatewayConfig,
+} from "./sms.ts";
 import {
 	COLLECTION_NAMES,
 	type CollectionName,
@@ -1360,6 +1366,222 @@ export default {
 				return jsonNoStore({ ok: true, ...result });
 			}
 
+			if (pathname === "/api/sms/status" && request.method === "GET") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const includeAll = url.searchParams.get("all") === "1";
+				if (includeAll) {
+					const [madhav, shivom] = await Promise.all([
+						getLedgerStub("MADHAV").getSmsStatus("MADHAV"),
+						getLedgerStub("SHIVOM").getSmsStatus("SHIVOM"),
+					]);
+					return jsonNoStore({
+						ok: true,
+						activeCompany: co,
+						isAdmin: session.isAdmin,
+						madhav,
+						shivom,
+					});
+				}
+				const status = await getLedgerStub(co).getSmsStatus(co);
+				return jsonNoStore({ ok: true, company: co, isAdmin: session.isAdmin, ...status });
+			}
+
+			if (pathname === "/api/sms/config" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin && session.role !== "Owner") {
+					return jsonNoStore({ ok: false, error: "Only Owner / Admin can change SMS Gateway settings" }, 403);
+				}
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const patch = (await request.json().catch(() => null)) as Partial<SmsGatewayConfig> | null;
+				if (!patch) return jsonNoStore({ ok: false, error: "Invalid config payload" }, 400);
+				const result = await getLedgerStub(co).updateSmsConfig(co, patch, session.name);
+				const wakePromise = getMergedFcmTokenEntries()
+					.then((entries) => {
+						const tokens = Array.from(new Set(entries.map((e) => e.token)));
+						return sendFcmDataSignal(tokens, { type: "sms_wake", company: co });
+					})
+					.catch(() => {});
+				if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(wakePromise);
+				return jsonNoStore({ ok: true, company: co, ...result });
+			}
+
+			if (pathname === "/api/sms/enqueue" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const body = (await request.json().catch(() => null)) as (BuildSmsInput & { mobile?: string }) | null;
+				if (!body || !body.eventType || !body.mobile) {
+					return jsonNoStore({ ok: false, error: "eventType and mobile are required" }, 400);
+				}
+				const result = await getLedgerStub(co).enqueueSms(co, {
+					...body,
+					company: co,
+					mobile: body.mobile,
+				});
+				if (result.ok && result.status === "pending") {
+					const wakePromise = getMergedFcmTokenEntries()
+						.then((entries) => {
+							const tokens = Array.from(new Set(entries.map((e) => e.token)));
+							return sendFcmDataSignal(tokens, { type: "sms_wake", company: co });
+						})
+						.catch(() => {});
+					if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(wakePromise);
+				}
+				return jsonNoStore({ ...result, company: co });
+			}
+
+			if (pathname === "/api/sms/test" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin && session.role !== "Owner") {
+					return jsonNoStore({ ok: false, error: "Admin permission required" }, 403);
+				}
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const body = (await request.json().catch(() => null)) as { mobile?: string; customMessage?: string } | null;
+				const mobile = body?.mobile || DEFAULT_DESIGNATED_PHONES[co];
+				const result = await getLedgerStub(co).enqueueSms(co, {
+					company: co,
+					eventType: "test",
+					partyName: session.name,
+					mobile,
+					customMessage: body?.customMessage,
+				});
+				if (result.ok) {
+					const wakePromise = getMergedFcmTokenEntries()
+						.then((entries) => {
+							const tokens = Array.from(new Set(entries.map((e) => e.token)));
+							return sendFcmDataSignal(tokens, { type: "sms_wake", company: co });
+						})
+						.catch(() => {});
+					if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(wakePromise);
+				}
+				return jsonNoStore({ ...result, company: co });
+			}
+
+			if (pathname === "/api/sms/retry" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin && session.role !== "Owner") {
+					return jsonNoStore({ ok: false, error: "Admin permission required" }, 403);
+				}
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const body = (await request.json().catch(() => null)) as { id?: string } | null;
+				if (!body?.id) return jsonNoStore({ ok: false, error: "Missing SMS id" }, 400);
+				const result = await getLedgerStub(co).retrySms(co, body.id);
+				const wakePromise = getMergedFcmTokenEntries()
+					.then((entries) => {
+						const tokens = Array.from(new Set(entries.map((e) => e.token)));
+						return sendFcmDataSignal(tokens, { type: "sms_wake", company: co });
+					})
+					.catch(() => {});
+				if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(wakePromise);
+				return jsonNoStore(result);
+			}
+
+			if (pathname === "/api/sms/cancel" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin && session.role !== "Owner") {
+					return jsonNoStore({ ok: false, error: "Admin permission required" }, 403);
+				}
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const body = (await request.json().catch(() => null)) as { id?: string } | null;
+				if (!body?.id) return jsonNoStore({ ok: false, error: "Missing SMS id" }, 400);
+				const result = await getLedgerStub(co).cancelSms(co, body.id);
+				return jsonNoStore(result);
+			}
+
+			if (pathname === "/api/sms/gateway/pending" && request.method === "GET") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const phone = (url.searchParams.get("phone") || "").replace(/\D/g, "").slice(-10);
+				const primary = await getLedgerStub(co).claimPendingSmsForGateway(co, phone, false);
+				const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
+				const failover = await getLedgerStub(otherCo)
+					.claimPendingSmsForGateway(otherCo, phone, true)
+					.catch(() => ({ items: [] }));
+				return jsonNoStore({
+					ok: true,
+					company: co,
+					items: [...primary.items, ...(failover.items || [])],
+					blockedReason: primary.blockedReason,
+					quietHours: primary.quietHours,
+				});
+			}
+
+			if (pathname === "/api/sms/gateway/report" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				const body = (await request.json().catch(() => null)) as {
+					id?: string;
+					company?: CompanyKey;
+					ok?: boolean;
+					gatewayPhone?: string;
+					error?: string;
+					isNetworkError?: boolean;
+				} | null;
+				if (!body?.id) return jsonNoStore({ ok: false, error: "Missing SMS id" }, 400);
+				const co = normalizeCompanyKey(body.company || url.searchParams.get("co"), defaultBrandKey);
+				const result = await getLedgerStub(co).reportSmsDelivery(
+					co,
+					body.id,
+					Boolean(body.ok),
+					String(body.gatewayPhone || ""),
+					body.error,
+					Boolean(body.isNetworkError),
+				);
+
+				const firm = FIRM_SMS_NAMES[co];
+				const phone = result.config.designatedPhone || DEFAULT_DESIGNATED_PHONES[co];
+				const sendAdminAlert = async (title: string, msg: string) => {
+					const entries = await getMergedFcmTokenEntries();
+					const adminTokens = Array.from(
+						new Set(
+							entries
+								.filter((e) => {
+									const s = String(e.staff || "").toLowerCase();
+									return s.includes("shyam") || s.includes("roshan") || s.includes("owner") || s.includes("admin");
+								})
+								.map((e) => e.token),
+						),
+					);
+					const targets = adminTokens.length > 0 ? adminTokens : Array.from(new Set(entries.map((e) => e.token)));
+					if (targets.length > 0) {
+						await sendFcmPushNotification(targets, {
+							title,
+							body: msg,
+							data: { type: "sms_alert", company: co },
+						});
+					}
+				};
+
+				if (result.triggerWarning85) {
+					const p = sendAdminAlert(
+						`⚠️ SMS Limit Warning — ${firm}`,
+						`${firm} (${phone}) reached ${result.daily.sentCount}/${result.config.dailyLimit} daily SMS. Please check plan/limit.`,
+					).catch(() => {});
+					if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+				} else if (result.triggerLimit100) {
+					const p = sendAdminAlert(
+						`🛑 Daily SMS Limit Reached — ${firm}`,
+						`${firm} (${phone}) reached ${result.daily.sentCount}/${result.config.dailyLimit}. Extra SMS queued for 8:00 AM tomorrow.`,
+					).catch(() => {});
+					if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+				} else if (result.triggerRechargeAlert) {
+					const p = sendAdminAlert(
+						`❌ SMS Failed — ${firm}`,
+						`SMS failed on ${firm} (${phone}). Please check SIM recharge / SMS pack.`,
+					).catch(() => {});
+					if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+				}
+
+				return jsonNoStore({ ok: true, company: co, daily: result.daily });
+			}
+
 			if (pathname === "/api/settings" && request.method === "POST") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
@@ -1629,6 +1851,20 @@ export default {
 		_env: Env,
 		_ctx: ExecutionContext,
 	): Promise<void> {
+		if (controller.cron === "30 2 * * *") {
+			// 08:00 AM IST wake signal to flush overnight / next-day queued SMS
+			try {
+				const entries = await getMergedFcmTokenEntries();
+				const tokens = Array.from(new Set(entries.map((e) => e.token)));
+				if (tokens.length > 0) {
+					await sendFcmDataSignal(tokens, { type: "sms_wake", company: "ALL" });
+				}
+			} catch (e) {
+				console.error("08:00 AM IST SMS wake failed:", e);
+			}
+			return;
+		}
+
 		const scheduledTimeMs = Number(controller.scheduledTime || Date.now());
 		const taskKind = resolveScheduledTaskKind(controller.cron, scheduledTimeMs);
 
