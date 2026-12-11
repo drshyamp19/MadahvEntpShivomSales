@@ -3368,6 +3368,14 @@
 					</button>
 					<button
 						class="nav-tab admin-nav-item admin-only-item"
+						style="display: none"
+						data-tab="admin-sms"
+						onclick="switchTab('admin-sms', this)"
+					>
+						📲 SMS Gateway
+					</button>
+					<button
+						class="nav-tab admin-nav-item admin-only-item"
 						id="navTrashTabBtn"
 						style="display: none"
 						data-tab="admin-trash"
@@ -8387,9 +8395,12 @@
 							</div>
 						</div>
 					</div>
+				</section>
 
+				<!-- ==================== ADMIN TAB: FREE SMS GATEWAY (OWNER ONLY) ==================== -->
+				<section id="tab-admin-sms" class="tab-panel">
 					<!-- SMS Gateway Control Panel (Owner/Admin) -->
-					<div class="card admin-only-item" id="smsGatewayAdminCard" style="border-left: 4px solid #0284c7; margin-top: 16px; display: none;">
+					<div class="card admin-only-item" id="smsGatewayAdminCard" style="border-left: 4px solid #0284c7; display: none;">
 						<div class="card-header" style="background: #f0f9ff; flex-wrap: wrap; gap: 10px;">
 							<div>
 								<span class="card-title">📲 Free SMS Gateway Control (Own Queue + APK Bridge)</span>
@@ -14546,6 +14557,7 @@
 				} else if (tabId === "admin-masters") {
 					if (typeof renderMasterParties === "function") renderMasterParties();
 					if (typeof renderMasterSalespersons === "function") renderMasterSalespersons();
+				} else if (tabId === "admin-sms") {
 					if (typeof refreshSmsGatewayPanel === "function") refreshSmsGatewayPanel(false);
 				} else if (tabId === "admin-trash") {
 					if (typeof renderTrash === "function") renderTrash();
@@ -15102,6 +15114,7 @@
 								title: "Settings",
 								items: [
 									{ id: "admin-masters", icon: "👥", label: "Masters & Team" },
+									{ id: "admin-sms", icon: "📲", label: "SMS Gateway" },
 									{ id: "admin-trash", icon: "🗑️", label: "Trash" },
 								],
 							},
