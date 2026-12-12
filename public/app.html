@@ -1242,18 +1242,25 @@
     }
 
     /* Stock Card */
+    #openStockCards.field-card-grid {
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 480px) {
+      #openStockCards.field-card-grid { grid-template-columns: 1fr; gap: 8px; }
+    }
     .stock-card {
       background: #fff;
-      border-radius: 12px;
+      border-radius: 10px;
       border: 1px solid var(--border);
-      padding: 16px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+      padding: 10px 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
     }
-    .stock-card-top { display: flex; justify-content: space-between; margin-bottom: 8px; }
-    .stock-name { font-size: 0.92rem; font-weight: 700; color: var(--text); }
+    .stock-card-top { display: flex; justify-content: space-between; margin-bottom: 6px; }
+    .stock-name { font-size: 0.86rem; font-weight: 700; color: var(--text); line-height: 1.3; margin-bottom: 6px; }
     .stock-code { font-size: 0.74rem; color: var(--muted); }
     .stock-avail-pill {
       font-size: 0.88rem;
@@ -1268,14 +1275,14 @@
     /* Stock 3-Box Stats Grid */
     .stock-stats-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr 1.2fr;
-      gap: 6px;
-      margin-top: 10px;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 5px;
+      margin-top: 2px;
       text-align: center;
     }
     .stock-stat-box {
-      padding: 7px 6px;
-      border-radius: 8px;
+      padding: 5px 4px;
+      border-radius: 6px;
       background: #f8fafc;
       border: 1px solid var(--border);
       display: flex;
@@ -1284,15 +1291,15 @@
       align-items: center;
     }
     .stock-stat-label {
-      font-size: 0.67rem;
+      font-size: 0.61rem;
       font-weight: 700;
       color: var(--muted);
       text-transform: uppercase;
-      letter-spacing: 0.3px;
-      margin-bottom: 2px;
+      letter-spacing: 0.25px;
+      margin-bottom: 1px;
     }
     .stock-stat-val {
-      font-size: 1.05rem;
+      font-size: 0.96rem;
       font-weight: 800;
       color: var(--text);
     }
@@ -4707,6 +4714,15 @@
 								>
 									+ Add New Stock Item / SKU
 								</button>
+								<button
+									type="button"
+									class="btn btn-amber btn-sm"
+									style="font-weight: 700"
+									onclick="openStockBaselineModal()"
+									title="Set Physical Stock as Opening and reset Inward & Dispatched to 0 while keeping pending Booked orders"
+								>
+									🔄 Set / Reset Stock Baseline
+								</button>
 								<select
 									id="stockFilter"
 									class="form-control"
@@ -4716,6 +4732,7 @@
 									<option value="ALL">All Items</option>
 									<option value="AVAILABLE">Available Only (>0)</option>
 									<option value="LOW">Low Stock Alert</option>
+									<option value="HIDDEN">Hidden from Sales</option>
 								</select>
 								<input
 									type="text"
@@ -9293,6 +9310,26 @@
 								placeholder="e.g. Nett Billing !!! or 11:1 M2M"
 							/>
 						</div>
+						<div class="form-group" style="grid-column: span 2">
+							<label
+								style="
+									display: flex;
+									align-items: center;
+									gap: 8px;
+									padding: 10px 12px;
+									border: 1px solid #e2e8f0;
+									border-radius: 8px;
+									background: #f8fafc;
+									cursor: pointer;
+									font-size: 0.82rem;
+									font-weight: 700;
+									color: #334155;
+								"
+							>
+								<input type="checkbox" id="stockProdHideFromSales" style="width: 16px; height: 16px" />
+								<span>Hide from Salesperson (Hidden in Live Stock, Order Booking &amp; Replacement New Item; visible in Admin &amp; Returns)</span>
+							</label>
+						</div>
 					</div>
 					<div style="display: flex; gap: 10px; margin-top: 16px">
 						<button
@@ -9312,6 +9349,71 @@
 						</button>
 					</div>
 				</form>
+			</div>
+		</div>
+
+		<div class="modal-backdrop" id="stockBaselineModal">
+			<div class="modal" style="max-width: 760px; width: 96%; text-align: left; max-height: 90vh; display: flex; flex-direction: column">
+				<div
+					style="
+						display: flex;
+						justify-content: space-between;
+						align-items: center;
+						margin-bottom: 10px;
+						padding-bottom: 8px;
+						border-bottom: 1px solid #e2e8f0;
+					"
+				>
+					<div>
+						<h3 style="margin: 0; font-size: 1.05rem; color: #0f172a">
+							🔄 Set / Reset Stock Baseline
+						</h3>
+						<div style="font-size: 0.78rem; color: #64748b; margin-top: 2px">
+							Sets each item's Physical Stock as new <strong>Opening</strong>, resets <strong>Inward = 0</strong> &amp; <strong>Dispatched = 0</strong>, and keeps pending <strong>Booked</strong> orders intact.
+						</div>
+					</div>
+					<button
+						type="button"
+						onclick="closeModal('stockBaselineModal')"
+						style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b"
+					>
+						&times;
+					</button>
+				</div>
+				<div style="overflow-y: auto; flex: 1; border: 1px solid #e2e8f0; border-radius: 8px">
+					<table style="width: 100%; border-collapse: collapse; font-size: 0.82rem">
+						<thead style="position: sticky; top: 0; background: #f1f5f9; z-index: 2">
+							<tr>
+								<th style="padding: 8px 10px; text-align: left">Code</th>
+								<th style="padding: 8px 10px; text-align: left">Product Name</th>
+								<th style="padding: 8px 10px; text-align: right">Curr. Physical</th>
+								<th style="padding: 8px 10px; text-align: right">Set Physical (New Opening)</th>
+								<th style="padding: 8px 10px; text-align: right">Booked</th>
+								<th style="padding: 8px 10px; text-align: right">New Available</th>
+							</tr>
+						</thead>
+						<tbody id="stockBaselineBody"></tbody>
+					</table>
+				</div>
+				<div style="display: flex; gap: 10px; margin-top: 14px; justify-content: flex-end">
+					<button
+						type="button"
+						class="btn btn-sm"
+						style="background: #e2e8f0; font-weight: 600"
+						onclick="closeModal('stockBaselineModal')"
+					>
+						Cancel
+					</button>
+					<button
+						type="button"
+						id="btnApplyStockBaseline"
+						class="btn btn-amber"
+						style="font-weight: 700"
+						onclick="applyStockBaselineReset()"
+					>
+						🔄 Apply &amp; Reset Stock Baseline
+					</button>
+				</div>
 			</div>
 		</div>
 
@@ -13614,7 +13716,7 @@
 				setupAutocomplete({
 					inputId: "repNewProductInput",
 					dropdownId: "repNewProductSuggestions",
-					getItems: () => getComputedStock(),
+					getItems: () => getVisibleStockForSales(),
 					renderItem: (prod, q) => renderProductAutocompleteItem(prod, q),
 					onEmpty: (q) =>
 						`<div style="padding:12px;text-align:center;color:#64748b;font-size:0.85rem;background:#ffffff;">No product found matching "<strong>${escapeHtml(q)}</strong>"</div>`,
@@ -13627,7 +13729,7 @@
 				setupAutocomplete({
 					inputId: "ordProductInput",
 					dropdownId: "ordProductSuggestions",
-					getItems: () => getComputedStock(),
+					getItems: () => getVisibleStockForSales(),
 					renderItem: (prod, q) => renderProductAutocompleteItem(prod, q),
 					onEmpty: (q) =>
 						`<div style="padding:12px;text-align:center;color:#64748b;font-size:0.85rem;background:#ffffff;">No product found matching "<strong>${escapeHtml(q)}</strong>"</div>`,
@@ -15870,6 +15972,10 @@
 				return computeStockForState(state);
 			}
 
+			function getVisibleStockForSales() {
+				return getComputedStock().filter((p) => p.hideFromSales !== true);
+			}
+
 			function getComputedParties() {
 				const now = new Date();
 				const refDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -16757,7 +16863,7 @@
 
 				const prodDl = document.getElementById("productDatalist");
 				if (prodDl) {
-					const stockList = getComputedStock();
+					const stockList = getVisibleStockForSales();
 					prodDl.innerHTML = stockList
 						.map(
 							(p) =>
@@ -16797,7 +16903,7 @@
 
 			// ==================== OPEN PORTAL: LIVE STOCK ====================
 			function renderOpenStock() {
-				const stock = getComputedStock();
+				const stock = getVisibleStockForSales();
 				const q = (document.getElementById("openStockSearch").value || "").toLowerCase().trim();
 				const filterMode = document.getElementById("openStockFilter").value;
 
@@ -16866,30 +16972,12 @@
 
 				container.innerHTML = filtered
 					.map((p) => {
-						const isLow = p.available <= p.lowStockLimit;
-						const isOut = p.available <= 0;
-						const pillBg = isOut
-							? "background:#fee2e2;color:#991b1b;"
-							: isLow
-								? "background:#fef3c7;color:#92400e;"
-								: "background:#dcfce7;color:#166534;";
-
 						return `
           <div class="stock-card">
-            <div class="stock-card-top">
-              <div>
-                <span style="font-size:0.7rem;font-weight:700;color:#0f766e;background:#f0fdfa;padding:2px 8px;border-radius:4px;display:inline-block;margin-bottom:4px;border:1px solid #ccfbf1;">${p.group || "General"}</span>
-                <div class="stock-name">${p.name}</div>
-                <div class="stock-code">Code: <strong>${p.code}</strong> | HSN: ${p.hsn || "-"}</div>
-              </div>
-              <div>
-                <span class="stock-avail-pill" style="${pillBg}">${p.available > 0 ? p.available + (p.available === 1 ? " Unit" : " Units") : p.available < 0 ? p.available + " Units (Short)" : "Out of Stock"}</span>
-              </div>
-            </div>
-
+            <div class="stock-name">${escapeHtml(p.name)}</div>
             <div class="stock-stats-grid">
               <div class="stock-stat-box">
-                <span class="stock-stat-label">Total Stock</span>
+                <span class="stock-stat-label">Physical Stock</span>
                 <span class="stock-stat-val" style="${p.totalStock < 0 ? "color:#dc2626;" : ""}">${p.totalStock}</span>
               </div>
               <div class="stock-stat-box booked">
@@ -18000,15 +18088,20 @@
 					if (!matchText) return false;
 					if (filter === "AVAILABLE") return p.available > 0;
 					if (filter === "LOW") return p.available <= p.lowStockLimit;
+					if (filter === "HIDDEN") return p.hideFromSales === true;
 					return true;
 				});
 				document.getElementById("stockTableBody").innerHTML = list
 					.map((p) => {
 						const isLow = p.available <= p.lowStockLimit;
+						const isHidden = p.hideFromSales === true;
+						const hiddenBadge = isHidden
+							? ' <span class="pill" style="background:#e2e8f0;color:#475569;font-size:0.65rem;padding:1px 6px;margin-left:4px;">HIDDEN</span>'
+							: "";
 						return `
-          <tr>
+          <tr style="${isHidden ? "opacity:0.72;background:#f8fafc;" : ""}">
             <td class="font-bold">${escapeHtml(p.code || "-")}</td>
-            <td><strong>${escapeHtml(p.name || "")}</strong></td>
+            <td><strong>${escapeHtml(p.name || "")}</strong>${hiddenBadge}</td>
             <td style="font-size:0.75rem;color:var(--muted);">${escapeHtml(p.group || "-")}<br>HSN: ${escapeHtml(p.hsn || "-")}</td>
             <td class="text-right">${fmtINR(p.rate)}</td>
             <td class="text-center">${p.gst != null ? p.gst : 18}%</td>
@@ -18019,13 +18112,33 @@
             <td class="text-right font-bold">${p.physical}</td>
             <td class="text-right font-bold" style="color:${isLow ? "#dc2626" : "#15803d"}">${p.available}</td>
             <td class="text-center">${isLow ? '<span class="pill pill-red">LOW STOCK</span>' : '<span class="pill pill-green">OK</span>'}</td>
-            <td class="text-center">
+            <td class="text-center" style="white-space:nowrap;">
               <button type="button" class="btn btn-sm btn-outline" onclick="openStockProductModal('${escapeHtml(p.id)}')" title="Edit SKU / Stock Details">✏️ Edit</button>
+              <button type="button" class="btn btn-sm" style="margin-left:4px;background:${isHidden ? "#dcfce7;color:#166534" : "#f1f5f9;color:#475569"};border:1px solid #cbd5e1;" onclick="toggleProductHideFromSales('${escapeHtml(p.id)}')" title="${isHidden ? "Show to Salesperson" : "Hide from Salesperson"}">${isHidden ? "👁️ Show" : "🙈 Hide"}</button>
             </td>
           </tr>
         `;
 					})
 					.join("");
+			}
+
+			async function toggleProductHideFromSales(prodId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can hide or unhide products.");
+					return;
+				}
+				const existing = (state.products || []).find((p) => p && p.id === prodId);
+				if (!existing) return;
+				const nextHide = existing.hideFromSales !== true;
+				const updated = { ...existing, hideFromSales: nextHide };
+				const ok = await saveRecord("products", updated);
+				if (ok !== false) {
+					showToast(
+						nextHide
+							? `🙈 "${updated.name}" hidden from Salesperson`
+							: `👁️ "${updated.name}" is now visible to Salesperson`,
+					);
+				}
 			}
 
 			function openStockProductModal(prodId = "") {
@@ -18067,6 +18180,8 @@
 				document.getElementById("stockProdScheme").value = existing
 					? existing.scheme || "Nett Billing !!!"
 					: "Nett Billing !!!";
+				const hideCb = document.getElementById("stockProdHideFromSales");
+				if (hideCb) hideCb.checked = existing ? existing.hideFromSales === true : false;
 
 				openModal("stockProductModal");
 				setTimeout(() => {
@@ -18154,6 +18269,7 @@
 				}
 
 				const existing = editId ? (state.products || []).find((p) => p.id === editId) : null;
+				const hideFromSales = Boolean(document.getElementById("stockProdHideFromSales")?.checked);
 				const productRec = {
 					...(existing || {}),
 					id: existing ? existing.id : generateNextProductId(),
@@ -18165,6 +18281,7 @@
 					rate: isNaN(rate) ? 0 : rate,
 					gst: isNaN(gst) ? 18 : gst,
 					scheme,
+					hideFromSales,
 					lowStockLimit: isNaN(lowStockLimit) ? 3 : lowStockLimit,
 					openingStock: isNaN(openingStock) ? 0 : openingStock,
 					inwardStock: isNaN(inwardStock) ? 0 : inwardStock,
@@ -18178,6 +18295,115 @@
 							? `✅ Updated "${productRec.name}" (SKU: ${productRec.code})`
 							: `✅ Added new stock item "${productRec.name}" (SKU: ${productRec.code})`,
 					);
+				}
+			}
+
+			function openStockBaselineModal() {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can reset the stock baseline.");
+					return;
+				}
+				const computed = getComputedStock();
+				const tbody = document.getElementById("stockBaselineBody");
+				if (!tbody) return;
+				tbody.innerHTML = computed
+					.map((p) => {
+						const phys = Number(p.physical || 0);
+						const booked = Number(p.bookedStock || 0);
+						const avail = phys - booked;
+						return `
+						<tr style="border-bottom:1px solid #e2e8f0;">
+							<td style="padding:6px 10px;font-weight:700;">${escapeHtml(p.code || "-")}</td>
+							<td style="padding:6px 10px;">${escapeHtml(p.name || "")}</td>
+							<td style="padding:6px 10px;text-align:right;color:#64748b;">${phys}</td>
+							<td style="padding:6px 10px;text-align:right;">
+								<input
+									type="number"
+									class="form-control baseline-phys-input"
+									data-prod-id="${escapeHtml(p.id)}"
+									data-booked="${booked}"
+									value="${phys}"
+									step="1"
+									oninput="updateBaselineAvailPreview(this)"
+									style="width:90px;text-align:right;display:inline-block;padding:4px 8px;font-weight:700;"
+								/>
+							</td>
+							<td style="padding:6px 10px;text-align:right;color:#b45309;font-weight:700;">${booked}</td>
+							<td class="baseline-avail-cell" style="padding:6px 10px;text-align:right;font-weight:700;color:${avail <= 0 ? "#dc2626" : "#15803d"};">${avail}</td>
+						</tr>`;
+					})
+					.join("");
+				openModal("stockBaselineModal");
+			}
+
+			function updateBaselineAvailPreview(inp) {
+				const row = inp.closest("tr");
+				if (!row) return;
+				const booked = Number(inp.dataset.booked || 0);
+				const val = Number(inp.value || 0);
+				const avail = (isNaN(val) ? 0 : val) - booked;
+				const cell = row.querySelector(".baseline-avail-cell");
+				if (cell) {
+					cell.textContent = String(avail);
+					cell.style.color = avail <= 0 ? "#dc2626" : "#15803d";
+				}
+			}
+
+			async function applyStockBaselineReset() {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can reset the stock baseline.");
+					return;
+				}
+				const inputs = Array.from(document.querySelectorAll(".baseline-phys-input"));
+				if (inputs.length === 0) return;
+				const firmLabel = activeCompany === "shivom" ? "SHIVOM SALES" : "MADHAV ENTERPRISES";
+				if (
+					!confirm(
+						`Reset Stock Baseline for ${firmLabel}?\n\n• Each item's Opening Stock will be set to the entered Physical Stock.\n• Inward and Dispatched will reset to 0.\n• Existing pending Booked orders will remain intact.`,
+					)
+				) {
+					return;
+				}
+				const btn = document.getElementById("btnApplyStockBaseline");
+				if (btn) {
+					btn.disabled = true;
+					btn.textContent = "⏳ Resetting...";
+				}
+				try {
+					const computedMap = new Map(getComputedStock().map((p) => [p.id, p]));
+					let updatedCount = 0;
+					let failCount = 0;
+					for (const inp of inputs) {
+						const pid = inp.dataset.prodId;
+						const comp = computedMap.get(pid);
+						const rawProd = (state.products || []).find((p) => p && p.id === pid);
+						if (!comp || !rawProd) continue;
+						const newOpening = Number(inp.value || 0);
+						const updatedProd = {
+							...rawProd,
+							openingStock: isNaN(newOpening) ? 0 : newOpening,
+							inwardStock: 0,
+							stockDispatchedOffset: Number(comp.rawDispatched || 0),
+							stockGoodReturnOffset: Number(comp.rawGoodReturn || 0),
+							stockDamagedReturnOffset: Number(comp.rawDamagedReturn || 0),
+							stockPurchaseReturnOffset: Number(comp.rawPurchaseReturn || 0),
+							stockResetAt: new Date().toISOString(),
+						};
+						const ok = await saveRecord("products", updatedProd);
+						if (ok !== false) updatedCount++;
+						else failCount++;
+					}
+					closeModal("stockBaselineModal");
+					if (failCount === 0) {
+						showToast(`✅ Stock Baseline reset for ${updatedCount} items (${firmLabel}). Inward & Dispatched are now 0.`);
+					} else {
+						showToast(`⚠️ Reset ${updatedCount} items, ${failCount} failed. Please retry.`);
+					}
+				} finally {
+					if (btn) {
+						btn.disabled = false;
+						btn.textContent = "🔄 Apply & Reset Stock Baseline";
+					}
 				}
 			}
 
@@ -31888,15 +32114,20 @@ ${closingNote}`;
 				});
 
 				return products.map((p) => {
-					const returnedGood = goodReturnByProd[p.id] || 0;
-					const damagedReturned = damagedReturnByProd[p.id] || 0;
-					const returnedToSupplier = purchaseReturnByProd[p.id] || 0;
+					const rawGoodReturn = goodReturnByProd[p.id] || 0;
+					const rawDamagedReturn = damagedReturnByProd[p.id] || 0;
+					const rawPurchaseReturn = purchaseReturnByProd[p.id] || 0;
+					const rawDispatched = dispatchedByProd[p.id] || 0;
+
+					const returnedGood = Math.max(0, rawGoodReturn - Number(p.stockGoodReturnOffset || 0));
+					const damagedReturned = Math.max(0, rawDamagedReturn - Number(p.stockDamagedReturnOffset || 0));
+					const returnedToSupplier = Math.max(0, rawPurchaseReturn - Number(p.stockPurchaseReturnOffset || 0));
 					const totalIn =
 						Number(p.openingStock || 0) +
 						Number(p.inwardStock || 0) +
 						returnedGood -
 						returnedToSupplier;
-					const dispatched = dispatchedByProd[p.id] || 0;
+					const dispatched = Math.max(0, rawDispatched - Number(p.stockDispatchedOffset || 0));
 					const totalStock = totalIn - dispatched;
 					const bookedStock = bookedByProd[p.id] || 0;
 					const available = totalStock - bookedStock;
@@ -31908,6 +32139,10 @@ ${closingNote}`;
 						dispatched,
 						returnedGood,
 						damagedReturned,
+						rawDispatched,
+						rawGoodReturn,
+						rawDamagedReturn,
+						rawPurchaseReturn,
 						physical: totalStock,
 						available,
 					};

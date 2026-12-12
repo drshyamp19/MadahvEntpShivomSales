@@ -792,12 +792,19 @@ function computeLowStockItems(
 
 	const lowItems: Array<{ name: string; available: number; limit: number }> = [];
 	for (const p of products) {
+		if (p.hideFromSales === true) continue;
+		const rawDispatched = dispatchedByProd[p.id] || 0;
+		const rawGoodReturn = goodReturnByProd[p.id] || 0;
+		const rawPurchaseReturn = purchaseReturnByProd[p.id] || 0;
+		const dispatched = Math.max(0, rawDispatched - Number(p.stockDispatchedOffset || 0));
+		const returnedGood = Math.max(0, rawGoodReturn - Number(p.stockGoodReturnOffset || 0));
+		const returnedToSupplier = Math.max(0, rawPurchaseReturn - Number(p.stockPurchaseReturnOffset || 0));
 		const totalIn =
 			Number(p.openingStock || 0) +
 			Number(p.inwardStock || 0) +
-			(goodReturnByProd[p.id] || 0) -
-			(purchaseReturnByProd[p.id] || 0);
-		const totalStock = totalIn - (dispatchedByProd[p.id] || 0);
+			returnedGood -
+			returnedToSupplier;
+		const totalStock = totalIn - dispatched;
 		const available = totalStock - (bookedByProd[p.id] || 0);
 		const limit = Number(p.lowStockLimit != null ? p.lowStockLimit : 3);
 		if (available <= limit) {
