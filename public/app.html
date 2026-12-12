@@ -4823,45 +4823,123 @@
 										<div
 											style="
 												display: flex;
-												justify-content: space-between;
-												align-items: center;
-												margin-bottom: 4px;
+												gap: 6px;
+												margin-bottom: 8px;
+												background: #e2e8f0;
+												padding: 3px;
+												border-radius: 8px;
 											"
 										>
-											<label style="margin: 0; font-weight: 600">Select Party / Dealer</label>
 											<button
 												type="button"
-												class="btn btn-teal btn-sm"
-												onclick="openQuickAddPartyModal('ordPartyInput')"
+												id="ordModePartyBtn"
+												onclick="setOrderSaleMode('party')"
 												style="
-													padding: 2px 8px;
-													font-size: 0.75rem;
+													flex: 1;
+													border: none;
 													border-radius: 6px;
+													padding: 5px 8px;
+													font-size: 0.76rem;
 													font-weight: 700;
-													display: inline-flex;
-													align-items: center;
-													gap: 4px;
+													cursor: pointer;
+													background: #0f766e;
+													color: #ffffff;
+													transition: all 0.15s ease;
 												"
 											>
-												➕ Add New Party
+												🏢 Party / Dealer
+											</button>
+											<button
+												type="button"
+												id="ordModeRetailBtn"
+												onclick="setOrderSaleMode('retail')"
+												style="
+													flex: 1;
+													border: none;
+													border-radius: 6px;
+													padding: 5px 8px;
+													font-size: 0.76rem;
+													font-weight: 700;
+													cursor: pointer;
+													background: transparent;
+													color: #334155;
+													transition: all 0.15s ease;
+												"
+											>
+												🛒 Retail / Counter
 											</button>
 										</div>
-										<input
-											type="text"
-											id="ordPartyInput"
-											class="form-control font-bold order-type-highlight"
-											placeholder="Type party name or area..."
-											autocomplete="off"
-											oninput="updatePartyDueAlert()"
-											onchange="updatePartyDueAlert()"
-											required
-										/>
-										<div
-											id="ordPartySuggestions"
-											class="custom-autocomplete-dropdown"
-											style="display: none"
-										></div>
-										<div id="ordPartyDueAlert" style="font-size: 0.76rem; margin-top: 4px"></div>
+										<div id="ordPartySelectWrap">
+											<div
+												style="
+													display: flex;
+													justify-content: space-between;
+													align-items: center;
+													margin-bottom: 4px;
+												"
+											>
+												<label style="margin: 0; font-weight: 600">Select Party / Dealer</label>
+												<button
+													type="button"
+													class="btn btn-teal btn-sm"
+													onclick="openQuickAddPartyModal('ordPartyInput')"
+													style="
+														padding: 2px 8px;
+														font-size: 0.75rem;
+														border-radius: 6px;
+														font-weight: 700;
+														display: inline-flex;
+														align-items: center;
+														gap: 4px;
+													"
+												>
+													➕ Add New Party
+												</button>
+											</div>
+											<input
+												type="text"
+												id="ordPartyInput"
+												class="form-control font-bold order-type-highlight"
+												placeholder="Type party name or area..."
+												autocomplete="off"
+												oninput="updatePartyDueAlert()"
+												onchange="updatePartyDueAlert()"
+												required
+											/>
+											<div
+												id="ordPartySuggestions"
+												class="custom-autocomplete-dropdown"
+												style="display: none"
+											></div>
+											<div id="ordPartyDueAlert" style="font-size: 0.76rem; margin-top: 4px"></div>
+										</div>
+										<div id="ordRetailFieldsWrap" style="display: none">
+											<div style="margin-bottom: 8px">
+												<label style="margin: 0 0 4px 0; font-weight: 600; display: block">
+													Customer / Staff Name *
+												</label>
+												<input
+													type="text"
+													id="ordRetailCustomerName"
+													class="form-control font-bold order-type-highlight"
+													placeholder="Type customer or staff name..."
+													autocomplete="off"
+												/>
+											</div>
+											<div>
+												<label style="margin: 0 0 4px 0; font-weight: 600; display: block; font-size: 0.78rem; color: #475569;">
+													Customer Mobile No. (Optional — for SMS &amp; WhatsApp)
+												</label>
+												<input
+													type="tel"
+													id="ordRetailCustomerMobile"
+													class="form-control"
+													placeholder="10-digit mobile number (optional)..."
+													maxlength="13"
+													autocomplete="off"
+												/>
+											</div>
+										</div>
 									</div>
 									<div class="form-group order-salesperson-col">
 										<label>Booked By (Salesperson)</label>
@@ -18878,6 +18956,83 @@
 				}
 			}
 
+			let currentOrderSaleMode = "party";
+
+			function setOrderSaleMode(mode) {
+				currentOrderSaleMode = mode === "retail" ? "retail" : "party";
+				const isRetail = currentOrderSaleMode === "retail";
+				const partyBtn = document.getElementById("ordModePartyBtn");
+				const retailBtn = document.getElementById("ordModeRetailBtn");
+				const partyWrap = document.getElementById("ordPartySelectWrap");
+				const retailWrap = document.getElementById("ordRetailFieldsWrap");
+				const partyInput = document.getElementById("ordPartyInput");
+				const custInput = document.getElementById("ordRetailCustomerName");
+
+				if (partyBtn) {
+					partyBtn.style.background = isRetail ? "transparent" : "#0f766e";
+					partyBtn.style.color = isRetail ? "#334155" : "#ffffff";
+				}
+				if (retailBtn) {
+					retailBtn.style.background = isRetail ? "#0f766e" : "transparent";
+					retailBtn.style.color = isRetail ? "#ffffff" : "#334155";
+				}
+				if (partyWrap) partyWrap.style.display = isRetail ? "none" : "block";
+				if (retailWrap) retailWrap.style.display = isRetail ? "block" : "none";
+				if (partyInput) partyInput.required = !isRetail;
+
+				if (isRetail && custInput) {
+					setTimeout(() => custInput.focus(), 40);
+				} else if (!isRetail && partyInput) {
+					setTimeout(() => partyInput.focus(), 40);
+				}
+			}
+
+			async function ensureRetailPartyAccount() {
+				const existing = (state.parties || []).find(
+					(p) =>
+						p.id === "PARTY_RETAIL_COUNTER" ||
+						p.isRetailAccount === true ||
+						(p.name && p.name.trim().toUpperCase() === "RETAIL / COUNTER SALE"),
+				);
+				if (existing) return existing;
+
+				const retailParty = {
+					id: "PARTY_RETAIL_COUNTER",
+					name: "RETAIL / COUNTER SALE",
+					area: "Counter / Retail",
+					mobile: "",
+					openingBalance: 0,
+					isRetailAccount: true,
+				};
+				const saved = await saveRecord("parties", retailParty);
+				if (!saved) {
+					throw new Error("Could not initialize Retail / Counter account.");
+				}
+				return retailParty;
+			}
+
+			function getOrderPartyContext(ord) {
+				if (ord && ord.isRetail) {
+					return {
+						id: ord.partyId || "PARTY_RETAIL_COUNTER",
+						name: ord.retailCustomerName || ord.partyName || "Walk-in Customer",
+						area: "Retail / Counter",
+						mobile: ord.retailCustomerMobile || "",
+						phone: ord.retailCustomerMobile || "",
+						isRetailAccount: true,
+					};
+				}
+				return (
+					(state.parties || []).find(
+						(p) =>
+							(ord.partyId && p.id === ord.partyId) ||
+							(p.name &&
+								ord.partyName &&
+								p.name.trim().toUpperCase() === ord.partyName.trim().toUpperCase()),
+					) || { name: ord?.partyName || "", area: "Nagpur", mobile: "" }
+				);
+			}
+
 			async function submitOrderMemo() {
 				const submitBtn =
 					document.getElementById("btnSubmitOrderMemo") ||
@@ -18892,13 +19047,39 @@
 					return;
 				}
 
+				const isRetailMode = currentOrderSaleMode === "retail";
 				const partyInput = document.getElementById("ordPartyInput");
-				const party = findPartyByName(partyInput.value);
-				if (!party) {
-					alert("Please select a valid Party from the dropdown list.");
-					if (submitBtn) submitBtn.classList.remove("btn-clicked-effect");
-					partyInput.focus();
-					return;
+				const retailCustInput = document.getElementById("ordRetailCustomerName");
+				const retailMobileInput = document.getElementById("ordRetailCustomerMobile");
+
+				let party = null;
+				let retailCustomerName = "";
+				let retailCustomerMobile = "";
+
+				if (isRetailMode) {
+					retailCustomerName = String(retailCustInput?.value || "").trim();
+					if (!retailCustomerName) {
+						alert("Please enter Customer or Staff Name for Retail sale.");
+						if (submitBtn) submitBtn.classList.remove("btn-clicked-effect");
+						if (retailCustInput) retailCustInput.focus();
+						return;
+					}
+					const rawDigits = String(retailMobileInput?.value || "").replace(/\D/g, "");
+					if (rawDigits.length > 0 && rawDigits.length < 10) {
+						alert("Please enter a valid 10-digit mobile number or leave it blank.");
+						if (submitBtn) submitBtn.classList.remove("btn-clicked-effect");
+						if (retailMobileInput) retailMobileInput.focus();
+						return;
+					}
+					retailCustomerMobile = rawDigits.length >= 10 ? rawDigits.slice(-10) : "";
+				} else {
+					party = findPartyByName(partyInput.value);
+					if (!party) {
+						alert("Please select a valid Party from the dropdown list.");
+						if (submitBtn) submitBtn.classList.remove("btn-clicked-effect");
+						partyInput.focus();
+						return;
+					}
 				}
 
 				if (memoCart.length === 0) {
@@ -18921,6 +19102,10 @@
 				}
 
 				try {
+					if (isRetailMode) {
+						party = await ensureRetailPartyAccount();
+					}
+					const displayPartyName = isRetailMode ? retailCustomerName : party.name;
 					const salespersonName = currentStaff
 						? currentStaff.name
 						: document.getElementById("ordSalesperson").value || "Direct";
@@ -18985,7 +19170,9 @@
 					const totalAmt = Number(
 						savedItems.reduce((s, it) => s + Number(it.totalAmt || 0), 0).toFixed(2),
 					);
-					const computedParty = getComputedParties().find((cp) => cp.id === party.id);
+					const computedParty = !isRetailMode
+						? getComputedParties().find((cp) => cp.id === party.id)
+						: null;
 					if (computedParty) {
 						const projectedDue = Number(computedParty.netBalance || 0) + totalAmt;
 						const limit = Number(computedParty.creditLimit || 0);
@@ -19040,12 +19227,19 @@
 							.join(", ") +
 						(savedItems.length > 3 ? ` (+${savedItems.length - 3} more)` : "");
 					const orderConfirmed = await confirmEntrySubmission({
-						icon: "📋",
-						title: "Review & Confirm Order",
+						icon: isRetailMode ? "🛒" : "📋",
+						title: isRetailMode ? "Review & Confirm Retail Order" : "Review & Confirm Order",
 						amount: totalAmt,
 						amountLabel: "Order Total",
 						rows: [
-							{ label: "Party Name", value: party.name, highlight: true },
+							{
+								label: isRetailMode ? "Retail Customer" : "Party Name",
+								value: displayPartyName,
+								highlight: true,
+							},
+							...(isRetailMode && retailCustomerMobile
+								? [{ label: "Mobile No.", value: retailCustomerMobile }]
+								: []),
 							{ label: "Order Date", value: fmtDate(ordDate) },
 							{ label: "Salesperson", value: salespersonName },
 							{ label: "Items", value: `${savedItems.length} item(s) • ${totalQty} units` },
@@ -19082,7 +19276,14 @@
 						gstPricingMode: gstPricingMode,
 						date: ordDate,
 						partyId: party.id,
-						partyName: party.name,
+						partyName: displayPartyName,
+						...(isRetailMode
+							? {
+									isRetail: true,
+									retailCustomerName: retailCustomerName,
+									retailCustomerMobile: retailCustomerMobile,
+								}
+							: {}),
 						salespersonName: salespersonName,
 						items: savedItems,
 						// For backwards compatibility with older reports and single-item tables:
@@ -19110,6 +19311,8 @@
 					memoCart = [];
 					renderMemoCart();
 					if (partyInput) partyInput.value = "";
+					if (retailCustInput) retailCustInput.value = "";
+					if (retailMobileInput) retailMobileInput.value = "";
 					const pInp = document.getElementById("ordProductInput");
 					if (pInp) pInp.value = "";
 					const rInp = document.getElementById("ordRate");
@@ -19124,16 +19327,17 @@
 					enqueuePartySms({
 						eventType: "order_confirm",
 						partyId: party.id,
-						partyName: party.name,
-						mobile: party.mobile || party.phone,
+						partyName: displayPartyName,
+						mobile: isRetailMode ? retailCustomerMobile : party.mobile || party.phone,
 						memoNo: newOrder.memoNo,
 						amount: newOrder.totalAmt,
 						qty: newOrder.orderQty,
 					});
+					const modalParty = getOrderPartyContext(newOrder);
 					if (typeof notifyOrderBookingBot === "function") {
-						notifyOrderBookingBot(newOrder, party, oldBal);
+						notifyOrderBookingBot(newOrder, modalParty, oldBal);
 					}
-					showOrderSuccessModal(newOrder, party);
+					showOrderSuccessModal(newOrder, modalParty);
 				} catch (err) {
 					console.error("Order submit error:", err);
 					showToast("⚠️ Error saving order. Please try again.");
@@ -19234,16 +19438,18 @@ Thank you!`;
 					btn.innerHTML = "⏳ Preparing...";
 				}
 				try {
-					const party = (typeof getComputedParties === "function"
-						? getComputedParties()
-						: state.parties
-					).find(
-						(p) =>
-							p.id === ord.partyId ||
-							(p.name &&
-								ord.partyName &&
-								p.name.trim().toUpperCase() === ord.partyName.trim().toUpperCase()),
-					) || { name: ord.partyName };
+					const party = ord.isRetail
+						? getOrderPartyContext(ord)
+						: (typeof getComputedParties === "function"
+								? getComputedParties()
+								: state.parties
+							).find(
+								(p) =>
+									p.id === ord.partyId ||
+									(p.name &&
+										ord.partyName &&
+										p.name.trim().toUpperCase() === ord.partyName.trim().toUpperCase()),
+							) || { name: ord.partyName };
 
 					const cleanPhone = party && party.mobile ? party.mobile.replace(/\D/g, "") : "";
 					const msg = getOrderMemoWhatsAppText(ord, party);
@@ -19514,15 +19720,15 @@ Thank you!`;
 						? ord.items.reduce((s, it) => s + Number(it.qty || 0), 0)
 						: ord.orderQty;
 
-				const computedParty = (
-					typeof getComputedParties === "function" ? getComputedParties() : state.parties
-				).find(
-					(p) =>
-						p.id === ord.partyId ||
-						(p.name &&
-							ord.partyName &&
-							p.name.trim().toUpperCase() === ord.partyName.trim().toUpperCase()),
-				);
+				const computedParty = !ord.isRetail
+					? (typeof getComputedParties === "function" ? getComputedParties() : state.parties).find(
+							(p) =>
+								p.id === ord.partyId ||
+								(p.name &&
+									ord.partyName &&
+									p.name.trim().toUpperCase() === ord.partyName.trim().toUpperCase()),
+						)
+					: null;
 				const netBal = computedParty ? Number(computedParty.netBalance || 0) : 0;
 				const currentDispatched =
 					typeof getOrderDispatchedAmount === "function" ? getOrderDispatchedAmount(ord) : 0;
@@ -19530,10 +19736,15 @@ Thank you!`;
 				const orderAmt = Number(ord.totalAmt || 0);
 				const afterBal = beforeBal + orderAmt;
 
+				const retailTagHtml = ord.isRetail
+					? '<span style="display:inline-flex;align-items:center;gap:2px;background:#fef3c7;color:#b45309;border:1px solid #fde68a;font-size:0.68rem;font-weight:800;padding:1px 6px;border-radius:999px;margin-left:6px;vertical-align:middle;">🛒 RETAIL</span>'
+					: "";
+
 				document.getElementById("succOrdDetails").innerHTML = `
         <div style="margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #e2e8f0;">
-          <div><strong>Dealer:</strong> ${ord.partyName} (${party ? party.area : "Nagpur"})</div>
-          <div><strong>Booked By:</strong> ${ord.salespersonName}</div>
+          <div><strong>${ord.isRetail ? "Customer" : "Dealer"}:</strong> ${escapeHtml(ord.partyName)} (${party ? escapeHtml(party.area || "Nagpur") : "Nagpur"})${retailTagHtml}</div>
+          ${ord.isRetail && ord.retailCustomerMobile ? `<div><strong>Mobile:</strong> ${escapeHtml(ord.retailCustomerMobile)}</div>` : ""}
+          <div><strong>Booked By:</strong> ${escapeHtml(ord.salespersonName)}</div>
           <div><strong>Memo Date:</strong> ${fmtDate(ord.date)}</div>
         </div>
         <div style="font-weight:700;color:var(--primary);margin-bottom:6px;">Items in Memo:</div>
@@ -20233,6 +20444,8 @@ Thank you!`;
           (o.orderNo || "").toLowerCase().includes(q) ||
           (o.memoNo || "").toLowerCase().includes(q) ||
           (o.partyName || "").toLowerCase().includes(q) ||
+          (o.isRetail && "retail".includes(q)) ||
+          (o.retailCustomerMobile || "").toLowerCase().includes(q) ||
           (o.productName || "").toLowerCase().includes(q) ||
           (o.salespersonName || "").toLowerCase().includes(q) ||
           (Array.isArray(o.items) && o.items.some(it => (it.productName || "").toLowerCase().includes(q)))
@@ -20495,11 +20708,19 @@ Thank you!`;
             : (isPartial ? ["Partial Bill", "pill-yellow"] : ["Pending", "pill-red"]));
         const lineTotal = Number(o.totalAmt || (Number(o.orderQty || 0) * Number(o.rate || 0)) || 0);
 
-        // Party Live Due Calculation with Quick Collect Payment Shortcut
-        const partyInfo = computedParties.find(p => p.name && p.name.trim().toLowerCase() === (o.partyName || "").trim().toLowerCase());
+        // Party Live Due Calculation with Quick Collect Payment Shortcut (skip aggregate balance for Retail orders)
+        const retailBadgeHtml = o.isRetail
+          ? `<span style="display:inline-flex;align-items:center;gap:2px;background:#fef3c7;color:#b45309;border:1px solid #fde68a;font-size:0.65rem;font-weight:800;padding:1px 6px;border-radius:999px;margin-left:5px;vertical-align:middle;">🛒 RETAIL</span>`
+          : "";
+        const partyInfo = !o.isRetail
+          ? computedParties.find(p => p.name && p.name.trim().toLowerCase() === (o.partyName || "").trim().toLowerCase())
+          : null;
         let partyDueHtml = "";
         let partyDueCardHtml = "";
-        if (partyInfo) {
+        if (o.isRetail && o.retailCustomerMobile) {
+          partyDueHtml = `<div style="font-size:0.71rem;color:#475569;font-weight:600;margin-top:2px;">📱 ${escapeHtml(o.retailCustomerMobile)}</div>`;
+          partyDueCardHtml = `<div style="font-size:0.75rem;color:#475569;font-weight:600;margin-top:3px;">📱 ${escapeHtml(o.retailCustomerMobile)}</div>`;
+        } else if (partyInfo) {
           const bal = Number(partyInfo.netBalance || 0);
           if (bal > 0) {
             partyDueHtml = `
@@ -20623,7 +20844,7 @@ Thank you!`;
               ${ageingHtml}
             </td>
             <td class="order-party-cell" style="min-width:140px;max-width:210px;padding:6px 8px;">
-              <div class="font-bold" style="color:#0f172a;line-height:1.25;font-size:0.80rem;">${escapeHtml(o.partyName)}</div>
+              <div class="font-bold" style="color:#0f172a;line-height:1.25;font-size:0.80rem;">${escapeHtml(o.partyName)}${retailBadgeHtml}</div>
               ${partyDueHtml}
               ${readyDispatchSubHtml}
             </td>
@@ -20667,7 +20888,7 @@ Thank you!`;
               <div style="margin-bottom:8px;">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                   <div style="flex:1;">
-                    <div style="font-size:1.02rem;font-weight:800;color:#0f172a;line-height:1.25;">${escapeHtml(o.partyName)}</div>
+                    <div style="font-size:1.02rem;font-weight:800;color:#0f172a;line-height:1.25;">${escapeHtml(o.partyName)}${retailBadgeHtml}</div>
                     ${partyDueCardHtml}
                   </div>
                   <div style="text-align:right;flex-shrink:0;">
@@ -24695,7 +24916,9 @@ ${closingNote}`;
 			function sendOrderWhatsApp(orderId) {
 				const ord = state.orders.find((o) => o.id === orderId || o.orderNo === String(orderId));
 				if (!ord) return;
-				const party = state.parties.find((p) => p.id === ord.partyId || p.name === ord.partyName);
+				const party = ord.isRetail
+					? getOrderPartyContext(ord)
+					: state.parties.find((p) => p.id === ord.partyId || p.name === ord.partyName);
 				showOrderSuccessModal(ord, party);
 			}
 
@@ -25784,7 +26007,7 @@ ${closingNote}`;
 					eventType: "order_dispatch",
 					partyId: ord.partyId,
 					partyName: ord.partyName,
-					mobile: compParty?.mobile || compParty?.phone,
+					mobile: ord.isRetail ? ord.retailCustomerMobile || "" : compParty?.mobile || compParty?.phone,
 					memoNo: ord.memoNo || ord.gstInvoiceNo || "",
 					qty: totalDispatchedNow,
 					date: fmtDate(ord.billDate || ord.dispatchDate),
@@ -28122,7 +28345,9 @@ ${closingNote}`;
 					.filter(Boolean)
 					.join("\n");
 
-				const cleanPhone = (gst.party.mobile || "").replace(/\D/g, "");
+				const cleanPhone = (
+					(ord.isRetail ? ord.retailCustomerMobile : gst.party.mobile) || ""
+				).replace(/\D/g, "");
 				const waUrl =
 					cleanPhone.length >= 10
 						? `https://wa.me/91${cleanPhone.slice(-10)}?text=${encodeURIComponent(msg)}`
@@ -34598,9 +34823,11 @@ ${closingNote}`;
 					return;
 				}
 
-				const party = state.parties.find(
-					(p) => p.id === ord.partyId || p.name === ord.partyName,
-				) || { name: ord.partyName, area: "Nagpur", mobile: "" };
+				const party = ord.isRetail
+					? getOrderPartyContext(ord)
+					: state.parties.find(
+							(p) => p.id === ord.partyId || p.name === ord.partyName,
+						) || { name: ord.partyName, area: "Nagpur", mobile: "" };
 				const isDispatched =
 					Number(ord.dispatchedQty || 0) > 0 ||
 					(typeof getOrderDispatchedAmount === "function" && getOrderDispatchedAmount(ord) > 0);
@@ -34676,10 +34903,12 @@ ${closingNote}`;
 				if (!ord) return;
 
 				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
-				const party = (typeof getComputedParties === "function"
-					? getComputedParties()
-					: state.parties
-				).find((p) => p.id === ord.partyId) || { name: ord.partyName, area: "Nagpur", mobile: "-" };
+				const party = ord.isRetail
+					? getOrderPartyContext(ord)
+					: (typeof getComputedParties === "function"
+							? getComputedParties()
+							: state.parties
+						).find((p) => p.id === ord.partyId) || { name: ord.partyName, area: "Nagpur", mobile: "-" };
 				const cleanPhone = (party.mobile || "").replace(/\D/g, "");
 				const dcNo = ord.dcNo || `DC-${ord.orderNo}`;
 				const memoDisplay = ord.memoNo ? ord.memoNo : `#${ord.orderNo}`;
@@ -34707,9 +34936,11 @@ ${closingNote}`;
 				);
 				if (!ord) return;
 
-				const party = state.parties.find(
-					(p) => p.id === ord.partyId || p.name === ord.partyName,
-				) || { name: ord.partyName, area: "Nagpur", mobile: "" };
+				const party = ord.isRetail
+					? getOrderPartyContext(ord)
+					: state.parties.find(
+							(p) => p.id === ord.partyId || p.name === ord.partyName,
+						) || { name: ord.partyName, area: "Nagpur", mobile: "" };
 				const cleanPhone = (party.mobile || "").replace(/\D/g, "");
 				const msg = getOrderMemoWhatsAppText(ord, party);
 				const waUrl =
