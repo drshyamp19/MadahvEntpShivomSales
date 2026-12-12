@@ -8607,19 +8607,26 @@
 								</div>
 							</div>
 
-							<!-- SMS Log Table -->
+							<!-- SMS Log Table / Cards -->
 							<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
 								<strong style="font-size: 0.85rem;">📋 Recent SMS Log</strong>
-								<select id="smsLogFilterStatus" class="form-control" style="width: auto; font-size: 0.78rem;" onchange="renderSmsLogTable()">
-									<option value="ALL">All Statuses</option>
-									<option value="sent">Sent ✅</option>
-									<option value="pending">Pending ⏳</option>
-									<option value="queued_limit">Queued (Limit) ⏸️</option>
-									<option value="queued_quiet">Queued (8 AM) 🌙</option>
-									<option value="failed">Failed ❌</option>
-								</select>
+								<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+									<div id="smsLogViewModeToggle" style="display: inline-flex; align-items: center; background: #f1f5f9; padding: 3px; border-radius: 8px; border: 1px solid #cbd5e1;">
+										<button type="button" id="btnSmsLogViewCards" class="btn btn-xs" onclick="setSmsLogViewMode('cards')" style="padding: 4px 10px; font-weight: 700; border-radius: 6px; border: none; background: #0f766e; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="Card View">📇 Cards</button>
+										<button type="button" id="btnSmsLogViewTable" class="btn btn-xs" onclick="setSmsLogViewMode('table')" style="padding: 4px 10px; font-weight: 600; border-radius: 6px; border: none; background: transparent; color: #475569; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="Table View">📊 Table</button>
+									</div>
+									<select id="smsLogFilterStatus" class="form-control" style="width: auto; font-size: 0.78rem;" onchange="renderSmsLogTable()">
+										<option value="ALL">All Statuses</option>
+										<option value="sent">Sent ✅</option>
+										<option value="pending">Pending ⏳</option>
+										<option value="queued_limit">Queued (Limit) ⏸️</option>
+										<option value="queued_quiet">Queued (8 AM) 🌙</option>
+										<option value="failed">Failed ❌</option>
+									</select>
+								</div>
 							</div>
-							<div class="table-wrap" style="max-height: 300px; overflow-y: auto;">
+							<div id="smsGatewayLogCards" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; max-height: 420px; overflow-y: auto; padding: 2px;"></div>
+							<div id="smsGatewayLogTableWrap" class="table-wrap" style="max-height: 300px; overflow-y: auto; display: none;">
 								<table class="data-table">
 									<thead>
 										<tr>
@@ -40312,43 +40319,100 @@ ${closingNote}`;
 				renderSmsLogTable();
 			}
 
+			let smsLogViewMode = localStorage.getItem("erp_sms_log_view_mode") || "cards";
+
+			function setSmsLogViewMode(mode) {
+				smsLogViewMode = mode === "table" ? "table" : "cards";
+				localStorage.setItem("erp_sms_log_view_mode", smsLogViewMode);
+				renderSmsLogTable();
+			}
+
+			function updateSmsLogViewModeUI() {
+				const btnCards = document.getElementById("btnSmsLogViewCards");
+				const btnTable = document.getElementById("btnSmsLogViewTable");
+				const cardsWrap = document.getElementById("smsGatewayLogCards");
+				const tableWrap = document.getElementById("smsGatewayLogTableWrap");
+				const isCards = smsLogViewMode === "cards";
+				if (btnCards) {
+					btnCards.style.background = isCards ? "#0f766e" : "transparent";
+					btnCards.style.color = isCards ? "#fff" : "#475569";
+					btnCards.style.fontWeight = isCards ? "700" : "600";
+				}
+				if (btnTable) {
+					btnTable.style.background = !isCards ? "#0f766e" : "transparent";
+					btnTable.style.color = !isCards ? "#fff" : "#475569";
+					btnTable.style.fontWeight = !isCards ? "700" : "600";
+				}
+				if (cardsWrap) cardsWrap.style.display = isCards ? "grid" : "none";
+				if (tableWrap) tableWrap.style.display = !isCards ? "block" : "none";
+			}
+
 			function renderSmsLogTable() {
+				updateSmsLogViewModeUI();
 				const body = document.getElementById("smsGatewayLogBody");
-				if (!body || !_smsGatewayStateCache) return;
+				const cardsEl = document.getElementById("smsGatewayLogCards");
+				if (!body || !cardsEl || !_smsGatewayStateCache) return;
 				const activeData = activeCompany === "SHIVOM" ? _smsGatewayStateCache.shivom : _smsGatewayStateCache.madhav;
 				const filter = document.getElementById("smsLogFilterStatus")?.value || "ALL";
-				const logs = (activeData?.logs || []).filter((r) => filter === "ALL" || r.status === filter);
+				const logs = (activeData?.logs || []).filter((r) => filter === "ALL" || r.status === filter).slice(0, 60);
 				if (logs.length === 0) {
+					cardsEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:16px;">No SMS logs found.</div>`;
 					body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px;">No SMS logs found.</td></tr>`;
 					return;
 				}
-				body.innerHTML = logs
-					.slice(0, 60)
-					.map((r) => {
-						const dt = new Date(r.createdAt).toLocaleString("en-IN", {
-							day: "2-digit",
-							month: "short",
-							hour: "2-digit",
-							minute: "2-digit",
-						});
-						const badge =
-							r.status === "sent"
-								? `<span class="pill pill-green">Sent ✅</span>`
-								: r.status === "failed"
-									? `<span class="pill pill-red" title="${escapeHtml(r.error || "")}">Failed ❌</span>`
-									: r.status === "queued_quiet"
-										? `<span class="pill pill-yellow">8 AM 🌙</span>`
-										: r.status === "queued_limit"
-											? `<span class="pill pill-yellow">Limit ⏸️</span>`
-											: r.status === "cancelled"
-												? `<span class="pill pill-gray">Cancelled</span>`
-												: `<span class="pill pill-blue">Pending ⏳</span>`;
-						const actions =
-							r.status === "failed" || r.status === "queued_limit" || r.status === "queued_quiet"
-								? `<button type="button" class="btn btn-sm btn-primary" onclick="retryGatewaySms('${r.id}')">Retry</button> <button type="button" class="btn btn-sm btn-outline" onclick="cancelGatewaySms('${r.id}')">Cancel</button>`
-								: r.status === "pending"
-									? `<button type="button" class="btn btn-sm btn-outline" onclick="cancelGatewaySms('${r.id}')">Cancel</button>`
-									: "";
+				const items = logs.map((r) => {
+					const dt = new Date(r.createdAt).toLocaleString("en-IN", {
+						day: "2-digit",
+						month: "short",
+						hour: "2-digit",
+						minute: "2-digit",
+					});
+					const badge =
+						r.status === "sent"
+							? `<span class="pill pill-green">Sent ✅</span>`
+							: r.status === "failed"
+								? `<span class="pill pill-red" title="${escapeHtml(r.error || "")}">Failed ❌</span>`
+								: r.status === "queued_quiet"
+									? `<span class="pill pill-yellow">8 AM 🌙</span>`
+									: r.status === "queued_limit"
+										? `<span class="pill pill-yellow">Limit ⏸️</span>`
+										: r.status === "cancelled"
+											? `<span class="pill pill-gray">Cancelled</span>`
+											: `<span class="pill pill-blue">Pending ⏳</span>`;
+					const actions =
+						r.status === "failed" || r.status === "queued_limit" || r.status === "queued_quiet"
+							? `<button type="button" class="btn btn-sm btn-primary" onclick="retryGatewaySms('${r.id}')">Retry</button> <button type="button" class="btn btn-sm btn-outline" onclick="cancelGatewaySms('${r.id}')">Cancel</button>`
+							: r.status === "pending"
+								? `<button type="button" class="btn btn-sm btn-outline" onclick="cancelGatewaySms('${r.id}')">Cancel</button>`
+								: "";
+					return { r, dt, badge, actions };
+				});
+
+				if (smsLogViewMode === "cards") {
+					cardsEl.innerHTML = items
+						.map(({ r, dt, badge, actions }) => {
+							return `<div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:0 1px 4px rgba(0,0,0,0.04);display:flex;flex-direction:column;gap:6px;">
+								<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+									<div style="min-width:0;">
+										<div style="font-size:0.84rem;font-weight:700;color:var(--text);line-height:1.25;word-break:break-word;">${escapeHtml(r.partyName)}</div>
+										<div style="font-size:0.74rem;color:var(--muted);margin-top:1px;">${escapeHtml(r.mobile)}</div>
+									</div>
+									<div style="flex-shrink:0;">${badge}</div>
+								</div>
+								<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:0.72rem;color:var(--muted);border-top:1px solid #f1f5f9;padding-top:5px;">
+									<span>🕒 ${dt}</span>
+									<span style="background:#f1f5f9;color:#334155;padding:1px 6px;border-radius:4px;font-weight:600;">${escapeHtml(r.eventType)}</span>
+								</div>
+								<div style="font-size:0.75rem;color:var(--text);line-height:1.35;word-break:break-word;">${escapeHtml(r.message)}${r.error ? `<div style="color:#dc2626;font-size:0.7rem;margin-top:3px;">${escapeHtml(r.error)}</div>` : ""}</div>
+								${actions ? `<div style="display:flex;gap:6px;justify-content:flex-end;padding-top:2px;">${actions}</div>` : ""}
+							</div>`;
+						})
+						.join("");
+					return;
+				}
+
+				body.innerHTML = items
+					.map(({ r, dt, badge, actions }) => {
 						return `<tr>
 							<td style="white-space:nowrap;font-size:0.75rem;">${dt}</td>
 							<td><strong>${escapeHtml(r.partyName)}</strong><div style="font-size:0.74rem;color:var(--muted);">${escapeHtml(r.mobile)}</div></td>
