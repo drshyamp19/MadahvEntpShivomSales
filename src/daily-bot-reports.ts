@@ -620,7 +620,9 @@ function computeMarketDueSummary(
 					c.mode === "Bank" ||
 					c.mode === "Online" ||
 					c.mode === "UPI" ||
-					(c.mode === "Cheque" && c.chequeStatus === "Cleared"),
+					(c.mode === "Cheque" &&
+						c.chequeStatus === "Cleared" &&
+						!c.alreadyAdjustedInOutstanding),
 			)
 			.reduce((s, c) => s + Number(c.amount || 0), 0);
 

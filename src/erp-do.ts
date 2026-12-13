@@ -187,10 +187,67 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		return next;
 	}
 
+	private migrateShivomPreAdjustedCheques(company: CompanyKey): void {
+		if (company !== "SHIVOM") return;
+		const migKey = "migrated_shivom_pre_adjusted_cheques_v1";
+		if (this.getMeta<boolean>(migKey, false)) return;
+
+		const targets = [
+			{ receiptNo: "RCP-032", partyName: "N R TRADING CO", amount: 6300 },
+			{ receiptNo: "RCP-062", partyName: "HARIOM STEEL", amount: 2880 },
+			{ receiptNo: "RCP-054", partyName: "KARTIK ENTERPRISES", amount: 4800 },
+		];
+
+		const now = Date.now();
+		this.ctx.storage.transactionSync(() => {
+			const rows = this.ctx.storage.sql
+				.exec<RecordRow>("SELECT collection, id, data, updated_at FROM records WHERE collection = 'collections'")
+				.toArray();
+			let changed = false;
+			for (const row of rows) {
+				let rec: ErpRecord;
+				try {
+					rec = JSON.parse(row.data) as ErpRecord;
+				} catch {
+					continue;
+				}
+				if (!rec || rec.mode !== "Cheque") continue;
+				const rNo = String(rec.receiptNo || "").trim().toUpperCase();
+				const pName = String(rec.partyName || "").trim().toUpperCase();
+				const amt = Number(rec.amount || 0);
+				const matched = targets.some(
+					(t) => rNo === t.receiptNo && pName === t.partyName && Math.abs(amt - t.amount) < 0.01,
+				);
+				if (!matched) continue;
+
+				rec.chequeStatus = "Cleared";
+				rec.chequeLocation = "CLEARED";
+				rec.alreadyAdjustedInOutstanding = true;
+				rec.depositAccount = rec.depositAccount || "ROSHAN";
+				rec.clearedDate = rec.clearedDate || "2026-12-13";
+				rec.bankRef = `Chq #${rec.chequeNo || "-"} (${rec.chequeBank || "Bank"}) - Cleared (Pre-Adjusted)`;
+				this.ctx.storage.sql.exec(
+					"UPDATE records SET data = ?, updated_at = ? WHERE collection = 'collections' AND id = ?",
+					JSON.stringify(rec),
+					now,
+					row.id,
+				);
+				changed = true;
+			}
+			if (changed) {
+				this.bumpRev();
+			}
+			this.setMeta(migKey, true);
+		});
+	}
+
 	private ensureSeeded(company: CompanyKey): void {
 		const seededKey = `seeded_v1_${company}`;
 		const already = this.getMeta<boolean>(seededKey, false);
-		if (already) return;
+		if (already) {
+			this.migrateShivomPreAdjustedCheques(company);
+			return;
+		}
 
 		const now = Date.now();
 		const seed = SEED_DATA[company.toLowerCase() as "madhav" | "shivom"];
@@ -234,6 +291,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			this.setMeta("rev", 1);
 			this.setMeta(seededKey, true);
 		});
+		this.migrateShivomPreAdjustedCheques(company);
 	}
 
 	private readCollection<T extends ErpRecord = ErpRecord>(collection: CollectionName): T[] {

@@ -16085,7 +16085,12 @@
 						.filter((c) => c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI")
 						.reduce((s, c) => s + Number(c.amount || 0), 0);
 					const chequeCleared = partyCols
-						.filter((c) => c.mode === "Cheque" && c.chequeStatus === "Cleared")
+						.filter(
+							(c) =>
+								c.mode === "Cheque" &&
+								c.chequeStatus === "Cleared" &&
+								!c.alreadyAdjustedInOutstanding,
+						)
 						.reduce((s, c) => s + Number(c.amount || 0), 0);
 					const totalPaid = cashPaid + bankPaid + chequeCleared;
 
@@ -17332,15 +17337,22 @@
 							computed.partyCols
 								.map((c) => {
 									const isUnclearedCheque = c.mode === "Cheque" && c.chequeStatus !== "Cleared";
+									const isPreAdjustedCheque =
+										c.mode === "Cheque" &&
+										c.chequeStatus === "Cleared" &&
+										!!c.alreadyAdjustedInOutstanding;
+									const skipBalDeduction = isUnclearedCheque || isPreAdjustedCheque;
 									const chqBadge = isUnclearedCheque
 										? ` <span class="pill ${c.chequeStatus === "Bounced" ? "pill-red" : "pill-yellow"}" style="font-size:0.65rem;">${c.chequeStatus || "Pending"}</span>`
-										: "";
+										: isPreAdjustedCheque
+											? ` <span class="pill pill-green" style="font-size:0.65rem;">Cleared (Pre-Adjusted)</span>`
+											: "";
 									return `
             <div class="ledger-row">
               <div><strong>${c.receiptNo}</strong> (${fmtDate(c.date)})${chqBadge}<br/><span style="color:var(--muted);">${c.bankRef || c.mode} (${c.salespersonName})</span></div>
-              <div class="text-right font-bold" style="color:${isUnclearedCheque ? "var(--muted)" : "#15803d"};">
-                ${isUnclearedCheque ? fmtINR(0) : `-${fmtINR(c.amount)}`}
-                ${isUnclearedCheque ? `<div style="font-size:0.7rem;color:var(--muted);font-weight:500;">Chq Amt: ${fmtINR(c.amount)}</div>` : ""}
+              <div class="text-right font-bold" style="color:${skipBalDeduction ? "var(--muted)" : "#15803d"};">
+                ${skipBalDeduction ? fmtINR(0) : `-${fmtINR(c.amount)}`}
+                ${skipBalDeduction ? `<div style="font-size:0.7rem;color:var(--muted);font-weight:500;">Chq Amt: ${fmtINR(c.amount)}</div>` : ""}
               </div>
             </div>
           `;
@@ -32410,7 +32422,12 @@ ${closingNote}`;
 						.filter((c) => c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI")
 						.reduce((s, c) => s + Number(c.amount || 0), 0);
 					const chequeCleared = partyCols
-						.filter((c) => c.mode === "Cheque" && c.chequeStatus === "Cleared")
+						.filter(
+							(c) =>
+								c.mode === "Cheque" &&
+								c.chequeStatus === "Cleared" &&
+								!c.alreadyAdjustedInOutstanding,
+						)
 						.reduce((s, c) => s + Number(c.amount || 0), 0);
 					const totalPaid = cashPaid + bankPaid + chequeCleared;
 
