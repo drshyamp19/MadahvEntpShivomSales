@@ -6625,6 +6625,17 @@
 						</div>
 					</div>
 
+					<!-- EXPENSES SUB-TABS -->
+					<div id="expSubTabsBar" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">
+						<button type="button" id="expSubTabBtnDaily" class="btn btn-primary btn-sm" onclick="switchExpensesSubTab('daily')" style="font-weight: 700;">
+							💸 Daily Expenses
+						</button>
+						<button type="button" id="expSubTabBtnPetrol" class="btn btn-outline btn-sm" onclick="switchExpensesSubTab('petrol')" style="font-weight: 700; display: none;">
+							⛽ Bike Petrol (KM) <span id="expSubTabPetrolBadge" class="badge" style="display: none; background: #fee2e2; color: #991b1b; margin-left: 4px;">0</span>
+						</button>
+					</div>
+
+					<div id="expSubTabDailyTopWrap">
 					<!-- EXPENSE ACCOUNT (PETTY CASH) WALLET CARD (OWNER ONLY) -->
 					<div class="card admin-only-item" id="pettyCashWalletCard" style="border-left: 4px solid #0f766e; background: linear-gradient(135deg, #f0fdfa 0%, #ffffff 100%); margin-bottom: 16px; display: none;">
 						<div class="card-header" style="flex-wrap: wrap; gap: 12px; align-items: center; background: transparent;">
@@ -6771,6 +6782,7 @@
 							</div>
 						</form>
 					</div>
+					</div>
 
 					<!-- DAILY BIKE PETROL (KM x RATE) TRACKER -->
 					<div class="card" id="petrolKmCard" style="border-left: 4px solid #0284c7; margin-bottom: 16px;">
@@ -6865,13 +6877,13 @@
 								<table>
 									<thead>
 										<tr>
-											<th>Salesperson</th>
+											<th class="petrol-admin-col">Salesperson</th>
 											<th class="text-right">Pending KM</th>
 											<th class="text-right">Pending Amount</th>
 											<th class="text-right">Paid KM</th>
 											<th class="text-right">Paid Amount</th>
 											<th class="text-right">Advance Bal</th>
-											<th class="text-center">Action</th>
+											<th class="text-center petrol-admin-col">Action</th>
 										</tr>
 									</thead>
 									<tbody id="petrolSummaryBody"></tbody>
@@ -6885,7 +6897,7 @@
 								<thead>
 									<tr>
 										<th>Date</th>
-										<th>Staff</th>
+										<th class="petrol-admin-col">Staff</th>
 										<th class="text-right">Start KM</th>
 										<th class="text-right">End KM</th>
 										<th class="text-right">Total KM × Rate</th>
@@ -6898,6 +6910,7 @@
 						</div>
 					</div>
 
+					<div id="expSubTabDailyBottomWrap">
 					<div class="grid-1">
 						<div class="card">
 							<div class="card-header" style="flex-wrap: wrap; gap: 8px">
@@ -7004,6 +7017,7 @@
 								<tbody id="staffAdvanceLedgerTableBody"></tbody>
 							</table>
 						</div>
+					</div>
 					</div>
 				</section>
 
@@ -32583,15 +32597,54 @@ ${closingNote}`;
 				renderExpensesTab();
 			}
 
+			let activeExpensesSubTab = "daily";
+
+			function switchExpensesSubTab(tab) {
+				activeExpensesSubTab = tab === "petrol" ? "petrol" : "daily";
+				applyExpensesSubTabVisibility();
+			}
+
+			function applyExpensesSubTabVisibility() {
+				const petrolBtn = document.getElementById("expSubTabBtnPetrol");
+				const canShowPetrol = petrolBtn && petrolBtn.style.display !== "none";
+				if (!canShowPetrol && activeExpensesSubTab === "petrol") {
+					activeExpensesSubTab = "daily";
+				}
+				const isPetrol = activeExpensesSubTab === "petrol";
+				const dailyBtn = document.getElementById("expSubTabBtnDaily");
+				if (dailyBtn) {
+					dailyBtn.className = isPetrol ? "btn btn-outline btn-sm" : "btn btn-primary btn-sm";
+				}
+				if (petrolBtn) {
+					petrolBtn.className = isPetrol ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+				}
+				const topWrap = document.getElementById("expSubTabDailyTopWrap");
+				const botWrap = document.getElementById("expSubTabDailyBottomWrap");
+				const petrolCard = document.getElementById("petrolKmCard");
+				if (topWrap) topWrap.style.display = isPetrol ? "none" : "block";
+				if (botWrap) botWrap.style.display = isPetrol ? "none" : "block";
+				if (petrolCard) petrolCard.style.display = isPetrol && canShowPetrol ? "block" : "none";
+			}
+
 			function renderPetrolKmSection(selMonth, allTime, isSalesperson, isAdmin) {
 				const canUsePetrolKm =
 					isAdmin ||
 					(currentStaff &&
 						(currentStaff.role === "Manager" ||
 							String(currentStaff.name || "").toUpperCase().includes("PRASHIK")));
+				const petrolBtnEl = document.getElementById("expSubTabBtnPetrol");
+				if (petrolBtnEl) petrolBtnEl.style.display = canUsePetrolKm ? "inline-flex" : "none";
 				const petrolCardEl = document.getElementById("petrolKmCard");
-				if (petrolCardEl) petrolCardEl.style.display = canUsePetrolKm ? "block" : "none";
-				if (!canUsePetrolKm) return;
+				if (!canUsePetrolKm) {
+					if (petrolCardEl) petrolCardEl.style.display = "none";
+					applyExpensesSubTabVisibility();
+					return;
+				}
+				applyExpensesSubTabVisibility();
+
+				document.querySelectorAll("#petrolKmCard .petrol-admin-col").forEach((el) => {
+					el.style.display = isAdmin ? "" : "none";
+				});
 
 				const petrolFormEl = document.getElementById("petrolKmEntryForm");
 				if (petrolFormEl) petrolFormEl.style.display = isAdmin ? "none" : "grid";
@@ -32632,6 +32685,15 @@ ${closingNote}`;
 					logs = logs.filter((k) => k.staff === currentStaff.name);
 				}
 
+				const badgeEl = document.getElementById("expSubTabPetrolBadge");
+				if (badgeEl) {
+					const badgeCount = isAdmin
+						? logs.filter((k) => k.entryType !== "advance" && !isPetrolKmOpen(k) && k.status === "Pending").length
+						: logs.filter((k) => isPetrolKmOpen(k)).length;
+					badgeEl.textContent = String(badgeCount);
+					badgeEl.style.display = badgeCount > 0 ? "inline-block" : "none";
+				}
+
 				// Monthly Summary (Owner & Manager/Prashik)
 				const sumWrap = document.getElementById("petrolMonthlySummaryWrap");
 				const sumBody = document.getElementById("petrolSummaryBody");
@@ -32656,25 +32718,25 @@ ${closingNote}`;
 							const advBal = getStaffPetrolAdvanceSummary(r.staff).balance;
 							return `
 								<tr>
-									<td class="font-bold">${escapeHtml(r.staff)}</td>
+									${isAdmin ? `<td class="font-bold">${escapeHtml(r.staff)}</td>` : ""}
 									<td class="text-right">${r.pendKm.toFixed(1)} km</td>
 									<td class="text-right font-bold" style="color:${r.pendAmt > 0 ? "#dc2626" : "#64748b"};">${fmtINR(r.pendAmt)}</td>
 									<td class="text-right">${r.paidKm.toFixed(1)} km</td>
 									<td class="text-right font-bold" style="color:#16a34a;">${fmtINR(r.paidAmt)}</td>
 									<td class="text-right font-bold" style="color:${advBal > 0 ? "#0369a1" : "#64748b"};">${fmtINR(advBal)}</td>
-									<td class="text-center">
-										${isAdmin && r.pendAmt > 0
+									${isAdmin ? `<td class="text-center">
+										${r.pendAmt > 0
 											? `<button type="button" class="btn btn-success btn-xs" onclick="openOwnerPayModal('petrol_staff_all', '${escapeHtml(r.staff)}')">✅ Pay All</button>`
 											: `<span style="font-size:0.74rem;color:#64748b;">-</span>`}
-									</td>
+									</td>` : ""}
 								</tr>
 							`;
 						}).join("")
-						: `<tr><td colspan="7" class="text-center" style="padding:12px;color:var(--muted);">No Petrol KM entries in this period.</td></tr>`;
+						: `<tr><td colspan="${isAdmin ? 7 : 5}" class="text-center" style="padding:12px;color:var(--muted);">No Petrol KM entries in this period.</td></tr>`;
 				}
 
 				if (logs.length === 0) {
-					tbody.innerHTML = `<tr><td colspan="7" class="text-center" style="padding:16px;color:var(--muted);">No Petrol KM entries yet.</td></tr>`;
+					tbody.innerHTML = `<tr><td colspan="${isAdmin ? 7 : 6}" class="text-center" style="padding:16px;color:var(--muted);">No Petrol KM entries yet.</td></tr>`;
 					return;
 				}
 				tbody.innerHTML = logs
@@ -32685,7 +32747,7 @@ ${closingNote}`;
 							return `
 								<tr style="background:#f0fdf4;">
 									<td>${fmtDate(k.date)}</td>
-									<td class="font-bold">${escapeHtml(k.staff || "-")}</td>
+									${isAdmin ? `<td class="font-bold">${escapeHtml(k.staff || "-")}</td>` : ""}
 									<td class="text-right" style="color:#64748b;">—</td>
 									<td class="text-right" style="color:#64748b;">—</td>
 									<td class="text-right font-bold" style="color:#15803d;">
@@ -32712,7 +32774,7 @@ ${closingNote}`;
 						return `
 							<tr>
 								<td>${fmtDate(k.date)}</td>
-								<td class="font-bold">${escapeHtml(k.staff || "-")}</td>
+								${isAdmin ? `<td class="font-bold">${escapeHtml(k.staff || "-")}</td>` : ""}
 								<td class="text-right">${k.startKm} ${startBtn}</td>
 								<td class="text-right">${k.endKm != null ? `${k.endKm} ${endBtn}` : `<span style="color:#94a3b8;">Pending</span>`}</td>
 								<td class="text-right font-bold" style="color:#0369a1;">
