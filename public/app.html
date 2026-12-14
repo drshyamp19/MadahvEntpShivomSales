@@ -6783,6 +6783,9 @@
 								</div>
 							</div>
 							<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-left: auto;">
+								<button type="button" class="btn btn-success btn-sm admin-only-item" onclick="openGivePetrolAdvanceModal()" style="font-weight: 700;">
+									➕ Give Petrol Advance
+								</button>
 								<button type="button" class="btn btn-outline btn-sm admin-only-item" onclick="openChangePetrolRateModal()" style="font-weight: 700; color: #0369a1; border-color: #7dd3fc; background: #fff;">
 									⚙️ Change KM Rate
 								</button>
@@ -6867,6 +6870,7 @@
 											<th class="text-right">Pending Amount</th>
 											<th class="text-right">Paid KM</th>
 											<th class="text-right">Paid Amount</th>
+											<th class="text-right">Advance Bal</th>
 											<th class="text-center">Action</th>
 										</tr>
 									</thead>
@@ -8810,6 +8814,7 @@
 							<option value="PettyCash" selected>💼 Expense Account (Petty Cash)</option>
 							<option value="Cash">💵 Cash (Counter)</option>
 							<option value="Bank">🏦 Bank / Online UPI</option>
+							<option value="PetrolAdvance" id="ownerPayModePetrolAdvOpt" style="display: none;">⛽ Adjust from Petrol Advance</option>
 						</select>
 					</div>
 					<div class="form-group" id="ownerPayBankGroup" style="display: none; margin-bottom: 10px;">
@@ -8842,6 +8847,52 @@
 					<div style="display: flex; gap: 8px; justify-content: flex-end;">
 						<button type="button" class="btn btn-outline" onclick="closeModal('changePetrolRateModal')">Cancel</button>
 						<button type="submit" class="btn btn-primary" style="font-weight: 700;">💾 Save Rate</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<!-- ==================== GIVE PETROL ADVANCE MODAL (OWNER ONLY) ==================== -->
+		<div class="modal-backdrop" id="givePetrolAdvanceModal">
+			<div class="modal" style="max-width: 440px; text-align: left;">
+				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">
+					<h3 style="margin: 0; color: #15803d; font-size: 1.12rem;">⛽ Give Petrol Advance</h3>
+					<button type="button" class="modal-close" onclick="closeModal('givePetrolAdvanceModal')" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #64748b;">✕</button>
+				</div>
+				<form onsubmit="handleSavePetrolAdvance(event)">
+					<div class="form-group" style="margin-bottom: 10px;">
+						<label style="font-weight: 700;">Salesperson / Staff *</label>
+						<select id="petrolAdvStaff" class="form-control" required></select>
+					</div>
+					<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+						<div class="form-group">
+							<label style="font-weight: 700;">Date *</label>
+							<input type="date" id="petrolAdvDate" class="form-control" required />
+						</div>
+						<div class="form-group">
+							<label style="font-weight: 700;">Advance Amount (₹) *</label>
+							<input type="number" id="petrolAdvAmount" class="form-control font-bold" min="1" step="1" placeholder="e.g. 500" required />
+						</div>
+					</div>
+					<div class="form-group" style="margin-bottom: 10px;">
+						<label style="font-weight: 700;">Paid From *</label>
+						<select id="petrolAdvMode" class="form-control" onchange="togglePetrolAdvBankGroup()" required>
+							<option value="Cash">💵 Cash (Counter)</option>
+							<option value="Bank">🏦 Bank / Online UPI</option>
+							<option value="PettyCash">💼 Expense Account (Petty Cash)</option>
+						</select>
+					</div>
+					<div class="form-group" id="petrolAdvBankGroup" style="display: none; margin-bottom: 10px;">
+						<label style="font-weight: 700;">Bank Account *</label>
+						<select id="petrolAdvBankAccount" class="form-control"></select>
+					</div>
+					<div class="form-group" style="margin-bottom: 12px;">
+						<label style="font-weight: 700;">Note (Optional)</label>
+						<input type="text" id="petrolAdvNote" class="form-control" placeholder="e.g. Weekly petrol advance" />
+					</div>
+					<div style="display: flex; gap: 8px; justify-content: flex-end;">
+						<button type="button" class="btn btn-outline" onclick="closeModal('givePetrolAdvanceModal')">Cancel</button>
+						<button type="submit" class="btn btn-success" style="font-weight: 700;">💾 Save Advance</button>
 					</div>
 				</form>
 			</div>
@@ -30875,13 +30926,41 @@ ${closingNote}`;
 				if (grp) grp.style.display = mode === "Bank" ? "block" : "none";
 			}
 
+			function getBankAccountsList() {
+				const list = typeof COMPANY_BANK_ACCOUNTS !== "undefined" && Array.isArray(COMPANY_BANK_ACCOUNTS)
+					? COMPANY_BANK_ACCOUNTS
+					: [];
+				const filtered = list.filter((a) => !a.company || a.company === activeCompany || a.company === "BOTH");
+				const accs = filtered.length ? filtered : list;
+				return accs.map((a) => ({
+					id: a.id,
+					label: a.shortName || a.name || a.id,
+					name: a.name || a.shortName || a.id,
+				}));
+			}
+
 			function populateBankSelectOptions(selId) {
 				const sel = document.getElementById(selId);
 				if (!sel) return;
-				const accs = typeof getBankAccountsList === "function" ? getBankAccountsList() : [];
+				const accs = getBankAccountsList();
 				sel.innerHTML = accs
 					.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.label || a.name || a.id)}</option>`)
 					.join("");
+			}
+
+			function getStaffPetrolAdvanceSummary(staffName) {
+				const logs = (state.pettyCashKmLogs || []).filter((k) => k.staff === staffName);
+				const totalGiven = logs
+					.filter((k) => k.entryType === "advance")
+					.reduce((s, k) => s + Number(k.amount || 0), 0);
+				const totalAdjusted = logs
+					.filter((k) => k.entryType !== "advance" && k.status === "Paid" && k.mode === "PetrolAdvance")
+					.reduce((s, k) => s + Number(k.amount || 0), 0);
+				return {
+					totalGiven: Number(totalGiven.toFixed(2)),
+					totalAdjusted: Number(totalAdjusted.toFixed(2)),
+					balance: Number((totalGiven - totalAdjusted).toFixed(2)),
+				};
 			}
 
 			function openOwnerPayModal(type, targetId) {
@@ -30893,6 +30972,9 @@ ${closingNote}`;
 				document.getElementById("ownerPayTargetId").value = targetId;
 				populateBankSelectOptions("ownerPayBankAccount");
 				const modeEl = document.getElementById("ownerPayMode");
+				const advOpt = document.getElementById("ownerPayModePetrolAdvOpt");
+				const isPetrolType = type === "petrol_single" || type === "petrol_staff_all";
+				if (advOpt) advOpt.style.display = isPetrolType ? "" : "none";
 				if (modeEl) modeEl.value = "PettyCash";
 				toggleOwnerPayBankGroup();
 
@@ -30922,12 +31004,19 @@ ${closingNote}`;
 				} else if (type === "petrol_single") {
 					const km = (state.pettyCashKmLogs || []).find((k) => k.id === targetId);
 					if (!km) return;
+					const advBal = getStaffPetrolAdvanceSummary(km.staff).balance;
+					if (advOpt) advOpt.textContent = `⛽ Adjust from Petrol Advance (Bal: ${fmtINR(advBal)})`;
+					if (advBal >= Number(km.amount || 0) && modeEl) {
+						modeEl.value = "PetrolAdvance";
+						toggleOwnerPayBankGroup();
+					}
 					if (titleEl) titleEl.textContent = "✅ Verify Meter Proof & Pay Petrol";
 					if (sumBox) {
 						sumBox.innerHTML = `
 							<div><strong>Staff:</strong> ${escapeHtml(km.staff || "-")} | <strong>Date:</strong> ${fmtDate(km.date)}</div>
 							<div><strong>Reading:</strong> ${km.startKm} → ${km.endKm} = <strong>${km.totalKm} km</strong> @ ₹${km.ratePerKm}/km</div>
 							<div style="margin-top:4px;font-size:1.05rem;font-weight:800;color:#0f766e;">Amount: ${fmtINR(km.amount)}</div>
+							${advBal > 0 ? `<div style="margin-top:2px;font-size:0.78rem;font-weight:700;color:#15803d;">Available Petrol Advance: ${fmtINR(advBal)}</div>` : ""}
 						`;
 					}
 					if (proofWrap && proofImgs) {
@@ -30939,19 +31028,28 @@ ${closingNote}`;
 					}
 				} else if (type === "petrol_staff_all") {
 					const staffName = targetId;
-					const pending = (state.pettyCashKmLogs || []).filter((k) => k.staff === staffName && k.status === "Pending");
+					const pending = (state.pettyCashKmLogs || []).filter(
+						(k) => k.entryType !== "advance" && k.staff === staffName && !isPetrolKmOpen(k) && k.status === "Pending",
+					);
+					if (pending.length === 0) {
+						alert("No completed Pending petrol entries to pay.");
+						return;
+					}
 					const totKm = pending.reduce((s, k) => s + Number(k.totalKm || 0), 0);
 					const totAmt = pending.reduce((s, k) => s + Number(k.amount || 0), 0);
+					const advBal = getStaffPetrolAdvanceSummary(staffName).balance;
+					if (advOpt) advOpt.textContent = `⛽ Adjust from Petrol Advance (Bal: ${fmtINR(advBal)})`;
 					if (titleEl) titleEl.textContent = "✅ Pay All Pending Petrol Claims";
 					if (sumBox) {
 						sumBox.innerHTML = `
 							<div><strong>Staff:</strong> ${escapeHtml(staffName)}</div>
 							<div><strong>Pending Entries:</strong> ${pending.length} days (${totKm.toFixed(1)} km total)</div>
 							<div style="margin-top:4px;font-size:1.05rem;font-weight:800;color:#0f766e;">Total Amount: ${fmtINR(totAmt)}</div>
+							${advBal > 0 ? `<div style="margin-top:2px;font-size:0.78rem;font-weight:700;color:#15803d;">Available Petrol Advance: ${fmtINR(advBal)}</div>` : ""}
 						`;
 					}
 					if (proofWrap) proofWrap.style.display = "none";
-					if (modeEl) modeEl.value = "Bank";
+					if (modeEl) modeEl.value = advBal >= totAmt && totAmt > 0 ? "PetrolAdvance" : "Bank";
 					toggleOwnerPayBankGroup();
 				}
 				openModal("ownerPayExpenseModal");
@@ -30986,7 +31084,13 @@ ${closingNote}`;
 				} else if (type === "petrol_single") {
 					const km = (state.pettyCashKmLogs || []).find((k) => k.id === targetId);
 					if (!km) return;
-					if ((mode === "PettyCash" || mode === "Cash") && Number(km.amount || 0) > 10000) {
+					if (mode === "PetrolAdvance") {
+						const advBal = getStaffPetrolAdvanceSummary(km.staff).balance;
+						if (advBal < Number(km.amount || 0)) {
+							alert(`Insufficient Petrol Advance balance for ${km.staff} (Available: ${fmtINR(advBal)}, Required: ${fmtINR(km.amount)}). Please give advance first or select Bank / Cash.`);
+							return;
+						}
+					} else if ((mode === "PettyCash" || mode === "Cash") && Number(km.amount || 0) > 10000) {
 						alert("⚠️ GST & Income Tax Rule (Sec 40A(3)): Amounts above ₹10,000 must be paid via Bank / Online UPI.");
 						return;
 					}
@@ -30996,11 +31100,23 @@ ${closingNote}`;
 					km.paidAt = new Date().toISOString();
 					km.paidBy = "Owner (Admin)";
 					await saveRecord("pettyCashKmLogs", km);
-					showToast(`✅ Petrol Paid: ${fmtINR(km.amount)} to ${km.staff}!`);
+					showToast(mode === "PetrolAdvance" ? `⛽ Adjusted ${fmtINR(km.amount)} from ${km.staff}'s Petrol Advance!` : `✅ Petrol Paid: ${fmtINR(km.amount)} to ${km.staff}!`);
 				} else if (type === "petrol_staff_all") {
-					const pending = (state.pettyCashKmLogs || []).filter((k) => k.staff === targetId && k.status === "Pending");
+					const pending = (state.pettyCashKmLogs || []).filter(
+						(k) => k.entryType !== "advance" && k.staff === targetId && !isPetrolKmOpen(k) && k.status === "Pending",
+					);
+					if (pending.length === 0) {
+						alert("No completed Pending petrol entries to pay.");
+						return;
+					}
 					const totAmt = pending.reduce((s, k) => s + Number(k.amount || 0), 0);
-					if ((mode === "PettyCash" || mode === "Cash") && totAmt > 10000) {
+					if (mode === "PetrolAdvance") {
+						const advBal = getStaffPetrolAdvanceSummary(targetId).balance;
+						if (advBal < totAmt) {
+							alert(`Insufficient Petrol Advance balance for ${targetId} (Available: ${fmtINR(advBal)}, Required: ${fmtINR(totAmt)}). Please give advance first or select Bank / Cash.`);
+							return;
+						}
+					} else if ((mode === "PettyCash" || mode === "Cash") && totAmt > 10000) {
 						alert("⚠️ GST & Income Tax Rule (Sec 40A(3)): Total payout above ₹10,000 must be paid via Bank / Online UPI.");
 						return;
 					}
@@ -31013,7 +31129,7 @@ ${closingNote}`;
 						km.paidBy = "Owner (Admin)";
 						await saveRecord("pettyCashKmLogs", km);
 					}
-					showToast(`✅ Paid all ${pending.length} petrol entries (${fmtINR(totAmt)}) to ${targetId}!`);
+					showToast(mode === "PetrolAdvance" ? `⛽ Adjusted all ${pending.length} entries (${fmtINR(totAmt)}) from ${targetId}'s Petrol Advance!` : `✅ Paid all ${pending.length} petrol entries (${fmtINR(totAmt)}) to ${targetId}!`);
 				}
 				closeModal("ownerPayExpenseModal");
 				renderExpensesTab();
@@ -31634,7 +31750,7 @@ ${closingNote}`;
 					.filter((x) => x.mode === "PettyCash" && x.status !== "Pending")
 					.reduce((s, x) => s + Number(x.amount || 0), 0);
 				const totalPetrolPaid = kmLogs
-					.filter((k) => k.mode === "PettyCash" && k.status === "Paid")
+					.filter((k) => k.mode === "PettyCash" && (k.status === "Paid" || k.entryType === "advance"))
 					.reduce((s, k) => s + Number(k.amount || 0), 0);
 				const balance = Number((totalTopups - totalExpPaid - totalPetrolPaid).toFixed(2));
 
@@ -31644,7 +31760,7 @@ ${closingNote}`;
 					.filter((x) => x.mode === "PettyCash" && x.status !== "Pending" && inPeriod(x.date))
 					.reduce((s, x) => s + Number(x.amount || 0), 0);
 				const periodPetrolPaid = kmLogs
-					.filter((k) => k.mode === "PettyCash" && k.status === "Paid" && inPeriod(k.date))
+					.filter((k) => k.mode === "PettyCash" && (k.status === "Paid" || k.entryType === "advance") && inPeriod(k.date))
 					.reduce((s, k) => s + Number(k.amount || 0), 0);
 
 				return {
@@ -31990,8 +32106,83 @@ ${closingNote}`;
 				}
 			}
 
+			function togglePetrolAdvBankGroup() {
+				const mode = document.getElementById("petrolAdvMode")?.value || "Cash";
+				const grp = document.getElementById("petrolAdvBankGroup");
+				if (grp) grp.style.display = mode === "Bank" ? "block" : "none";
+			}
+
+			function openGivePetrolAdvanceModal() {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can give Petrol Advance.");
+					return;
+				}
+				const sel = document.getElementById("petrolAdvStaff");
+				if (sel) {
+					const allMembers = typeof getAllStaffMembers === "function" ? getAllStaffMembers() : [];
+					const list = allMembers.filter((m) => m.role === "Manager" || String(m.name || "").toUpperCase().includes("PRASHIK"));
+					sel.innerHTML = (list.length ? list : [{ name: "PRASHIK HAJARE", role: "Manager" }])
+						.map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)} (${escapeHtml(m.role || "Manager")})</option>`)
+						.join("");
+				}
+				const dEl = document.getElementById("petrolAdvDate");
+				if (dEl) dEl.value = getLocalTodayStr();
+				const aEl = document.getElementById("petrolAdvAmount");
+				if (aEl) aEl.value = "";
+				const nEl = document.getElementById("petrolAdvNote");
+				if (nEl) nEl.value = "";
+				const mEl = document.getElementById("petrolAdvMode");
+				if (mEl) mEl.value = "Cash";
+				populateBankSelectOptions("petrolAdvBankAccount");
+				togglePetrolAdvBankGroup();
+				openModal("givePetrolAdvanceModal");
+			}
+
+			async function handleSavePetrolAdvance(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("Only Owner (Admin) can give Petrol Advance.");
+					return;
+				}
+				const staff = (document.getElementById("petrolAdvStaff")?.value || "PRASHIK HAJARE").trim();
+				const dateVal = (document.getElementById("petrolAdvDate")?.value || "").trim() || getLocalTodayStr();
+				const amount = Number(document.getElementById("petrolAdvAmount")?.value || 0);
+				const mode = document.getElementById("petrolAdvMode")?.value || "Cash";
+				const bankAccount = mode === "Bank" ? (document.getElementById("petrolAdvBankAccount")?.value || (activeCompany === "SHIVOM" ? "ROSHAN" : "IOB")) : null;
+				const note = (document.getElementById("petrolAdvNote")?.value || "").trim();
+
+				if (isNaN(amount) || amount <= 0) {
+					alert("Please enter a valid advance amount.");
+					return;
+				}
+				const rec = {
+					id: "PKM_ADV_" + Date.now(),
+					entryType: "advance",
+					date: dateVal,
+					staff,
+					startKm: null,
+					startPhoto: "",
+					endKm: null,
+					endPhoto: "",
+					totalKm: 0,
+					ratePerKm: 0,
+					amount: Number(amount.toFixed(2)),
+					status: "Advance",
+					mode,
+					bankAccount,
+					note,
+					createdAt: new Date().toISOString(),
+					updatedAt: new Date().toISOString(),
+				};
+				if (!state.pettyCashKmLogs) state.pettyCashKmLogs = [];
+				await saveRecord("pettyCashKmLogs", rec);
+				closeModal("givePetrolAdvanceModal");
+				showToast(`⛽ Petrol Advance ${fmtINR(amount)} given to ${staff}!`);
+				renderExpensesTab();
+			}
+
 			function isPetrolKmOpen(k) {
-				return Boolean(k) && (k.status === "Open" || (k.status === "Pending" && (k.endKm === null || k.endKm === undefined || k.endKm === "")));
+				return Boolean(k) && k.entryType !== "advance" && (k.status === "Open" || (k.status === "Pending" && (k.endKm === null || k.endKm === undefined || k.endKm === "")));
 			}
 
 			function handlePetrolEntryModeChange() {
@@ -32260,44 +32451,45 @@ ${closingNote}`;
 					logs = logs.filter((k) => k.staff === currentStaff.name);
 				}
 
-				// Monthly Summary (Owner only)
+				// Monthly Summary (Owner & Manager/Prashik)
 				const sumWrap = document.getElementById("petrolMonthlySummaryWrap");
 				const sumBody = document.getElementById("petrolSummaryBody");
 				if (sumWrap && sumBody) {
-					if (!isAdmin) {
-						sumWrap.style.display = "none";
-					} else {
-						sumWrap.style.display = "block";
-						const byStaff = {};
-						logs.forEach((k) => {
-							const st = k.staff || "Staff";
-							if (!byStaff[st]) byStaff[st] = { staff: st, pendKm: 0, pendAmt: 0, paidKm: 0, paidAmt: 0 };
-							if (k.status === "Pending") {
-								byStaff[st].pendKm += Number(k.totalKm || 0);
-								byStaff[st].pendAmt += Number(k.amount || 0);
-							} else if (k.status === "Paid") {
-								byStaff[st].paidKm += Number(k.totalKm || 0);
-								byStaff[st].paidAmt += Number(k.amount || 0);
-							}
-						});
-						const sumRows = Object.values(byStaff);
-						sumBody.innerHTML = sumRows.length
-							? sumRows.map((r) => `
+					sumWrap.style.display = "block";
+					const byStaff = {};
+					logs.forEach((k) => {
+						const st = k.staff || "Staff";
+						if (!byStaff[st]) byStaff[st] = { staff: st, pendKm: 0, pendAmt: 0, paidKm: 0, paidAmt: 0 };
+						if (k.entryType === "advance") return;
+						if (!isPetrolKmOpen(k) && k.status === "Pending") {
+							byStaff[st].pendKm += Number(k.totalKm || 0);
+							byStaff[st].pendAmt += Number(k.amount || 0);
+						} else if (k.status === "Paid") {
+							byStaff[st].paidKm += Number(k.totalKm || 0);
+							byStaff[st].paidAmt += Number(k.amount || 0);
+						}
+					});
+					const sumRows = Object.values(byStaff);
+					sumBody.innerHTML = sumRows.length
+						? sumRows.map((r) => {
+							const advBal = getStaffPetrolAdvanceSummary(r.staff).balance;
+							return `
 								<tr>
 									<td class="font-bold">${escapeHtml(r.staff)}</td>
 									<td class="text-right">${r.pendKm.toFixed(1)} km</td>
 									<td class="text-right font-bold" style="color:${r.pendAmt > 0 ? "#dc2626" : "#64748b"};">${fmtINR(r.pendAmt)}</td>
 									<td class="text-right">${r.paidKm.toFixed(1)} km</td>
 									<td class="text-right font-bold" style="color:#16a34a;">${fmtINR(r.paidAmt)}</td>
+									<td class="text-right font-bold" style="color:${advBal > 0 ? "#0369a1" : "#64748b"};">${fmtINR(advBal)}</td>
 									<td class="text-center">
 										${isAdmin && r.pendAmt > 0
 											? `<button type="button" class="btn btn-success btn-xs" onclick="openOwnerPayModal('petrol_staff_all', '${escapeHtml(r.staff)}')">✅ Pay All</button>`
 											: `<span style="font-size:0.74rem;color:#64748b;">-</span>`}
 									</td>
 								</tr>
-							`).join("")
-							: `<tr><td colspan="6" class="text-center" style="padding:12px;color:var(--muted);">No Petrol KM entries in this period.</td></tr>`;
-					}
+							`;
+						}).join("")
+						: `<tr><td colspan="7" class="text-center" style="padding:12px;color:var(--muted);">No Petrol KM entries in this period.</td></tr>`;
 				}
 
 				if (logs.length === 0) {
@@ -32307,11 +32499,31 @@ ${closingNote}`;
 				tbody.innerHTML = logs
 					.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
 					.map((k) => {
+						if (k.entryType === "advance") {
+							const advBadge = `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:700;">⛽ Petrol Advance (${escapeHtml(k.mode || "Cash")})</span>`;
+							return `
+								<tr style="background:#f0fdf4;">
+									<td>${fmtDate(k.date)}</td>
+									<td class="font-bold">${escapeHtml(k.staff || "-")}</td>
+									<td class="text-right" style="color:#64748b;">—</td>
+									<td class="text-right" style="color:#64748b;">—</td>
+									<td class="text-right font-bold" style="color:#15803d;">
+										Advance: ${fmtINR(k.amount)}${k.note ? `<div style="font-size:0.72rem;color:#475569;font-weight:500;">${escapeHtml(k.note)}</div>` : ""}
+									</td>
+									<td class="text-center">${advBadge}</td>
+									<td class="text-center">
+										<div style="display:inline-flex;gap:4px;align-items:center;">
+											${isAdmin ? `<button type="button" class="btn btn-danger btn-xs" onclick="deletePetrolKm('${k.id}')">🗑️</button>` : ""}
+										</div>
+									</td>
+								</tr>
+							`;
+						}
 						const isOpen = isPetrolKmOpen(k);
 						const stBadge = isOpen
 							? `<span class="badge" style="background:#fef3c7;color:#92400e;font-weight:700;">🌅 Morning Open</span>`
 							: (k.status === "Paid"
-								? `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:700;">🟢 Paid</span>`
+								? `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:700;">🟢 Paid${k.mode === "PetrolAdvance" ? " (Adv)" : ""}</span>`
 								: `<span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:700;">🔴 Pending</span>`);
 						const startBtn = k.startPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.startPhoto)}', 'Start Meter (${k.startKm} km)')">📷</button>` : "";
 						const endBtn = k.endPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.endPhoto)}', 'End Meter (${k.endKm} km)')">📷</button>` : "";

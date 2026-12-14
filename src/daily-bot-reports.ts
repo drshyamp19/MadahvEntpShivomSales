@@ -389,7 +389,7 @@ function computePettyCashBalance(snapshot: ErpStateSnapshot): number {
 		.filter((x) => x.mode === "PettyCash" && x.status !== "Pending")
 		.reduce((s, x) => s + Number(x.amount || 0), 0);
 	const totalPetrolPaid = asArray(snapshot.pettyCashKmLogs)
-		.filter((k) => k.mode === "PettyCash" && k.status === "Paid")
+		.filter((k) => k.mode === "PettyCash" && (k.status === "Paid" || k.entryType === "advance"))
 		.reduce((s, k) => s + Number(k.amount || 0), 0);
 	return Number((totalTopups - totalExpPaid - totalPetrolPaid).toFixed(2));
 }
@@ -1208,7 +1208,7 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 	);
 
 	const dayKmLogs = asArray(snapshot.pettyCashKmLogs).filter(
-		(k) => recordDateOnly(k.date) === istDateStr,
+		(k) => recordDateOnly(k.date) === istDateStr && k.entryType !== "advance",
 	);
 	const totalKmToday = dayKmLogs.reduce((s, k) => s + Number(k.totalKm || 0), 0);
 	const totalKmAmtToday = dayKmLogs.reduce((s, k) => s + Number(k.amount || 0), 0);

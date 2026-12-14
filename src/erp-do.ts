@@ -921,7 +921,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			};
 		}
 
-		// For pettyCashKmLogs, non-admin staff cannot self-approve or mark as Paid
+		// For pettyCashKmLogs, non-admin staff cannot self-approve, mark as Paid, or create/modify Advances
 		if (collection === "pettyCashKmLogs" && !actorIsAdmin) {
 			const existingRows = this.ctx.storage.sql
 				.exec<RecordRow>(
@@ -931,6 +931,14 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				.toArray();
 			const existing =
 				existingRows.length > 0 ? (JSON.parse(existingRows[0].data) as ErpRecord) : null;
+			if (item.entryType === "advance" || existing?.entryType === "advance") {
+				return {
+					rev: this.getRev(),
+					item,
+					forbidden: true,
+					error: "Only Owner (Admin) can add or modify Petrol Advances.",
+				};
+			}
 			if (existing && existing.status === "Paid") {
 				item.status = "Paid";
 			} else {
