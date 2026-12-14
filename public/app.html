@@ -32604,6 +32604,8 @@ ${closingNote}`;
 				const dEl = document.getElementById("petrolDate");
 				if (dEl && !dEl.value) dEl.value = getLocalTodayStr();
 
+				const sGrp = document.getElementById("petrolStaffGroup");
+				if (sGrp) sGrp.style.display = !isAdmin && currentStaff ? "none" : "block";
 				const sSel = document.getElementById("petrolStaffSelect");
 				if (sSel) {
 					if (!isAdmin && currentStaff) {
