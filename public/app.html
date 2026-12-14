@@ -8704,6 +8704,27 @@
 								</div>
 							</div>
 
+							<!-- SMS Gateway Sub-Tab Navigation -->
+							<div class="subtab-bar" id="smsSubTabsBar">
+								<button
+									type="button"
+									id="smsSubTab-log"
+									class="subtab-btn active"
+									onclick="switchSmsSubTab('log')"
+								>
+									📋 Recent SMS Log
+								</button>
+								<button
+									type="button"
+									id="smsSubTab-settings"
+									class="subtab-btn inactive"
+									onclick="switchSmsSubTab('settings')"
+								>
+									⚙️ Settings &amp; Test SMS
+								</button>
+							</div>
+
+							<div id="smsPane-settings" style="display: none">
 							<!-- Active Shop Controls (Owner-Only Limit + Toggles) -->
 							<div style="background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 14px;">
 								<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9;">
@@ -8756,7 +8777,9 @@
 									<button type="button" class="btn btn-sm btn-teal" style="font-weight: 700;" onclick="sendTestGatewaySms()">📤 Send Test SMS</button>
 								</div>
 							</div>
+							</div>
 
+							<div id="smsPane-log">
 							<!-- SMS Log Table / Cards -->
 							<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
 								<strong style="font-size: 0.85rem;">📋 Recent SMS Log</strong>
@@ -8790,6 +8813,7 @@
 									</thead>
 									<tbody id="smsGatewayLogBody"></tbody>
 								</table>
+							</div>
 							</div>
 						</div>
 					</div>
@@ -39492,6 +39516,10 @@ ${closingNote}`;
 
 			function switchStaffCashSubTab(sub) {
 				switchSimpleSubTab("cashSubTab-", "cashPane-", ["overview", "cheques", "history"], sub || "overview");
+			}
+
+			function switchSmsSubTab(sub) {
+				switchSimpleSubTab("smsSubTab-", "smsPane-", ["log", "settings"], sub || "log");
 			}
 
 			function switchAccountingSubTab(sub) {
