@@ -765,4 +765,105 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 			),
 		).toBe(true);
 	});
+
+	it("atomically approves return requests and prevents duplicate credit notes", async () => {
+		const { data: ownerLogin } = await loginAs("9309543825", "9850", "unified");
+		const ownerToken = ownerLogin.token!;
+
+		const reqId = "RR_ATOMIC_TEST_1";
+		const createRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/records/returnRequests?co=MADHAV`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${ownerToken}`,
+			},
+			body: JSON.stringify({
+				id: reqId,
+				date: "2026-12-14",
+				partyId: "P_TEST_ATOMIC",
+				partyName: "Atomic Test Dealer",
+				productId: "PROD_TEST_ATOMIC",
+				productName: "Test Stove",
+				qty: 2,
+				rate: 4460,
+				totalAmt: 8920,
+				returnCondition: "Good",
+				reason: "Transit dent",
+				status: "Pending",
+			}),
+		});
+		expect(createRes.status).toBe(200);
+
+		const cnRec = {
+			id: "SR_ATOMIC_TEST_1",
+			cnNo: "CN/26-27/999",
+			date: "2026-12-14",
+			partyId: "P_TEST_ATOMIC",
+			partyName: "Atomic Test Dealer",
+			productId: "PROD_TEST_ATOMIC",
+			productName: "Test Stove",
+			qty: 2,
+			rate: 4460,
+			totalCreditAmt: 8920,
+			returnCondition: "Good",
+			reason: "Transit dent",
+			returnRequestId: reqId,
+		};
+
+		// First atomic approve creates CN and marks Return Request Approved
+		const app1Res = await SELF.fetch(`${MADHAV_ORIGIN}/api/return-requests/approve?co=MADHAV`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${ownerToken}`,
+			},
+			body: JSON.stringify({ reqId, rate: 4460, cnRec }),
+		});
+		expect(app1Res.status).toBe(200);
+		const app1Json = (await app1Res.json()) as {
+			ok: boolean;
+			alreadyHadCn: boolean;
+			returnRequest: { status: string; cnNo: string; creditNoteId: string };
+			salesReturn: { id: string; cnNo: string };
+		};
+		expect(app1Json.ok).toBe(true);
+		expect(app1Json.alreadyHadCn).toBe(false);
+		expect(app1Json.returnRequest.status).toBe("Approved");
+		expect(app1Json.returnRequest.cnNo).toBe("CN/26-27/999");
+
+		// Second atomic approve with a new CN payload must reuse existing CN and NOT duplicate
+		const app2Res = await SELF.fetch(`${MADHAV_ORIGIN}/api/return-requests/approve?co=MADHAV`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${ownerToken}`,
+			},
+			body: JSON.stringify({
+				reqId,
+				rate: 4460,
+				cnRec: { ...cnRec, id: "SR_ATOMIC_TEST_DUP", cnNo: "CN/26-27/998" },
+			}),
+		});
+		expect(app2Res.status).toBe(200);
+		const app2Json = (await app2Res.json()) as {
+			ok: boolean;
+			alreadyHadCn: boolean;
+			salesReturn: { id: string; cnNo: string };
+		};
+		expect(app2Json.ok).toBe(true);
+		expect(app2Json.alreadyHadCn).toBe(true);
+		expect(app2Json.salesReturn.id).toBe("SR_ATOMIC_TEST_1");
+
+		const stateRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/state?co=MADHAV`, {
+			headers: { Authorization: `Bearer ${ownerToken}` },
+		});
+		const stateJson = (await stateRes.json()) as {
+			salesReturns: Array<{ id: string; returnRequestId?: string }>;
+			returnRequests: Array<{ id: string; status: string }>;
+		};
+		const matchingCns = stateJson.salesReturns.filter((sr) => sr.returnRequestId === reqId);
+		expect(matchingCns).toHaveLength(1);
+		const matchingReq = stateJson.returnRequests.find((rr) => rr.id === reqId);
+		expect(matchingReq?.status).toBe("Approved");
+	});
 });

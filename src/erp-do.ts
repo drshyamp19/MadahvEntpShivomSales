@@ -1017,6 +1017,204 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		return { rev, item: publicItem };
 	}
 
+	async approveReturnRequest(
+		company: CompanyKey,
+		reqId: string,
+		cnRecInput: ErpRecord | null,
+		rate: number,
+		actor: string,
+		actorRole = "",
+	): Promise<{
+		ok: boolean;
+		rev: number;
+		returnRequest?: ErpRecord;
+		salesReturn?: ErpRecord;
+		alreadyHadCn?: boolean;
+		locked?: boolean;
+		error?: string;
+	}> {
+		this.ensureSeeded(company);
+		const cleanReqId = String(reqId || "").trim();
+		if (!cleanReqId) {
+			return { ok: false, rev: this.getRev(), error: "Return request id is required" };
+		}
+
+		const reqRows = this.ctx.storage.sql
+			.exec<RecordRow>(
+				"SELECT data FROM records WHERE collection = 'returnRequests' AND id = ?",
+				cleanReqId,
+			)
+			.toArray();
+		if (reqRows.length === 0) {
+			return { ok: false, rev: this.getRev(), error: "Return request not found" };
+		}
+		const existingReq = JSON.parse(reqRows[0].data) as ErpRecord;
+
+		const salesReturnRows = this.ctx.storage.sql
+			.exec<RecordRow>("SELECT data FROM records WHERE collection = 'salesReturns'")
+			.toArray();
+		let existingCn: ErpRecord | null = null;
+		for (const row of salesReturnRows) {
+			try {
+				const parsed = JSON.parse(row.data) as ErpRecord;
+				if (parsed && parsed.returnRequestId === cleanReqId) {
+					existingCn = parsed;
+					break;
+				}
+			} catch {
+				// ignore malformed row
+			}
+		}
+
+		const now = Date.now();
+		const nowIso = new Date(now).toISOString();
+
+		if (existingCn) {
+			const linkedReq: ErpRecord = {
+				...existingReq,
+				rate: Number(existingCn.rate || existingReq.rate || 0),
+				totalAmt: Number(existingCn.totalCreditAmt || existingReq.totalAmt || 0),
+				status: "Approved",
+				approvedBy: String(existingReq.approvedBy || actor || "Owner"),
+				approvedAt: String(existingReq.approvedAt || nowIso),
+				creditNoteId: existingCn.id,
+				cnNo: existingCn.cnNo,
+			};
+			this.ctx.storage.sql.exec(
+				"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
+				"returnRequests",
+				cleanReqId,
+				JSON.stringify(linkedReq),
+				now,
+			);
+			const rev = this.bumpRev();
+			this.broadcast({
+				type: "upsert",
+				company,
+				collection: "returnRequests",
+				id: cleanReqId,
+				item: linkedReq,
+				rev,
+				actor,
+				ts: now,
+			});
+			this.appendAuditLog(
+				company,
+				"UPDATE",
+				"returnRequests",
+				cleanReqId,
+				actor,
+				actorRole || "Owner",
+				this.summarizeAuditRecord("returnRequests", linkedReq),
+				existingReq,
+				linkedReq,
+			);
+			return {
+				ok: true,
+				rev,
+				returnRequest: linkedReq,
+				salesReturn: existingCn,
+				alreadyHadCn: true,
+			};
+		}
+
+		if (!cnRecInput || !cnRecInput.id) {
+			return { ok: false, rev: this.getRev(), error: "Credit Note payload is required" };
+		}
+		const finalRate = Number(rate || cnRecInput.rate || 0);
+		if (!Number.isFinite(finalRate) || finalRate <= 0) {
+			return { ok: false, rev: this.getRev(), error: "Valid positive rate is required" };
+		}
+
+		const lockCheck = this.checkPeriodLock(cnRecInput.date || existingReq.date);
+		if (lockCheck.locked) {
+			return { ok: false, rev: this.getRev(), locked: true, error: lockCheck.reason };
+		}
+
+		const cnRec: ErpRecord = {
+			...cnRecInput,
+			returnRequestId: cleanReqId,
+		};
+		const cnId = String(cnRec.id);
+		const updatedReq: ErpRecord = {
+			...existingReq,
+			rate: finalRate,
+			totalAmt: Number(cnRec.totalCreditAmt || existingReq.totalAmt || 0),
+			status: "Approved",
+			approvedBy: actor || "Owner",
+			approvedAt: nowIso,
+			creditNoteId: cnId,
+			cnNo: cnRec.cnNo,
+		};
+
+		this.ctx.storage.sql.exec(
+			"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
+			"salesReturns",
+			cnId,
+			JSON.stringify(cnRec),
+			now,
+		);
+		this.ctx.storage.sql.exec(
+			"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
+			"returnRequests",
+			cleanReqId,
+			JSON.stringify(updatedReq),
+			now,
+		);
+		const rev = this.bumpRev();
+
+		this.broadcast({
+			type: "upsert",
+			company,
+			collection: "salesReturns",
+			id: cnId,
+			item: cnRec,
+			rev,
+			actor,
+			ts: now,
+		});
+		this.broadcast({
+			type: "upsert",
+			company,
+			collection: "returnRequests",
+			id: cleanReqId,
+			item: updatedReq,
+			rev,
+			actor,
+			ts: now,
+		});
+		this.appendAuditLog(
+			company,
+			"CREATE",
+			"salesReturns",
+			cnId,
+			actor,
+			actorRole || "Owner",
+			this.summarizeAuditRecord("salesReturns", cnRec),
+			null,
+			cnRec,
+		);
+		this.appendAuditLog(
+			company,
+			"UPDATE",
+			"returnRequests",
+			cleanReqId,
+			actor,
+			actorRole || "Owner",
+			this.summarizeAuditRecord("returnRequests", updatedReq),
+			existingReq,
+			updatedReq,
+		);
+
+		return {
+			ok: true,
+			rev,
+			returnRequest: updatedReq,
+			salesReturn: cnRec,
+			alreadyHadCn: false,
+		};
+	}
+
 	private bumpNumberHighWater(
 		company: CompanyKey,
 		collection: CollectionName,

@@ -1272,6 +1272,48 @@ export default {
 				return jsonNoStore({ ok: true, ...result });
 			}
 
+			if (pathname === "/api/return-requests/approve" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin) {
+					return jsonNoStore(
+						{ ok: false, error: "Only Owner Admin can approve Return Requests" },
+						403,
+					);
+				}
+				const body = (await request.json().catch(() => null)) as {
+					reqId?: string;
+					rate?: number;
+					cnRec?: ErpRecord | null;
+				} | null;
+				const reqId = String(body?.reqId || "").trim();
+				if (!reqId) {
+					return jsonNoStore({ ok: false, error: "Return request id is required" }, 400);
+				}
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const result = await getLedgerStub(co).approveReturnRequest(
+					co,
+					reqId,
+					body?.cnRec || null,
+					Number(body?.rate || 0),
+					session.name,
+					session.role,
+				);
+				if (result.locked) {
+					return jsonNoStore(
+						{ ok: false, error: result.error || "Period is locked by Owner" },
+						423,
+					);
+				}
+				if (!result.ok) {
+					return jsonNoStore(
+						{ ok: false, error: result.error || "Failed to approve return request" },
+						result.error === "Return request not found" ? 404 : 400,
+					);
+				}
+				return jsonNoStore(result);
+			}
+
 			if (pathname === "/api/trash/restore" && request.method === "POST") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);

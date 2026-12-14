@@ -29816,20 +29816,34 @@ ${closingNote}`;
 					_approvingReturnIds.add(reqId);
 					renderReturnRequestsTab();
 					try {
-						const linkedReq = {
-							...req,
-							rate: Number(existingCn.rate || req.rate || 0),
-							totalAmt: Number(existingCn.totalCreditAmt || req.totalAmt || 0),
-							status: "Approved",
-							approvedBy: req.approvedBy || currentOwnerProfile?.name || "Owner",
-							approvedAt: req.approvedAt || new Date().toISOString(),
-							creditNoteId: existingCn.id,
-							cnNo: existingCn.cnNo,
-						};
-						const linkedOk = await saveRecord("returnRequests", linkedReq);
-						if (linkedOk) {
-							showToast(`✅ Linked existing Credit Note ${existingCn.cnNo} and marked Approved!`);
+						const res = await apiFetch(
+							`/api/return-requests/approve?co=${encodeURIComponent(activeCompany)}`,
+							{
+								method: "POST",
+								body: JSON.stringify({
+									reqId: req.id,
+									rate: Number(existingCn.rate || req.rate || 0),
+									cnRec: null,
+								}),
+							},
+						);
+						const data = await res.json().catch(() => null);
+						if (!res.ok || !data || !data.ok) {
+							alert(`❌ Could not link Credit Note (${res.status}): ${data?.error || "Server error"}`);
+							if (res.status === 401) await handleUnauthorizedResponse();
+							return;
 						}
+						if (data.rev) state.rev = data.rev;
+						if (data.returnRequest) {
+							const rIdx = (state.returnRequests || []).findIndex((x) => x && x.id === data.returnRequest.id);
+							if (rIdx >= 0) state.returnRequests[rIdx] = data.returnRequest;
+						}
+						persistLocalNow();
+						refreshAll();
+						showToast(`✅ Linked existing Credit Note ${existingCn.cnNo} and marked Approved!`);
+					} catch (err) {
+						console.error("approveReturnRequest link error:", err);
+						alert("⚠️ Network error while approving return request. Please try again.");
 					} finally {
 						_approvingReturnIds.delete(reqId);
 						renderReturnRequestsTab();
@@ -29871,38 +29885,52 @@ ${closingNote}`;
 						requestId: req.id,
 					});
 
+					const res = await apiFetch(
+						`/api/return-requests/approve?co=${encodeURIComponent(activeCompany)}`,
+						{
+							method: "POST",
+							body: JSON.stringify({
+								reqId: req.id,
+								rate: finalRate,
+								cnRec,
+							}),
+						},
+					);
+					const data = await res.json().catch(() => null);
+					if (!res.ok || !data || !data.ok) {
+						alert(`❌ Approval failed (${res.status}): ${data?.error || "Server error"}`);
+						if (res.status === 401) await handleUnauthorizedResponse();
+						return;
+					}
+
+					if (data.rev) state.rev = data.rev;
 					if (!state.salesReturns) state.salesReturns = [];
-					const cnSaved = await saveRecord("salesReturns", cnRec);
-					if (!cnSaved) {
-						showToast("❌ Failed to save Credit Note. Return request left Pending.");
-						return;
-					}
+					const savedCn = data.salesReturn || cnRec;
+					const cnIdx = state.salesReturns.findIndex((x) => x && x.id === savedCn.id);
+					if (cnIdx >= 0) state.salesReturns[cnIdx] = savedCn;
+					else state.salesReturns.unshift(savedCn);
 
-					const updatedReq = {
-						...req,
-						rate: finalRate,
-						totalAmt: cnRec.totalCreditAmt,
-						status: "Approved",
-						approvedBy: currentOwnerProfile?.name || "Owner",
-						approvedAt: new Date().toISOString(),
-						creditNoteId: cnRec.id,
-						cnNo: cnRec.cnNo,
-					};
-					const reqSaved = await saveRecord("returnRequests", updatedReq);
-					if (!reqSaved) {
-						showToast(`⚠️ Credit Note ${cnRec.cnNo} saved, but Return Request status failed to update. Please refresh.`);
-						return;
+					if (data.returnRequest) {
+						const rIdx = (state.returnRequests || []).findIndex((x) => x && x.id === data.returnRequest.id);
+						if (rIdx >= 0) state.returnRequests[rIdx] = data.returnRequest;
 					}
+					persistLocalNow();
+					refreshAll();
 
-					enqueuePartySms({
-						eventType: "sales_return",
-						partyId: req.partyId,
-						partyName: req.partyName,
-						mobile: party.mobile || party.phone || "",
-						amount: cnRec.totalCreditAmt,
-						balance: getPartyLatestBalance(req.partyId, req.partyName),
-					});
-					showToast(`✅ Approved! Credit Note ${cnRec.cnNo} (${fmtINR(cnRec.totalCreditAmt)}) issued!`);
+					if (!data.alreadyHadCn) {
+						enqueuePartySms({
+							eventType: "sales_return",
+							partyId: req.partyId,
+							partyName: req.partyName,
+							mobile: party.mobile || party.phone || "",
+							amount: savedCn.totalCreditAmt,
+							balance: getPartyLatestBalance(req.partyId, req.partyName),
+						});
+					}
+					showToast(`✅ Approved! Credit Note ${savedCn.cnNo} (${fmtINR(savedCn.totalCreditAmt)}) issued!`);
+				} catch (err) {
+					console.error("approveReturnRequest error:", err);
+					alert("⚠️ Network error while approving return request. Please try again.");
 				} finally {
 					_approvingReturnIds.delete(reqId);
 					renderReturnRequestsTab();
