@@ -16270,9 +16270,19 @@
 			// ==================== REFRESH ALL ====================
 
 			async function directReceiveCashFromStaff(staffName, amount) {
+				const loggedName = (currentStaff && currentStaff.name ? currentStaff.name : "").toUpperCase();
+				const receiverName = loggedName.includes("SHYAM")
+					? "SHYAM PIMPLKAR"
+					: loggedName.includes("ROSHAN")
+						? "ROSHAN THAKRE"
+						: "PRASHIK HAJARE";
+				const boxLabel =
+					receiverName === "PRASHIK HAJARE"
+						? "Manager Prashik's office cash box"
+						: `${receiverName}'s cash in hand`;
 				if (
 					!confirm(
-						`Directly receive ${fmtINR(amount)} cash from ${staffName}?\n\n(This will clear ${staffName}'s in-hand cash liability and add it to Manager Prashik's cash box)`,
+						`Directly receive ${fmtINR(amount)} cash from ${staffName}?\n\n(This will clear ${staffName}'s in-hand cash liability and add it to ${boxLabel})`,
 					)
 				)
 					return;
@@ -16283,17 +16293,17 @@
 					date: getLocalTodayStr(),
 					time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
 					fromStaffName: staffName,
-					toStaffName: "PRASHIK HAJARE",
+					toStaffName: receiverName,
 					amount: Number(amount),
 					status: "Accepted",
 					acceptedAt: new Date().toISOString(),
 					acceptedBy: currentStaff ? currentStaff.name : (isAdminLoggedIn ? "OWNER" : "PRASHIK HAJARE"),
-					note: "Directly received cash by Manager (Prashik)",
+					note: `Directly received cash by ${receiverName}`,
 				};
 				if (!state.cashHandovers) state.cashHandovers = [];
 				await saveRecord("cashHandovers", newHo);
 				playSuccessFeedback("handover");
-				showToast(`✓ Received ${fmtINR(amount)} cash directly from ${staffName}! Receipt: #${receiptNo}`);
+				showToast(`✓ Received ${fmtINR(amount)} cash directly from ${staffName} (${receiverName})! Receipt: #${receiptNo}`);
 			}
 
 			let chequeHubFilter = "PENDING";
@@ -23056,16 +23066,22 @@ Thank you!`;
 					"PRASHIK HAJARE": 0,
 					"GOPAL AMBAGADE": 0,
 					"VIKRAM SINGH CHOUHAN": 0,
+					"SHYAM PIMPLKAR": 0,
+					"ROSHAN THAKRE": 0,
 				};
 				const spOnline = {
 					"PRASHIK HAJARE": 0,
 					"GOPAL AMBAGADE": 0,
 					"VIKRAM SINGH CHOUHAN": 0,
+					"SHYAM PIMPLKAR": 0,
+					"ROSHAN THAKRE": 0,
 				};
 				const spCheques = {
 					"PRASHIK HAJARE": [],
 					"GOPAL AMBAGADE": [],
 					"VIKRAM SINGH CHOUHAN": [],
+					"SHYAM PIMPLKAR": [],
+					"ROSHAN THAKRE": [],
 				};
 
 				let otherCash = 0;
@@ -23074,8 +23090,6 @@ Thank you!`;
 					!n ||
 					n.includes("OWNER") ||
 					n.includes("ADMIN") ||
-					n.includes("SHYAM") ||
-					n.includes("ROSHAN") ||
 					n.includes("DIPALI") ||
 					n.includes("DHANSHYAM") ||
 					n.includes("ACCOUNTANT");
@@ -23088,6 +23102,8 @@ Thank you!`;
 					else if (spName.includes("VIKARAM") || spName.includes("VIKRAM"))
 						target = "VIKRAM SINGH CHOUHAN";
 					else if (spName.includes("PRASHIK")) target = "PRASHIK HAJARE";
+					else if (spName.includes("SHYAM")) target = "SHYAM PIMPLKAR";
+					else if (spName.includes("ROSHAN")) target = "ROSHAN THAKRE";
 
 					if (c.mode === "Cash") {
 						if (target) spCash[target] += amt;
@@ -23111,12 +23127,15 @@ Thank you!`;
 				const otherHandoversAccepted = {};
 				const otherHandoversPending = {};
 
-				let totalHandedToPrashikAccepted = 0;
+				let toPrashikAccepted = 0;
+				let toShyamAccepted = 0;
+				let toRoshanAccepted = 0;
 				let totalPendingHandover = 0;
 
 				(state.cashHandovers || []).forEach((h) => {
 					const amt = Number(h.amount || 0);
 					const from = (h.fromStaffName || "").trim().toUpperCase();
+					const to = (h.toStaffName || "PRASHIK HAJARE").trim().toUpperCase();
 					const isAccepted = h.status === "Accepted" || h.status === "Received";
 					const isPending = h.status === "Pending";
 
@@ -23131,9 +23150,16 @@ Thank you!`;
 						else if (isPending) otherHandoversPending[from] = (otherHandoversPending[from] || 0) + amt;
 					}
 
-					if (isAccepted) totalHandedToPrashikAccepted += amt;
-					else if (isPending) totalPendingHandover += amt;
+					if (isAccepted) {
+						if (to.includes("SHYAM")) toShyamAccepted += amt;
+						else if (to.includes("ROSHAN")) toRoshanAccepted += amt;
+						else toPrashikAccepted += amt;
+					} else if (isPending) {
+						totalPendingHandover += amt;
+					}
 				});
+				const totalHandedToPrashikAccepted = toPrashikAccepted;
+				const totalHandedAccepted = toPrashikAccepted + toShyamAccepted + toRoshanAccepted;
 
 				const gopalPocket = Math.max(
 					0,
@@ -23209,14 +23235,18 @@ Thank you!`;
 					if (ct.toAccount === "CASH") contraCashIn += amt;
 					if (ct.fromAccount === "CASH") contraCashOut += amt;
 				});
-				const prashikTotalReceived = cashOpening + spCash["PRASHIK HAJARE"] + otherCash + totalHandedToPrashikAccepted + contraCashIn;
+				const prashikTotalReceived = cashOpening + spCash["PRASHIK HAJARE"] + otherCash + toPrashikAccepted + contraCashIn;
 				const rawPrashikInHand =
 					prashikTotalReceived - totalBankDeposits - totalCashExpenses - cashSupPayments - contraCashOut;
 				const prashikInHand = Math.max(0, rawPrashikInHand);
+				const shyamInHand = Math.max(0, spCash["SHYAM PIMPLKAR"] + toShyamAccepted);
+				const roshanInHand = Math.max(0, spCash["ROSHAN THAKRE"] + toRoshanAccepted);
 				const totalMarketCash =
 					spCash["PRASHIK HAJARE"] +
 					spCash["GOPAL AMBAGADE"] +
 					spCash["VIKRAM SINGH CHOUHAN"] +
+					spCash["SHYAM PIMPLKAR"] +
+					spCash["ROSHAN THAKRE"] +
 					otherCash +
 					Object.values(otherStaffCash).reduce((s, v) => s + v, 0);
 				const rawCashBalance =
@@ -23230,6 +23260,12 @@ Thank you!`;
 					handoversPending,
 					totalPendingHandover,
 					totalHandedToPrashikAccepted,
+					totalHandedAccepted,
+					toPrashikAccepted,
+					toShyamAccepted,
+					toRoshanAccepted,
+					shyamInHand,
+					roshanInHand,
 					gopalPocket,
 					otherStaffPocket,
 					fieldPocket: gopalPocket + vikramPocket + otherStaffPocket,
@@ -23569,6 +23605,52 @@ Thank you!`;
               <br><small style="color:#7c3aed;font-weight:700;">In Bank Dep</small>
             </td>
           </tr>
+
+          <tr style="background:#fefce8;border-top:1px solid #fde047;">
+            <td>
+              <div style="font-weight:700;color:#854d0e;display:flex;align-items:center;gap:6px;">
+                <span>👑 Shyam Pimplkar</span>
+                <span class="pill pill-yellow" style="font-size:0.7rem;padding:2px 6px;">Owner</span>
+              </div>
+              <small style="color:var(--muted);">Direct Owner Cash (Separate from Prashik Box)</small>
+            </td>
+            <td class="text-right font-bold" style="color:#854d0e;">${fmtINR(cs.spCash["SHYAM PIMPLKAR"] || 0)}</td>
+            <td class="text-right font-bold" style="color:#15803d;">
+              ${fmtINR(cs.toShyamAccepted || 0)}
+              <br><small style="color:var(--muted);font-weight:normal;">Handed to Shyam</small>
+            </td>
+            <td class="text-right font-bold" style="color:#b45309;">
+              ${fmtINR(cs.shyamInHand || 0)}
+              <br><small style="color:var(--muted);font-weight:normal;">With Shyam</small>
+            </td>
+            <td class="text-right font-bold" style="color:#0f766e;">${fmtINR(cs.spOnline["SHYAM PIMPLKAR"] || 0)}</td>
+            <td class="text-center font-bold">${(cs.spCheques["SHYAM PIMPLKAR"] || []).length}</td>
+            <td class="text-center" style="color:var(--muted);">-</td>
+            <td class="text-center" style="color:var(--muted);">-</td>
+          </tr>
+
+          <tr style="background:#fefce8;border-top:1px solid #fde047;">
+            <td>
+              <div style="font-weight:700;color:#854d0e;display:flex;align-items:center;gap:6px;">
+                <span>👑 Roshan Thakre</span>
+                <span class="pill pill-yellow" style="font-size:0.7rem;padding:2px 6px;">Owner</span>
+              </div>
+              <small style="color:var(--muted);">Direct Owner Cash (Separate from Prashik Box)</small>
+            </td>
+            <td class="text-right font-bold" style="color:#854d0e;">${fmtINR(cs.spCash["ROSHAN THAKRE"] || 0)}</td>
+            <td class="text-right font-bold" style="color:#15803d;">
+              ${fmtINR(cs.toRoshanAccepted || 0)}
+              <br><small style="color:var(--muted);font-weight:normal;">Handed to Roshan</small>
+            </td>
+            <td class="text-right font-bold" style="color:#b45309;">
+              ${fmtINR(cs.roshanInHand || 0)}
+              <br><small style="color:var(--muted);font-weight:normal;">With Roshan</small>
+            </td>
+            <td class="text-right font-bold" style="color:#0f766e;">${fmtINR(cs.spOnline["ROSHAN THAKRE"] || 0)}</td>
+            <td class="text-center font-bold">${(cs.spCheques["ROSHAN THAKRE"] || []).length}</td>
+            <td class="text-center" style="color:var(--muted);">-</td>
+            <td class="text-center" style="color:var(--muted);">-</td>
+          </tr>
         `;
 				}
 
@@ -23619,7 +23701,7 @@ Thank you!`;
 											(h) => `
                     <div style="background:#ffffff;border:1px solid #fde68a;border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
                       <div>
-                        <div style="font-size:0.95rem;font-weight:800;color:#1e293b;">${h.fromStaffName}</div>
+                        <div style="font-size:0.95rem;font-weight:800;color:#1e293b;">${h.fromStaffName} <span style="font-size:0.8rem;font-weight:700;color:#0f766e;">→ ${h.toStaffName || "PRASHIK HAJARE"}</span></div>
                         <div style="font-size:0.78rem;color:#64748b;">${fmtDate(h.date)} ${h.time || ""} | Handover Request</div>
                       </div>
                       <div style="display:flex;align-items:center;gap:14px;">
@@ -23984,18 +24066,26 @@ Thank you!`;
 							actionCard.innerHTML = `
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
                 <div>
-                  <h4 style="color:#ea580c;margin-bottom:4px;font-size:1.02rem;">🤝 Handover Cash to Prashik Hajare (Manager)</h4>
+                  <h4 style="color:#ea580c;margin-bottom:4px;font-size:1.02rem;">🤝 Handover Cash to Office / Owner</h4>
                   <p style="color:var(--muted);font-size:0.83rem;">
-                    You have <strong>${fmtINR(myPocket)}</strong> cash in hand. Hand over this cash to Prashik and record below.
+                    You have <strong>${fmtINR(myPocket)}</strong> cash in hand. Select recipient (Prashik by default, or Shyam / Roshan) and record below.
                   </p>
                 </div>
                 <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <label style="font-weight:600;font-size:0.82rem;">Handed To:</label>
+                    <select id="customHandoverTo" class="form-control font-bold" style="width:230px;font-size:0.9rem;">
+                      <option value="PRASHIK HAJARE" selected>🏢 PRASHIK HAJARE (Office Box)</option>
+                      <option value="SHYAM PIMPLKAR">👑 SHYAM PIMPLKAR (Owner)</option>
+                      <option value="ROSHAN THAKRE">👑 ROSHAN THAKRE (Owner)</option>
+                    </select>
+                  </div>
                   <div style="display:flex;align-items:center;gap:6px;">
                     <label style="font-weight:600;font-size:0.82rem;">Handover Amount (₹):</label>
                     <input type="number" id="customHandoverAmt" class="form-control font-bold" value="${myPocket}" max="${myPocket}" min="1" step="0.01" style="width:130px;font-size:1rem;color:#ea580c;" />
                   </div>
                   <button class="btn btn-primary" onclick="handleCustomStaffHandover()" style="font-weight:700;padding:10px 18px;font-size:0.9rem;">
-                    🤝 Handover to Prashik
+                    🤝 Submit Handover
                   </button>
                 </div>
               </div>
@@ -24024,6 +24114,11 @@ Thank you!`;
             <div class="kpi-label">Cash with Prashik (Manager)</div>
             <div class="kpi-val" style="color:#0f766e;">${fmtINR(cs.prashikInHand)}</div>
             <div class="kpi-sub">In Office Box (Ready to Deposit)</div>
+          </div>
+          <div class="kpi-card" style="border-top:4px solid #ca8a04;">
+            <div class="kpi-label">Cash with Owners (Shyam / Roshan)</div>
+            <div class="kpi-val" style="color:#a16207;">${fmtINR((cs.shyamInHand || 0) + (cs.roshanInHand || 0))}</div>
+            <div class="kpi-sub">Shyam: ${fmtINR(cs.shyamInHand || 0)} | Roshan: ${fmtINR(cs.roshanInHand || 0)}</div>
           </div>
           <div class="kpi-card" style="border-top:4px solid #ea580c;">
             <div class="kpi-label">Cash with Gopal (In Pocket)</div>
@@ -24392,9 +24487,12 @@ Thank you!`;
 					return;
 				}
 
+				const toSelect = document.getElementById("customHandoverTo");
+				const toStaffName = (toSelect && toSelect.value ? toSelect.value : "PRASHIK HAJARE").trim();
+
 				if (
 					!confirm(
-						`Confirm cash handover request of ${fmtINR(amt)} to PRASHIK HAJARE (Manager)?\n\n(This amount will remain Pending until accepted by Manager Prashik)`,
+						`Confirm cash handover request of ${fmtINR(amt)} to ${toStaffName}?\n\n(This amount will remain Pending until accepted by ${toStaffName} / Admin)`,
 					)
 				) {
 					return;
@@ -24405,7 +24503,7 @@ Thank you!`;
 					date: getLocalTodayStr(),
 					time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
 					fromStaffName: currentStaff.name,
-					toStaffName: "PRASHIK HAJARE",
+					toStaffName: toStaffName,
 					amount: Number(amt),
 					status: "Pending",
 					acceptedAt: null,
@@ -24419,7 +24517,7 @@ Thank you!`;
 				}
 				playSuccessFeedback("handover");
 				showToast(
-					`🤝 Handover request submitted: ${fmtINR(amt)} awaiting Prashik Hajare's approval!`,
+					`🤝 Handover request submitted: ${fmtINR(amt)} to ${toStaffName} (awaiting approval)!`,
 				);
 				renderStaffCashTab();
 			}
@@ -24437,9 +24535,10 @@ Thank you!`;
 					alert("This handover request has already been " + h.status + ".");
 					return;
 				}
+				const targetHolder = h.toStaffName || "PRASHIK HAJARE";
 				if (
 					!confirm(
-						`Confirm receiving ${fmtINR(h.amount)} cash from ${h.fromStaffName}?\n\n(This amount will be added to your Manager cash balance)`,
+						`Confirm receiving ${fmtINR(h.amount)} cash from ${h.fromStaffName} (Handed To: ${targetHolder})?\n\n(This amount will be added to ${targetHolder}'s cash balance)`,
 					)
 				) {
 					return;
