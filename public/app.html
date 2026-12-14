@@ -24116,9 +24116,14 @@ Thank you!`;
             <div class="kpi-sub">In Office Box (Ready to Deposit)</div>
           </div>
           <div class="kpi-card" style="border-top:4px solid #ca8a04;">
-            <div class="kpi-label">Cash with Owners (Shyam / Roshan)</div>
-            <div class="kpi-val" style="color:#a16207;">${fmtINR((cs.shyamInHand || 0) + (cs.roshanInHand || 0))}</div>
-            <div class="kpi-sub">Shyam: ${fmtINR(cs.shyamInHand || 0)} | Roshan: ${fmtINR(cs.roshanInHand || 0)}</div>
+            <div class="kpi-label">Cash with Shyam (Owner)</div>
+            <div class="kpi-val" style="color:#a16207;">${fmtINR(cs.shyamInHand || 0)}</div>
+            <div class="kpi-sub">Owner Cash (Shyam Pimplkar)</div>
+          </div>
+          <div class="kpi-card" style="border-top:4px solid #d97706;">
+            <div class="kpi-label">Cash with Roshan (Owner)</div>
+            <div class="kpi-val" style="color:#b45309;">${fmtINR(cs.roshanInHand || 0)}</div>
+            <div class="kpi-sub">Owner Cash (Roshan Thakre)</div>
           </div>
           <div class="kpi-card" style="border-top:4px solid #ea580c;">
             <div class="kpi-label">Cash with Gopal (In Pocket)</div>
