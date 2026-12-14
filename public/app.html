@@ -10862,11 +10862,12 @@
 						<label style="font-size: 0.78rem; font-weight: 700; color: var(--muted)"
 							>Cash From (Cash Source)</label
 						>
-						<select id="bankDepCashSource" class="form-control font-bold" required>
+						<select id="bankDepCashSource" class="form-control font-bold" required onchange="onBankDepCashSourceChange()">
 							<option value="PRASHIK" selected>🏢 PRASHIK HAJARE (Office Cash Box)</option>
 							<option value="ROSHAN">👑 ROSHAN THAKRE (Owner Cash)</option>
 							<option value="SHYAM">👑 SHYAM PIMPLKAR (Owner Cash)</option>
 						</select>
+						<div id="bankDepCashSourceHint" style="font-size: 0.75rem; color: #b45309; margin-top: 4px; font-weight: 600"></div>
 					</div>
 					<div class="form-group" style="margin-bottom: 10px">
 						<label style="font-size: 0.75rem; font-weight: 700; color: var(--muted)"
@@ -24156,11 +24157,13 @@ Thank you!`;
             <div class="kpi-label">Cash with Shyam (Owner)</div>
             <div class="kpi-val" style="color:#a16207;">${fmtINR(cs.shyamInHand || 0)}</div>
             <div class="kpi-sub">Owner Cash (Shyam Pimplkar)</div>
+            ${cs.shyamInHand > 0 ? `<button class="btn btn-sm btn-teal" style="margin-top:6px;width:100%;font-weight:700;" onclick="openBankDepositModal(${cs.shyamInHand}, 'SHYAM')">🏦 Deposit to Bank</button>` : ""}
           </div>
           <div class="kpi-card" style="border-top:4px solid #d97706;">
             <div class="kpi-label">Cash with Roshan (Owner)</div>
             <div class="kpi-val" style="color:#b45309;">${fmtINR(cs.roshanInHand || 0)}</div>
             <div class="kpi-sub">Owner Cash (Roshan Thakre)</div>
+            ${cs.roshanInHand > 0 ? `<button class="btn btn-sm btn-teal" style="margin-top:6px;width:100%;font-weight:700;" onclick="openBankDepositModal(${cs.roshanInHand}, 'ROSHAN')">🏦 Deposit to Bank</button>` : ""}
           </div>
           <div class="kpi-card" style="border-top:4px solid #ea580c;">
             <div class="kpi-label">Cash with Gopal (In Pocket)</div>
@@ -24758,11 +24761,36 @@ Thank you!`;
 				if (btnText) btnText.innerHTML = "🖼️ Gallery";
 			}
 
-			function openBankDepositModal(suggestedAmt) {
+			function onBankDepCashSourceChange(updateAmt = true) {
+				const cs = getCashSummary();
+				const src = (document.getElementById("bankDepCashSource")?.value || "PRASHIK").trim().toUpperCase();
+				const avail =
+					src === "ROSHAN"
+						? (cs.roshanInHand || 0)
+						: src === "SHYAM"
+							? (cs.shyamInHand || 0)
+							: (cs.prashikInHand || 0);
+				const hintEl = document.getElementById("bankDepCashSourceHint");
+				if (hintEl) {
+					hintEl.textContent = `Available Cash in Hand: ${fmtINR(avail)}`;
+				}
+				if (updateAmt) {
+					const amtEl = document.getElementById("bankDepAmt");
+					if (amtEl) amtEl.value = Number(avail || 0);
+				}
+			}
+
+			function openBankDepositModal(suggestedAmt, defaultCashSource) {
 				const csEl = document.getElementById("bankDepCashSource");
-				if (csEl) csEl.value = "PRASHIK";
+				const src = (defaultCashSource || "PRASHIK").trim().toUpperCase();
+				if (csEl) csEl.value = src;
 				document.getElementById("bankDepDate").value = getLocalTodayStr();
-				document.getElementById("bankDepAmt").value = Number(suggestedAmt || 0);
+				if (typeof suggestedAmt === "number") {
+					document.getElementById("bankDepAmt").value = Number(suggestedAmt || 0);
+					onBankDepCashSourceChange(false);
+				} else {
+					onBankDepCashSourceChange(true);
+				}
 				document.getElementById("bankDepChallan").value = "";
 				clearBankDepProofImage();
 				updateBankDepAccountHint();
