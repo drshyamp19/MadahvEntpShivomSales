@@ -931,7 +931,12 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				.toArray();
 			const existing =
 				existingRows.length > 0 ? (JSON.parse(existingRows[0].data) as ErpRecord) : null;
-			item.status = existing && existing.status ? existing.status : "Pending";
+			if (existing && existing.status === "Paid") {
+				item.status = "Paid";
+			} else {
+				const hasEndKm = item.endKm !== null && item.endKm !== undefined && item.endKm !== "";
+				item.status = hasEndKm ? "Pending" : "Open";
+			}
 			if (existing && typeof existing.ratePerKm === "number") {
 				item.ratePerKm = existing.ratePerKm;
 			}

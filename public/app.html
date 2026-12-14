@@ -6794,11 +6794,11 @@
 							<input type="hidden" id="petrolEditId" value="" />
 							<div class="form-group">
 								<label>Date *</label>
-								<input type="date" id="petrolDate" class="form-control" required />
+								<input type="date" id="petrolDate" class="form-control" onchange="handlePetrolEntryModeChange()" required />
 							</div>
 							<div class="form-group" id="petrolStaffGroup">
 								<label>Salesperson / Staff *</label>
-								<select id="petrolStaffSelect" class="form-control"></select>
+								<select id="petrolStaffSelect" class="form-control" onchange="handlePetrolEntryModeChange()"></select>
 							</div>
 							<div class="form-group">
 								<label>Entry Time *</label>
@@ -31990,6 +31990,10 @@ ${closingNote}`;
 				}
 			}
 
+			function isPetrolKmOpen(k) {
+				return Boolean(k) && (k.status === "Open" || (k.status === "Pending" && (k.endKm === null || k.endKm === undefined || k.endKm === "")));
+			}
+
 			function handlePetrolEntryModeChange() {
 				const mode = document.getElementById("petrolEntryMode")?.value || "morning";
 				const startKmGrp = document.getElementById("petrolStartKmGroup");
@@ -32005,6 +32009,8 @@ ${closingNote}`;
 					: (document.getElementById("petrolStaffSelect")?.value || "PRASHIK HAJARE");
 
 				if (mode === "morning") {
+					const editEl = document.getElementById("petrolEditId");
+					if (editEl) editEl.value = "";
 					if (startKmGrp) startKmGrp.style.display = "block";
 					if (startPhGrp) startPhGrp.style.display = "block";
 					if (endKmGrp) endKmGrp.style.display = "none";
@@ -32016,13 +32022,15 @@ ${closingNote}`;
 					if (endPhGrp) endPhGrp.style.display = "block";
 					if (btn) btn.textContent = "🌆 Save Evening End KM";
 
-					const editId = (document.getElementById("petrolEditId")?.value || "").trim();
-					const openRec = editId
+					const editEl = document.getElementById("petrolEditId");
+					const editId = (editEl?.value || "").trim();
+					const explicitEdit = document.getElementById("petrolCancelEditBtn")?.style.display !== "none" && editId;
+					const openRec = explicitEdit
 						? (state.pettyCashKmLogs || []).find((k) => k.id === editId)
-						: (state.pettyCashKmLogs || []).find((k) => k.date === dateVal && k.staff === staff && k.status === "Open");
+						: (state.pettyCashKmLogs || []).find((k) => k.date === dateVal && k.staff === staff && isPetrolKmOpen(k));
 
 					if (openRec) {
-						document.getElementById("petrolEditId").value = openRec.id;
+						if (editEl) editEl.value = openRec.id;
 						const sInp = document.getElementById("petrolStartKm");
 						if (sInp) sInp.value = openRec.startKm;
 						petrolStartBase64 = openRec.startPhoto || "";
@@ -32030,6 +32038,10 @@ ${closingNote}`;
 						if (startPhGrp) startPhGrp.style.display = "none";
 						if (hint) hint.textContent = `🌅 Morning Start: ${openRec.startKm} km (Auto-linked)`;
 					} else {
+						if (editEl) editEl.value = "";
+						const sInp = document.getElementById("petrolStartKm");
+						if (sInp) sInp.value = "";
+						clearPetrolPhoto("start");
 						if (startKmGrp) startKmGrp.style.display = "block";
 						if (startPhGrp) startPhGrp.style.display = "block";
 						if (hint) hint.textContent = "No Morning Open entry found — enter Start & End KM.";
@@ -32116,6 +32128,15 @@ ${closingNote}`;
 				const staff = !isAdminLoggedIn && currentStaff
 					? currentStaff.name
 					: (document.getElementById("petrolStaffSelect")?.value || "Roshan Thakre");
+				if (!editId && entryMode === "morning") {
+					const existingOpen = (state.pettyCashKmLogs || []).find(
+						(k) => k.date === dateVal && k.staff === staff && isPetrolKmOpen(k)
+					);
+					if (existingOpen) {
+						alert(`🌅 Morning Start KM (${existingOpen.startKm} km) is already saved for ${fmtDate(dateVal)}. Please switch to "Evening End" or click "Add End KM" in the table.`);
+						return;
+					}
+				}
 				const startKm = Number(document.getElementById("petrolStartKm")?.value);
 				const endKmRaw = (document.getElementById("petrolEndKm")?.value || "").trim();
 				const hasEndKm = entryMode !== "morning" && endKmRaw !== "";
@@ -32286,14 +32307,15 @@ ${closingNote}`;
 				tbody.innerHTML = logs
 					.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
 					.map((k) => {
-						const stBadge = k.status === "Open"
+						const isOpen = isPetrolKmOpen(k);
+						const stBadge = isOpen
 							? `<span class="badge" style="background:#fef3c7;color:#92400e;font-weight:700;">🌅 Morning Open</span>`
 							: (k.status === "Paid"
 								? `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:700;">🟢 Paid</span>`
 								: `<span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:700;">🔴 Pending</span>`);
 						const startBtn = k.startPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.startPhoto)}', 'Start Meter (${k.startKm} km)')">📷</button>` : "";
 						const endBtn = k.endPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.endPhoto)}', 'End Meter (${k.endKm} km)')">📷</button>` : "";
-						const canAddEnd = k.status === "Open" && (isAdmin || (currentStaff && k.staff === currentStaff.name));
+						const canAddEnd = isOpen && (isAdmin || (currentStaff && k.staff === currentStaff.name));
 						return `
 							<tr>
 								<td>${fmtDate(k.date)}</td>
@@ -32301,13 +32323,13 @@ ${closingNote}`;
 								<td class="text-right">${k.startKm} ${startBtn}</td>
 								<td class="text-right">${k.endKm != null ? `${k.endKm} ${endBtn}` : `<span style="color:#94a3b8;">Pending</span>`}</td>
 								<td class="text-right font-bold" style="color:#0369a1;">
-									${k.status === "Open" ? "-" : `${k.totalKm} km × ₹${k.ratePerKm} = <span style="color:#0f172a;">${fmtINR(k.amount)}</span>`}
+									${isOpen ? "-" : `${k.totalKm} km × ₹${k.ratePerKm} = <span style="color:#0f172a;">${fmtINR(k.amount)}</span>`}
 								</td>
 								<td class="text-center">${stBadge}</td>
 								<td class="text-center">
 									<div style="display:inline-flex;gap:4px;align-items:center;">
 										${canAddEnd ? `<button type="button" class="btn btn-primary btn-xs" onclick="editPetrolEndKm('${k.id}')">🌆 Add End KM</button>` : ""}
-										${k.status === "Pending" && isAdmin ? `<button type="button" class="btn btn-success btn-xs" onclick="openOwnerPayModal('petrol_single', '${k.id}')">✅ Pay</button>` : ""}
+										${!isOpen && k.status === "Pending" && isAdmin ? `<button type="button" class="btn btn-success btn-xs" onclick="openOwnerPayModal('petrol_single', '${k.id}')">✅ Pay</button>` : ""}
 										${isAdmin ? `<button type="button" class="btn btn-danger btn-xs" onclick="deletePetrolKm('${k.id}')">🗑️</button>` : ""}
 									</div>
 								</td>
