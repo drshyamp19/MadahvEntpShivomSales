@@ -29742,11 +29742,14 @@ ${closingNote}`;
 						let actions = "";
 						if (isAdminLoggedIn && st === "Pending") {
 							const isApproving = _approvingReturnIds.has(r.id);
-							actions += `<button type="button" class="btn btn-success btn-sm" onclick="approveReturnRequest('${r.id}')" title="Approve & Issue Credit Note" ${isApproving ? "disabled" : ""}>${isApproving ? "⏳ Approving..." : "✅ Approve"}</button> `;
+							actions += `<button type="button" class="btn btn-success btn-sm" onclick="approveReturnRequest('${r.id}')" title="Accept Return & Issue Credit Note" ${isApproving ? "disabled" : ""}>${isApproving ? "⏳ Accepting..." : "✅ Accept Return"}</button> `;
 							actions += `<button type="button" class="btn btn-warning btn-sm" onclick="rejectReturnRequest('${r.id}')" title="Reject" ${isApproving ? "disabled" : ""}>❌</button> `;
 						}
-						if (st === "Approved" && r.creditNoteId) {
-							actions += `<button type="button" class="btn btn-primary btn-sm" style="background:#6d28d9;" onclick="openCreditNote('${r.creditNoteId}')">🧾 CN</button> `;
+						if (st === "Approved") {
+							actions += `<span class="pill pill-green" style="margin-right:4px;">✅ Approved</span>`;
+							if (r.creditNoteId) {
+								actions += `<button type="button" class="btn btn-primary btn-sm" style="background:#6d28d9;" onclick="openCreditNote('${r.creditNoteId}')">🧾 CN</button> `;
+							}
 						}
 						if (isAdminLoggedIn) {
 							actions += `<button type="button" class="btn btn-danger btn-sm" onclick="deleteReturnRequest('${r.id}')" title="Delete">🗑️</button>`;
