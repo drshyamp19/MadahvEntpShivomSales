@@ -7840,6 +7840,14 @@
 									<label>Paid From Bank A/c</label>
 									<select id="supPayBankAcc" class="form-control"></select>
 								</div>
+								<div class="form-group" id="supPayCashSourceWrap" style="display: none">
+									<label>Cash From (Cash Source)</label>
+									<select id="supPayCashSource" class="form-control font-bold">
+										<option value="PRASHIK" selected>🏢 PRASHIK HAJARE (Office Box)</option>
+										<option value="ROSHAN">👑 ROSHAN THAKRE (Owner Cash)</option>
+										<option value="SHYAM">👑 SHYAM PIMPLKAR (Owner Cash)</option>
+									</select>
+								</div>
 								<div class="form-group">
 									<label>Ref / UTR / Bill No</label>
 									<input type="text" id="supPayRef" class="form-control" placeholder="UTR / Chq / Bill Ref" />
@@ -10849,6 +10857,16 @@
 						>
 							A/c: 308202000000378 | IFSC: IOBA0003082
 						</div>
+					</div>
+					<div class="form-group" style="margin-bottom: 12px">
+						<label style="font-size: 0.78rem; font-weight: 700; color: var(--muted)"
+							>Cash From (Cash Source)</label
+						>
+						<select id="bankDepCashSource" class="form-control font-bold" required>
+							<option value="PRASHIK" selected>🏢 PRASHIK HAJARE (Office Cash Box)</option>
+							<option value="ROSHAN">👑 ROSHAN THAKRE (Owner Cash)</option>
+							<option value="SHYAM">👑 SHYAM PIMPLKAR (Owner Cash)</option>
+						</select>
 					</div>
 					<div class="form-group" style="margin-bottom: 10px">
 						<label style="font-size: 0.75rem; font-weight: 700; color: var(--muted)"
@@ -23217,17 +23235,36 @@ Thank you!`;
 						(c.chequeStatus || "Pending") === "Pending" && c.chequeLocation === "DEPOSITED_BANK",
 				);
 
-				const totalBankDeposits = (state.bankDeposits || []).reduce(
-					(s, b) => s + Number(b.amount || 0),
-					0,
-				);
+				let prashikOut = 0;
+				let roshanOut = 0;
+				let shyamOut = 0;
+				const addOutBySource = (src, amt) => {
+					const s = String(src || "PRASHIK").trim().toUpperCase();
+					if (s.includes("ROSHAN")) roshanOut += amt;
+					else if (s.includes("SHYAM")) shyamOut += amt;
+					else prashikOut += amt;
+				};
+
+				const totalBankDeposits = (state.bankDeposits || []).reduce((s, b) => {
+					const amt = Number(b.amount || 0);
+					addOutBySource(b.cashSource, amt);
+					return s + amt;
+				}, 0);
 				const totalCashExpenses = (state.expenses || [])
 					.filter((e) => e.mode === "Cash" && (e.status === "Paid" || e.status === "Salary Advance" || !e.status))
-					.reduce((s, e) => s + Number(e.amount || 0), 0);
+					.reduce((s, e) => {
+						const amt = Number(e.amount || 0);
+						addOutBySource(e.cashSource, amt);
+						return s + amt;
+					}, 0);
 				const cashOpening = Number((state.settings && state.settings.cashOpeningBalance) || 0);
 				const cashSupPayments = (state.supplierPayments || [])
 					.filter((p) => p.mode === "Cash")
-					.reduce((s, p) => s + Number(p.amount || 0), 0);
+					.reduce((s, p) => {
+						const amt = Number(p.amount || 0);
+						addOutBySource(p.cashSource, amt);
+						return s + amt;
+					}, 0);
 				let contraCashIn = 0;
 				let contraCashOut = 0;
 				(state.contraEntries || []).forEach((ct) => {
@@ -23237,10 +23274,10 @@ Thank you!`;
 				});
 				const prashikTotalReceived = cashOpening + spCash["PRASHIK HAJARE"] + otherCash + toPrashikAccepted + contraCashIn;
 				const rawPrashikInHand =
-					prashikTotalReceived - totalBankDeposits - totalCashExpenses - cashSupPayments - contraCashOut;
+					prashikTotalReceived - prashikOut - contraCashOut;
 				const prashikInHand = Math.max(0, rawPrashikInHand);
-				const shyamInHand = Math.max(0, spCash["SHYAM PIMPLKAR"] + toShyamAccepted);
-				const roshanInHand = Math.max(0, spCash["ROSHAN THAKRE"] + toRoshanAccepted);
+				const shyamInHand = Math.max(0, spCash["SHYAM PIMPLKAR"] + toShyamAccepted - shyamOut);
+				const roshanInHand = Math.max(0, spCash["ROSHAN THAKRE"] + toRoshanAccepted - roshanOut);
 				const totalMarketCash =
 					spCash["PRASHIK HAJARE"] +
 					spCash["GOPAL AMBAGADE"] +
@@ -24722,6 +24759,8 @@ Thank you!`;
 			}
 
 			function openBankDepositModal(suggestedAmt) {
+				const csEl = document.getElementById("bankDepCashSource");
+				if (csEl) csEl.value = "PRASHIK";
 				document.getElementById("bankDepDate").value = getLocalTodayStr();
 				document.getElementById("bankDepAmt").value = Number(suggestedAmt || 0);
 				document.getElementById("bankDepChallan").value = "";
@@ -24740,14 +24779,21 @@ Thank you!`;
 				const challan = document.getElementById("bankDepChallan").value.trim();
 				const date = document.getElementById("bankDepDate").value;
 				const accId = document.getElementById("bankDepAccount").value;
+				const cashSource = (document.getElementById("bankDepCashSource")?.value || "PRASHIK").trim().toUpperCase();
 				const accObj =
 					COMPANY_BANK_ACCOUNTS.find((a) => a.id === accId) || COMPANY_BANK_ACCOUNTS[0];
 
 				const cs = getCashSummary();
-				if (amt > cs.prashikInHand) {
+				const sourceInHand =
+					cashSource === "ROSHAN"
+						? (cs.roshanInHand || 0)
+						: cashSource === "SHYAM"
+							? (cs.shyamInHand || 0)
+							: (cs.prashikInHand || 0);
+				if (amt > sourceInHand) {
 					if (
 						!confirm(
-							`Warning: Deposit amount (${fmtINR(amt)}) exceeds your in-hand cash balance (${fmtINR(cs.prashikInHand)}). Do you still wish to proceed?`,
+							`Warning: Deposit amount (${fmtINR(amt)}) exceeds ${cashSource}'s in-hand cash balance (${fmtINR(sourceInHand)}). Do you still wish to proceed?`,
 						)
 					) {
 						return;
@@ -24767,6 +24813,7 @@ Thank you!`;
 						date: date,
 						challanNo: challan,
 						depositAccount: accObj.id,
+						cashSource: cashSource,
 						bankName: accObj.shortName,
 						amount: amt,
 						depositedBy: currentStaff
@@ -24785,7 +24832,7 @@ Thank you!`;
 
 					if (!state.bankDeposits) state.bankDeposits = [];
 					await saveRecord("bankDeposits", record);
-					const remainingCashInHand = Math.max(0, (cs ? cs.prashikInHand : 0) - amt);
+					const remainingCashInHand = Math.max(0, sourceInHand - amt);
 					if (typeof notifyBankDepositBot === "function") {
 						notifyBankDepositBot(record, remainingCashInHand);
 					}
@@ -39291,6 +39338,8 @@ ${closingNote}`;
 				const mode = modeEl?.value || "Bank";
 				const wrap = document.getElementById("supPayBankWrap");
 				if (wrap) wrap.style.display = mode === "Cash" ? "none" : "block";
+				const cashWrap = document.getElementById("supPayCashSourceWrap");
+				if (cashWrap) cashWrap.style.display = mode === "Cash" ? "block" : "none";
 			}
 
 			function computeSupplierSummaries() {
@@ -39494,6 +39543,10 @@ ${closingNote}`;
 					return;
 				}
 				const bankAccount = mode === "Cash" ? "" : document.getElementById("supPayBankAcc")?.value || "";
+				const cashSource =
+					mode === "Cash"
+						? (document.getElementById("supPayCashSource")?.value || "PRASHIK").trim().toUpperCase()
+						: "";
 				const refNo = (document.getElementById("supPayRef")?.value || "").trim();
 				if (!supplierName || amount <= 0) return;
 
@@ -39503,6 +39556,7 @@ ${closingNote}`;
 					supplierName,
 					amount,
 					mode,
+					cashSource,
 					bankAccount,
 					refNo,
 					recordedBy: getCurrentActorName(),
