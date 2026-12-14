@@ -25538,10 +25538,10 @@ ${closingNote}`;
 					return {
 						typeLabel: "Return Request",
 						badgeStyle: "background: #fef9c3; color: #854d0e;",
-						refNo: orig.orderRef || orig.id || "-",
+						refNo: orig.origInvNo || orig.id || "-",
 						partyOrSupplier: `${orig.partyName || "-"} (${orig.productName || ""})`,
 						origDate: orig.date || "",
-						amount: Number(orig.qty || 0),
+						amount: Number(orig.totalAmt || Number(orig.qty || 0) * Number(orig.rate || 0)),
 					};
 				}
 				if (col === "replacements") {
@@ -29287,7 +29287,7 @@ ${closingNote}`;
 				const rateInp = document.getElementById("srRate");
 				if (!prodInp || !rateInp) return;
 				const prod = findProductByName(prodInp.value);
-				if (prod && !rateInp.value) {
+				if (prod && prod.rate != null) {
 					rateInp.value = prod.rate || "";
 				}
 			}
@@ -29458,7 +29458,7 @@ ${closingNote}`;
 					}
 				}
 				const prod = findProductByName(prodInp.value);
-				if (prod && !rateInp.value) {
+				if (prod && prod.rate != null) {
 					rateInp.value = prod.rate || "";
 				}
 			}
@@ -29516,8 +29516,11 @@ ${closingNote}`;
 				if (prevWrap) prevWrap.style.display = "none";
 			}
 
+			let _rrSubmitting = false;
+
 			async function handleSubmitReturnRequest(e) {
 				e.preventDefault();
+				if (_rrSubmitting) return;
 				if (!isAdminLoggedIn && !currentStaff) {
 					alert("Please login first.");
 					return;
@@ -29582,60 +29585,75 @@ ${closingNote}`;
 				});
 				if (!returnConfirmed) return;
 
-				const reqId = "RR_" + Date.now();
-				let proofUrl = "";
-				if (rrProofBase64) {
-					const uploaded = await uploadProofToCloudflare(rrProofBase64, reqId);
-					proofUrl = uploaded || rrProofBase64;
+				const submitBtn = e.target.querySelector('button[type="submit"]');
+				_rrSubmitting = true;
+				if (submitBtn) {
+					submitBtn.disabled = true;
+					submitBtn.textContent = "⏳ Submitting...";
 				}
-				const submitter = isAdminLoggedIn
-					? currentOwnerProfile?.name || "Owner"
-					: currentStaff?.name || "Staff";
-				const submitterRole = isAdminLoggedIn ? "Owner" : currentStaff?.role || "Salesperson";
+				try {
+					const reqId = "RR_" + Date.now();
+					let proofUrl = "";
+					if (rrProofBase64) {
+						const uploaded = await uploadProofToCloudflare(rrProofBase64, reqId);
+						proofUrl = uploaded || rrProofBase64;
+					}
+					const submitter = isAdminLoggedIn
+						? currentOwnerProfile?.name || "Owner"
+						: currentStaff?.name || "Staff";
+					const submitterRole = isAdminLoggedIn ? "Owner" : currentStaff?.role || "Salesperson";
 
-				const rec = {
-					id: reqId,
-					date: dateVal,
-					partyId: party.id,
-					partyName: party.name,
-					origOrderId,
-					origInvNo,
-					productId: prod.id,
-					productName: prod.name,
-					qty,
-					rate,
-					totalAmt: Number((qty * rate).toFixed(2)),
-					returnCondition: condition,
-					reason,
-					proofImg: proofUrl,
-					status: "Pending",
-					submittedBy: submitter,
-					submittedById: currentStaff?.id || "ADMIN",
-					submittedRole: submitterRole,
-					createdAt: new Date().toISOString(),
-				};
+					const rec = {
+						id: reqId,
+						date: dateVal,
+						partyId: party.id,
+						partyName: party.name,
+						origOrderId,
+						origInvNo,
+						productId: prod.id,
+						productName: prod.name,
+						qty,
+						rate,
+						totalAmt: Number((qty * rate).toFixed(2)),
+						returnCondition: condition,
+						reason,
+						proofImg: proofUrl,
+						status: "Pending",
+						submittedBy: submitter,
+						submittedById: currentStaff?.id || "ADMIN",
+						submittedRole: submitterRole,
+						createdAt: new Date().toISOString(),
+					};
 
-				if (!state.returnRequests) state.returnRequests = [];
-				await saveRecord("returnRequests", rec);
-				enqueuePartySms({
-					eventType: "return_pickup",
-					partyId: party.id,
-					partyName: party.name,
-					mobile: party.mobile || party.phone,
-					amount: rec.totalAmt,
-					staffName: submitter,
-				});
-				e.target.reset();
-				const rrDateEl = document.getElementById("rrDate");
-				if (rrDateEl) rrDateEl.value = getLocalTodayStr();
-				const invSel = document.getElementById("rrInvSelect");
-				if (invSel) invSel.innerHTML = `<option value="">-- Select Party first --</option>`;
-				const manualWrap = document.getElementById("rrOrigInvManualWrap");
-				if (manualWrap) manualWrap.style.display = "none";
-				clearRrProofImage();
-				playSuccessFeedback("return");
-				showToast(`🔄 Return request submitted for ${party.name} (${qty} × ${prod.name})!`);
-				renderReturnRequestsTab();
+					if (!state.returnRequests) state.returnRequests = [];
+					const savedOk = await saveRecord("returnRequests", rec);
+					if (!savedOk) return;
+					enqueuePartySms({
+						eventType: "return_pickup",
+						partyId: party.id,
+						partyName: party.name,
+						mobile: party.mobile || party.phone,
+						amount: rec.totalAmt,
+						staffName: submitter,
+					});
+					e.target.reset();
+					const rrDateEl = document.getElementById("rrDate");
+					if (rrDateEl) rrDateEl.value = getLocalTodayStr();
+					const invSel = document.getElementById("rrInvSelect");
+					if (invSel) invSel.innerHTML = `<option value="">-- Select Party first --</option>`;
+					const manualWrap = document.getElementById("rrOrigInvManualWrap");
+					if (manualWrap) manualWrap.style.display = "none";
+					clearRrProofImage();
+					playSuccessFeedback("return");
+					showToast(`🔄 Return request submitted for ${party.name} (${qty} × ${prod.name})!`);
+					renderReturnRequestsTab();
+				} finally {
+					_rrSubmitting = false;
+					if (submitBtn) {
+						submitBtn.disabled = false;
+						submitBtn.textContent = "+ Submit Return Request";
+					}
+				}
 			}
 
 			function setRrFilter(filter, btnEl) {
@@ -29719,12 +29737,13 @@ ${closingNote}`;
 								? `<span class="pill pill-green">Good</span>`
 								: `<span class="pill pill-red">Damaged</span>`;
 						const proofHtml = r.proofImg
-							? ` <a href="${escapeHtml(r.proofImg)}" target="_blank" style="font-size:0.75rem;color:#2563eb;font-weight:600;">📸 Photo</a>`
+							? ` <button type="button" class="btn btn-sm" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:1px 6px;font-size:0.72rem;font-weight:600;cursor:pointer;" onclick="openReturnRequestProofModal('${r.id}')" title="View Return Proof Photo">📸 Photo</button>`
 							: "";
 						let actions = "";
 						if (isAdminLoggedIn && st === "Pending") {
-							actions += `<button type="button" class="btn btn-success btn-sm" onclick="approveReturnRequest('${r.id}')" title="Approve & Issue Credit Note">✅ Approve</button> `;
-							actions += `<button type="button" class="btn btn-warning btn-sm" onclick="rejectReturnRequest('${r.id}')" title="Reject">❌</button> `;
+							const isApproving = _approvingReturnIds.has(r.id);
+							actions += `<button type="button" class="btn btn-success btn-sm" onclick="approveReturnRequest('${r.id}')" title="Approve & Issue Credit Note" ${isApproving ? "disabled" : ""}>${isApproving ? "⏳ Approving..." : "✅ Approve"}</button> `;
+							actions += `<button type="button" class="btn btn-warning btn-sm" onclick="rejectReturnRequest('${r.id}')" title="Reject" ${isApproving ? "disabled" : ""}>❌</button> `;
 						}
 						if (st === "Approved" && r.creditNoteId) {
 							actions += `<button type="button" class="btn btn-primary btn-sm" style="background:#6d28d9;" onclick="openCreditNote('${r.creditNoteId}')">🧾 CN</button> `;
@@ -29761,13 +29780,60 @@ ${closingNote}`;
 					.join("");
 			}
 
+			const _approvingReturnIds = new Set();
+
+			function openReturnRequestProofModal(reqId) {
+				const req = (state.returnRequests || []).find((x) => x.id === reqId);
+				if (!req || !req.proofImg) {
+					showToast("⚠️ No proof photo found for this return request.");
+					return;
+				}
+				activeProofColId = reqId;
+				document.getElementById("proofModalTitle").textContent =
+					`Return Proof — ${req.partyName || ""}`;
+				document.getElementById("proofModalImg").src = req.proofImg;
+				document.getElementById("proofModalMeta").textContent =
+					`${fmtDate(req.date)} | ${req.productName || ""} × ${Number(req.qty || 0)} | Submitted By: ${req.submittedBy || "-"}`;
+				openModal("proofModal");
+			}
+
 			async function approveReturnRequest(reqId) {
 				if (!isAdminLoggedIn) {
 					alert("Only Owner Admin can approve Return Requests.");
 					return;
 				}
+				if (_approvingReturnIds.has(reqId)) return;
 				const req = (state.returnRequests || []).find((x) => x.id === reqId);
 				if (!req || req.status === "Approved") return;
+
+				const existingCn = (state.salesReturns || []).find(
+					(sr) => sr && sr.returnRequestId === req.id,
+				);
+				if (existingCn) {
+					_approvingReturnIds.add(reqId);
+					renderReturnRequestsTab();
+					try {
+						const linkedReq = {
+							...req,
+							rate: Number(existingCn.rate || req.rate || 0),
+							totalAmt: Number(existingCn.totalCreditAmt || req.totalAmt || 0),
+							status: "Approved",
+							approvedBy: req.approvedBy || currentOwnerProfile?.name || "Owner",
+							approvedAt: req.approvedAt || new Date().toISOString(),
+							creditNoteId: existingCn.id,
+							cnNo: existingCn.cnNo,
+						};
+						const linkedOk = await saveRecord("returnRequests", linkedReq);
+						if (linkedOk) {
+							showToast(`✅ Linked existing Credit Note ${existingCn.cnNo} and marked Approved!`);
+						}
+					} finally {
+						_approvingReturnIds.delete(reqId);
+						renderReturnRequestsTab();
+					}
+					return;
+				}
+
 				const party =
 					state.parties.find((p) => p.id === req.partyId) || findPartyByName(req.partyName);
 				const prod =
@@ -29787,41 +29853,57 @@ ${closingNote}`;
 					return;
 				}
 
-				const cnRec = buildSalesReturnRecord({
-					dateVal: req.date || getLocalTodayStr(),
-					party,
-					prod,
-					qty: Number(req.qty || 1),
-					rate: finalRate,
-					condition: req.returnCondition || "Good",
-					origInvNo: req.origInvNo || "",
-					reason: req.reason || `Approved Return Request (${req.submittedBy || "Staff"})`,
-					requestId: req.id,
-				});
-
-				if (!state.salesReturns) state.salesReturns = [];
-				await saveRecord("salesReturns", cnRec);
-				enqueuePartySms({
-					eventType: "sales_return",
-					partyId: req.partyId,
-					partyName: req.partyName,
-					amount: cnRec.totalCreditAmt,
-					balance: getPartyLatestBalance(req.partyId, req.partyName),
-				});
-
-				const updatedReq = {
-					...req,
-					rate: finalRate,
-					totalAmt: cnRec.totalCreditAmt,
-					status: "Approved",
-					approvedBy: currentOwnerProfile?.name || "Owner",
-					approvedAt: new Date().toISOString(),
-					creditNoteId: cnRec.id,
-					cnNo: cnRec.cnNo,
-				};
-				await saveRecord("returnRequests", updatedReq);
-				showToast(`✅ Approved! Credit Note ${cnRec.cnNo} (${fmtINR(cnRec.totalCreditAmt)}) issued!`);
+				_approvingReturnIds.add(reqId);
 				renderReturnRequestsTab();
+				try {
+					const cnRec = buildSalesReturnRecord({
+						dateVal: req.date || getLocalTodayStr(),
+						party,
+						prod,
+						qty: Number(req.qty || 1),
+						rate: finalRate,
+						condition: req.returnCondition || "Good",
+						origInvNo: req.origInvNo || "",
+						reason: req.reason || `Approved Return Request (${req.submittedBy || "Staff"})`,
+						requestId: req.id,
+					});
+
+					if (!state.salesReturns) state.salesReturns = [];
+					const cnSaved = await saveRecord("salesReturns", cnRec);
+					if (!cnSaved) {
+						showToast("❌ Failed to save Credit Note. Return request left Pending.");
+						return;
+					}
+
+					const updatedReq = {
+						...req,
+						rate: finalRate,
+						totalAmt: cnRec.totalCreditAmt,
+						status: "Approved",
+						approvedBy: currentOwnerProfile?.name || "Owner",
+						approvedAt: new Date().toISOString(),
+						creditNoteId: cnRec.id,
+						cnNo: cnRec.cnNo,
+					};
+					const reqSaved = await saveRecord("returnRequests", updatedReq);
+					if (!reqSaved) {
+						showToast(`⚠️ Credit Note ${cnRec.cnNo} saved, but Return Request status failed to update. Please refresh.`);
+						return;
+					}
+
+					enqueuePartySms({
+						eventType: "sales_return",
+						partyId: req.partyId,
+						partyName: req.partyName,
+						mobile: party.mobile || party.phone || "",
+						amount: cnRec.totalCreditAmt,
+						balance: getPartyLatestBalance(req.partyId, req.partyName),
+					});
+					showToast(`✅ Approved! Credit Note ${cnRec.cnNo} (${fmtINR(cnRec.totalCreditAmt)}) issued!`);
+				} finally {
+					_approvingReturnIds.delete(reqId);
+					renderReturnRequestsTab();
+				}
 			}
 
 			async function rejectReturnRequest(reqId) {
@@ -29851,8 +29933,13 @@ ${closingNote}`;
 				}
 				const req = (state.returnRequests || []).find((x) => x.id === reqId);
 				if (!req) return;
-				if (!confirm(`Delete return request for ${req.partyName} (${req.productName})?`)) return;
-				await deleteRecord("returnRequests", reqId);
+				const cnWarn =
+					req.status === "Approved" && (req.creditNoteId || req.cnNo)
+						? `\n\n⚠️ Note: Issued Credit Note (${req.cnNo || "CN"}) will NOT be deleted from Party Ledger / GST. To remove the Credit Note, delete it separately from the GST & GSTR-1 tab.`
+						: "";
+				if (!confirm(`Delete return request for ${req.partyName} (${req.productName})?${cnWarn}`)) return;
+				const ok = await deleteRecord("returnRequests", reqId);
+				if (!ok) return;
 				showToast(`🗑️ Return request deleted.`);
 				renderReturnRequestsTab();
 			}
