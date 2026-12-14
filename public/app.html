@@ -6387,6 +6387,35 @@
 					<!-- Dynamic Cash Summary Cards -->
 					<div class="kpi-grid" id="staffCashCardsGrid" style="margin-bottom: 16px"></div>
 
+					<!-- Staff Cash Sub-Tab Navigation -->
+					<div class="subtab-bar" id="cashSubTabsBar">
+						<button
+							type="button"
+							id="cashSubTab-overview"
+							class="subtab-btn active"
+							onclick="switchStaffCashSubTab('overview')"
+						>
+							💵 Overview &amp; Handover
+						</button>
+						<button
+							type="button"
+							id="cashSubTab-cheques"
+							class="subtab-btn inactive"
+							onclick="switchStaffCashSubTab('cheques')"
+						>
+							📝 Cheques &amp; Bank Accounts
+						</button>
+						<button
+							type="button"
+							id="cashSubTab-history"
+							class="subtab-btn inactive"
+							onclick="switchStaffCashSubTab('history')"
+						>
+							📜 Handover &amp; Deposit History
+						</button>
+					</div>
+
+					<div id="cashPane-overview">
 					<!-- Sales Team Market Collections & Handover Balance Table (Manager & Admin Only) -->
 					<div class="card" id="salesTeamCashOverviewCard" style="margin-bottom: 16px">
 						<div
@@ -6451,7 +6480,9 @@
 						id="staffCashActionCard"
 						style="margin-bottom: 16px; padding: 18px"
 					></div>
+					</div>
 
+					<div id="cashPane-cheques" style="display: none">
 					<!-- Active Cheque Register (For Manager/Admin): Cheques in Office Box & Sales Team Cheque Register -->
 					<div class="card" id="staffChequesOfficeCard" style="display: none; margin-bottom: 16px">
 						<div
@@ -6531,7 +6562,9 @@
 							<div class="kpi-grid" id="bankAccountsSummaryGrid"></div>
 						</div>
 					</div>
+					</div>
 
+					<div id="cashPane-history" style="display: none">
 					<!-- History Tables: Handovers, Online & Cheques / Bank Deposits -->
 					<div class="grid-1" id="staffCashHistoryGrid">
 						<!-- Table 1: Cash Handover to Prashik History -->
@@ -6603,6 +6636,7 @@
 							</div>
 						</div>
 					</div>
+					</div>
 				</section>
 
 				<!-- ==================== TAB: EXPENSES, REIMBURSEMENTS & PROFIT ==================== -->
@@ -6629,6 +6663,12 @@
 					<div id="expSubTabsBar" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">
 						<button type="button" id="expSubTabBtnDaily" class="btn btn-primary btn-sm" onclick="switchExpensesSubTab('daily')" style="font-weight: 700;">
 							💸 Daily Expenses
+						</button>
+						<button type="button" id="expSubTabBtnRegister" class="btn btn-outline btn-sm" onclick="switchExpensesSubTab('register')" style="font-weight: 700;">
+							📋 Expense Register
+						</button>
+						<button type="button" id="expSubTabBtnSummary" class="btn btn-outline btn-sm" onclick="switchExpensesSubTab('summary')" style="font-weight: 700;">
+							📊 Summary &amp; Staff Advance
 						</button>
 						<button type="button" id="expSubTabBtnPetrol" class="btn btn-outline btn-sm" onclick="switchExpensesSubTab('petrol')" style="font-weight: 700; display: none;">
 							⛽ Bike Petrol (KM) <span id="expSubTabPetrolBadge" class="badge" style="display: none; background: #fee2e2; color: #991b1b; margin-left: 4px;">0</span>
@@ -6911,6 +6951,7 @@
 					</div>
 
 					<div id="expSubTabDailyBottomWrap">
+					<div id="expPane-register" style="display: none">
 					<div class="grid-1">
 						<div class="card">
 							<div class="card-header" style="flex-wrap: wrap; gap: 8px">
@@ -6963,7 +7004,11 @@
 								</table>
 							</div>
 						</div>
+					</div>
+					</div>
 
+					<div id="expPane-summary" style="display: none">
+					<div class="grid-1">
 						<div class="card" id="expCategorySummaryCard">
 							<div class="card-header">
 								<span class="card-title">Category-Wise Expense Summary</span>
@@ -7017,6 +7062,7 @@
 								<tbody id="staffAdvanceLedgerTableBody"></tbody>
 							</table>
 						</div>
+					</div>
 					</div>
 					</div>
 				</section>
@@ -7107,6 +7153,43 @@
 						</div>
 					</div>
 
+					<!-- GST Hub Sub-Tab Navigation -->
+					<div class="subtab-bar" id="gstSubTabsBar">
+						<button
+							type="button"
+							id="gstSubTab-sales"
+							class="subtab-btn active"
+							onclick="switchGstSubTab('sales')"
+						>
+							📄 Sales &amp; HSN Summary
+						</button>
+						<button
+							type="button"
+							id="gstSubTab-purchase"
+							class="subtab-btn inactive"
+							onclick="switchGstSubTab('purchase')"
+						>
+							📥 Purchase ITC &amp; GSTR-2B
+						</button>
+						<button
+							type="button"
+							id="gstSubTab-returns"
+							class="subtab-btn inactive"
+							onclick="switchGstSubTab('returns')"
+						>
+							🔄 Returns &amp; Credit Notes
+						</button>
+						<button
+							type="button"
+							id="gstSubTab-parties"
+							class="subtab-btn inactive"
+							onclick="switchGstSubTab('parties')"
+						>
+							🏢 Party GSTIN &amp; Limits
+						</button>
+					</div>
+
+					<div id="gstPane-sales">
 					<!-- Outward Sales Tax Register -->
 					<div class="card">
 						<div class="card-header" style="flex-wrap: wrap; gap: 8px">
@@ -7180,7 +7263,9 @@
 							</table>
 						</div>
 					</div>
+					</div>
 
+					<div id="gstPane-purchase" style="display: none">
 					<!-- Purchase GST / ITC Register -->
 					<div class="card">
 						<div class="card-header" style="flex-wrap: wrap; gap: 8px">
@@ -7223,6 +7308,41 @@
 						</div>
 					</div>
 
+					<!-- GSTR-2B Purchase ITC Reconciliation -->
+					<div class="card" style="border-left: 4px solid #0284c7">
+						<div class="card-header" style="flex-wrap: wrap; gap: 10px">
+							<div>
+								<span class="card-title" style="color: #0369a1">🔍 GSTR-2B Purchase ITC Reconciliation (CSV / Excel Import)</span>
+								<div style="font-size: 0.74rem; color: var(--muted); margin-top: 2px">
+									Upload GSTR-2B CSV/Excel from GST Portal to match Supplier GSTIN, Bill No &amp; Tax against ERP Purchase Bills
+								</div>
+							</div>
+							<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+								<input type="file" id="gstr2bFileInput" accept=".csv,.xlsx,.xls" aria-label="Upload GSTR-2B CSV or Excel file" class="form-control" style="max-width: 260px" onchange="handleGstr2bUpload(event)" />
+							</div>
+						</div>
+						<div id="gstr2bSummaryBar" class="kpi-grid" style="margin: 12px 0; display: none"></div>
+						<div class="table-wrap">
+							<table>
+								<thead>
+									<tr>
+										<th>Status</th>
+										<th>Supplier GSTIN / Name</th>
+										<th>Bill No &amp; Date</th>
+										<th class="text-right">2B Taxable / Tax</th>
+										<th class="text-right">ERP Taxable / Tax</th>
+										<th class="text-right">Diff (₹)</th>
+									</tr>
+								</thead>
+								<tbody id="gstr2bReconTbody">
+									<tr><td colspan="6" class="text-center" style="color:var(--muted);padding:14px;">Upload a GSTR-2B CSV or Excel file to reconcile Purchase ITC.</td></tr>
+								</tbody>
+							</table>
+						</div>
+					</div>
+					</div>
+
+					<div id="gstPane-returns" style="display: none">
 					<!-- Sales Returns / Damage Goods & GST Credit Notes -->
 					<div class="card" style="border-left: 4px solid #7c3aed">
 						<div class="card-header" style="background: #f5f3ff">
@@ -7355,7 +7475,9 @@
 							</table>
 						</div>
 					</div>
+					</div>
 
+					<div id="gstPane-parties" style="display: none">
 					<!-- Party GSTIN & Credit Limit Directory -->
 					<div class="card">
 						<div class="card-header" style="flex-wrap: wrap; gap: 8px">
@@ -7404,38 +7526,6 @@
 							</table>
 						</div>
 					</div>
-
-					<!-- GSTR-2B Purchase ITC Reconciliation -->
-					<div class="card" style="border-left: 4px solid #0284c7">
-						<div class="card-header" style="flex-wrap: wrap; gap: 10px">
-							<div>
-								<span class="card-title" style="color: #0369a1">🔍 GSTR-2B Purchase ITC Reconciliation (CSV / Excel Import)</span>
-								<div style="font-size: 0.74rem; color: var(--muted); margin-top: 2px">
-									Upload GSTR-2B CSV/Excel from GST Portal to match Supplier GSTIN, Bill No &amp; Tax against ERP Purchase Bills
-								</div>
-							</div>
-							<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
-								<input type="file" id="gstr2bFileInput" accept=".csv,.xlsx,.xls" aria-label="Upload GSTR-2B CSV or Excel file" class="form-control" style="max-width: 260px" onchange="handleGstr2bUpload(event)" />
-							</div>
-						</div>
-						<div id="gstr2bSummaryBar" class="kpi-grid" style="margin: 12px 0; display: none"></div>
-						<div class="table-wrap">
-							<table>
-								<thead>
-									<tr>
-										<th>Status</th>
-										<th>Supplier GSTIN / Name</th>
-										<th>Bill No &amp; Date</th>
-										<th class="text-right">2B Taxable / Tax</th>
-										<th class="text-right">ERP Taxable / Tax</th>
-										<th class="text-right">Diff (₹)</th>
-									</tr>
-								</thead>
-								<tbody id="gstr2bReconTbody">
-									<tr><td colspan="6" class="text-center" style="color:var(--muted);padding:14px;">Upload a GSTR-2B CSV or Excel file to reconcile Purchase ITC.</td></tr>
-								</tbody>
-							</table>
-						</div>
 					</div>
 				</section>
 
@@ -8228,6 +8318,35 @@
 
 				<!-- ==================== ADMIN TAB 5: MASTERS & TEAM ==================== -->
 				<section id="tab-admin-masters" class="tab-panel">
+					<!-- Masters Sub-Tab Navigation -->
+					<div class="subtab-bar" id="mastersSubTabsBar">
+						<button
+							type="button"
+							id="mastersSubTab-forms"
+							class="subtab-btn active"
+							onclick="switchMastersSubTab('forms')"
+						>
+							➕ Add Product &amp; Party
+						</button>
+						<button
+							type="button"
+							id="mastersSubTab-parties"
+							class="subtab-btn inactive"
+							onclick="switchMastersSubTab('parties')"
+						>
+							🏪 Parties Directory
+						</button>
+						<button
+							type="button"
+							id="mastersSubTab-settings"
+							class="subtab-btn inactive"
+							onclick="switchMastersSubTab('settings')"
+						>
+							👥 Team, UPI &amp; Sync
+						</button>
+					</div>
+
+					<div id="mastersPane-forms">
 					<div class="grid-2">
 						<div class="card">
 							<div class="card-header"><span class="card-title">Add New Product</span></div>
@@ -8373,7 +8492,9 @@
 							</form>
 						</div>
 					</div>
+					</div>
 
+					<div id="mastersPane-parties" style="display: none">
 										<div class="card" style="border-left: 4px solid #0284c7">
 						<div class="card-header" style="background: #f0f9ff; flex-wrap: wrap; gap: 10px">
 							<div>
@@ -8411,7 +8532,9 @@
 							</table>
 						</div>
 					</div>
+					</div>
 
+					<div id="mastersPane-settings" style="display: none">
 					<div class="card" style="border-left: 4px solid #0f766e">
 						<div class="card-header" style="background: #f0fdfa; flex-wrap: wrap; gap: 10px">
 							<div>
@@ -8520,6 +8643,7 @@
 								</button>
 							</div>
 						</div>
+					</div>
 					</div>
 				</section>
 
@@ -32600,7 +32724,8 @@ ${closingNote}`;
 			let activeExpensesSubTab = "daily";
 
 			function switchExpensesSubTab(tab) {
-				activeExpensesSubTab = tab === "petrol" ? "petrol" : "daily";
+				const valid = ["daily", "register", "summary", "petrol"];
+				activeExpensesSubTab = valid.includes(tab) ? tab : "daily";
 				applyExpensesSubTabVisibility();
 			}
 
@@ -32610,20 +32735,27 @@ ${closingNote}`;
 				if (!canShowPetrol && activeExpensesSubTab === "petrol") {
 					activeExpensesSubTab = "daily";
 				}
-				const isPetrol = activeExpensesSubTab === "petrol";
-				const dailyBtn = document.getElementById("expSubTabBtnDaily");
-				if (dailyBtn) {
-					dailyBtn.className = isPetrol ? "btn btn-outline btn-sm" : "btn btn-primary btn-sm";
-				}
-				if (petrolBtn) {
-					petrolBtn.className = isPetrol ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
-				}
+				const btnMap = {
+					daily: document.getElementById("expSubTabBtnDaily"),
+					register: document.getElementById("expSubTabBtnRegister"),
+					summary: document.getElementById("expSubTabBtnSummary"),
+					petrol: petrolBtn,
+				};
+				Object.keys(btnMap).forEach((k) => {
+					if (btnMap[k]) {
+						btnMap[k].className = activeExpensesSubTab === k ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+					}
+				});
 				const topWrap = document.getElementById("expSubTabDailyTopWrap");
 				const botWrap = document.getElementById("expSubTabDailyBottomWrap");
+				const regPane = document.getElementById("expPane-register");
+				const sumPane = document.getElementById("expPane-summary");
 				const petrolCard = document.getElementById("petrolKmCard");
-				if (topWrap) topWrap.style.display = isPetrol ? "none" : "block";
-				if (botWrap) botWrap.style.display = isPetrol ? "none" : "block";
-				if (petrolCard) petrolCard.style.display = isPetrol && canShowPetrol ? "block" : "none";
+				if (topWrap) topWrap.style.display = activeExpensesSubTab === "daily" ? "block" : "none";
+				if (botWrap) botWrap.style.display = activeExpensesSubTab === "register" || activeExpensesSubTab === "summary" ? "block" : "none";
+				if (regPane) regPane.style.display = activeExpensesSubTab === "register" ? "block" : "none";
+				if (sumPane) sumPane.style.display = activeExpensesSubTab === "summary" ? "block" : "none";
+				if (petrolCard) petrolCard.style.display = activeExpensesSubTab === "petrol" && canShowPetrol ? "block" : "none";
 			}
 
 			function renderPetrolKmSection(selMonth, allTime, isSalesperson, isAdmin) {
@@ -39335,6 +39467,32 @@ ${closingNote}`;
 				return isAdminLoggedIn ? "Owner Admin" : (currentStaff && currentStaff.name) || "Staff";
 			}
 			let activeAccountingSubTab = "suppliers";
+
+			function switchSimpleSubTab(btnPrefix, panePrefix, keys, activeKey) {
+				keys.forEach((k) => {
+					const btn = document.getElementById(btnPrefix + k);
+					const pane = document.getElementById(panePrefix + k);
+					if (btn) {
+						btn.classList.toggle("active", k === activeKey);
+						btn.classList.toggle("inactive", k !== activeKey);
+					}
+					if (pane) {
+						pane.style.display = k === activeKey ? "block" : "none";
+					}
+				});
+			}
+
+			function switchGstSubTab(sub) {
+				switchSimpleSubTab("gstSubTab-", "gstPane-", ["sales", "purchase", "returns", "parties"], sub || "sales");
+			}
+
+			function switchMastersSubTab(sub) {
+				switchSimpleSubTab("mastersSubTab-", "mastersPane-", ["forms", "parties", "settings"], sub || "forms");
+			}
+
+			function switchStaffCashSubTab(sub) {
+				switchSimpleSubTab("cashSubTab-", "cashPane-", ["overview", "cheques", "history"], sub || "overview");
+			}
 
 			function switchAccountingSubTab(sub) {
 				activeAccountingSubTab = sub || "suppliers";
