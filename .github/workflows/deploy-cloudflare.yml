@@ -36,6 +36,7 @@ jobs:
           AUTH_SECRET: ci-test-auth-secret-at-least-32-chars
 
       - name: Verify Cloudflare Secrets
+        id: verify_secrets
         run: |
           if [ -z "${{ secrets.CLOUDFLARE_API_TOKEN }}" ]; then
             echo "::error title=Missing Secret::CLOUDFLARE_API_TOKEN is not set in GitHub Secrets! Please add it under Repository Settings -> Secrets and variables -> Actions."
@@ -43,13 +44,14 @@ jobs:
           fi
 
       - name: Deploy Madhav Enterprises Worker
-        run: npm run deploy
+        run: npx cf deploy --force
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Deploy Shivom Sales Worker
-        run: npx cf deploy --mode shivom
+        if: always() && steps.verify_secrets.outcome == 'success'
+        run: npx cf deploy --mode shivom --force
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
