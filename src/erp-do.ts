@@ -27,6 +27,7 @@ import {
 	type CollectionName,
 	type CompanyKey,
 	type CompanySettings,
+	type ErpLeafValue,
 	type ErpRecord,
 	type ErpStateSnapshot,
 	type PublicStaffMember,
@@ -47,6 +48,7 @@ const TRASHABLE_COLLECTIONS = new Set<CollectionName>([
 	"bankDeposits",
 	"salesReturns",
 	"returnRequests",
+	"partyEditRequests",
 	"replacements",
 	"expenses",
 	"pettyCashTopups",
@@ -433,6 +435,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			purchaseBills: this.readCollection("purchaseBills"),
 			salesReturns: this.readCollection("salesReturns"),
 			returnRequests: this.readCollection("returnRequests"),
+			partyEditRequests: this.readCollection("partyEditRequests"),
 			replacements: this.readCollection("replacements"),
 			expenses: this.readCollection("expenses"),
 			pettyCashTopups: this.readCollection("pettyCashTopups"),
@@ -888,15 +891,55 @@ export class ErpLedgerDO extends DurableObject<Env> {
 						upActor.includes("OWNER") ||
 						upActor.includes("ADMIN")));
 			if (!isOwnerActor) {
-				if (existing && typeof existing.creditLimit !== "undefined") {
-					item.creditLimit = existing.creditLimit;
-				} else {
-					delete item.creditLimit;
+				if (existing) {
+					return {
+						rev: this.getRev(),
+						item,
+						forbidden: true,
+						error: "Only Owner (Admin) can directly edit existing party details. Please submit an Edit Request.",
+					};
 				}
-				if (existing && typeof existing.openingBalance !== "undefined") {
-					item.openingBalance = existing.openingBalance;
+				delete item.creditLimit;
+				delete item.openingBalance;
+			}
+		}
+
+		// For partyEditRequests, non-admin staff can only submit Pending requests with safe fields
+		if (collection === "partyEditRequests" && !actorIsAdmin) {
+			const SAFE_PARTY_FIELDS = new Set([
+				"contactPerson",
+				"mobile",
+				"altMobile",
+				"area",
+				"address",
+				"gstin",
+				"notes",
+			]);
+			if (existingGlobal && String(existingGlobal.status || "Pending") !== "Pending") {
+				return {
+					rev: this.getRev(),
+					item,
+					forbidden: true,
+					error: "Only Owner (Admin) can modify a decided party edit request.",
+				};
+			}
+			item.status = "Pending";
+			item.requestedBy = asText(item.requestedBy || actor);
+			item.requestedByRole = asText(item.requestedByRole || actorRole || "Salesperson");
+			delete item.decidedBy;
+			delete item.decidedAt;
+			delete item.decisionReason;
+			const rawProposed =
+				item.proposed && typeof item.proposed === "object" && !Array.isArray(item.proposed)
+					? (item.proposed as Record<string, ErpLeafValue>)
+					: {};
+			const safeProposed: Record<string, ErpLeafValue> = {};
+			for (const key of Object.keys(rawProposed)) {
+				if (SAFE_PARTY_FIELDS.has(key)) {
+					safeProposed[key] = rawProposed[key];
 				}
 			}
+			item.proposed = safeProposed;
 		}
 
 		// For expenses, prevent non-admin staff from self-approving or changing an existing status
@@ -1227,6 +1270,160 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			salesReturn: cnRec,
 			alreadyHadCn: false,
 		};
+	}
+
+	async decidePartyEditRequest(
+		company: CompanyKey,
+		reqId: string,
+		decision: "Approved" | "Rejected",
+		actor: string,
+		actorIsAdmin: boolean,
+		actorRole = "",
+		reason = "",
+	): Promise<{
+		ok: boolean;
+		rev: number;
+		forbidden?: boolean;
+		error?: string;
+		request?: ErpRecord;
+		party?: ErpRecord | null;
+	}> {
+		this.ensureSeeded(company);
+		if (!actorIsAdmin) {
+			return {
+				ok: false,
+				rev: this.getRev(),
+				forbidden: true,
+				error: "Only Owner (Admin) can approve or reject party edit requests.",
+			};
+		}
+		const cleanReqId = asText(reqId).trim();
+		if (!cleanReqId) {
+			return { ok: false, rev: this.getRev(), error: "Request id is required" };
+		}
+		const reqRows = this.ctx.storage.sql
+			.exec<RecordRow>(
+				"SELECT data FROM records WHERE collection = 'partyEditRequests' AND id = ?",
+				cleanReqId,
+			)
+			.toArray();
+		if (reqRows.length === 0) {
+			return { ok: false, rev: this.getRev(), error: "Party edit request not found" };
+		}
+		const existingReq = JSON.parse(reqRows[0].data) as ErpRecord;
+		if (String(existingReq.status || "Pending") !== "Pending") {
+			return {
+				ok: false,
+				rev: this.getRev(),
+				error: `Request is already ${existingReq.status}`,
+			};
+		}
+
+		const now = Date.now();
+		let updatedParty: ErpRecord | null = null;
+
+		if (decision === "Approved") {
+			const partyId = asText(existingReq.partyId).trim();
+			const partyRows = this.ctx.storage.sql
+				.exec<RecordRow>("SELECT data FROM records WHERE collection = 'parties' AND id = ?", partyId)
+				.toArray();
+			if (partyRows.length === 0) {
+				return { ok: false, rev: this.getRev(), error: "Target party not found" };
+			}
+			const existingParty = JSON.parse(partyRows[0].data) as ErpRecord;
+			const proposed =
+				existingReq.proposed &&
+				typeof existingReq.proposed === "object" &&
+				!Array.isArray(existingReq.proposed)
+					? (existingReq.proposed as Record<string, ErpLeafValue>)
+					: {};
+			const SAFE_FIELDS = [
+				"contactPerson",
+				"mobile",
+				"altMobile",
+				"area",
+				"address",
+				"gstin",
+				"notes",
+			] as const;
+			updatedParty = { ...existingParty };
+			for (const field of SAFE_FIELDS) {
+				if (Object.prototype.hasOwnProperty.call(proposed, field)) {
+					updatedParty[field] = proposed[field];
+				}
+			}
+			updatedParty.updatedAt = now;
+			updatedParty.updatedBy = actor;
+			this.ctx.storage.sql.exec(
+				"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
+				"parties",
+				partyId,
+				JSON.stringify(updatedParty),
+				now,
+			);
+			const partyRev = this.bumpRev();
+			this.broadcast({
+				type: "upsert",
+				company,
+				collection: "parties",
+				id: partyId,
+				item: updatedParty,
+				rev: partyRev,
+				actor,
+				ts: now,
+			});
+			this.appendAuditLog(
+				company,
+				"UPDATE",
+				"parties",
+				partyId,
+				actor,
+				actorRole || "Owner",
+				this.summarizeAuditRecord("parties", updatedParty),
+				existingParty,
+				updatedParty,
+			);
+		}
+
+		const updatedReq: ErpRecord = {
+			...existingReq,
+			status: decision,
+			decidedBy: actor,
+			decidedAt: now,
+			decisionReason: asText(reason).trim(),
+			updatedAt: now,
+		};
+		this.ctx.storage.sql.exec(
+			"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
+			"partyEditRequests",
+			cleanReqId,
+			JSON.stringify(updatedReq),
+			now,
+		);
+		const rev = this.bumpRev();
+		this.broadcast({
+			type: "upsert",
+			company,
+			collection: "partyEditRequests",
+			id: cleanReqId,
+			item: updatedReq,
+			rev,
+			actor,
+			ts: now,
+		});
+		this.appendAuditLog(
+			company,
+			"UPDATE",
+			"partyEditRequests",
+			cleanReqId,
+			actor,
+			actorRole || "Owner",
+			this.summarizeAuditRecord("partyEditRequests", updatedReq),
+			existingReq,
+			updatedReq,
+		);
+
+		return { ok: true, rev, request: updatedReq, party: updatedParty };
 	}
 
 	private bumpNumberHighWater(

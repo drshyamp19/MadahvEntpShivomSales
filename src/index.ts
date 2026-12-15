@@ -1316,6 +1316,53 @@ export default {
 				return jsonNoStore(result);
 			}
 
+			if (pathname === "/api/party-edit-requests/decide" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin) {
+					return jsonNoStore(
+						{ ok: false, error: "Only Owner Admin can approve or reject party edit requests" },
+						403,
+					);
+				}
+				const body = (await request.json().catch(() => null)) as {
+					reqId?: string;
+					decision?: string;
+					reason?: string;
+				} | null;
+				const reqId = String(body?.reqId || "").trim();
+				const decision = body?.decision === "Approved" || body?.decision === "Rejected" ? body.decision : null;
+				if (!reqId || !decision) {
+					return jsonNoStore(
+						{ ok: false, error: "Request id and valid decision (Approved/Rejected) are required" },
+						400,
+					);
+				}
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const result = await getLedgerStub(co).decidePartyEditRequest(
+					co,
+					reqId,
+					decision,
+					session.name,
+					session.isAdmin,
+					session.role,
+					String(body?.reason || ""),
+				);
+				if (result.forbidden) {
+					return jsonNoStore(
+						{ ok: false, error: result.error || "Forbidden" },
+						403,
+					);
+				}
+				if (!result.ok) {
+					return jsonNoStore(
+						{ ok: false, error: result.error || "Failed to process party edit request" },
+						result.error === "Party edit request not found" ? 404 : 400,
+					);
+				}
+				return jsonNoStore(result);
+			}
+
 			if (pathname === "/api/trash/restore" && request.method === "POST") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);

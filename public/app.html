@@ -2830,6 +2830,51 @@
 					padding: 16px 14px !important;
 				}
 			}
+			.pd-desktop-only { display: block; }
+			.pd-mobile-only { display: none; }
+			@media (max-width: 768px) {
+				.pd-desktop-only { display: none !important; }
+				.pd-mobile-only { display: block !important; }
+			}
+			.pd-req-card {
+				background: #fff;
+				border: 1px solid #e2e8f0;
+				border-radius: 12px;
+				padding: 14px;
+				margin-bottom: 12px;
+				box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+			}
+			.pd-diff-row {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 8px;
+				padding: 6px 10px;
+				background: #f8fafc;
+				border: 1px solid #e2e8f0;
+				border-radius: 8px;
+				font-size: 0.82rem;
+				margin-bottom: 6px;
+			}
+			.pd-diff-label {
+				font-weight: 700;
+				color: #334155;
+				min-width: 110px;
+			}
+			.pd-diff-old {
+				color: #b91c1c;
+				background: #fee2e2;
+				padding: 2px 7px;
+				border-radius: 6px;
+				text-decoration: line-through;
+			}
+			.pd-diff-new {
+				color: #15803d;
+				background: #dcfce7;
+				padding: 2px 7px;
+				border-radius: 6px;
+				font-weight: 700;
+			}
 		</style>
 	</head>
 	<body>
@@ -3258,6 +3303,15 @@
 					<button
 						class="nav-tab admin-or-staff-item"
 						style="display: none"
+						data-tab="party-details"
+						onclick="switchTab('party-details', this)"
+					>
+						🏪 Party Details
+						<span id="navPartyEditReqBadge" class="badge" style="display: none; background: #f59e0b; color: #fff; margin-left: 4px; font-size: 0.72rem; padding: 1px 6px; border-radius: 999px;">0</span>
+					</button>
+					<button
+						class="nav-tab admin-or-staff-item"
+						style="display: none"
 						data-tab="admin-orders"
 						onclick="switchTab('admin-orders', this)"
 					>
@@ -3399,6 +3453,99 @@
 			</nav>
 
 			<main class="container">
+				<!-- ==================== PARTY DETAILS & EDIT REQUESTS TAB ==================== -->
+				<section id="tab-party-details" class="tab-panel">
+					<div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px;">
+						<button
+							type="button"
+							id="pdSubTab-list"
+							class="btn btn-primary btn-sm"
+							onclick="switchPartyDetailsSubTab('list')"
+						>
+							📋 All Party List
+						</button>
+						<button
+							type="button"
+							id="pdSubTab-requests"
+							class="btn btn-outline btn-sm"
+							onclick="switchPartyDetailsSubTab('requests')"
+						>
+							📩 Edit Requests
+							<span id="pdRequestsSubBadge" class="badge" style="display: none; background: #f59e0b; color: #fff; margin-left: 4px; font-size: 0.72rem; padding: 1px 6px; border-radius: 999px;">0</span>
+						</button>
+					</div>
+
+					<!-- Sub-Tab 1: All Party List -->
+					<div id="pdPane-list">
+						<div class="card">
+							<div class="card-header" style="flex-wrap: wrap; gap: 10px;">
+								<div>
+									<span class="card-title" style="color: var(--primary)">🏪 All Party Details</span>
+									<div style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">
+										View all parties, contact numbers, addresses &amp; GSTIN. Salespersons can request safe detail updates for Admin approval.
+									</div>
+								</div>
+								<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+									<input
+										type="text"
+										id="pdPartySearchInp"
+										class="form-control"
+										style="min-width: 220px; width: auto; padding: 7px 11px; font-size: 0.85rem;"
+										placeholder="Search party, mobile, area, GSTIN..."
+										oninput="renderPartyDetailsList()"
+									/>
+									<select
+										id="pdPartyAreaFilter"
+										class="form-control"
+										style="width: auto; min-width: 140px; padding: 7px 11px; font-size: 0.85rem;"
+										onchange="renderPartyDetailsList()"
+									>
+										<option value="ALL">All Areas</option>
+									</select>
+								</div>
+							</div>
+							<div id="pdPartyListSummary" style="font-size: 0.78rem; color: #64748b; margin-bottom: 10px; font-weight: 600;"></div>
+							<div class="pd-desktop-only table-wrap">
+								<table>
+									<thead>
+										<tr>
+											<th>Party / Store Name</th>
+											<th>Contact Person</th>
+											<th>Mobile</th>
+											<th>Area &amp; Address</th>
+											<th>GSTIN</th>
+											<th class="text-right">Action</th>
+										</tr>
+									</thead>
+									<tbody id="pdPartiesTbody"></tbody>
+								</table>
+							</div>
+							<div id="pdPartiesCardsWrap" class="pd-mobile-only"></div>
+						</div>
+					</div>
+
+					<!-- Sub-Tab 2: Edit Requests -->
+					<div id="pdPane-requests" style="display: none;">
+						<div class="card">
+							<div class="card-header" style="flex-wrap: wrap; gap: 10px;">
+								<div>
+									<span class="card-title" style="color: #b45309">📩 Party Edit Requests</span>
+									<div id="pdRequestsSubtitle" style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">
+										Review and approve/reject party detail changes submitted by salespersons.
+									</div>
+								</div>
+								<div style="display: flex; gap: 6px; flex-wrap: wrap;">
+									<button type="button" class="btn btn-sm btn-primary pd-req-filter-btn" data-filter="Pending" onclick="setPdReqFilter('Pending')">⏳ Pending</button>
+									<button type="button" class="btn btn-sm btn-outline pd-req-filter-btn" data-filter="Approved" onclick="setPdReqFilter('Approved')">✅ Approved</button>
+									<button type="button" class="btn btn-sm btn-outline pd-req-filter-btn" data-filter="Rejected" onclick="setPdReqFilter('Rejected')">❌ Rejected</button>
+									<button type="button" class="btn btn-sm btn-outline pd-req-filter-btn" data-filter="ALL" onclick="setPdReqFilter('ALL')">All</button>
+								</div>
+							</div>
+							<div id="pdRequestsListWrap"></div>
+						</div>
+					</div>
+				</section>
+
 				<!-- ==================== SALESPERSON & ADMIN: RETURN REQUESTS TAB ==================== -->
 				<section id="tab-return-requests" class="tab-panel">
 					<div class="card" style="border-left: 4px solid #7c3aed; margin-bottom: 16px">
@@ -10036,6 +10183,126 @@
 			</div>
 		</div>
 
+		<!-- ==================== REQUEST PARTY EDIT MODAL (SALESPERSON) ==================== -->
+		<div class="modal-backdrop" id="requestPartyEditModal">
+			<div class="modal" style="max-width: 540px; text-align: left">
+				<div
+					style="
+						display: flex;
+						justify-content: space-between;
+						align-items: center;
+						margin-bottom: 12px;
+						padding-bottom: 8px;
+						border-bottom: 1px solid #e2e8f0;
+					"
+				>
+					<h3
+						style="
+							margin: 0;
+							color: #0369a1;
+							font-size: 1.12rem;
+							display: flex;
+							align-items: center;
+							gap: 6px;
+						"
+					>
+						<span>🏪📝</span> Request Party Detail Edit
+					</h3>
+					<button
+						type="button"
+						class="modal-close"
+						onclick="closeModal('requestPartyEditModal')"
+						style="
+							background: none;
+							border: none;
+							font-size: 1.4rem;
+							cursor: pointer;
+							color: #64748b;
+						"
+					>
+						&times;
+					</button>
+				</div>
+
+				<div style="background: #fef3c7; border: 1px solid #fcd34d; color: #92400e; padding: 8px 10px; border-radius: 8px; font-size: 0.78rem; margin-bottom: 12px;">
+					🔒 <strong>Admin Approval Required:</strong> Party Name, Opening Balance &amp; Credit Limit are locked. Other updates will go live once approved by Admin.
+				</div>
+
+				<form onsubmit="handleSubmitPartyEditRequest(event)">
+					<input type="hidden" id="reqEditPartyId" />
+					<div class="form-grid" style="grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px">
+						<div class="form-group" style="grid-column: span 2">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #64748b">🔒 Store / Party Name (Locked)</label>
+							<input type="text" id="reqEditPartyNameInp" class="form-control font-bold" disabled style="background: #f1f5f9; color: #475569;" />
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 600; color: #334155">Contact Person / Owner Name</label>
+							<input type="text" id="reqEditPartyContactInp" class="form-control" placeholder="e.g. Ramesh Patel" />
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155">Primary Mobile *</label>
+							<input type="tel" id="reqEditPartyMobileInp" class="form-control" placeholder="10-digit mobile" pattern="[0-9]{10}" maxlength="10" required />
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 600; color: #334155">Alt Mobile / Phone</label>
+							<input type="text" id="reqEditPartyAltMobileInp" class="form-control" placeholder="Alternative phone" />
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #334155">Area / Market *</label>
+							<input type="text" id="reqEditPartyAreaInp" class="form-control" placeholder="e.g. Itwari, Mahal" required />
+						</div>
+
+						<div class="form-group" style="grid-column: span 2">
+							<label style="font-size: 0.8rem; font-weight: 600; color: #334155">Shop / Billing Address</label>
+							<input type="text" id="reqEditPartyAddressInp" class="form-control" placeholder="Plot No, Shop No, Street, Pincode" />
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 700; color: #0f766e">Party GSTIN (15-Char)</label>
+							<input type="text" id="reqEditPartyGstinInp" class="form-control" maxlength="15" style="text-transform: uppercase" placeholder="27ABCDE1234F1Z5" />
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 600; color: #334155">Notes / Terms</label>
+							<input type="text" id="reqEditPartyNotesInp" class="form-control" placeholder="e.g. Shop timing, landmark" />
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 600; color: #64748b">🔒 Opening Balance (Locked)</label>
+							<input type="text" id="reqEditPartyOpenInp" class="form-control" disabled style="background: #f1f5f9; color: #64748b;" />
+						</div>
+
+						<div class="form-group">
+							<label style="font-size: 0.8rem; font-weight: 600; color: #64748b">🔒 Credit Limit (Locked)</label>
+							<input type="text" id="reqEditPartyLimitInp" class="form-control" disabled style="background: #f1f5f9; color: #64748b;" />
+						</div>
+					</div>
+
+					<div style="display: flex; gap: 10px; margin-top: 14px">
+						<button
+							type="button"
+							class="btn btn-sm"
+							style="flex: 1; justify-content: center; background: #e2e8f0; font-weight: 600"
+							onclick="closeModal('requestPartyEditModal')"
+						>
+							Cancel
+						</button>
+						<button
+							type="submit"
+							class="btn btn-primary"
+							style="flex: 1.5; justify-content: center; font-weight: 700"
+						>
+							📩 Send Edit Request
+						</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
 		<!-- ==================== EDIT COLLECTION RECEIPT MODAL ==================== -->
 		<div class="modal-backdrop" id="editCollectionModal">
 			<div class="modal" style="max-width: 480px; text-align: left">
@@ -13594,6 +13861,7 @@
 				purchaseBills: [],
 				salesReturns: [],
 				returnRequests: [],
+				partyEditRequests: [],
 				replacements: [],
 				expenses: [],
 				pettyCashTopups: [],
@@ -14928,6 +15196,7 @@
 					currentStaff &&
 					(tabId === "open-stock" ||
 						tabId === "open-dues" ||
+						tabId === "party-details" ||
 						tabId === "admin-orders" ||
 						tabId === "admin-collection" ||
 						tabId === "staff-cash" ||
@@ -14965,6 +15234,8 @@
 					if (typeof renderOpenStock === "function") renderOpenStock();
 				} else if (tabId === "open-dues") {
 					if (typeof renderOpenDealers === "function") renderOpenDealers();
+				} else if (tabId === "party-details") {
+					if (typeof renderPartyDetailsTab === "function") renderPartyDetailsTab();
 				} else if (tabId === "admin-orders") {
 					if (typeof renderOrdersTable === "function") renderOrdersTable();
 					if (typeof renderMemoCart === "function") renderMemoCart();
@@ -15528,6 +15799,7 @@
 								title: "Operations",
 								items: [
 									{ id: "open-stock", icon: "📦", label: "Live Stock & Rates" },
+									{ id: "party-details", icon: "🏪", label: "Party Details" },
 									{ id: "staff-cash", icon: "🤝", label: "Cash & Bank" },
 									{ id: "return-requests", icon: "🔄", label: "Return Request" },
 									{ id: "replacements", icon: "🔁", label: "Replacement" },
@@ -15571,6 +15843,7 @@
 								title: "Field & Orders",
 								items: [
 									{ id: "open-stock", icon: "📦", label: "Live Stock & Rates" },
+									{ id: "party-details", icon: "🏪", label: "Party Details" },
 									{ id: "admin-orders", icon: "🛒", label: "Book Order" },
 									{ id: "admin-collection", icon: "💵", label: "Record Collection" },
 									{ id: "return-requests", icon: "🔄", label: "Return Request" },
@@ -15594,6 +15867,7 @@
 							{
 								title: "Office & Supervisory",
 								items: [
+									{ id: "party-details", icon: "🏪", label: "Party Details" },
 									{ id: "staff-cash", icon: "🤝", label: "Cash Handover & Bank" },
 									{ id: "return-requests", icon: "🔄", label: "Return Request" },
 									{ id: "replacements", icon: "🔁", label: "Replacement" },
@@ -15616,6 +15890,7 @@
 						{
 							title: "Field Settlement",
 							items: [
+								{ id: "party-details", icon: "🏪", label: "Party Details" },
 								{ id: "staff-cash", icon: "🤝", label: "Cash Handover & Bank" },
 								{ id: "return-requests", icon: "🔄", label: "Return Request" },
 								{ id: "replacements", icon: "🔁", label: "Replacement" },
@@ -15882,6 +16157,7 @@
 						purchaseBills: snap.purchaseBills || [],
 						salesReturns: snap.salesReturns || [],
 						returnRequests: snap.returnRequests || [],
+						partyEditRequests: snap.partyEditRequests || [],
 						replacements: snap.replacements || [],
 						expenses: snap.expenses || [],
 						pettyCashTopups: snap.pettyCashTopups || [],
@@ -15897,6 +16173,22 @@
 						system: snap.system || {},
 					};
 					purgeTrialCashRecords();
+					if (ev.collection === "partyEditRequests") {
+						const req = ev.item || {};
+						const reqStatus = req.status || "Pending";
+						if (isAdminLoggedIn && reqStatus === "Pending") {
+							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
+						} else if (!isAdminLoggedIn && currentStaff) {
+							const isMine =
+								(req.requestedById && req.requestedById === currentStaff.id) ||
+								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
+							if (isMine && reqStatus === "Approved") {
+								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
+							} else if (isMine && reqStatus === "Rejected") {
+								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
+							}
+						}
+					}
 					persistLocal();
 					refreshAll();
 				}
@@ -15939,6 +16231,22 @@
 							if (shouldScroll && typeof scrollChatToBottom === "function") scrollChatToBottom(true);
 						}
 					}
+					if (ev.collection === "partyEditRequests") {
+						const req = ev.item || {};
+						const reqStatus = req.status || "Pending";
+						if (isAdminLoggedIn && reqStatus === "Pending") {
+							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
+						} else if (!isAdminLoggedIn && currentStaff) {
+							const isMine =
+								(req.requestedById && req.requestedById === currentStaff.id) ||
+								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
+							if (isMine && reqStatus === "Approved") {
+								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
+							} else if (isMine && reqStatus === "Rejected") {
+								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
+							}
+						}
+					}
 					persistLocal();
 					if (ev.collection !== "chatMessages") {
 						refreshAll();
@@ -15946,7 +16254,23 @@
 				} else if (ev.type === "delete" && ev.collection && ev.id) {
 					if (Array.isArray(state[ev.collection])) {
 						state[ev.collection] = state[ev.collection].filter((x) => x && x.id !== ev.id);
-						persistLocal();
+						if (ev.collection === "partyEditRequests") {
+						const req = ev.item || {};
+						const reqStatus = req.status || "Pending";
+						if (isAdminLoggedIn && reqStatus === "Pending") {
+							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
+						} else if (!isAdminLoggedIn && currentStaff) {
+							const isMine =
+								(req.requestedById && req.requestedById === currentStaff.id) ||
+								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
+							if (isMine && reqStatus === "Approved") {
+								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
+							} else if (isMine && reqStatus === "Rejected") {
+								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
+							}
+						}
+					}
+					persistLocal();
 						if (ev.collection === "chatMessages") {
 							if (typeof isChatModalOpen !== "undefined" && isChatModalOpen && typeof renderChatMessages === "function") {
 								renderChatMessages();
@@ -15957,6 +16281,22 @@
 					}
 				} else if (ev.type === "settings" && ev.settings) {
 					state.settings = { ...(state.settings || {}), ...ev.settings };
+					if (ev.collection === "partyEditRequests") {
+						const req = ev.item || {};
+						const reqStatus = req.status || "Pending";
+						if (isAdminLoggedIn && reqStatus === "Pending") {
+							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
+						} else if (!isAdminLoggedIn && currentStaff) {
+							const isMine =
+								(req.requestedById && req.requestedById === currentStaff.id) ||
+								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
+							if (isMine && reqStatus === "Approved") {
+								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
+							} else if (isMine && reqStatus === "Rejected") {
+								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
+							}
+						}
+					}
 					persistLocal();
 					if (typeof syncMasterUpiInput === "function") syncMasterUpiInput();
 					if (typeof renderAccountingHub === "function") renderAccountingHub();
@@ -15973,6 +16313,7 @@
 									"purchaseBills",
 									"salesReturns",
 									"returnRequests",
+									"partyEditRequests",
 									"replacements",
 									"expenses",
 									"pettyCashTopups",
@@ -15990,6 +16331,7 @@
 									"purchaseBills",
 									"salesReturns",
 									"returnRequests",
+									"partyEditRequests",
 									"replacements",
 									"expenses",
 									"pettyCashTopups",
@@ -16007,6 +16349,22 @@
 						});
 					}
 					state._clearedAt = ev.resetAt || Date.now();
+					if (ev.collection === "partyEditRequests") {
+						const req = ev.item || {};
+						const reqStatus = req.status || "Pending";
+						if (isAdminLoggedIn && reqStatus === "Pending") {
+							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
+						} else if (!isAdminLoggedIn && currentStaff) {
+							const isMine =
+								(req.requestedById && req.requestedById === currentStaff.id) ||
+								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
+							if (isMine && reqStatus === "Approved") {
+								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
+							} else if (isMine && reqStatus === "Rejected") {
+								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
+							}
+						}
+					}
 					persistLocal();
 					refreshAll();
 				} else if (ev.type === "reload") {
@@ -16160,6 +16518,22 @@
 				const prevList = Array.isArray(state[col]) ? [...state[col]] : null;
 				if (Array.isArray(state[col])) {
 					state[col] = state[col].filter((x) => x && x.id !== id);
+					if (ev.collection === "partyEditRequests") {
+						const req = ev.item || {};
+						const reqStatus = req.status || "Pending";
+						if (isAdminLoggedIn && reqStatus === "Pending") {
+							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
+						} else if (!isAdminLoggedIn && currentStaff) {
+							const isMine =
+								(req.requestedById && req.requestedById === currentStaff.id) ||
+								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
+							if (isMine && reqStatus === "Approved") {
+								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
+							} else if (isMine && reqStatus === "Rejected") {
+								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
+							}
+						}
+					}
 					persistLocal();
 					refreshAll();
 				}
@@ -17185,6 +17559,8 @@
 				if (typeof renderStaffCashTab === "function") renderStaffCashTab();
 				if (typeof renderReturnRequestsTab === "function") renderReturnRequestsTab();
 				if (typeof updateReturnRequestBadge === "function") updateReturnRequestBadge();
+				if (typeof renderPartyDetailsTab === "function") renderPartyDetailsTab();
+				if (typeof updatePartyEditRequestBadge === "function") updatePartyEditRequestBadge();
 				if (typeof renderReplacementsTab === "function") renderReplacementsTab();
 				if (typeof updateReplacementBadge === "function") updateReplacementBadge();
 				if (typeof renderTrash === "function") renderTrash();
@@ -17997,7 +18373,23 @@
 						const targetParty = state.parties.find((x) => x.id === partyId);
 						if (targetParty) {
 							targetParty.statementDriveUrl = res.fileUrl;
-							persistLocal();
+							if (ev.collection === "partyEditRequests") {
+						const req = ev.item || {};
+						const reqStatus = req.status || "Pending";
+						if (isAdminLoggedIn && reqStatus === "Pending") {
+							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
+						} else if (!isAdminLoggedIn && currentStaff) {
+							const isMine =
+								(req.requestedById && req.requestedById === currentStaff.id) ||
+								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
+							if (isMine && reqStatus === "Approved") {
+								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
+							} else if (isMine && reqStatus === "Rejected") {
+								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
+							}
+						}
+					}
+					persistLocal();
 						}
 						return res.fileUrl;
 					}
@@ -27026,7 +27418,471 @@ ${closingNote}`;
 
 				if (typeof renderOpenDealers === "function") renderOpenDealers();
 				if (typeof renderMasterPartiesTable === "function") renderMasterPartiesTable();
+				if (typeof renderPartyDetailsTab === "function") renderPartyDetailsTab();
 				if (typeof renderOrdersTable === "function") renderOrdersTable();
+			}
+
+			// ==================== PARTY DETAILS TAB & EDIT APPROVAL WORKFLOW ====================
+			let activePdSubTab = "list";
+			let activePdReqFilter = "Pending";
+
+			function pdEsc(str) {
+				return String(str == null ? "" : str)
+					.replace(/&/g, "&amp;")
+					.replace(/</g, "&lt;")
+					.replace(/>/g, "&gt;")
+					.replace(/"/g, "&quot;")
+					.replace(/'/g, "&#39;");
+			}
+
+			function switchPartyDetailsSubTab(subTab) {
+				activePdSubTab = subTab === "requests" ? "requests" : "list";
+				const listPane = document.getElementById("pdPane-list");
+				const reqPane = document.getElementById("pdPane-requests");
+				const listBtn = document.getElementById("pdSubTab-list");
+				const reqBtn = document.getElementById("pdSubTab-requests");
+				if (listPane) listPane.style.display = activePdSubTab === "list" ? "block" : "none";
+				if (reqPane) reqPane.style.display = activePdSubTab === "requests" ? "block" : "none";
+				if (listBtn) {
+					listBtn.className = activePdSubTab === "list" ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+				}
+				if (reqBtn) {
+					reqBtn.className = activePdSubTab === "requests" ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+				}
+				if (activePdSubTab === "list") {
+					renderPartyDetailsList();
+				} else {
+					renderPartyEditRequestsList();
+				}
+			}
+
+			function setPdReqFilter(filter) {
+				activePdReqFilter = filter || "Pending";
+				document.querySelectorAll(".pd-req-filter-btn").forEach((b) => {
+					const isMatch = b.getAttribute("data-filter") === activePdReqFilter;
+					b.className = isMatch ? "btn btn-sm btn-primary pd-req-filter-btn" : "btn btn-sm btn-outline pd-req-filter-btn";
+				});
+				renderPartyEditRequestsList();
+			}
+
+			function getRelevantPendingPartyEditCount() {
+				const all = state.partyEditRequests || [];
+				if (isAdminLoggedIn) {
+					return all.filter((r) => (r.status || "Pending") === "Pending").length;
+				}
+				if (currentStaff) {
+					return all.filter((r) => {
+						if ((r.status || "Pending") !== "Pending") return false;
+						return (
+							(r.requestedById && r.requestedById === currentStaff.id) ||
+							(r.requestedBy && currentStaff.name && r.requestedBy.toUpperCase() === currentStaff.name.toUpperCase())
+						);
+					}).length;
+				}
+				return 0;
+			}
+
+			function updatePartyEditRequestBadge() {
+				const count = getRelevantPendingPartyEditCount();
+				const navBadge = document.getElementById("navPartyEditReqBadge");
+				if (navBadge) {
+					navBadge.textContent = String(count);
+					navBadge.style.display = count > 0 ? "inline-block" : "none";
+				}
+				const subBadge = document.getElementById("pdRequestsSubBadge");
+				if (subBadge) {
+					subBadge.textContent = String(count);
+					subBadge.style.display = count > 0 ? "inline-block" : "none";
+				}
+			}
+
+			function renderPartyDetailsTab() {
+				updatePartyEditRequestBadge();
+				if (activePdSubTab === "requests") {
+					renderPartyEditRequestsList();
+				} else {
+					renderPartyDetailsList();
+				}
+			}
+
+			function renderPartyDetailsList() {
+				const tbody = document.getElementById("pdPartiesTbody");
+				const cardsWrap = document.getElementById("pdPartiesCardsWrap");
+				const summaryEl = document.getElementById("pdPartyListSummary");
+				const areaSel = document.getElementById("pdPartyAreaFilter");
+				if (!tbody && !cardsWrap) return;
+
+				const parties = state.parties || [];
+				if (areaSel) {
+					const prevArea = areaSel.value || "ALL";
+					const areas = [...new Set(parties.map((p) => (p.area || "").trim()).filter(Boolean))].sort((a, b) =>
+						a.localeCompare(b)
+					);
+					areaSel.innerHTML =
+						'<option value="ALL">All Areas (' +
+						areas.length +
+						")</option>" +
+						areas.map((a) => `<option value="${pdEsc(a)}">${pdEsc(a)}</option>`).join("");
+					if (prevArea === "ALL" || areas.includes(prevArea)) areaSel.value = prevArea;
+				}
+
+				const q = (document.getElementById("pdPartySearchInp")?.value || "").toLowerCase().trim();
+				const selectedArea = areaSel ? areaSel.value : "ALL";
+				const pendingByPartyId = new Set(
+					(state.partyEditRequests || [])
+						.filter((r) => (r.status || "Pending") === "Pending" && r.partyId)
+						.map((r) => r.partyId)
+				);
+
+				const filtered = parties
+					.filter((p) => {
+						if (selectedArea !== "ALL" && (p.area || "").trim() !== selectedArea) return false;
+						if (!q) return true;
+						return (
+							(p.name || "").toLowerCase().includes(q) ||
+							(p.contactPerson || "").toLowerCase().includes(q) ||
+							(p.mobile || "").includes(q) ||
+							(p.altMobile || "").includes(q) ||
+							(p.area || "").toLowerCase().includes(q) ||
+							(p.address || "").toLowerCase().includes(q) ||
+							(p.gstin || "").toLowerCase().includes(q)
+						);
+					})
+					.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+
+				if (summaryEl) {
+					summaryEl.textContent = `Showing ${filtered.length} of ${parties.length} parties`;
+				}
+
+				if (filtered.length === 0) {
+					if (tbody) {
+						tbody.innerHTML =
+							'<tr><td colspan="6" style="text-align:center;color:#64748b;padding:24px;">No matching parties found.</td></tr>';
+					}
+					if (cardsWrap) {
+						cardsWrap.innerHTML =
+							'<div style="text-align:center;color:#64748b;padding:24px;">No matching parties found.</div>';
+					}
+					return;
+				}
+
+				const renderActionBtn = (p) => {
+					const hasPending = pendingByPartyId.has(p.id);
+					if (isAdminLoggedIn) {
+						return (
+							(hasPending
+								? `<span class="badge" style="background:#fef3c7;color:#92400e;margin-right:6px;">⏳ Req</span>`
+								: "") +
+							`<button type="button" class="btn btn-outline btn-sm" style="font-weight:700;color:#0284c7;border-color:#7dd3fc;" onclick="openEditPartyModal('${pdEsc(p.id)}')">✏️ Edit</button>`
+						);
+					}
+					if (hasPending) {
+						return `<span class="badge" style="background:#fef3c7;color:#92400e;padding:5px 9px;font-weight:700;">⏳ Pending Approval</span>`;
+					}
+					return `<button type="button" class="btn btn-outline btn-sm" style="font-weight:700;color:#0369a1;border-color:#7dd3fc;" onclick="openRequestPartyEditModal('${pdEsc(p.id)}')">✏️ Request Edit</button>`;
+				};
+
+				if (tbody) {
+					tbody.innerHTML = filtered
+						.map((p) => {
+							const mob = (p.mobile || "").trim();
+							const alt = (p.altMobile || "").trim();
+							return `<tr>
+								<td>
+									<div style="font-weight:700;color:#0f172a;">${pdEsc(p.name || "-")}</div>
+									${p.notes ? `<div style="font-size:0.74rem;color:#64748b;">📝 ${pdEsc(p.notes)}</div>` : ""}
+								</td>
+								<td>${pdEsc(p.contactPerson || "-")}</td>
+								<td>
+									${mob ? `<a href="tel:${pdEsc(mob)}" style="color:#0284c7;font-weight:700;text-decoration:none;">📞 ${pdEsc(mob)}</a>` : "-"}
+									${alt ? `<div style="font-size:0.74rem;color:#64748b;">Alt: ${pdEsc(alt)}</div>` : ""}
+								</td>
+								<td>
+									<div style="font-weight:600;color:#334155;">${pdEsc(p.area || "-")}</div>
+									${p.address ? `<div style="font-size:0.74rem;color:#64748b;">${pdEsc(p.address)}</div>` : ""}
+								</td>
+								<td style="font-family:monospace;font-size:0.8rem;">${pdEsc(p.gstin || "-")}</td>
+								<td class="text-right">${renderActionBtn(p)}</td>
+							</tr>`;
+						})
+						.join("");
+				}
+
+				if (cardsWrap) {
+					cardsWrap.innerHTML = filtered
+						.map((p) => {
+							const mob = (p.mobile || "").trim();
+							const alt = (p.altMobile || "").trim();
+							return `<div class="pd-req-card">
+								<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
+									<div>
+										<div style="font-weight:800;font-size:0.98rem;color:#0f172a;">${pdEsc(p.name || "-")}</div>
+										<div style="font-size:0.78rem;color:#475569;">📍 ${pdEsc(p.area || "No Area")}${p.contactPerson ? " • 👤 " + pdEsc(p.contactPerson) : ""}</div>
+									</div>
+								</div>
+								<div style="font-size:0.82rem;color:#334155;display:flex;flex-direction:column;gap:3px;margin-bottom:10px;">
+									${mob ? `<div>📞 <a href="tel:${pdEsc(mob)}" style="color:#0284c7;font-weight:700;text-decoration:none;">${pdEsc(mob)}</a>${alt ? ` <span style="color:#64748b;">/ ${pdEsc(alt)}</span>` : ""}</div>` : ""}
+									${p.address ? `<div style="color:#475569;">🏠 ${pdEsc(p.address)}</div>` : ""}
+									${p.gstin ? `<div>🧾 GSTIN: <strong style="font-family:monospace;">${pdEsc(p.gstin)}</strong></div>` : ""}
+									${p.notes ? `<div style="color:#64748b;">📝 ${pdEsc(p.notes)}</div>` : ""}
+								</div>
+								<div style="display:flex;justify-content:flex-end;">${renderActionBtn(p)}</div>
+							</div>`;
+						})
+						.join("");
+				}
+			}
+
+			function renderPartyEditRequestsList() {
+				const wrap = document.getElementById("pdRequestsListWrap");
+				const sub = document.getElementById("pdRequestsSubtitle");
+				if (!wrap) return;
+
+				if (sub) {
+					sub.textContent = isAdminLoggedIn
+						? "Review Old vs New details and Approve or Reject requests submitted by salespersons."
+						: "Track the live status of your submitted party detail edit requests.";
+				}
+
+				const FIELD_LABELS = [
+					{ key: "contactPerson", label: "Contact Person" },
+					{ key: "mobile", label: "Primary Mobile" },
+					{ key: "altMobile", label: "Alt Mobile" },
+					{ key: "area", label: "Area / Market" },
+					{ key: "address", label: "Shop Address" },
+					{ key: "gstin", label: "Party GSTIN" },
+					{ key: "notes", label: "Notes" },
+				];
+
+				let list = (state.partyEditRequests || []).slice();
+				if (!isAdminLoggedIn && currentStaff) {
+					list = list.filter(
+						(r) =>
+							(r.requestedById && r.requestedById === currentStaff.id) ||
+							(r.requestedBy && currentStaff.name && r.requestedBy.toUpperCase() === currentStaff.name.toUpperCase())
+					);
+				}
+				if (activePdReqFilter !== "ALL") {
+					list = list.filter((r) => (r.status || "Pending") === activePdReqFilter);
+				}
+				list.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+
+				if (list.length === 0) {
+					wrap.innerHTML = `<div style="text-align:center;color:#64748b;padding:28px;">No ${
+						activePdReqFilter === "ALL" ? "" : activePdReqFilter.toLowerCase() + " "
+					}party edit requests found.</div>`;
+					return;
+				}
+
+				wrap.innerHTML = list
+					.map((r) => {
+						const st = r.status || "Pending";
+						const stBadge =
+							st === "Approved"
+								? '<span class="badge" style="background:#dcfce7;color:#15803d;font-weight:700;">✅ Approved</span>'
+								: st === "Rejected"
+									? '<span class="badge" style="background:#fee2e2;color:#b91c1c;font-weight:700;">❌ Rejected</span>'
+									: '<span class="badge" style="background:#fef3c7;color:#92400e;font-weight:700;">⏳ Pending</span>';
+
+						const prev = r.previous || {};
+						const prop = r.proposed || {};
+						const diffs = FIELD_LABELS.filter((f) => String(prev[f.key] || "").trim() !== String(prop[f.key] || "").trim());
+						const diffHtml =
+							diffs.length > 0
+								? diffs
+										.map(
+											(f) => `<div class="pd-diff-row">
+												<span class="pd-diff-label">${f.label}:</span>
+												<span class="pd-diff-old">${pdEsc(prev[f.key] || "(empty)")}</span>
+												<span>→</span>
+												<span class="pd-diff-new">${pdEsc(prop[f.key] || "(empty)")}</span>
+											</div>`
+										)
+										.join("")
+								: '<div style="font-size:0.8rem;color:#64748b;">No field changes detected.</div>';
+
+						const timeStr = r.createdAt ? new Date(Number(r.createdAt)).toLocaleString("en-IN") : "";
+						const decidedStr = r.decidedAt ? new Date(Number(r.decidedAt)).toLocaleString("en-IN") : "";
+						const adminActions =
+							isAdminLoggedIn && st === "Pending"
+								? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+										<button type="button" class="btn btn-sm" style="background:#16a34a;color:#fff;font-weight:700;flex:1;justify-content:center;" onclick="decidePartyEditRequest('${pdEsc(r.id)}', 'Approved')">✅ Approve</button>
+										<button type="button" class="btn btn-sm" style="background:#dc2626;color:#fff;font-weight:700;flex:1;justify-content:center;" onclick="decidePartyEditRequest('${pdEsc(r.id)}', 'Rejected')">❌ Reject</button>
+									</div>`
+								: "";
+
+						return `<div class="pd-req-card">
+							<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+								<div>
+									<div style="font-weight:800;font-size:1rem;color:#0f172a;">🏪 ${pdEsc(r.partyName || "Party")}</div>
+									<div style="font-size:0.78rem;color:#64748b;">
+										Requested by <strong>${pdEsc(r.requestedBy || "Salesperson")}</strong>${timeStr ? " • " + pdEsc(timeStr) : ""}
+									</div>
+								</div>
+								<div>${stBadge}</div>
+							</div>
+							<div>${diffHtml}</div>
+							${
+								st !== "Pending"
+									? `<div style="font-size:0.76rem;color:#475569;margin-top:6px;">
+											${st === "Approved" ? "✅ Approved" : "❌ Rejected"} by <strong>${pdEsc(r.decidedBy || "Admin")}</strong>${decidedStr ? " on " + pdEsc(decidedStr) : ""}${r.decisionReason ? " — " + pdEsc(r.decisionReason) : ""}
+										</div>`
+									: ""
+							}
+							${adminActions}
+						</div>`;
+					})
+					.join("");
+			}
+
+			function openRequestPartyEditModal(partyId) {
+				const party = (state.parties || []).find((p) => p.id === partyId);
+				if (!party) {
+					alert("Party record not found.");
+					return;
+				}
+				const existingPending = (state.partyEditRequests || []).find(
+					(r) => r.partyId === partyId && (r.status || "Pending") === "Pending"
+				);
+				if (existingPending) {
+					alert("An edit request for this party is already pending Admin approval.");
+					return;
+				}
+				document.getElementById("reqEditPartyId").value = party.id;
+				document.getElementById("reqEditPartyNameInp").value = party.name || "";
+				document.getElementById("reqEditPartyContactInp").value = party.contactPerson || "";
+				document.getElementById("reqEditPartyMobileInp").value = (party.mobile || "").replace(/\D/g, "").slice(-10);
+				document.getElementById("reqEditPartyAltMobileInp").value = party.altMobile || "";
+				document.getElementById("reqEditPartyAreaInp").value = party.area || "";
+				document.getElementById("reqEditPartyAddressInp").value = party.address || "";
+				document.getElementById("reqEditPartyGstinInp").value = party.gstin || "";
+				document.getElementById("reqEditPartyNotesInp").value = party.notes || "";
+				document.getElementById("reqEditPartyOpenInp").value = "₹" + Number(party.openingBalance || 0).toLocaleString("en-IN");
+				document.getElementById("reqEditPartyLimitInp").value =
+					Number(party.creditLimit || 0) > 0 ? "₹" + Number(party.creditLimit).toLocaleString("en-IN") : "No Limit";
+				openModal("requestPartyEditModal");
+			}
+
+			async function handleSubmitPartyEditRequest(e) {
+				e.preventDefault();
+				const partyId = document.getElementById("reqEditPartyId").value;
+				const party = (state.parties || []).find((p) => p.id === partyId);
+				if (!party) {
+					alert("Party record not found.");
+					return;
+				}
+				const contactPerson = (document.getElementById("reqEditPartyContactInp").value || "").trim();
+				const cleanMobile = (document.getElementById("reqEditPartyMobileInp").value || "").trim().replace(/\D/g, "").slice(-10);
+				const altMobile = (document.getElementById("reqEditPartyAltMobileInp").value || "").trim();
+				const area = (document.getElementById("reqEditPartyAreaInp").value || "").trim();
+				const address = (document.getElementById("reqEditPartyAddressInp").value || "").trim();
+				const gstin = (document.getElementById("reqEditPartyGstinInp").value || "").trim().toUpperCase();
+				const notes = (document.getElementById("reqEditPartyNotesInp").value || "").trim();
+
+				if (cleanMobile.length !== 10) {
+					alert("Please enter a valid 10-digit primary mobile number.");
+					return;
+				}
+				if (!area) {
+					alert("Area / Market is required.");
+					return;
+				}
+				if (gstin && typeof isValidGstin === "function" && !isValidGstin(gstin)) {
+					alert("Invalid 15-character GSTIN format! Example: 27ABCDE1234F1Z5 (or leave blank).");
+					return;
+				}
+
+				const previous = {
+					contactPerson: String(party.contactPerson || "").trim(),
+					mobile: String(party.mobile || "").replace(/\D/g, "").slice(-10),
+					altMobile: String(party.altMobile || "").trim(),
+					area: String(party.area || "").trim(),
+					address: String(party.address || "").trim(),
+					gstin: String(party.gstin || "").trim().toUpperCase(),
+					notes: String(party.notes || "").trim(),
+				};
+				const proposed = {
+					contactPerson,
+					mobile: cleanMobile,
+					altMobile,
+					area,
+					address,
+					gstin,
+					notes,
+				};
+
+				const hasChange = Object.keys(proposed).some((k) => previous[k] !== proposed[k]);
+				if (!hasChange) {
+					alert("No changes detected. Please update at least one field before sending the request.");
+					return;
+				}
+
+				const reqRec = {
+					id: "PER-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6).toUpperCase(),
+					partyId: party.id,
+					partyName: party.name || "",
+					status: "Pending",
+					requestedBy: (currentStaff && currentStaff.name) || (isAdminLoggedIn ? "Owner" : "Salesperson"),
+					requestedById: (currentStaff && currentStaff.id) || "",
+					requestedByRole: (currentStaff && currentStaff.role) || "Salesperson",
+					previous,
+					proposed,
+					createdAt: Date.now(),
+				};
+
+				const ok = await saveRecord("partyEditRequests", reqRec);
+				if (!ok) {
+					alert("Failed to send party edit request. Please try again.");
+					return;
+				}
+				closeModal("requestPartyEditModal");
+				showToast(`📩 Edit request sent for "${party.name}". Waiting for Admin approval.`);
+				renderPartyDetailsTab();
+			}
+
+			async function decidePartyEditRequest(reqId, decision) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can approve or reject party edit requests.");
+					return;
+				}
+				let reason = "";
+				if (decision === "Rejected") {
+					const inp = prompt("Optional reason for rejecting this edit request:", "");
+					if (inp === null) return;
+					reason = inp.trim();
+				}
+				try {
+					const res = await fetch(`/api/party-edit-requests/decide?co=${encodeURIComponent(activeCompany)}`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+						body: JSON.stringify({ reqId, decision, reason }),
+					});
+					const data = await res.json().catch(() => ({}));
+					if (!res.ok || !data.ok) {
+						alert(data.error || "Failed to process party edit request.");
+						return;
+					}
+					if (data.request) {
+						if (!Array.isArray(state.partyEditRequests)) state.partyEditRequests = [];
+						const idx = state.partyEditRequests.findIndex((x) => x && x.id === data.request.id);
+						if (idx >= 0) state.partyEditRequests[idx] = data.request;
+						else state.partyEditRequests.unshift(data.request);
+					}
+					if (data.party) {
+						if (!Array.isArray(state.parties)) state.parties = [];
+						const pIdx = state.parties.findIndex((x) => x && x.id === data.party.id);
+						if (pIdx >= 0) state.parties[pIdx] = data.party;
+					}
+					persistLocal();
+					refreshAll();
+					showToast(
+						decision === "Approved"
+							? `✅ Party edit request approved and updated!`
+							: `❌ Party edit request rejected.`
+					);
+				} catch (err) {
+					alert("Network error while processing request.");
+				}
 			}
 
 			function renderMasterPartiesTable() {
@@ -32658,6 +33514,22 @@ ${closingNote}`;
 					if (!res.ok) throw new Error("Failed to save petrol rate");
 					const json = await res.json();
 					state.settings = (json && json.settings) ? json.settings : { ...(state.settings || {}), pettyCashPetrolRate: Number(newRate.toFixed(2)) };
+					if (ev.collection === "partyEditRequests") {
+						const req = ev.item || {};
+						const reqStatus = req.status || "Pending";
+						if (isAdminLoggedIn && reqStatus === "Pending") {
+							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
+						} else if (!isAdminLoggedIn && currentStaff) {
+							const isMine =
+								(req.requestedById && req.requestedById === currentStaff.id) ||
+								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
+							if (isMine && reqStatus === "Approved") {
+								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
+							} else if (isMine && reqStatus === "Rejected") {
+								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
+							}
+						}
+					}
 					persistLocal();
 					closeModal("changePetrolRateModal");
 					showToast(`⛽ Petrol Rate updated to ₹${newRate} / km!`);
@@ -35236,6 +36108,22 @@ ${closingNote}`;
 					}
 					state._clearedAt = resetTimestamp;
 					getLegacyStorageKeys(activeCompany).forEach((pk) => localStorage.removeItem(pk));
+					if (ev.collection === "partyEditRequests") {
+						const req = ev.item || {};
+						const reqStatus = req.status || "Pending";
+						if (isAdminLoggedIn && reqStatus === "Pending") {
+							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
+						} else if (!isAdminLoggedIn && currentStaff) {
+							const isMine =
+								(req.requestedById && req.requestedById === currentStaff.id) ||
+								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
+							if (isMine && reqStatus === "Approved") {
+								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
+							} else if (isMine && reqStatus === "Rejected") {
+								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
+							}
+						}
+					}
 					persistLocal();
 
 					// Step 3: Clear Durable Object SQLite & broadcast reset via WebSocket
@@ -37475,7 +38363,23 @@ ${closingNote}`;
 							else state.chatMessages.push(msgObj);
 						});
 						state.chatMessages.sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0));
-						persistLocal();
+						if (ev.collection === "partyEditRequests") {
+						const req = ev.item || {};
+						const reqStatus = req.status || "Pending";
+						if (isAdminLoggedIn && reqStatus === "Pending") {
+							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
+						} else if (!isAdminLoggedIn && currentStaff) {
+							const isMine =
+								(req.requestedById && req.requestedById === currentStaff.id) ||
+								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
+							if (isMine && reqStatus === "Approved") {
+								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
+							} else if (isMine && reqStatus === "Rejected") {
+								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
+							}
+						}
+					}
+					persistLocal();
 						if (typeof renderChatMessages === "function") {
 							renderChatMessages();
 							scrollChatToBottom(true);
