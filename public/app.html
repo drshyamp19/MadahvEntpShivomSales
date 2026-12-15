@@ -21123,9 +21123,9 @@ Thank you!`;
       // 3. Filter by Date range
       list = list.filter(o => isOrderInSelectedDateRange(o.date));
 
-      // 4. Filter by Salesperson (Salespersons always see only their own orders across all register views; Admin/Manager can filter by selected salesperson)
+      // 4. Filter by Salesperson (Salespersons see only their own orders in Pending/Ready/Dispatched, but see ALL company orders in the 'All' tab; Admin/Manager can filter by selected salesperson)
       const isSalesperson = currentStaff && currentStaff.role === "Salesperson";
-      if (isSalesperson && currentStaff && currentStaff.name) {
+      if (isSalesperson && currentOrderRegisterTab !== "All" && currentStaff && currentStaff.name) {
         const myName = currentStaff.name.toUpperCase();
         const isGopal = myName.includes("GOPAL");
         const isVikram = myName.includes("VIKARAM") || myName.includes("VIKRAM");
@@ -21136,7 +21136,7 @@ Thank you!`;
           const firstName = myName.split(" ")[0];
           return sp === myName || (firstName.length >= 3 && sp.includes(firstName));
         });
-      } else if (selectedSp !== "all") {
+      } else if (!isSalesperson && selectedSp !== "all") {
         list = list.filter(o => (o.salespersonName || "").trim().toLowerCase() === selectedSp.trim().toLowerCase());
       }
 
@@ -21306,7 +21306,7 @@ Thank you!`;
       if (kpiTotValEl) kpiTotValEl.textContent = fmtINR(totalBookedVal);
       if (kpiTotCntEl) kpiTotCntEl.textContent = visibleOrdersForStats.length;
 
-      // Update Tab Counter Badges (For Salespersons: Pending, Ready to Dispatch, Dispatched & All strictly reflect their personal orders)
+      // Update Tab Counter Badges (For Salespersons: Pending, Ready to Dispatch & Dispatched reflect personal orders; All Orders reflects total company orders)
       let myPendingCount = 0;
       let myReadyCount = 0;
       let myCompletedOrdersCount = 0;
@@ -21337,7 +21337,7 @@ Thank you!`;
       const cPenEl = document.getElementById("countPendingOrders");
       const cReadyEl = document.getElementById("countReadyOrders");
       const cCompEl = document.getElementById("countCompletedOrders");
-      if (cAllEl) cAllEl.textContent = baseOrdersForBadges.length;
+      if (cAllEl) cAllEl.textContent = allOrders.length;
       if (cPenEl) cPenEl.textContent = myPendingCount;
       if (cReadyEl) cReadyEl.textContent = myReadyCount;
       if (cCompEl) cCompEl.textContent = myCompletedOrdersCount;
