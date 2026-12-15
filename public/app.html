@@ -20862,8 +20862,10 @@ Thank you!`;
         `);
       }
 
-      // 7. Delete Order (Owner Admin only)
-      if (isAdminLoggedIn) {
+      // 7. Delete Order (Owner Admin always; Salesperson only for their own unbilled orders)
+      const isBilledOrDispatched = isDispatched || Boolean(o.gstInvoiceNo);
+      const canDeleteOrder = isAdminLoggedIn || (currentStaff && currentStaff.role === "Salesperson" && isOrderOwnedByCurrentSalesperson(o) && !isBilledOrDispatched);
+      if (canDeleteOrder) {
         items.push(`
           <a href="javascript:void(0)" onclick="deleteOrderMemo('${o.id}');closeAllOrderMenus();" class="order-menu-item order-menu-item-danger">
             <span>🗑️</span> <span>Delete Order</span>
@@ -21090,6 +21092,18 @@ Thank you!`;
       return true;
     }
 
+    function isOrderOwnedByCurrentSalesperson(ord) {
+      if (!ord || !currentStaff || !currentStaff.name) return false;
+      const myName = currentStaff.name.trim().toUpperCase();
+      const isGopal = myName.includes("GOPAL");
+      const isVikram = myName.includes("VIKARAM") || myName.includes("VIKRAM");
+      const sp = (ord.salespersonName || "").trim().toUpperCase();
+      if (isGopal) return sp.includes("GOPAL");
+      if (isVikram) return sp.includes("VIKARAM") || sp.includes("VIKRAM");
+      const firstName = myName.split(/\s+/)[0];
+      return sp === myName || (firstName.length >= 3 && sp.includes(firstName));
+    }
+
     function getFilteredAndSortedOrdersList() {
       const allOrders = state.orders || [];
       const q = (document.getElementById("orderSearch") ? document.getElementById("orderSearch").value : "").toLowerCase();
@@ -21126,16 +21140,7 @@ Thank you!`;
       // 4. Filter by Salesperson (Salespersons see only their own orders in Pending/Ready/Dispatched, but see ALL company orders in the 'All' tab; Admin/Manager can filter by selected salesperson)
       const isSalesperson = currentStaff && currentStaff.role === "Salesperson";
       if (isSalesperson && currentOrderRegisterTab !== "All" && currentStaff && currentStaff.name) {
-        const myName = currentStaff.name.toUpperCase();
-        const isGopal = myName.includes("GOPAL");
-        const isVikram = myName.includes("VIKARAM") || myName.includes("VIKRAM");
-        list = list.filter(o => {
-          const sp = (o.salespersonName || "").toUpperCase();
-          if (isGopal) return sp.includes("GOPAL");
-          if (isVikram) return sp.includes("VIKARAM") || sp.includes("VIKRAM");
-          const firstName = myName.split(" ")[0];
-          return sp === myName || (firstName.length >= 3 && sp.includes(firstName));
-        });
+        list = list.filter(o => isOrderOwnedByCurrentSalesperson(o));
       } else if (!isSalesperson && selectedSp !== "all") {
         list = list.filter(o => (o.salespersonName || "").trim().toLowerCase() === selectedSp.trim().toLowerCase());
       }
@@ -21311,16 +21316,9 @@ Thank you!`;
       let myReadyCount = 0;
       let myCompletedOrdersCount = 0;
 
-      const baseOrdersForBadges = isSalesperson && currentStaff && currentStaff.name ? allOrders.filter(o => {
-        const myName = currentStaff.name.toUpperCase();
-        const isGopal = myName.includes("GOPAL");
-        const isVikram = myName.includes("VIKARAM") || myName.includes("VIKRAM");
-        const sp = (o.salespersonName || "").toUpperCase();
-        if (isGopal) return sp.includes("GOPAL");
-        if (isVikram) return sp.includes("VIKARAM") || sp.includes("VIKRAM");
-        const firstName = myName.split(" ")[0];
-        return sp === myName || (firstName.length >= 3 && sp.includes(firstName));
-      }) : allOrders;
+      const baseOrdersForBadges = isSalesperson && currentStaff && currentStaff.name
+        ? allOrders.filter(o => isOrderOwnedByCurrentSalesperson(o))
+        : allOrders;
 
       baseOrdersForBadges.forEach(o => {
         const regSt = getOrderRegisterStatus(o);
@@ -22732,10 +22730,16 @@ Thank you!`;
 				if (!ord) return;
 
 				const isDispatched = Number(ord.dispatchedQty || 0) > 0;
-				if (isDispatched && !isAdminLoggedIn) {
+				const isBilled = Boolean(ord.gstInvoiceNo);
+				if ((isDispatched || isBilled) && !isAdminLoggedIn) {
 					alert(
-						"🔒 Dispatched Bill Locked: Once goods are dispatched and the bill is generated, this order cannot be deleted by staff. Only Owner can delete dispatched orders.",
+						"🔒 Bill Locked: Once a bill is generated or goods are dispatched, this order cannot be deleted by staff. Only Owner can delete billed/dispatched orders.",
 					);
+					return;
+				}
+
+				if (!isAdminLoggedIn && currentStaff && currentStaff.role === "Salesperson" && !isOrderOwnedByCurrentSalesperson(ord)) {
+					alert("🔒 You can only delete your own unbilled orders.");
 					return;
 				}
 
