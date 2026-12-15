@@ -23281,6 +23281,10 @@ Thank you!`;
 				};
 
 				let otherCash = 0;
+				let legacyOwnerCash = 0;
+				let shyamSeparateCash = 0;
+				let roshanSeparateCash = 0;
+				const OWNER_CASH_SPLIT_DATE = "2026-12-14";
 				const otherStaffCash = {};
 				const isOfficeCollector = (n) =>
 					!n ||
@@ -23302,8 +23306,17 @@ Thank you!`;
 					else if (spName.includes("ROSHAN")) target = "ROSHAN THAKRE";
 
 					if (c.mode === "Cash") {
-						if (target) spCash[target] += amt;
-						else if (isOfficeCollector(spName)) otherCash += amt;
+						if (target) {
+							spCash[target] += amt;
+							const cDate = String(c.date || "").slice(0, 10);
+							if (target === "SHYAM PIMPLKAR") {
+								if (cDate >= OWNER_CASH_SPLIT_DATE) shyamSeparateCash += amt;
+								else legacyOwnerCash += amt;
+							} else if (target === "ROSHAN THAKRE") {
+								if (cDate >= OWNER_CASH_SPLIT_DATE) roshanSeparateCash += amt;
+								else legacyOwnerCash += amt;
+							}
+						} else if (isOfficeCollector(spName)) otherCash += amt;
 						else otherStaffCash[spName] = (otherStaffCash[spName] || 0) + amt;
 					} else if (c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI") {
 						spOnline[target || "PRASHIK HAJARE"] += amt;
@@ -23450,12 +23463,12 @@ Thank you!`;
 					if (ct.toAccount === "CASH") contraCashIn += amt;
 					if (ct.fromAccount === "CASH") contraCashOut += amt;
 				});
-				const prashikTotalReceived = cashOpening + spCash["PRASHIK HAJARE"] + otherCash + toPrashikAccepted + contraCashIn;
+				const prashikTotalReceived = cashOpening + spCash["PRASHIK HAJARE"] + otherCash + legacyOwnerCash + toPrashikAccepted + contraCashIn;
 				const rawPrashikInHand =
 					prashikTotalReceived - prashikOut - contraCashOut;
 				const prashikInHand = Math.max(0, rawPrashikInHand);
-				const shyamInHand = Math.max(0, spCash["SHYAM PIMPLKAR"] + toShyamAccepted - shyamOut);
-				const roshanInHand = Math.max(0, spCash["ROSHAN THAKRE"] + toRoshanAccepted - roshanOut);
+				const shyamInHand = Math.max(0, shyamSeparateCash + toShyamAccepted - shyamOut);
+				const roshanInHand = Math.max(0, roshanSeparateCash + toRoshanAccepted - roshanOut);
 				const totalMarketCash =
 					spCash["PRASHIK HAJARE"] +
 					spCash["GOPAL AMBAGADE"] +
