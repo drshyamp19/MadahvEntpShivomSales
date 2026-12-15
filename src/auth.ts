@@ -208,7 +208,7 @@ export function mergeStaffDirectory(dynamicStaff: StaffMember[]): StaffMember[] 
 	const baseOwner = BASE_STAFF_CREDENTIALS[0];
 	map.set("MASTER_OWNER", {
 		...baseOwner,
-		...(dynamicOwner || {}),
+		...dynamicOwner,
 		id: "SP00",
 		name: dynamicOwner?.name || baseOwner.name,
 		mobile: dynamicOwner?.mobile ? String(dynamicOwner.mobile).trim() : baseOwner.mobile,

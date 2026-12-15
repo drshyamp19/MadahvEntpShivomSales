@@ -22,6 +22,7 @@ import {
 	normalizeIndianMobile,
 } from "./sms.ts";
 import {
+	asText,
 	COLLECTION_NAMES,
 	type CollectionName,
 	type CompanyKey,
@@ -98,8 +99,8 @@ interface SmsRow extends Record<string, SqlStorageValue> {
 function isTrialVikramCashRecord(c: ErpRecord): boolean {
 	if (!c) return false;
 	if (c.id === "COL_RCP_157" || c.receiptNo === "RCP-157") return true;
-	const sp = String(c.salespersonName || "").toUpperCase();
-	const bankRef = String(c.bankRef || "");
+	const sp = asText(c.salespersonName).toUpperCase();
+	const bankRef = asText(c.bankRef);
 	const isVikram = sp.includes("VIKARAM") || sp.includes("VIKRAM") || bankRef.includes("Vikram");
 	return c.mode === "Cash" && isVikram;
 }
@@ -107,7 +108,7 @@ function isTrialVikramCashRecord(c: ErpRecord): boolean {
 export class ErpLedgerDO extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
-		ctx.blockConcurrencyWhile(async () => {
+		void ctx.blockConcurrencyWhile(async () => {
 			this.ctx.storage.sql.exec(`
 				CREATE TABLE IF NOT EXISTS records (
 					collection TEXT NOT NULL,
@@ -212,8 +213,8 @@ export class ErpLedgerDO extends DurableObject<Env> {
 					continue;
 				}
 				if (!rec || rec.mode !== "Cheque") continue;
-				const rNo = String(rec.receiptNo || "").trim().toUpperCase();
-				const pName = String(rec.partyName || "").trim().toUpperCase();
+				const rNo = asText(rec.receiptNo).trim().toUpperCase();
+				const pName = asText(rec.partyName).trim().toUpperCase();
 				const amt = Number(rec.amount || 0);
 				const matched = targets.some(
 					(t) => rNo === t.receiptNo && pName === t.partyName && Math.abs(amt - t.amount) < 0.01,
@@ -225,7 +226,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				rec.alreadyAdjustedInOutstanding = true;
 				rec.depositAccount = rec.depositAccount || "ROSHAN";
 				rec.clearedDate = rec.clearedDate || "2026-12-13";
-				rec.bankRef = `Chq #${rec.chequeNo || "-"} (${rec.chequeBank || "Bank"}) - Cleared (Pre-Adjusted)`;
+				rec.bankRef = `Chq #${asText(rec.chequeNo, "-") || "-"} (${asText(rec.chequeBank, "Bank") || "Bank"}) - Cleared (Pre-Adjusted)`;
 				this.ctx.storage.sql.exec(
 					"UPDATE records SET data = ?, updated_at = ? WHERE collection = 'collections' AND id = ?",
 					JSON.stringify(rec),
@@ -317,7 +318,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		}
 		if (collection === "trash") {
 			out.sort((a, b) =>
-				String(b.deletedAt || "").localeCompare(String(a.deletedAt || "")),
+				asText(b.deletedAt).localeCompare(asText(a.deletedAt)),
 			);
 		}
 		return out;
@@ -415,7 +416,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			(c) => !isTrialVikramCashRecord(c),
 		);
 		const cashHandovers = this.readCollection("cashHandovers").filter((h) => {
-			const f = String(h.fromStaffName || "").toUpperCase();
+			const f = asText(h.fromStaffName).toUpperCase();
 			return !(f.includes("VIKARAM") || f.includes("VIKRAM"));
 		});
 
@@ -709,7 +710,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 	}
 
 	private checkPeriodLock(dateStr: unknown): { locked: boolean; reason?: string } {
-		const clean = String(dateStr || "").trim().slice(0, 10);
+		const clean = asText(dateStr).trim().slice(0, 10);
 		if (!clean || !/^\d{4}-\d{2}-\d{2}$/.test(clean)) return { locked: false };
 		const settings = this.getMeta<CompanySettings>("settings", {});
 		const lockedBefore = String(settings.lockedBeforeDate || "").trim();
@@ -740,10 +741,10 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			rec.totalAmt ?? rec.amount ?? rec.totalCreditAmt ?? rec.total ?? rec.openingBalance ?? "";
 		const dt = rec.date || rec.dispatchDate || "";
 		const parts = [
-			no ? `#${no}` : "",
-			party ? String(party) : "",
-			amt !== "" ? `₹${amt}` : "",
-			dt ? String(dt) : "",
+			no ? `#${asText(no)}` : "",
+			party ? asText(party) : "",
+			amt !== "" ? `₹${asText(amt)}` : "",
+			dt ? asText(dt) : "",
 		].filter(Boolean);
 		return parts.join(" | ") || `${collection}:${rec.id}`;
 	}
@@ -1088,8 +1089,8 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				rate: Number(existingCn.rate || existingReq.rate || 0),
 				totalAmt: Number(existingCn.totalCreditAmt || existingReq.totalAmt || 0),
 				status: "Approved",
-				approvedBy: String(existingReq.approvedBy || actor || "Owner"),
-				approvedAt: String(existingReq.approvedAt || nowIso),
+				approvedBy: asText(existingReq.approvedBy || actor, "Owner") || "Owner",
+				approvedAt: asText(existingReq.approvedAt, nowIso) || nowIso,
 				creditNoteId: existingCn.id,
 				cnNo: existingCn.cnNo,
 			};
@@ -1239,7 +1240,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		if (!record) return;
 		const updates: Record<string, number> = {};
 		const parseTrailingNum = (val: unknown): number => {
-			const m = String(val || "").trim().match(/(\d+)$/);
+			const m = asText(val).trim().match(/(\d+)$/);
 			if (!m) return 0;
 			const n = parseInt(m[1], 10);
 			return Number.isFinite(n) && n > 0 ? n : 0;
@@ -1249,7 +1250,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			const ordNum = parseTrailingNum(record.memoNo || record.orderNo);
 			if (ordNum > 0) updates.orderNo = ordNum;
 			if (record.gstInvoiceNo) {
-				const invStr = String(record.gstInvoiceNo).trim();
+				const invStr = asText(record.gstInvoiceNo).trim();
 				const fyMatch = invStr.match(/\/(\d{2}-\d{2})\//);
 				const invNum = parseTrailingNum(invStr);
 				if (fyMatch && invNum > 0) {
@@ -1257,19 +1258,19 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				}
 			}
 		} else if (collection === "purchaseBills") {
-			const billStr = String(record.billNo || "").trim();
+			const billStr = asText(record.billNo).trim();
 			if (/^PUR-\d+$/i.test(billStr)) {
 				const purNum = parseTrailingNum(billStr);
 				if (purNum > 0) updates.purNo = purNum;
 			}
 		} else if (collection === "collections") {
-			const rcpStr = String(record.receiptNo || "").trim();
+			const rcpStr = asText(record.receiptNo).trim();
 			if (/^RCP-\d+$/i.test(rcpStr)) {
 				const rcpNum = parseTrailingNum(rcpStr);
 				if (rcpNum > 0) updates.rcpNo = rcpNum;
 			}
 		} else if (collection === "debitNotes") {
-			const dnStr = String(record.dnNo || "").trim();
+			const dnStr = asText(record.dnNo).trim();
 			if (/^DN-\d+$/i.test(dnStr)) {
 				const dnNum = parseTrailingNum(dnStr);
 				if (dnNum > 0) updates.dnNo = dnNum;
@@ -1280,7 +1281,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		if (entries.length === 0) return;
 
 		const currentSettings = this.getMeta<CompanySettings>("settings", {});
-		const currentHw = { ...(currentSettings.numberHighWater || {}) };
+		const currentHw = { ...currentSettings.numberHighWater };
 		let changed = false;
 		for (const [k, v] of entries) {
 			const prev = Number(currentHw[k] || 0);
@@ -1367,7 +1368,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		}
 
 		if (parsedExisting && collection === "chatMessages") {
-			const senderId = String(parsedExisting.senderId || "");
+			const senderId = asText(parsedExisting.senderId);
 			const isBotMsg = parsedExisting.isBot === true || senderId === "ERP_BOT";
 			if (isBotMsg) {
 				// System / ERP Bot messages can strictly ONLY be deleted by Owner (Shyam or Roshan)
@@ -1522,7 +1523,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		if (!origData || typeof origData !== "object") {
 			return { rev: this.getRev(), restored: false };
 		}
-		const origId = String(origData.id || parsed.originalId || "").trim();
+		const origId = asText(origData.id || parsed.originalId).trim();
 		if (!origId) {
 			return { rev: this.getRev(), restored: false };
 		}
@@ -1819,12 +1820,12 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		);
 
 		const getPartyLedgerRecords = (party: ErpRecord) => {
-			const pUpper = String(party.name || "")
+			const pUpper = asText(party.name)
 				.trim()
 				.toUpperCase();
 			const matchParty = (r: ErpRecord) =>
 				r.partyId === party.id ||
-				String(r.partyName || "")
+				asText(r.partyName)
 					.trim()
 					.toUpperCase() === pUpper;
 			const salesReturns = this.readCollection("salesReturns");
@@ -1837,7 +1838,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 
 		if (viewType === "invoice" || viewType === "memo" || viewType === "challan") {
 			const ord = orders.find(
-				(o) => o.id === id || String(o.orderNo) === String(id) || o.memoNo === id,
+				(o) => o.id === id || asText(o.orderNo) === String(id) || o.memoNo === id,
 			);
 			if (!ord) {
 				return { found: false, company, viewType, settings };
@@ -1847,9 +1848,9 @@ export class ErpLedgerDO extends DurableObject<Env> {
 					(p) =>
 						p.id === ord.partyId ||
 						(ord.partyName &&
-							String(p.name || "")
+							asText(p.name)
 								.trim()
-								.toUpperCase() === String(ord.partyName).trim().toUpperCase()),
+								.toUpperCase() === asText(ord.partyName).trim().toUpperCase()),
 				) || undefined;
 			const ledgerData = party ? getPartyLedgerRecords(party) : {};
 			return { found: true, company, viewType, settings, order: ord, party, ...ledgerData };
@@ -1865,9 +1866,9 @@ export class ErpLedgerDO extends DurableObject<Env> {
 					(p) =>
 						p.id === col.partyId ||
 						(col.partyName &&
-							String(p.name || "")
+							asText(p.name)
 								.trim()
-								.toUpperCase() === String(col.partyName).trim().toUpperCase()),
+								.toUpperCase() === asText(col.partyName).trim().toUpperCase()),
 				) || undefined;
 			const ledgerData = party ? getPartyLedgerRecords(party) : {};
 			return { found: true, company, viewType, settings, collection: col, party, ...ledgerData };
@@ -1878,7 +1879,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			const party = parties.find(
 				(p) =>
 					p.id === target ||
-					String(p.name || "")
+					asText(p.name)
 						.trim()
 						.toUpperCase() ===
 						String(target || "")
@@ -1902,24 +1903,24 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			const istToday = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 			const targetDate = String(date || id || istToday).slice(0, 10);
 			const expenses = this.readCollection("expenses");
-			const summaryOrders = orders.filter((o) => String(o.date || "").slice(0, 10) === targetDate);
+			const summaryOrders = orders.filter((o) => asText(o.date).slice(0, 10) === targetDate);
 			const summaryCollections = collections.filter(
-				(c) => String(c.date || "").slice(0, 10) === targetDate,
+				(c) => asText(c.date).slice(0, 10) === targetDate,
 			);
 			const summaryExpenses = expenses.filter(
-				(e) => String(e.date || "").slice(0, 10) === targetDate,
+				(e) => asText(e.date).slice(0, 10) === targetDate,
 			);
 			const referencedIds = new Set<string>();
 			const referencedNames = new Set<string>();
 			for (const rec of [...summaryOrders, ...summaryCollections]) {
-				if (rec.partyId) referencedIds.add(String(rec.partyId));
-				if (rec.partyName) referencedNames.add(String(rec.partyName).trim().toUpperCase());
+				if (rec.partyId) referencedIds.add(asText(rec.partyId));
+				if (rec.partyName) referencedNames.add(asText(rec.partyName).trim().toUpperCase());
 			}
 			const summaryParties = parties
 				.filter(
 					(p) =>
 						referencedIds.has(String(p.id)) ||
-						referencedNames.has(String(p.name || "").trim().toUpperCase()),
+						referencedNames.has(asText(p.name).trim().toUpperCase()),
 				)
 				.map((p) => ({
 					id: p.id,
@@ -2124,7 +2125,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			...stored,
 			events: {
 				...defaults.events,
-				...(stored.events || {}),
+				...stored.events,
 			},
 		};
 		const { dateKey } = getIstNowParts();
@@ -2231,7 +2232,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			limitOverrideDate: limitChanged && nextLimit !== 100 ? dateKey : patch.limitOverrideDate ?? current.limitOverrideDate,
 			events: {
 				...current.events,
-				...(patch.events || {}),
+				...patch.events,
 			},
 		};
 		this.setMeta("sms_config", next);

@@ -41,7 +41,7 @@ export interface StaffMember extends ErpRecord {
 	id: string;
 	name: string;
 	mobile: string;
-	role: StaffRole | string;
+	role: StaffRole | (string & {});
 	area?: string;
 	allowCash?: boolean;
 	sha?: string;
@@ -56,7 +56,7 @@ export interface PublicStaffMember {
 	id: string;
 	name: string;
 	mobile: string;
-	role: StaffRole | string;
+	role: StaffRole | (string & {});
 	area?: string;
 	allowCash?: boolean;
 	active?: boolean;
@@ -163,4 +163,13 @@ export interface SyncEventMessage {
 	rev: number;
 	actor?: string;
 	ts: number;
+}
+
+/**
+ * Safely convert an untyped ERP field value to string without ever producing "[object Object]".
+ */
+export function asText(value: unknown, fallback = ""): string {
+	if (typeof value === "string") return value;
+	if (typeof value === "number" || typeof value === "boolean") return String(value);
+	return fallback;
 }

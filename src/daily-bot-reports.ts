@@ -1,5 +1,5 @@
 import { BRANDS } from "./brands.ts";
-import type { ChatMessageRecord, CompanyKey, ErpRecord, ErpStateSnapshot } from "./types.ts";
+import { asText, type ChatMessageRecord, type CompanyKey, type ErpRecord, type ErpStateSnapshot } from "./types.ts";
 
 export type DailyBotReportType = "morning" | "closing";
 export type ScheduledTaskKind =
@@ -116,7 +116,7 @@ export function resolveScheduledTaskKind(
 }
 
 function recordDateOnly(val: unknown): string {
-	return String(val || "").trim().slice(0, 10);
+	return asText(val).trim().slice(0, 10);
 }
 
 function asArray<T = ErpRecord>(val: unknown): T[] {
@@ -124,7 +124,7 @@ function asArray<T = ErpRecord>(val: unknown): T[] {
 }
 
 function normalizeBankAccountId(accId: unknown, company: CompanyKey): string {
-	const raw = String(accId || "").trim();
+	const raw = asText(accId).trim();
 	if (company === "MADHAV" && raw === "MADHAV_QR") return "IOB";
 	return raw;
 }
@@ -220,7 +220,7 @@ export function getOrderDispatchedAmount(order: ErpRecord, company: CompanyKey):
 	}
 
 	const hasCompanyGstin = Boolean(BRANDS[company]?.gstin);
-	if (rawAmt > 0 && (hasCompanyGstin || String(order.gstInvoiceNo || "").startsWith("ME/"))) {
+	if (rawAmt > 0 && (hasCompanyGstin || asText(order.gstInvoiceNo).startsWith("ME/"))) {
 		return Math.round(rawAmt);
 	}
 	return Number(rawAmt.toFixed(2));
@@ -308,7 +308,7 @@ function isOrderPhysicallyDispatchedOnDate(
 	return recordDateOnly(order.date) === istDateStr;
 }
 
-function computeBankAccountBalances(
+function _computeBankAccountBalances(
 	snapshot: ErpStateSnapshot,
 ): { accounts: Array<{ id: string; shortName: string; balance: number }>; grandTotal: number } {
 	const co = snapshot.company;
@@ -413,7 +413,7 @@ interface CashAndChequesResult {
 }
 
 function formatStaffShortName(rawName: unknown): string {
-	const clean = String(rawName || "").trim();
+	const clean = asText(rawName).trim();
 	if (!clean) return "Staff";
 	const first = clean.split(/\s+/)[0] || clean;
 	return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
@@ -441,7 +441,7 @@ function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndChequesResult
 	for (const c of collections) {
 		if (c.mode !== "Cash") continue;
 		const amt = Number(c.amount || 0);
-		const spName = String(c.salespersonName || "").trim().toUpperCase();
+		const spName = asText(c.salespersonName).trim().toUpperCase();
 		if (spName.includes("VIKARAM") || spName.includes("VIKRAM")) {
 			// Vikram does not have Cash permission
 			continue;
@@ -459,7 +459,7 @@ function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndChequesResult
 
 	for (const h of asArray(snapshot.cashHandovers)) {
 		const amt = Number(h.amount || 0);
-		const from = String(h.fromStaffName || "").trim().toUpperCase();
+		const from = asText(h.fromStaffName).trim().toUpperCase();
 		const isAccepted = h.status === "Accepted" || h.status === "Received";
 		const isPending = h.status === "Pending";
 
@@ -550,9 +550,9 @@ function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndChequesResult
 			}
 			const chqDate = recordDateOnly(c.chequeDate || c.date);
 			return {
-				partyName: String(c.partyName || "Party"),
+				partyName: asText(c.partyName, "Party") || "Party",
 				amount: Number(c.amount || 0),
-				chequeNo: String(c.chequeNo || "Cheque"),
+				chequeNo: asText(c.chequeNo, "Cheque") || "Cheque",
 				chequeDate: chqDate,
 				locationLabel,
 			};
@@ -597,11 +597,11 @@ function computeMarketDueSummary(
 	let overdue60Count = 0;
 
 	for (const party of parties) {
-		const pNameClean = String(party.name || "").trim().toUpperCase();
+		const pNameClean = asText(party.name).trim().toUpperCase();
 		const partyOrders = orders.filter(
 			(o) =>
 				o.partyId === party.id ||
-				(o.partyName && String(o.partyName).trim().toUpperCase() === pNameClean),
+				(o.partyName && asText(o.partyName).trim().toUpperCase() === pNameClean),
 		);
 		const dispatchedSales = partyOrders.reduce(
 			(s, o) => s + getOrderDispatchedAmount(o, company),
@@ -611,7 +611,7 @@ function computeMarketDueSummary(
 		const partyCols = collections.filter(
 			(c) =>
 				c.partyId === party.id ||
-				(c.partyName && String(c.partyName).trim().toUpperCase() === pNameClean),
+				(c.partyName && asText(c.partyName).trim().toUpperCase() === pNameClean),
 		);
 		const totalPaid = partyCols
 			.filter(
@@ -630,7 +630,7 @@ function computeMarketDueSummary(
 			.filter(
 				(r) =>
 					r.partyId === party.id ||
-					(r.partyName && String(r.partyName).trim().toUpperCase() === pNameClean),
+					(r.partyName && asText(r.partyName).trim().toUpperCase() === pNameClean),
 			)
 			.reduce((s, r) => s + Number(r.totalCreditAmt || 0), 0);
 
@@ -643,7 +643,7 @@ function computeMarketDueSummary(
 		duePartiesCount++;
 
 		// FIFO unpaid-invoice aging (matches getComputedParties)
-		let lastDateStr = String(party.lastPaymentDate || "");
+		let lastDateStr = asText(party.lastPaymentDate);
 		for (const c of partyCols) {
 			const d = recordDateOnly(c.date);
 			if (d && d > lastDateStr) lastDateStr = d;
@@ -662,7 +662,7 @@ function computeMarketDueSummary(
 				remainingCredits -= openingBal;
 			} else {
 				remainingCredits = 0;
-				oldestUnpaidDateStr = String(party.lastPaymentDate || "");
+				oldestUnpaidDateStr = asText(party.lastPaymentDate);
 			}
 		}
 		if (!oldestUnpaidDateStr) {
@@ -705,7 +705,7 @@ function computeMarketDueSummary(
 	};
 }
 
-function computeLowStockItems(
+function _computeLowStockItems(
 	snapshot: ErpStateSnapshot,
 ): Array<{ name: string; available: number; limit: number }> {
 	const products = asArray(snapshot.products);
@@ -718,14 +718,14 @@ function computeLowStockItems(
 		if (typeof pid === "string" && pid && products.some((p) => p.id === pid)) {
 			return pid;
 		}
-		const cleanCode = String(pcode || "").trim().toLowerCase();
+		const cleanCode = asText(pcode).trim().toLowerCase();
 		if (cleanCode) {
-			const byCode = products.find((p) => String(p.code || "").trim().toLowerCase() === cleanCode);
+			const byCode = products.find((p) => asText(p.code).trim().toLowerCase() === cleanCode);
 			if (byCode) return byCode.id;
 		}
-		const clean = String(pname || "").trim().toLowerCase();
+		const clean = asText(pname).trim().toLowerCase();
 		if (!clean) return undefined;
-		const found = products.find((p) => String(p.name || "").trim().toLowerCase() === clean);
+		const found = products.find((p) => asText(p.name).trim().toLowerCase() === clean);
 		return found ? found.id : undefined;
 	};
 
@@ -772,7 +772,7 @@ function computeLowStockItems(
 	}
 
 	for (const rep of asArray(snapshot.replacements)) {
-		const st = String(rep.status || "Pending");
+		const st = asText(rep.status, "Pending") || "Pending";
 		if (st !== "Approved" && st !== "Sent to Company" && st !== "Settled") continue;
 		const q = Number(rep.qty || 0);
 		if (q <= 0) continue;
@@ -811,7 +811,7 @@ function computeLowStockItems(
 		const limit = Number(p.lowStockLimit != null ? p.lowStockLimit : 3);
 		if (available <= limit) {
 			lowItems.push({
-				name: String(p.name || p.sku || "Product"),
+				name: asText(p.name || p.sku, "Product") || "Product",
 				available,
 				limit,
 			});
@@ -899,7 +899,7 @@ function buildCashLines(cash: CashAndChequesResult, mode: "opening" | "closing")
 	];
 }
 
-function buildPendingChequesLines(
+function _buildPendingChequesLines(
 	cash: CashAndChequesResult,
 	istDateStr: string,
 	mode: "morning" | "closing",
@@ -1043,7 +1043,7 @@ export function buildMorningOpeningReport(snapshot: ErpStateSnapshot, istDateStr
 type StaffBucketKey = "PRASHIK" | "GOPAL" | "VIKRAM" | "OFFICE";
 
 function classifyStaffBucket(rawName: unknown): StaffBucketKey {
-	const up = String(rawName || "").trim().toUpperCase();
+	const up = asText(rawName).trim().toUpperCase();
 	if (up.includes("PRASHIK")) return "PRASHIK";
 	if (up.includes("GOPAL")) return "GOPAL";
 	if (up.includes("VIKARAM") || up.includes("VIKRAM")) return "VIKRAM";
@@ -1053,11 +1053,11 @@ function classifyStaffBucket(rawName: unknown): StaffBucketKey {
 function formatClosingCollectionDetail(c: ErpRecord, company: CompanyKey): string {
 	if (c.mode === "Cash") return "Cash";
 	if (c.mode === "Cheque") {
-		const chqNo = String(c.chequeNo || "Cheque");
+		const chqNo = asText(c.chequeNo, "Cheque") || "Cheque";
 		const chqDt = recordDateOnly(c.chequeDate || c.date);
 		return chqDt ? `Cheque #${chqNo} • Dt: ${fmtDateDisplay(chqDt)}` : `Cheque #${chqNo}`;
 	}
-	const rawAcc = String(c.depositAccount || "");
+	const rawAcc = asText(c.depositAccount);
 	if (company === "MADHAV" && rawAcc === "MADHAV_QR") {
 		return "Official QR → IOB";
 	}
@@ -1083,7 +1083,7 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 		if (bDate) return bDate === istDateStr && getOrderDispatchedAmount(o, co) > 0;
 		return recordDateOnly(o.date) === istDateStr && getOrderDispatchedAmount(o, co) > 0;
 	});
-	const billedTodayAmt = billedTodayOrders.reduce(
+	const _billedTodayAmt = billedTodayOrders.reduce(
 		(s, o) => s + getOrderDispatchedAmount(o, co),
 		0,
 	);
@@ -1160,9 +1160,10 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 				`   • Orders (${stOrders.length} ${stOrders.length === 1 ? "Bill" : "Bills"}):`,
 			);
 			for (const o of stOrders) {
-				const memo = o.memoNo || (o.orderNo ? `OB-${o.orderNo}` : "ORD");
+				const memo = asText(o.memoNo) || (o.orderNo ? `OB-${asText(o.orderNo)}` : "ORD");
+				const pName = asText(o.partyName, "Party") || "Party";
 				staffSectionLines.push(
-					`     - #${memo} • ${o.partyName || "Party"} — ${fmtINR(getOrderTotalAmount(o))}`,
+					`     - #${memo} • ${pName} — ${fmtINR(getOrderTotalAmount(o))}`,
 				);
 			}
 			staffSectionLines.push(`     ➜ Total Orders: ${fmtINR(ordTotal)}`);
@@ -1183,7 +1184,7 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 				else if (c.mode === "Cheque") stChq += amt;
 				else stUpi += amt;
 				staffSectionLines.push(
-					`     - ${c.partyName || "Party"} — ${fmtINR(amt)} (${formatClosingCollectionDetail(c, co)})`,
+					`     - ${asText(c.partyName, "Party") || "Party"} — ${fmtINR(amt)} (${formatClosingCollectionDetail(c, co)})`,
 				);
 			}
 			const stColTotal = stCash + stUpi + stChq;
@@ -1238,9 +1239,9 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 			const chqDate = recordDateOnly(c.chequeDate || c.date);
 			const holder = c.salespersonName ? `With ${formatStaffShortName(c.salespersonName)}` : "With Staff";
 			return {
-				partyName: String(c.partyName || "Party"),
+				partyName: asText(c.partyName, "Party") || "Party",
 				amount: Number(c.amount || 0),
-				chequeNo: String(c.chequeNo || "Cheque"),
+				chequeNo: asText(c.chequeNo, "Cheque") || "Cheque",
 				chequeDate: chqDate,
 				holder,
 			};
@@ -1364,13 +1365,13 @@ export function getPendingChequeAlertItems(snapshot: ErpStateSnapshot): ChequeAl
 				locationLabel = `With ${formatStaffShortName(c.salespersonName)}`;
 			}
 			return {
-				id: String(c.id || ""),
-				partyName: String(c.partyName || "Party"),
+				id: asText(c.id),
+				partyName: asText(c.partyName, "Party") || "Party",
 				amount: Number(c.amount || 0),
-				chequeNo: String(c.chequeNo || "-"),
-				chequeBank: String(c.chequeBank || ""),
+				chequeNo: asText(c.chequeNo, "-") || "-",
+				chequeBank: asText(c.chequeBank),
 				chequeDate: recordDateOnly(c.chequeDate || c.date),
-				salespersonName: String(c.salespersonName || ""),
+				salespersonName: asText(c.salespersonName),
 				location,
 				locationLabel,
 			};
@@ -1475,7 +1476,7 @@ export function buildChequeAlertChatRecord(
 }
 
 function normalizeStaffMatchKey(name: unknown): string {
-	return String(name || "")
+	return asText(name)
 		.trim()
 		.toUpperCase()
 		.replace(/\s+/g, " ");

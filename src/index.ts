@@ -34,6 +34,7 @@ import {
 	type SmsGatewayConfig,
 } from "./sms.ts";
 import {
+	asText,
 	COLLECTION_NAMES,
 	type CollectionName,
 	type CompanyKey,
@@ -339,7 +340,7 @@ function jsonNoStore(data: unknown, status = 200, extraHeaders?: Record<string, 
 		status,
 		headers: {
 			"Cache-Control": "no-store, no-cache, must-revalidate",
-			...(extraHeaders || {}),
+			...extraHeaders,
 		},
 	});
 }
@@ -700,11 +701,12 @@ export default {
 					const ord = result.order;
 					const col = result.collection;
 					const docNo = ord
-						? String(ord.memoNo || ord.orderNo || ord.id || id)
-						: String(col?.receiptNo || col?.id || id);
-					const docDate = String(ord?.date || col?.date || "-");
-					const partyName = String(
+						? asText(ord.memoNo || ord.orderNo || ord.id || id, id)
+						: asText(col?.receiptNo || col?.id || id, id);
+					const docDate = asText(ord?.date || col?.date || "-", "-");
+					const partyName = asText(
 						result.party?.name || ord?.partyName || col?.partyName || "Customer",
+						"Customer",
 					);
 					let amountVal = Number(
 						ord?.roundedGrandTotal || ord?.grandTotal || ord?.totalAmt || col?.amount || 0,
@@ -723,7 +725,7 @@ export default {
 						if (sum > 0) amountVal = sum;
 					}
 					const formattedAmt = `₹${amountVal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-					const docStatus = String(ord?.status || col?.status || "Verified");
+					const docStatus = asText(ord?.status || col?.status || "Verified", "Verified");
 
 					const html = `<!doctype html>
 <html lang="en">
@@ -1235,9 +1237,9 @@ export default {
 				if (col === "chatMessages") {
 					const isBot = Boolean(item.isBot || item.senderId === "ERP_BOT");
 					const senderLabel = isBot
-						? String(item.senderName || "🤖 ERP BOT")
-						: `💬 ${String(item.senderName || session.name || "Team Member")}`;
-					const msgText = String(item.text || item.message || "New message received");
+						? asText(item.senderName, "🤖 ERP BOT") || "🤖 ERP BOT"
+						: `💬 ${asText(item.senderName || session.name, "Team Member") || "Team Member"}`;
+					const msgText = asText(item.text || item.message, "New message received") || "New message received";
 					const preview = msgText.length > 120 ? `${msgText.slice(0, 117)}...` : msgText;
 
 					const pushPromise = (async () => {

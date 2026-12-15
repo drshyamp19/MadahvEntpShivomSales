@@ -1,5 +1,4 @@
 // Firebase Cloud Messaging (FCM) v1 HTTP API Integration for Cloudflare Workers
-import type { CompanyKey } from "./types";
 
 interface ServiceAccountCredentials {
 	project_id: string;
@@ -129,7 +128,7 @@ export async function sendFcmPushNotification(
 						title: payload.title,
 						body: payload.body,
 						click_action: "FLUTTER_NOTIFICATION_CLICK",
-						...(payload.data || {}),
+						...payload.data,
 					},
 					android: {
 						priority: "HIGH",
