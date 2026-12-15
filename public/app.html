@@ -27852,16 +27852,19 @@ ${closingNote}`;
 					reason = inp.trim();
 				}
 				try {
-					const res = await fetch(`/api/party-edit-requests/decide?co=${encodeURIComponent(activeCompany)}`, {
+					const res = await apiFetch(`/api/party-edit-requests/decide?co=${encodeURIComponent(activeCompany)}`, {
 						method: "POST",
-						headers: { "Content-Type": "application/json", ...getAuthHeaders() },
 						body: JSON.stringify({ reqId, decision, reason }),
 					});
 					const data = await res.json().catch(() => ({}));
 					if (!res.ok || !data.ok) {
 						alert(data.error || "Failed to process party edit request.");
+						if (res.status === 401 && typeof handleUnauthorizedResponse === "function") {
+							await handleUnauthorizedResponse();
+						}
 						return;
 					}
+					if (data.rev) state.rev = data.rev;
 					if (data.request) {
 						if (!Array.isArray(state.partyEditRequests)) state.partyEditRequests = [];
 						const idx = state.partyEditRequests.findIndex((x) => x && x.id === data.request.id);
