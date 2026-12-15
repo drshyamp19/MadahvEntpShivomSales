@@ -4723,6 +4723,16 @@
 								>
 									🔄 Set / Reset Stock Baseline
 								</button>
+								<button
+									type="button"
+									id="btnSyncOldReturnSkus"
+									class="btn btn-outline btn-sm"
+									style="font-weight: 700; display: none"
+									onclick="syncOldReturnHiddenSkus()"
+									title="Add old/discontinued Greenchef products & spare parts as Hidden from Sales (Opening 0) for Returns"
+								>
+									🙈 Sync Old Return SKUs
+								</button>
 								<select
 									id="stockFilter"
 									class="form-control"
@@ -18416,6 +18426,11 @@
 			}
 
 			function renderStockTable() {
+				const syncBtn = document.getElementById("btnSyncOldReturnSkus");
+				if (syncBtn) {
+					syncBtn.style.display =
+						isAdminLoggedIn && activeCompany === "MADHAV" ? "inline-flex" : "none";
+				}
 				const q = (document.getElementById("stockSearch").value || "").toLowerCase();
 				const filter = document.getElementById("stockFilter").value;
 				const list = getComputedStock().filter((p) => {
@@ -29674,11 +29689,221 @@ ${closingNote}`;
 				return rec;
 			}
 
+			const RETURN_PRODUCT_ALIAS_MAP = {
+				"airfryer digital 4.2 lit": "Greenchef Air fryer 4.2 lit",
+				"air fryer 4.2 lit": "Greenchef Air fryer 4.2 lit",
+				"classic 3l ss inner": "Greenchef SS Innerlid Cooker - 3Ltr - Classic",
+				"classic 5l ss inner": "Greenchef SS Innerlid Cooker - 5Ltr - Classic",
+				"classic cooker ss outer 3l": "Greenchef SS Cooker Outerlid - 3Ltr - Classic",
+				"classic cooker ss outer 5l": "Greenchef SS Cooker Outerlid - 5Ltr - Classic",
+				"compact prime combo 1.5 lit ss cooker": "Greenchef SS Cooker Compact 1.5 ltr",
+				"compact prime combo 3 lit ss cooker": "Greenchef SS Cooker Compact 3 ltr",
+				"classic 3 ltr inerlid": "Greenchef SS Innerlid Cooker - 3Ltr - Classic",
+				"classic 5 ltr outerlid": "Greenchef SS Cooker Outerlid - 5Ltr - Classic",
+				"classic inerlid 5 ltr": "Greenchef SS Innerlid Cooker - 5Ltr - Classic",
+				"electric kettle - 1.5 ltr swift": "Greenchef S S Kettle 1.5ltrs - Swift",
+				"ember induction": "Greenchef Induction Cook Top - Ember",
+				"fusion try ply cooker 1.5l": "Greenchef TRI PLY Cooker 1.5Ltr - Fusion",
+				"fusion try ply cooker 1l": "Greenchef TRI PLY Cooker 1Ltr - Fusion",
+				"fusion try ply cooker 2l": "Greenchef TRI PLY Cooker 2Ltr - Fusion",
+				"fusion try ply cooker 3l": "Greenchef TRI PLY Cooker 3Ltr - Fusion",
+				"fusion try ply cooker 5l": "Greenchef TRI PLY Cooker 5Ltr - Fusion",
+				"gc lighter with knife set ( pink )": "Greenchef Gas Lighter with knife",
+				"gc ss cooker 3 ltr - compact prime combo": "Greenchef SS Cooker Compact 3 ltr",
+				"gc ss lpg stove - t/b slim": "Greenchef SS LPG Stove T/B - Slim",
+				"greenchef ss cooker - 3ltr - classic": "Greenchef SS Cooker Outerlid - 3Ltr - Classic",
+				"greenchef ss cooker - 5ltr - classic": "Greenchef SS Cooker Outerlid - 5Ltr - Classic",
+				"induction cooktop ember": "Greenchef Induction Cook Top - Ember",
+				"kettle 1.5l swift": "Greenchef S S Kettle 1.5ltrs - Swift",
+				"lighter with knife pink": "Greenchef Gas Lighter with knife",
+				"lpg stove t/b matt": "Greenchef SS LPG  Stove t/b matt",
+				"m carlo electric rice cooker": "Greenchef Electric Cooker RC 1.81Ltr Carlo",
+				"m classic cooker ss outer 3l": "Greenchef SS Cooker Outerlid - 3Ltr - Classic",
+				"m electric kettle 1.8 gliter (db wall )": "Greenchef SS Kettle 1.8ltrs - Glitter",
+				"m kettle 1.5l swift": "Greenchef S S Kettle 1.5ltrs - Swift",
+				"m mixer 600w 4 jar misty": "Greenchef Mixer Grinder 600W 4Jars - Misty (3 dry jar + 1 juicer jar)",
+				"m smash nutr blendoor": "Greenchef Blender - Nutri Smash - 2 JAR",
+				"m try ply cooker 1.5lit fusion": "Greenchef TRI PLY Cooker 1.5Ltr - Fusion",
+				"m try ply cooker 1lit fusion": "Greenchef TRI PLY Cooker 1Ltr - Fusion",
+				"m try ply cooker 3lit fusion": "Greenchef TRI PLY Cooker 3Ltr - Fusion",
+				"m ember induction": "Greenchef Induction Cook Top - Ember",
+				"m fusion 5 ltr": "Greenchef TRI PLY Cooker 5Ltr - Fusion",
+				"mixer mova 600 w": "Greenchef Mixer Grinder 600W 3Jars - Mova",
+				"mixer grinder - focal (3 jars)": "Greenchef Mixer Grinder 600W 3Jars - Focal",
+				"orbit gt gas stove t/b": "Greenchef Glasstop T/B - Orbit (Jumbo Burner)",
+				"orbit gt gas stove t/b foc": "Greenchef Glasstop T/B - Orbit (Jumbo Burner)",
+				"otg 20l": "Greenchef Electric OTG - 20ltrs",
+				"orbit jumbo t/b": "Greenchef Glasstop T/B - Orbit (Jumbo Burner)",
+				"rapid duo infrared": "Greenchef infrared - induction cooktop - Rapid duo",
+				"smash nutr blendoor": "Greenchef Blender - Nutri Smash - 2 JAR",
+				"ss classic ol cooker 2l": "Greenchef SS Cooker Outerlid - 2Ltr - Classic",
+				"ss lpg gas stove 3b slim": "Greenchef SS LPG Stove T/B - Slim",
+				"tawa flat 280mm regal ib": "Greenchef Flat Tawa 280 IB - REGAL IB",
+				"tri ply cooker 2 ltr fusion": "Greenchef TRI PLY Cooker 2Ltr - Fusion",
+				"zig zag 4 b glasstop": "GC GT LPG Stove - F/B Zigzag",
+				"zig zag glasstop 4 b": "GC GT LPG Stove - F/B Zigzag",
+			};
+
+			const OLD_RETURN_HIDDEN_SKUS = [
+				{ name: "CLASSIC 2L SS INNER", group: "Old / Return Only", hsn: "73239310" },
+				{ name: "COOKER HEXAGON 3L", group: "Old / Return Only", hsn: "73239310" },
+				{ name: "COOKER HEXAGON 5L", group: "Old / Return Only", hsn: "73239310" },
+				{ name: "EVOK ALU 2L", group: "Old / Return Only", hsn: "73239310" },
+				{ name: "EVOK COOKER 7.5L", group: "Old / Return Only", hsn: "73239310" },
+				{ name: "D/b delta", group: "Old / Return Only", hsn: "73211110" },
+				{ name: "D/B ECONOMY SS GAS STOVE", group: "Old / Return Only", hsn: "73211110" },
+				{ name: "D/B SHAKTI GAS SS STOVE", group: "Old / Return Only", hsn: "73211110" },
+				{ name: "LPG stove - T/B Bliss", group: "Old / Return Only", hsn: "73211110" },
+				{ name: "LPG stove - T/B prime x", group: "Old / Return Only", hsn: "73211110" },
+				{ name: "M T/B BLISS LPG STOVE GT( 2026 NEW YEAR COMBO )", group: "Old / Return Only", hsn: "73211110" },
+				{ name: "M DB BLISS COMBO WITH CAST IRON", group: "Old / Return Only", hsn: "73211110" },
+				{ name: "INDCUTION CUTE COOKTOP", group: "Old / Return Only", hsn: "85166000" },
+				{ name: "INDUCTION COOKTOP JAWA", group: "Old / Return Only", hsn: "85166000" },
+				{ name: "INDUCTION COOKTOP JAWA  COMBO", group: "Old / Return Only", hsn: "85166000" },
+				{ name: "M INDUCTION COOKTOP JAWA( 2026 NEW YEAR COMBO )", group: "Old / Return Only", hsn: "85166000" },
+				{ name: "INDUCTION COOKTOP EMBER COMBO", group: "Old / Return Only", hsn: "85166000" },
+				{ name: "GAS GEYSER ELENZA", group: "Old / Return Only", hsn: "85161000" },
+				{ name: "Immersion rod wh- splash-1500 w", group: "Old / Return Only", hsn: "85161000" },
+				{ name: "D 107 IRON", group: "Old / Return Only", hsn: "85164000" },
+				{ name: "D607 IRON", group: "Old / Return Only", hsn: "85164000" },
+				{ name: "D 907 IRON", group: "Old / Return Only", hsn: "85164000" },
+				{ name: "Iron 907", group: "Old / Return Only", hsn: "85164000" },
+				{ name: "GC Mixer Grinder - Strobe Pro (3 Jars)", group: "Old / Return Only", hsn: "85094010" },
+				{ name: "MIXER STORB 3JAR", group: "Old / Return Only", hsn: "85094010" },
+				{ name: "MIXER GRINDER RIPPLE  750 WATT", group: "Old / Return Only", hsn: "85094010" },
+				{ name: "MEXER SPARK 3JAR 600", group: "Old / Return Only", hsn: "85094010" },
+				{ name: "GC Flat Tawa 250 mm - Special", group: "Old / Return Only", hsn: "76151021" },
+				{ name: "M CAST IRON TAWA COMBO", group: "Old / Return Only", hsn: "76151021" },
+				{ name: "M AL  SUPER COMBO", group: "Old / Return Only", hsn: "73239310" },
+				{ name: "M GLITTER COMBO", group: "Old / Return Only", hsn: "85166000" },
+				{ name: "M INNER COOKER 2 lIT CLASSIC COMBO", group: "Old / Return Only", hsn: "73239310" },
+				{ name: "M OTG COMBO WITH GLITTER KETTLE COMBO", group: "Old / Return Only", hsn: "85166000" },
+				{ name: "SS KNIFE 3 PC SET ELITE EDGE", group: "Old / Return Only", hsn: "82119200" },
+				{ name: "LPG HOSE PIPE", group: "Old / Return Only", hsn: "40093100" },
+				{ name: "Folding stool assorted", group: "Old / Return Only", hsn: "94017900" },
+				{ name: "Classic gaskit 3 ltr", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "Classic gaskit 5 ltr", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "Gaskit fusion 5 ltr", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "Gaskit popular", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "M NITRILE GASKET 5 LIT", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "M POPULAR GASKET REG 1.5/2LIT", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "M RUBBER GASKET SUB JUNIOR", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "M TRI PLY FUSION COOKER 3LIT GASKET", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "M TRI PLY FUSION COOKER 5LIT GASKET", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "NUTRILIGHT GAS KIT 3LIT", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "NUTRILIGHT GAS KIT 5 ltr", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "Nitrile gaskit assy 3 ltr", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "Tri ply fusion 3 ltr gaskit", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "Tri ply fusion cooker 5 ltr gaskit", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "Tri ply fusion gasket assy 3 ltr", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "Tri ply fusion gasket assy 5 ltr", group: "Spare Parts (Return Only)", hsn: "40169390" },
+				{ name: "Compact handle lid", group: "Spare Parts (Return Only)", hsn: "73239310" },
+				{ name: "Compact handle small", group: "Spare Parts (Return Only)", hsn: "73239310" },
+				{ name: "Handle classic big body", group: "Spare Parts (Return Only)", hsn: "73239310" },
+				{ name: "Handle classic body small 3 ltr", group: "Spare Parts (Return Only)", hsn: "73239310" },
+				{ name: "Handle classic lid big  5 ltr", group: "Spare Parts (Return Only)", hsn: "73239310" },
+				{ name: "Handle classic lid small 3 ltr", group: "Spare Parts (Return Only)", hsn: "73239310" },
+				{ name: "Handle classic side big 5 ltr", group: "Spare Parts (Return Only)", hsn: "73239310" },
+				{ name: "Handle classic side small 3 ltr", group: "Spare Parts (Return Only)", hsn: "73239310" },
+				{ name: "M SS CKR BODY HANDLE BIG - CLASSIC", group: "Spare Parts (Return Only)", hsn: "73239310" },
+				{ name: "M SS CKR BODY HANDLE SMALL - CLASSIC", group: "Spare Parts (Return Only)", hsn: "73239310" },
+				{ name: "Tr plycooker body handle", group: "Spare Parts (Return Only)", hsn: "73239310" },
+				{ name: "Tri ply cooker lid handle", group: "Spare Parts (Return Only)", hsn: "73239310" },
+			];
+
+			function normalizeReturnProdKey(str) {
+				return String(str || "").trim().replace(/\s+/g, " ").toLowerCase();
+			}
+
+			function resolveReturnProductByName(nameInput, { allowCustomFallback = false } = {}) {
+				const rawName = String(nameInput || "").trim();
+				if (!rawName) return null;
+				let match = findProductByName(rawName);
+				if (match) return match;
+				const clean = normalizeReturnProdKey(rawName);
+				const mappedTarget = RETURN_PRODUCT_ALIAS_MAP[clean];
+				if (mappedTarget) {
+					match = findProductByName(mappedTarget);
+					if (match) return match;
+				}
+				if (allowCustomFallback) {
+					const slug = clean.replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) || "custom";
+					return {
+						id: "OLD_" + slug,
+						name: rawName,
+						code: "OLD",
+						hsn: "85166000",
+						gst: 18,
+						rate: 0,
+						isCustomOldProduct: true,
+					};
+				}
+				return null;
+			}
+
+			async function syncOldReturnHiddenSkus() {
+				if (!isAdminLoggedIn || activeCompany !== "MADHAV") {
+					alert("This sync is available for Owner Admin in Madhav Enterprises.");
+					return;
+				}
+				const existingKeys = new Set(
+					(state.products || []).map((p) => normalizeReturnProdKey(p.name)),
+				);
+				const missing = OLD_RETURN_HIDDEN_SKUS.filter(
+					(item) => !existingKeys.has(normalizeReturnProdKey(item.name)),
+				);
+				if (missing.length === 0) {
+					showToast("✅ All 64 old/spare return SKUs are already present in Stock!");
+					return;
+				}
+				if (
+					!confirm(
+						`Add ${missing.length} old/spare products as "Hidden from Salesperson" (Opening Stock: 0, Available: 0)?\n\nThey will NOT appear in Book Order or Live Stock, only in Admin Stock & Return Request.`,
+					)
+				) {
+					return;
+				}
+				const btn = document.getElementById("btnSyncOldReturnSkus");
+				if (btn) {
+					btn.disabled = true;
+					btn.textContent = "⏳ Syncing...";
+				}
+				let addedCount = 0;
+				try {
+					for (let i = 0; i < missing.length; i++) {
+						const item = missing[i];
+						const rec = {
+							id: "MP_OLD_" + Date.now() + "_" + i,
+							code: "OLD-" + String(i + 1).padStart(2, "0"),
+							name: item.name,
+							group: item.group,
+							hsn: item.hsn,
+							rate: 0,
+							gst: 18,
+							openingStock: 0,
+							lowStockLimit: 0,
+							hideFromSales: true,
+						};
+						const ok = await saveRecord("products", rec);
+						if (ok) addedCount++;
+					}
+					renderStockTable();
+					populateDropdowns();
+					if (typeof renderReturnRequestsTab === "function") renderReturnRequestsTab();
+					showToast(`🙈 Synced ${addedCount} old/spare Return SKUs (Hidden, 0 Stock)!`);
+				} finally {
+					if (btn) {
+						btn.disabled = false;
+						btn.textContent = "🙈 Sync Old Return SKUs";
+					}
+				}
+			}
+
 			function handleSrProdSelected() {
 				const prodInp = document.getElementById("srProductInput");
 				const rateInp = document.getElementById("srRate");
 				if (!prodInp || !rateInp) return;
-				const prod = findProductByName(prodInp.value);
+				const prod = resolveReturnProductByName(prodInp.value);
 				if (prod && prod.rate != null) {
 					rateInp.value = prod.rate || "";
 				}
@@ -29699,9 +29924,10 @@ ${closingNote}`;
 					document.getElementById("srPartyInput")?.focus();
 					return;
 				}
-				const prod = findProductByName(document.getElementById("srProductInput")?.value || "");
+				const rawSrProd = (document.getElementById("srProductInput")?.value || "").trim();
+				const prod = resolveReturnProductByName(rawSrProd, { allowCustomFallback: true });
 				if (!prod) {
-					alert("Please select a valid Product from the dropdown list.");
+					alert("Please enter or select a Product name.");
 					document.getElementById("srProductInput")?.focus();
 					return;
 				}
@@ -29764,14 +29990,42 @@ ${closingNote}`;
 									},
 								]
 							: [];
-				const invNames = new Set(invItems.map((it) => String(it.productName || "").trim().toLowerCase()));
-				const invOpts = invItems.map(
-					(it) =>
-						`<option value="${escapeHtml(it.productName)}">In Invoice: Qty ${Number(it.qty || 0)} | Rate ₹${Number(it.rate || 0)}</option>`,
-				);
-				const otherOpts = (state.products || [])
-					.filter((p) => !invNames.has(String(p.name || "").trim().toLowerCase()))
-					.map((p) => `<option value="${escapeHtml(p.name)}">Rate: ₹${Number(p.rate || 0)}</option>`);
+				const invNames = new Set();
+				const invOpts = [];
+				invItems.forEach((it) => {
+					const rawName = String(it.productName || "").trim();
+					if (!rawName) return;
+					const resolved = resolveReturnProductByName(rawName);
+					const displayName = resolved ? resolved.name : rawName;
+					const key = normalizeReturnProdKey(displayName);
+					if (invNames.has(key)) return;
+					invNames.add(key);
+					const aliasNote =
+						resolved && normalizeReturnProdKey(resolved.name) !== normalizeReturnProdKey(rawName)
+							? ` (Inv: ${rawName})`
+							: "";
+					invOpts.push(
+						`<option value="${escapeHtml(displayName)}">In Invoice: Qty ${Number(it.qty || 0)} | Rate ₹${Number(it.rate || 0)}${escapeHtml(aliasNote)}</option>`,
+					);
+				});
+				const otherOpts = [];
+				(state.products || []).forEach((p) => {
+					const key = normalizeReturnProdKey(p.name);
+					if (invNames.has(key)) return;
+					invNames.add(key);
+					const hiddenTag = p.hideFromSales ? " [Old/Hidden]" : "";
+					otherOpts.push(
+						`<option value="${escapeHtml(p.name)}">Rate: ₹${Number(p.rate || 0)}${hiddenTag}</option>`,
+					);
+				});
+				[...(state.returnRequests || []), ...(state.salesReturns || [])].forEach((r) => {
+					const rName = String(r && r.productName ? r.productName : "").trim();
+					if (!rName) return;
+					const key = normalizeReturnProdKey(rName);
+					if (invNames.has(key)) return;
+					invNames.add(key);
+					otherOpts.push(`<option value="${escapeHtml(rName)}">Past Return Item</option>`);
+				});
 				dl.innerHTML = [...invOpts, ...otherOpts].join("");
 			}
 
@@ -29820,7 +30074,8 @@ ${closingNote}`;
 							? [{ productName: ord.productName, rate: ord.rate }]
 							: [];
 				if (items.length === 1 && prodInp) {
-					prodInp.value = items[0].productName || "";
+					const resolved = resolveReturnProductByName(items[0].productName);
+					prodInp.value = resolved ? resolved.name : (items[0].productName || "");
 					if (rateInp && items[0].rate != null) rateInp.value = items[0].rate;
 				}
 			}
@@ -29830,7 +30085,7 @@ ${closingNote}`;
 				const rateInp = document.getElementById("rrRate");
 				const invSel = document.getElementById("rrInvSelect");
 				if (!prodInp || !rateInp) return;
-				const prodName = prodInp.value.trim().toLowerCase();
+				const prodName = normalizeReturnProdKey(prodInp.value);
 				if (invSel && invSel.value && invSel.value !== "__MANUAL__") {
 					const ord = (state.orders || []).find((o) => o.id === invSel.value);
 					if (ord) {
@@ -29840,18 +30095,21 @@ ${closingNote}`;
 								: ord.productName
 									? [{ productName: ord.productName, rate: ord.rate }]
 									: [];
-						const match = items.find(
-							(it) => String(it.productName || "").trim().toLowerCase() === prodName,
-						);
+						const match = items.find((it) => {
+							const rawKey = normalizeReturnProdKey(it.productName);
+							if (rawKey === prodName) return true;
+							const res = resolveReturnProductByName(it.productName);
+							return res && normalizeReturnProdKey(res.name) === prodName;
+						});
 						if (match && match.rate != null) {
 							rateInp.value = match.rate;
 							return;
 						}
 					}
 				}
-				const prod = findProductByName(prodInp.value);
-				if (prod && prod.rate != null) {
-					rateInp.value = prod.rate || "";
+				const prod = resolveReturnProductByName(prodInp.value);
+				if (prod && prod.rate != null && Number(prod.rate) > 0) {
+					rateInp.value = prod.rate;
 				}
 			}
 
@@ -29925,9 +30183,10 @@ ${closingNote}`;
 					document.getElementById("rrPartyInput")?.focus();
 					return;
 				}
-				const prod = findProductByName(document.getElementById("rrProductInput")?.value || "");
+				const rawProdInput = (document.getElementById("rrProductInput")?.value || "").trim();
+				const prod = resolveReturnProductByName(rawProdInput, { allowCustomFallback: true });
 				if (!prod) {
-					alert("Please select a valid Product from the dropdown list.");
+					alert("Please enter or select a Product name.");
 					document.getElementById("rrProductInput")?.focus();
 					return;
 				}
@@ -30246,9 +30505,10 @@ ${closingNote}`;
 				const party =
 					state.parties.find((p) => p.id === req.partyId) || findPartyByName(req.partyName);
 				const prod =
-					state.products.find((p) => p.id === req.productId) || findProductByName(req.productName);
+					state.products.find((p) => p.id === req.productId) ||
+					resolveReturnProductByName(req.productName, { allowCustomFallback: true });
 				if (!party || !prod) {
-					alert("Party or Product record not found in masters.");
+					alert("Party or Product record not found.");
 					return;
 				}
 				const rateStr = prompt(
