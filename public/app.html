@@ -25036,6 +25036,9 @@ Thank you!`;
                   <button type="button" class="btn btn-sm btn-success" onclick="markChequeStatus('${c.id}', 'Cleared')" style="padding:4px 8px;font-size:0.75rem;font-weight:700;white-space:nowrap;" title="Mark Cleared">
                     ✓ Cleared
                   </button>
+                  <button type="button" class="btn btn-sm btn-danger" onclick="markChequeStatus('${c.id}', 'Bounced')" style="padding:4px 8px;font-size:0.75rem;font-weight:700;white-space:nowrap;" title="Mark Bounced">
+                    ✕ Bounced
+                  </button>
                 </div>
               `
 										: '<span style="font-size:0.75rem;color:#0f766e;font-weight:700;">🏢 In Office (Awaiting Bank Dep)</span>';
@@ -25046,9 +25049,14 @@ Thank you!`;
 										isAdminLoggedIn || (currentStaff && currentStaff.role === "Accountant");
 									actionBtns = canClear
 										? `
-                <button type="button" class="btn btn-sm btn-success" onclick="markChequeStatus('${c.id}', 'Cleared')" style="padding:4px 10px;font-size:0.75rem;font-weight:700;white-space:nowrap;">
-                  ✓ Mark Cleared
-                </button>
+                <div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm btn-success" onclick="markChequeStatus('${c.id}', 'Cleared')" style="padding:4px 10px;font-size:0.75rem;font-weight:700;white-space:nowrap;" title="Mark Cleared">
+                    ✓ Mark Cleared
+                  </button>
+                  <button type="button" class="btn btn-sm btn-danger" onclick="markChequeStatus('${c.id}', 'Bounced')" style="padding:4px 10px;font-size:0.75rem;font-weight:700;white-space:nowrap;" title="Mark Bounced">
+                    ✕ Bounced
+                  </button>
+                </div>
               `
 										: '<span style="font-size:0.75rem;color:#7c3aed;font-weight:700;">🏦 In Bank (Awaiting Clearance)</span>';
 								} else if (c.chequeStatus === "Cleared" || loc === "CLEARED") {
