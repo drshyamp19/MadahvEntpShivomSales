@@ -22,6 +22,8 @@ export const COLLECTION_NAMES = [
 	"contraEntries",
 	"auditLogs",
 	"chatMessages",
+	"salaryProfiles",
+	"salarySlips",
 	"trash",
 ] as const;
 
@@ -147,6 +149,8 @@ export interface ErpStateSnapshot {
 	contraEntries: ErpRecord[];
 	auditLogs: ErpRecord[];
 	chatMessages: ErpRecord[];
+	salaryProfiles?: ErpRecord[];
+	salarySlips?: ErpRecord[];
 	trash: ErpRecord[];
 	settings: CompanySettings;
 	system: SystemMeta;

@@ -58,6 +58,8 @@ const TRASHABLE_COLLECTIONS = new Set<CollectionName>([
 	"suppliers",
 	"salespersons",
 	"chatMessages",
+	"salaryProfiles",
+	"salarySlips",
 ]);
 
 interface RecordRow extends Record<string, SqlStorageValue> {
@@ -449,6 +451,8 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				(a, b) => Number(b.ts || 0) - Number(a.ts || 0),
 			),
 			chatMessages: this.readCollection("chatMessages"),
+			salaryProfiles: this.readCollection("salaryProfiles"),
+			salarySlips: this.readCollection("salarySlips"),
 			trash: this.readCollection("trash"),
 			settings: this.getMeta<CompanySettings>("settings", {}),
 			system: this.getMeta<SystemMeta>("system", {}),
@@ -954,6 +958,16 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			const existing =
 				existingRows.length > 0 ? (JSON.parse(existingRows[0].data) as ErpRecord) : null;
 			item.status = existing && existing.status ? existing.status : "Pending";
+		}
+
+		// For salaryProfiles and salarySlips, only Admin can view, add, or modify
+		if ((collection === "salaryProfiles" || collection === "salarySlips") && !actorIsAdmin) {
+			return {
+				rev: this.getRev(),
+				item,
+				forbidden: true,
+				error: "Only Admin can manage salary profiles and salary slips.",
+			};
 		}
 
 		// For pettyCashTopups, only Owner / Admin can add or modify top-up entries

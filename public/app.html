@@ -3398,6 +3398,14 @@
 					<button
 						class="nav-tab admin-nav-item admin-only-item"
 						style="display: none"
+						data-tab="admin-salary"
+						onclick="switchTab('admin-salary', this)"
+					>
+						💼 Salary Slips
+					</button>
+					<button
+						class="nav-tab admin-nav-item admin-only-item"
+						style="display: none"
 						data-tab="admin-masters"
 						onclick="switchTab('admin-masters', this)"
 					>
@@ -8432,6 +8440,298 @@
 										</tr>
 									</thead>
 									<tbody id="auditLogsTbody"></tbody>
+								</table>
+							</div>
+						</div>
+					</div>
+				</section>
+
+				<!-- ==================== ADMIN TAB: SALARY SLIPS (ADMIN ONLY) ==================== -->
+				<section id="tab-admin-salary" class="tab-panel">
+					<div class="subtab-bar" id="salarySubTabsBar">
+						<button
+							type="button"
+							id="salarySubTab-slips"
+							class="subtab-btn active"
+							onclick="switchSalarySubTab('slips')"
+						>
+							💼 Generate &amp; Saved Slips
+						</button>
+						<button
+							type="button"
+							id="salarySubTab-profiles"
+							class="subtab-btn"
+							onclick="switchSalarySubTab('profiles')"
+						>
+							👥 Employee Salary Profiles
+						</button>
+					</div>
+
+					<!-- Sub-tab 1: Generate & Saved Salary Slips -->
+					<div id="salarySubView-slips">
+						<div class="card" style="margin-bottom: 16px;">
+							<div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+								<div>
+									<h3 style="margin: 0;">💼 Generate Salary Slip (Internal Record)</h3>
+									<div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">
+										Admin Only • Madhav Enterprises Bank A/c (Direct Bank Transfer) • No Tax / PF Deduction
+									</div>
+								</div>
+								<button type="button" class="btn btn-sm" style="background: #f1f5f9; color: #334155;" onclick="resetSalarySlipForm()">
+									➕ New / Reset Form
+								</button>
+							</div>
+							<form id="salarySlipForm" onsubmit="saveSalarySlipForm(event)" style="padding-top: 8px;">
+								<input type="hidden" id="salEditSlipId" value="" />
+								<div class="grid-3" style="gap: 12px; margin-bottom: 12px;">
+									<div>
+										<label class="form-label">Employee *</label>
+										<select id="salEmployeeSelect" class="form-control" required onchange="onSalaryEmployeeOrMonthChange()">
+											<option value="">-- Select Employee --</option>
+										</select>
+									</div>
+									<div>
+										<label class="form-label">Salary Month *</label>
+										<input type="month" id="salMonthInput" class="form-control" required onchange="onSalaryEmployeeOrMonthChange()" />
+									</div>
+									<div>
+										<label class="form-label">Slip Number</label>
+										<input type="text" id="salSlipNoInput" class="form-control" placeholder="Auto-generated" />
+									</div>
+								</div>
+
+								<div class="grid-4" style="gap: 12px; margin-bottom: 12px;">
+									<div>
+										<label class="form-label">Total Days in Month</label>
+										<input type="number" id="salTotalDaysInput" class="form-control" min="1" max="31" value="31" oninput="recalcSalarySlipAmounts()" />
+									</div>
+									<div>
+										<label class="form-label">Present / Paid Days</label>
+										<input type="number" id="salPresentDaysInput" class="form-control" min="0" max="31" step="0.5" value="31" oninput="recalcSalarySlipAmounts()" />
+									</div>
+									<div>
+										<label class="form-label">Absent Days</label>
+										<input type="number" id="salAbsentDaysDisplay" class="form-control" value="0" readonly style="background: #f8fafc;" />
+									</div>
+									<div>
+										<label class="form-label">Fixed Monthly Salary (₹)</label>
+										<input type="number" id="salFixedSalaryInput" class="form-control" min="0" step="1" value="0" oninput="recalcSalarySlipAmounts()" />
+									</div>
+								</div>
+
+								<div class="grid-4" style="gap: 12px; margin-bottom: 12px;">
+									<div>
+										<label class="form-label">Earned Basic Salary (₹)</label>
+										<input type="number" id="salEarnedBasicInput" class="form-control" min="0" step="1" value="0" oninput="recalcSalarySlipNetOnly()" />
+									</div>
+									<div>
+										<label class="form-label">Collection Incentive (₹)</label>
+										<input type="number" id="salIncentiveInput" class="form-control" min="0" step="1" value="0" oninput="recalcSalarySlipNetOnly()" />
+										<div id="salIncentiveHint" style="font-size: 0.72rem; color: #0284c7; margin-top: 2px;"></div>
+									</div>
+									<div>
+										<label class="form-label">Petrol Allowance (₹)</label>
+										<input type="number" id="salPetrolInput" class="form-control" min="0" step="1" value="0" oninput="recalcSalarySlipNetOnly()" />
+										<div id="salPetrolHint" style="font-size: 0.72rem; color: #0284c7; margin-top: 2px;"></div>
+									</div>
+									<div>
+										<label class="form-label">Salary Advance Deduction (₹)</label>
+										<input type="number" id="salAdvanceInput" class="form-control" min="0" step="1" value="0" oninput="recalcSalarySlipNetOnly()" />
+									</div>
+								</div>
+
+								<div class="grid-4" style="gap: 12px; margin-bottom: 12px;">
+									<div>
+										<label class="form-label">Other Deduction (₹)</label>
+										<input type="number" id="salOtherDedInput" class="form-control" min="0" step="1" value="0" oninput="recalcSalarySlipNetOnly()" />
+									</div>
+									<div>
+										<label class="form-label">Payment Mode</label>
+										<select id="salPayModeInput" class="form-control">
+											<option value="Bank Transfer (Direct A/c)">Bank Transfer (Direct A/c)</option>
+											<option value="NEFT / IMPS">NEFT / IMPS</option>
+											<option value="UPI">UPI</option>
+										</select>
+									</div>
+									<div>
+										<label class="form-label">Paid From (Bank Account)</label>
+										<input type="text" id="salPaidFromInput" class="form-control" value="Madhav Enterprises Bank A/c" />
+									</div>
+									<div>
+										<label class="form-label">Pay Date</label>
+										<input type="date" id="salPayDateInput" class="form-control" />
+									</div>
+								</div>
+
+								<div class="grid-3" style="gap: 12px; margin-bottom: 12px;">
+									<div>
+										<label class="form-label">Bank UTR / Reference No.</label>
+										<input type="text" id="salUtrInput" class="form-control" placeholder="e.g. UTR123456789" />
+									</div>
+									<div style="grid-column: span 2;">
+										<label class="form-label">Remarks / Notes</label>
+										<input type="text" id="salRemarksInput" class="form-control" placeholder="Optional note for internal record" />
+									</div>
+								</div>
+
+								<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px;">
+									<div>
+										<div style="font-size: 0.78rem; color: #64748b; font-weight: 600;">
+											Gross: <span id="salSummaryGross">₹0</span> &nbsp;|&nbsp; Deductions: <span id="salSummaryDed" style="color: #dc2626;">₹0</span>
+										</div>
+										<div style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin-top: 2px;">
+											Net Salary Payable: <span id="salSummaryNet" style="color: #16a34a;">₹0</span>
+										</div>
+										<div id="salSummaryWords" style="font-size: 0.76rem; color: #475569; font-style: italic;"></div>
+									</div>
+									<label style="display: flex; align-items: center; gap: 8px; font-size: 0.84rem; font-weight: 600; color: #334155; cursor: pointer;">
+										<input type="checkbox" id="salRecordExpenseChk" />
+										Also record in Expenses (Staff Salary)
+									</label>
+								</div>
+
+								<div style="display: flex; flex-wrap: wrap; gap: 10px;">
+									<button type="submit" class="btn btn-primary">💾 Save Salary Slip</button>
+									<button type="button" class="btn" style="background: #0f766e; color: #fff;" onclick="previewCurrentSalarySlipForm()">👁️ Preview &amp; PDF</button>
+								</div>
+							</form>
+						</div>
+
+						<div class="card">
+							<div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+								<h3 style="margin: 0;">📄 Saved Salary Slips</h3>
+								<div style="display: flex; gap: 8px; flex-wrap: wrap;">
+									<input type="month" id="salFilterMonth" class="form-control" style="width: auto;" onchange="renderSavedSalarySlipsTable()" />
+									<select id="salFilterEmployee" class="form-control" style="width: auto;" onchange="renderSavedSalarySlipsTable()">
+										<option value="">All Employees</option>
+									</select>
+									<button type="button" class="btn btn-sm" style="background: #f1f5f9; color: #334155;" onclick="document.getElementById('salFilterMonth').value=''; document.getElementById('salFilterEmployee').value=''; renderSavedSalarySlipsTable();">
+										Clear Filter
+									</button>
+								</div>
+							</div>
+							<div class="table-wrap">
+								<table class="data-table">
+									<thead>
+										<tr>
+											<th>Slip No</th>
+											<th>Month</th>
+											<th>Employee</th>
+											<th>Days</th>
+											<th style="text-align: right;">Gross</th>
+											<th style="text-align: right;">Ded.</th>
+											<th style="text-align: right;">Net Paid</th>
+											<th>Bank / UTR</th>
+											<th>Actions</th>
+										</tr>
+									</thead>
+									<tbody id="savedSalarySlipsBody"></tbody>
+								</table>
+							</div>
+						</div>
+					</div>
+
+					<!-- Sub-tab 2: Employee Salary Profiles -->
+					<div id="salarySubView-profiles" style="display: none;">
+						<div class="card" style="margin-bottom: 16px;">
+							<div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+								<div>
+									<h3 style="margin: 0;">👤 Add / Edit Employee Salary Profile</h3>
+									<div style="font-size: 0.78rem; color: #64748b;">Link to existing Staff ID (for Collections/Petrol auto-fetch) or add custom employee</div>
+								</div>
+								<button type="button" class="btn btn-sm" style="background: #e0f2fe; color: #0369a1;" onclick="seedDefaultSalaryProfiles(true)">
+									⚡ Load Default 4 Staff
+								</button>
+							</div>
+							<form id="salaryProfileForm" onsubmit="saveSalaryProfileForm(event)" style="padding-top: 8px;">
+								<input type="hidden" id="salProfEditId" value="" />
+								<div class="grid-4" style="gap: 12px; margin-bottom: 12px;">
+									<div>
+										<label class="form-label">Link Existing Staff (Optional)</label>
+										<select id="salProfStaffLink" class="form-control" onchange="onSalaryProfileStaffLinkChange()">
+											<option value="">-- Custom / Not Linked --</option>
+										</select>
+									</div>
+									<div>
+										<label class="form-label">Employee Name *</label>
+										<input type="text" id="salProfName" class="form-control" required placeholder="e.g. Roshan Thakre" />
+									</div>
+									<div>
+										<label class="form-label">Designation (Post) *</label>
+										<input type="text" id="salProfDesignation" class="form-control" required placeholder="e.g. Office Incharge" />
+									</div>
+									<div>
+										<label class="form-label">Mobile Number</label>
+										<input type="text" id="salProfMobile" class="form-control" placeholder="10-digit mobile" />
+									</div>
+								</div>
+
+								<div class="grid-4" style="gap: 12px; margin-bottom: 12px;">
+									<div>
+										<label class="form-label">Fixed Monthly Salary (₹) *</label>
+										<input type="number" id="salProfFixedSalary" class="form-control" min="0" step="1" required value="10000" />
+									</div>
+									<div>
+										<label class="form-label">Collection Incentive (%)</label>
+										<input type="number" id="salProfIncentivePct" class="form-control" min="0" max="100" step="0.1" value="0" />
+									</div>
+									<div>
+										<label class="form-label">Petrol Allowance Eligible?</label>
+										<select id="salProfPetrolEligible" class="form-control">
+											<option value="false">No</option>
+											<option value="true">Yes</option>
+										</select>
+									</div>
+									<div>
+										<label class="form-label">Status</label>
+										<select id="salProfActive" class="form-control">
+											<option value="true">Active</option>
+											<option value="false">Inactive</option>
+										</select>
+									</div>
+								</div>
+
+								<div class="grid-3" style="gap: 12px; margin-bottom: 14px;">
+									<div>
+										<label class="form-label">Employee Bank Name</label>
+										<input type="text" id="salProfBankName" class="form-control" placeholder="e.g. SBI / HDFC" />
+									</div>
+									<div>
+										<label class="form-label">Bank Account Number</label>
+										<input type="text" id="salProfAccountNo" class="form-control" placeholder="Account Number" />
+									</div>
+									<div>
+										<label class="form-label">IFSC Code</label>
+										<input type="text" id="salProfIfsc" class="form-control" placeholder="e.g. SBIN0001234" />
+									</div>
+								</div>
+
+								<div style="display: flex; gap: 10px;">
+									<button type="submit" class="btn btn-primary">💾 Save Profile</button>
+									<button type="button" class="btn" style="background: #f1f5f9; color: #334155;" onclick="resetSalaryProfileForm()">Clear</button>
+								</div>
+							</form>
+						</div>
+
+						<div class="card">
+							<div class="card-header">
+								<h3 style="margin: 0;">👥 Configured Payroll Employees</h3>
+							</div>
+							<div class="table-wrap">
+								<table class="data-table">
+									<thead>
+										<tr>
+											<th>Employee Name</th>
+											<th>Designation</th>
+											<th style="text-align: right;">Fixed Salary</th>
+											<th>Incentive %</th>
+											<th>Petrol</th>
+											<th>Bank Details</th>
+											<th>Status</th>
+											<th>Actions</th>
+										</tr>
+									</thead>
+									<tbody id="salaryProfilesBody"></tbody>
 								</table>
 							</div>
 						</div>
@@ -13891,6 +14191,8 @@
 				contraEntries: [],
 				auditLogs: [],
 				chatMessages: [],
+				salaryProfiles: [],
+				salarySlips: [],
 				trash: [],
 				salespersons: [],
 				settings: {},
@@ -15407,6 +15709,8 @@
 					if (typeof initReportsHub === "function") initReportsHub();
 				} else if (tabId === "admin-accounting") {
 					if (typeof renderAccountingHub === "function") renderAccountingHub();
+				} else if (tabId === "admin-salary") {
+					if (typeof renderSalarySlipsTab === "function") renderSalarySlipsTab();
 				} else if (tabId === "admin-masters") {
 					if (typeof renderMasterParties === "function") renderMasterParties();
 					if (typeof renderMasterSalespersons === "function") renderMasterSalespersons();
@@ -15962,6 +16266,7 @@
 									{ id: "admin-gst", icon: "🧾", label: "GST & GSTR-1" },
 									{ id: "admin-reports", icon: "📈", label: "Reports" },
 									{ id: "admin-accounting", icon: "📒", label: "Accounting" },
+									{ id: "admin-salary", icon: "💼", label: "Salary Slips" },
 								],
 							},
 							{
@@ -16316,6 +16621,8 @@
 						contraEntries: snap.contraEntries || [],
 						auditLogs: snap.auditLogs || [],
 						chatMessages: snap.chatMessages || [],
+						salaryProfiles: snap.salaryProfiles || [],
+						salarySlips: snap.salarySlips || [],
 						trash: snap.trash || [],
 						settings: snap.settings || {},
 						system: snap.system || {},
@@ -16329,7 +16636,7 @@
 
 			function applySyncEvent(ev) {
 				if (!ev || isResetInProgress) return;
-				if (ev.collection === "trash" && !isAdminLoggedIn) return;
+				if ((ev.collection === "trash" || ev.collection === "salaryProfiles" || ev.collection === "salarySlips") && !isAdminLoggedIn) return;
 				if (ev.collection !== "chatMessages" && ev.company !== activeCompany) return;
 				if (ev.rev) state.rev = ev.rev;
 
@@ -42811,7 +43118,689 @@ ${closingNote}`;
 				showToast("Cancelled SMS");
 				refreshSmsGatewayPanel(false);
 			}
+
+			// ==================== ADMIN SALARY SLIPS MODULE ====================
+			let activeSalaryPreviewSlip = null;
+
+			function getDaysInMonthStr(ym) {
+				const parts = String(ym || "").split("-");
+				const y = Number(parts[0]);
+				const m = Number(parts[1]);
+				if (!y || !m) return 30;
+				return new Date(y, m, 0).getDate();
+			}
+
+			function formatSalaryMonthLabel(ym) {
+				const parts = String(ym || "").split("-");
+				const y = Number(parts[0]);
+				const m = Number(parts[1]);
+				if (!y || !m) return ym || "";
+				const dt = new Date(y, m - 1, 1);
+				return dt.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+			}
+
+			function matchStaffForName(name) {
+				const target = String(name || "").trim().toUpperCase();
+				if (!target) return null;
+				const staffList = Array.isArray(state.salespersons) ? state.salespersons : [];
+				return (
+					staffList.find((s) => String(s.name || "").trim().toUpperCase() === target) ||
+					staffList.find((s) => {
+						const sn = String(s.name || "").trim().toUpperCase();
+						return sn && (sn.includes(target.split(" ")[0]) || target.includes(sn.split(" ")[0]));
+					}) ||
+					null
+				);
+			}
+
+			async function seedDefaultSalaryProfiles(showNotice = false) {
+				if (!isAdminLoggedIn) return;
+				const existing = Array.isArray(state.salaryProfiles) ? state.salaryProfiles : [];
+				if (existing.length > 0 && showNotice) {
+					showToast("Salary profiles are already configured.");
+					return;
+				}
+				const defaults = [
+					{ name: "Roshan Thakre", designation: "Office Incharge", fixedSalary: 10000, petrolEligible: false, collectionIncentivePct: 0 },
+					{ name: "Vikram Singh", designation: "Sales Executive", fixedSalary: 15000, petrolEligible: false, collectionIncentivePct: 0 },
+					{ name: "Dipali Pimplkar", designation: "Accountant", fixedSalary: 10000, petrolEligible: false, collectionIncentivePct: 0 },
+					{ name: "Prashik Hajare", designation: "Sales Manager", fixedSalary: 15000, petrolEligible: true, collectionIncentivePct: 2 },
+				];
+				for (let i = 0; i < defaults.length; i++) {
+					const d = defaults[i];
+					const matched = matchStaffForName(d.name);
+					const profile = {
+						id: "salprof-" + d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+						staffId: matched ? matched.id : "",
+						name: d.name,
+						designation: d.designation,
+						mobile: matched ? matched.mobile || "" : "",
+						fixedSalary: d.fixedSalary,
+						petrolEligible: d.petrolEligible,
+						collectionIncentivePct: d.collectionIncentivePct,
+						bankName: "",
+						accountNo: "",
+						ifsc: "",
+						active: true,
+						updatedAt: new Date().toISOString(),
+					};
+					await saveRecord("salaryProfiles", profile);
+				}
+				if (showNotice) showToast("Default 4 employee salary profiles loaded!");
+				renderSalarySlipsTab();
+			}
+
+			function switchSalarySubTab(sub) {
+				const isSlips = sub !== "profiles";
+				const vSlips = document.getElementById("salarySubView-slips");
+				const vProfs = document.getElementById("salarySubView-profiles");
+				const bSlips = document.getElementById("salarySubTab-slips");
+				const bProfs = document.getElementById("salarySubTab-profiles");
+				if (vSlips) vSlips.style.display = isSlips ? "" : "none";
+				if (vProfs) vProfs.style.display = isSlips ? "none" : "";
+				if (bSlips) bSlips.classList.toggle("active", isSlips);
+				if (bProfs) bProfs.classList.toggle("active", !isSlips);
+				if (!isSlips) renderSalaryProfilesTable();
+			}
+
+			async function renderSalarySlipsTab() {
+				if (!isAdminLoggedIn) return;
+				if (!Array.isArray(state.salaryProfiles)) state.salaryProfiles = [];
+				if (!Array.isArray(state.salarySlips)) state.salarySlips = [];
+				if (state.salaryProfiles.length === 0) {
+					await seedDefaultSalaryProfiles(false);
+				}
+				const monthEl = document.getElementById("salMonthInput");
+				if (monthEl && !monthEl.value) {
+					const now = new Date();
+					monthEl.value = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+				}
+				const payDateEl = document.getElementById("salPayDateInput");
+				if (payDateEl && !payDateEl.value) {
+					payDateEl.value = new Date().toISOString().slice(0, 10);
+				}
+				populateSalaryEmployeeDropdowns();
+				populateSalaryStaffLinkDropdown();
+				renderSalaryProfilesTable();
+				renderSavedSalarySlipsTable();
+				recalcSalarySlipNetOnly();
+			}
+
+			function populateSalaryEmployeeDropdowns() {
+				const profiles = (Array.isArray(state.salaryProfiles) ? state.salaryProfiles : []).filter((p) => p && p.active !== false);
+				const sel = document.getElementById("salEmployeeSelect");
+				const filterSel = document.getElementById("salFilterEmployee");
+				if (sel) {
+					const prev = sel.value;
+					sel.innerHTML = '<option value="">-- Select Employee --</option>' +
+						profiles.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.designation || "Staff")})</option>`).join("");
+					if (prev) sel.value = prev;
+				}
+				if (filterSel) {
+					const prevF = filterSel.value;
+					const allProfiles = Array.isArray(state.salaryProfiles) ? state.salaryProfiles : [];
+					filterSel.innerHTML = '<option value="">All Employees</option>' +
+						allProfiles.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("");
+					if (prevF) filterSel.value = prevF;
+				}
+			}
+
+			function populateSalaryStaffLinkDropdown() {
+				const sel = document.getElementById("salProfStaffLink");
+				if (!sel) return;
+				const staffList = Array.isArray(state.salespersons) ? state.salespersons : [];
+				sel.innerHTML = '<option value="">-- Custom / Not Linked --</option>' +
+					staffList.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (${escapeHtml(s.role || "Staff")})</option>`).join("");
+			}
+
+			function onSalaryProfileStaffLinkChange() {
+				const staffId = document.getElementById("salProfStaffLink").value;
+				if (!staffId) return;
+				const s = (state.salespersons || []).find((x) => x.id === staffId);
+				if (!s) return;
+				const nameEl = document.getElementById("salProfName");
+				const mobEl = document.getElementById("salProfMobile");
+				if (nameEl && !nameEl.value) nameEl.value = s.name || "";
+				if (mobEl && !mobEl.value) mobEl.value = s.mobile || "";
+			}
+
+			function getMonthAutoIncentiveAndPetrol(profile, ym) {
+				if (!profile || !ym) return { collectionTotal: 0, incentiveAmt: 0, petrolAmt: 0 };
+				const staffId = String(profile.staffId || "");
+				const staffName = String(profile.name || "").trim().toUpperCase();
+				const firstWord = staffName.split(" ")[0] || "";
+
+				const matchesStaff = (recStaffId, recStaffName) => {
+					if (staffId && recStaffId && String(recStaffId) === staffId) return true;
+					const rn = String(recStaffName || "").trim().toUpperCase();
+					return rn && (rn === staffName || (firstWord && rn.includes(firstWord)));
+				};
+
+				let collectionTotal = 0;
+				const pct = Number(profile.collectionIncentivePct || 0);
+				if (pct > 0) {
+					(state.collections || []).forEach((c) => {
+						if (!c || String(c.date || "").slice(0, 7) !== ym) return;
+						if (String(c.status || "").toLowerCase() === "rejected") return;
+						if (matchesStaff(c.salespersonId || c.staffId, c.salesperson || c.staffName || c.collectedBy)) {
+							collectionTotal += Number(c.amount || 0);
+						}
+					});
+				}
+				const incentiveAmt = pct > 0 ? Math.round((collectionTotal * pct) / 100) : 0;
+
+				let petrolAmt = 0;
+				if (profile.petrolEligible) {
+					(state.pettyCashKmLogs || []).forEach((k) => {
+						if (!k || String(k.date || "").slice(0, 7) !== ym) return;
+						if (k.entryType === "advance") return;
+						if (String(k.status || "").toLowerCase() === "rejected") return;
+						if (matchesStaff(k.staffId, k.staffName)) {
+							petrolAmt += Number(k.amount || k.petrolAmount || 0);
+						}
+					});
+				}
+				return { collectionTotal, incentiveAmt, petrolAmt };
+			}
+
+			function onSalaryEmployeeOrMonthChange() {
+				const profId = document.getElementById("salEmployeeSelect").value;
+				const ym = document.getElementById("salMonthInput").value;
+				const totalDays = getDaysInMonthStr(ym);
+				document.getElementById("salTotalDaysInput").value = totalDays;
+				if (!document.getElementById("salEditSlipId").value) {
+					document.getElementById("salPresentDaysInput").value = totalDays;
+				}
+				const profile = (state.salaryProfiles || []).find((p) => p.id === profId);
+				if (!profile) {
+					document.getElementById("salIncentiveHint").textContent = "";
+					document.getElementById("salPetrolHint").textContent = "";
+					recalcSalarySlipAmounts();
+					return;
+				}
+				document.getElementById("salFixedSalaryInput").value = Number(profile.fixedSalary || 0);
+
+				const auto = getMonthAutoIncentiveAndPetrol(profile, ym);
+				const incInput = document.getElementById("salIncentiveInput");
+				const petInput = document.getElementById("salPetrolInput");
+				if (!document.getElementById("salEditSlipId").value) {
+					incInput.value = auto.incentiveAmt;
+					petInput.value = Math.round(auto.petrolAmt);
+				}
+				const pct = Number(profile.collectionIncentivePct || 0);
+				document.getElementById("salIncentiveHint").textContent =
+					pct > 0 ? `${pct}% of ₹${auto.collectionTotal.toLocaleString("en-IN")} collections` : "";
+				document.getElementById("salPetrolHint").textContent =
+					profile.petrolEligible ? `Auto from KM logs: ₹${Math.round(auto.petrolAmt).toLocaleString("en-IN")}` : "Not applicable";
+
+				const slipNoEl = document.getElementById("salSlipNoInput");
+				if (slipNoEl && !document.getElementById("salEditSlipId").value && ym) {
+					const existingCount = (state.salarySlips || []).filter((s) => s.month === ym).length + 1;
+					slipNoEl.value = `SLIP-${ym}-${String(existingCount).padStart(3, "0")}`;
+				}
+				recalcSalarySlipAmounts();
+			}
+
+			function recalcSalarySlipAmounts() {
+				const totalDays = Math.max(1, Number(document.getElementById("salTotalDaysInput").value || 30));
+				const presentDays = Math.max(0, Math.min(totalDays, Number(document.getElementById("salPresentDaysInput").value || 0)));
+				const absentDays = Math.max(0, Number((totalDays - presentDays).toFixed(1)));
+				document.getElementById("salAbsentDaysDisplay").value = absentDays;
+				const fixed = Math.max(0, Number(document.getElementById("salFixedSalaryInput").value || 0));
+				const earned = Math.round((fixed / totalDays) * presentDays);
+				document.getElementById("salEarnedBasicInput").value = earned;
+				recalcSalarySlipNetOnly();
+			}
+
+			function recalcSalarySlipNetOnly() {
+				const earned = Math.max(0, Number(document.getElementById("salEarnedBasicInput").value || 0));
+				const incentive = Math.max(0, Number(document.getElementById("salIncentiveInput").value || 0));
+				const petrol = Math.max(0, Number(document.getElementById("salPetrolInput").value || 0));
+				const advance = Math.max(0, Number(document.getElementById("salAdvanceInput").value || 0));
+				const otherDed = Math.max(0, Number(document.getElementById("salOtherDedInput").value || 0));
+				const gross = Math.round(earned + incentive + petrol);
+				const ded = Math.round(advance + otherDed);
+				const net = Math.max(0, gross - ded);
+				document.getElementById("salSummaryGross").textContent = "₹" + gross.toLocaleString("en-IN");
+				document.getElementById("salSummaryDed").textContent = "₹" + ded.toLocaleString("en-IN");
+				document.getElementById("salSummaryNet").textContent = "₹" + net.toLocaleString("en-IN");
+				document.getElementById("salSummaryWords").textContent = typeof numberToWordsINR === "function" ? numberToWordsINR(net) : "";
+			}
+
+			function buildSalarySlipObjectFromForm() {
+				const profId = document.getElementById("salEmployeeSelect").value;
+				const profile = (state.salaryProfiles || []).find((p) => p.id === profId);
+				if (!profile) return null;
+				const ym = document.getElementById("salMonthInput").value;
+				const totalDays = Math.max(1, Number(document.getElementById("salTotalDaysInput").value || 30));
+				const presentDays = Math.max(0, Math.min(totalDays, Number(document.getElementById("salPresentDaysInput").value || 0)));
+				const absentDays = Math.max(0, Number((totalDays - presentDays).toFixed(1)));
+				const fixedSalary = Math.max(0, Number(document.getElementById("salFixedSalaryInput").value || 0));
+				const earnedBasic = Math.max(0, Number(document.getElementById("salEarnedBasicInput").value || 0));
+				const collectionIncentive = Math.max(0, Number(document.getElementById("salIncentiveInput").value || 0));
+				const petrolAllowance = Math.max(0, Number(document.getElementById("salPetrolInput").value || 0));
+				const advanceDeduction = Math.max(0, Number(document.getElementById("salAdvanceInput").value || 0));
+				const otherDeduction = Math.max(0, Number(document.getElementById("salOtherDedInput").value || 0));
+				const grossEarnings = Math.round(earnedBasic + collectionIncentive + petrolAllowance);
+				const totalDeductions = Math.round(advanceDeduction + otherDeduction);
+				const netSalary = Math.max(0, grossEarnings - totalDeductions);
+				const editId = document.getElementById("salEditSlipId").value;
+				const slipNo = (document.getElementById("salSlipNoInput").value || "").trim() || `SLIP-${ym}-001`;
+				return {
+					id: editId || "salslip-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+					slipNo,
+					month: ym,
+					profileId: profile.id,
+					staffId: profile.staffId || "",
+					employeeName: profile.name,
+					designation: profile.designation || "Staff",
+					mobile: profile.mobile || "",
+					bankName: profile.bankName || "",
+					accountNo: profile.accountNo || "",
+					ifsc: profile.ifsc || "",
+					totalDays,
+					presentDays,
+					absentDays,
+					fixedSalary,
+					earnedBasic,
+					collectionIncentive,
+					petrolAllowance,
+					advanceDeduction,
+					otherDeduction,
+					grossEarnings,
+					totalDeductions,
+					netSalary,
+					paymentMode: document.getElementById("salPayModeInput").value || "Bank Transfer (Direct A/c)",
+					paidFrom: (document.getElementById("salPaidFromInput").value || "Madhav Enterprises Bank A/c").trim(),
+					payDate: document.getElementById("salPayDateInput").value || new Date().toISOString().slice(0, 10),
+					utrNo: (document.getElementById("salUtrInput").value || "").trim(),
+					remarks: (document.getElementById("salRemarksInput").value || "").trim(),
+					updatedAt: new Date().toISOString(),
+				};
+			}
+
+			async function saveSalarySlipForm(e) {
+				if (e) e.preventDefault();
+				if (!isAdminLoggedIn) {
+					showToast("Admin permission required");
+					return;
+				}
+				const slip = buildSalarySlipObjectFromForm();
+				if (!slip) {
+					showToast("Please select an employee");
+					return;
+				}
+				await saveRecord("salarySlips", slip);
+				if (document.getElementById("salRecordExpenseChk").checked && slip.netSalary > 0) {
+					const expItem = {
+						id: "exp-sal-" + slip.id,
+						date: slip.payDate,
+						category: "Staff Salary",
+						description: `Salary Slip ${slip.slipNo} - ${slip.employeeName} (${formatSalaryMonthLabel(slip.month)})`,
+						amount: slip.netSalary,
+						paymentMode: "Bank",
+						staff: slip.employeeName,
+						status: "Approved",
+						notes: slip.utrNo ? `UTR: ${slip.utrNo}` : "",
+						updatedAt: new Date().toISOString(),
+					};
+					await saveRecord("expenses", expItem);
+				}
+				showToast(`Salary slip saved for ${slip.employeeName}`);
+				resetSalarySlipForm();
+				renderSavedSalarySlipsTable();
+			}
+
+			function resetSalarySlipForm() {
+				document.getElementById("salEditSlipId").value = "";
+				document.getElementById("salEmployeeSelect").value = "";
+				document.getElementById("salSlipNoInput").value = "";
+				document.getElementById("salFixedSalaryInput").value = 0;
+				document.getElementById("salEarnedBasicInput").value = 0;
+				document.getElementById("salIncentiveInput").value = 0;
+				document.getElementById("salPetrolInput").value = 0;
+				document.getElementById("salAdvanceInput").value = 0;
+				document.getElementById("salOtherDedInput").value = 0;
+				document.getElementById("salUtrInput").value = "";
+				document.getElementById("salRemarksInput").value = "";
+				document.getElementById("salRecordExpenseChk").checked = false;
+				document.getElementById("salIncentiveHint").textContent = "";
+				document.getElementById("salPetrolHint").textContent = "";
+				const ym = document.getElementById("salMonthInput").value;
+				const td = getDaysInMonthStr(ym);
+				document.getElementById("salTotalDaysInput").value = td;
+				document.getElementById("salPresentDaysInput").value = td;
+				document.getElementById("salAbsentDaysDisplay").value = 0;
+				recalcSalarySlipNetOnly();
+			}
+
+			function editSavedSalarySlip(id) {
+				const slip = (state.salarySlips || []).find((s) => s.id === id);
+				if (!slip) return;
+				document.getElementById("salEditSlipId").value = slip.id;
+				document.getElementById("salMonthInput").value = slip.month || "";
+				document.getElementById("salEmployeeSelect").value = slip.profileId || "";
+				document.getElementById("salSlipNoInput").value = slip.slipNo || "";
+				document.getElementById("salTotalDaysInput").value = slip.totalDays || 30;
+				document.getElementById("salPresentDaysInput").value = slip.presentDays ?? 30;
+				document.getElementById("salAbsentDaysDisplay").value = slip.absentDays ?? 0;
+				document.getElementById("salFixedSalaryInput").value = slip.fixedSalary || 0;
+				document.getElementById("salEarnedBasicInput").value = slip.earnedBasic || 0;
+				document.getElementById("salIncentiveInput").value = slip.collectionIncentive || 0;
+				document.getElementById("salPetrolInput").value = slip.petrolAllowance || 0;
+				document.getElementById("salAdvanceInput").value = slip.advanceDeduction || 0;
+				document.getElementById("salOtherDedInput").value = slip.otherDeduction || 0;
+				document.getElementById("salPayModeInput").value = slip.paymentMode || "Bank Transfer (Direct A/c)";
+				document.getElementById("salPaidFromInput").value = slip.paidFrom || "Madhav Enterprises Bank A/c";
+				document.getElementById("salPayDateInput").value = slip.payDate || "";
+				document.getElementById("salUtrInput").value = slip.utrNo || "";
+				document.getElementById("salRemarksInput").value = slip.remarks || "";
+				recalcSalarySlipNetOnly();
+				window.scrollTo({ top: 0, behavior: "smooth" });
+			}
+
+			async function deleteSavedSalarySlip(id) {
+				if (!isAdminLoggedIn) return;
+				if (!confirm("Delete this salary slip?")) return;
+				await deleteRecord("salarySlips", id);
+				showToast("Salary slip moved to Trash");
+				renderSavedSalarySlipsTable();
+			}
+
+			function renderSavedSalarySlipsTable() {
+				const tbody = document.getElementById("savedSalarySlipsBody");
+				if (!tbody) return;
+				const fMonth = (document.getElementById("salFilterMonth") && document.getElementById("salFilterMonth").value) || "";
+				const fEmp = (document.getElementById("salFilterEmployee") && document.getElementById("salFilterEmployee").value) || "";
+				const list = (Array.isArray(state.salarySlips) ? state.salarySlips : [])
+					.filter((s) => (!fMonth || s.month === fMonth) && (!fEmp || s.profileId === fEmp))
+					.slice()
+					.sort((a, b) => String(b.month || "").localeCompare(String(a.month || "")) || String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+
+				if (list.length === 0) {
+					tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #64748b; padding: 18px;">No salary slips found.</td></tr>';
+					return;
+				}
+				tbody.innerHTML = list.map((s) => {
+					const bankTxt = [s.bankName, s.accountNo ? "A/c " + s.accountNo : "", s.utrNo ? "UTR: " + s.utrNo : ""].filter(Boolean).join(" • ") || s.paymentMode || "Bank Transfer";
+					return `<tr>
+						<td><strong>${escapeHtml(s.slipNo || "-")}</strong></td>
+						<td>${escapeHtml(formatSalaryMonthLabel(s.month))}</td>
+						<td><strong>${escapeHtml(s.employeeName)}</strong><br><span style="font-size:0.75rem;color:#64748b;">${escapeHtml(s.designation || "")}</span></td>
+						<td>${escapeHtml(String(s.presentDays ?? 0))} / ${escapeHtml(String(s.totalDays ?? 0))}</td>
+						<td style="text-align:right;">₹${Number(s.grossEarnings || 0).toLocaleString("en-IN")}</td>
+						<td style="text-align:right;color:#dc2626;">₹${Number(s.totalDeductions || 0).toLocaleString("en-IN")}</td>
+						<td style="text-align:right;font-weight:700;color:#16a34a;">₹${Number(s.netSalary || 0).toLocaleString("en-IN")}</td>
+						<td style="font-size:0.76rem;color:#475569;">${escapeHtml(bankTxt)}</td>
+						<td style="white-space:nowrap;">
+							<button type="button" class="btn btn-sm" style="background:#0f766e;color:#fff;" onclick="openSalarySlipPreviewById('${escapeHtml(s.id)}')">👁️ PDF</button>
+							<button type="button" class="btn btn-sm" style="background:#e2e8f0;color:#0f172a;" onclick="editSavedSalarySlip('${escapeHtml(s.id)}')">✏️</button>
+							<button type="button" class="btn btn-sm btn-danger" onclick="deleteSavedSalarySlip('${escapeHtml(s.id)}')">🗑️</button>
+						</td>
+					</tr>`;
+				}).join("");
+			}
+
+			function buildSalarySlipPrintHtml(s) {
+				const bankLine = [s.bankName, s.accountNo ? "A/c: " + s.accountNo : "", s.ifsc ? "IFSC: " + s.ifsc : ""].filter(Boolean).join(" | ") || "Direct Bank Account";
+				const words = typeof numberToWordsINR === "function" ? numberToWordsINR(s.netSalary || 0) : "";
+				return `
+				<div id="salarySlipPrintSheet" style="background:#fff; color:#0f172a; font-family: Arial, Helvetica, sans-serif; padding: 20px 24px; border: 1.5px solid #cbd5e1; border-radius: 6px; max-width: 760px; margin: 0 auto;">
+					<div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 14px;">
+						<div style="display:flex; align-items:center; gap: 12px;">
+							<img src="/madhav-logo.png" alt="Madhav Enterprises" style="height: 52px; width: auto; object-fit: contain;" />
+							<div>
+								<div style="font-size: 1.25rem; font-weight: 800; letter-spacing: 0.4px; color: #0f172a;">MADHAV ENTERPRISES</div>
+								<div style="font-size: 0.78rem; font-weight: 700; color: #475569;">SALARY SLIP (INTERNAL RECORD)</div>
+							</div>
+						</div>
+						<div style="text-align:right; font-size: 0.8rem; line-height: 1.5;">
+							<div><strong>Month:</strong> ${escapeHtml(formatSalaryMonthLabel(s.month))}</div>
+							<div><strong>Slip No:</strong> ${escapeHtml(s.slipNo || "-")}</div>
+							<div><strong>Pay Date:</strong> ${escapeHtml(s.payDate || "-")}</div>
+						</div>
+					</div>
+
+					<table style="width:100%; border-collapse:collapse; margin-bottom:14px; font-size:0.82rem;">
+						<tr>
+							<td style="padding:6px 8px; border:1px solid #cbd5e1; width:50%;"><strong>Employee Name:</strong> ${escapeHtml(s.employeeName)}</td>
+							<td style="padding:6px 8px; border:1px solid #cbd5e1; width:50%;"><strong>Total Days:</strong> ${escapeHtml(String(s.totalDays))} &nbsp;|&nbsp; <strong>Present:</strong> ${escapeHtml(String(s.presentDays))} &nbsp;|&nbsp; <strong>Absent:</strong> ${escapeHtml(String(s.absentDays || 0))}</td>
+						</tr>
+						<tr>
+							<td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Designation:</strong> ${escapeHtml(s.designation || "Staff")}</td>
+							<td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Payment Mode:</strong> ${escapeHtml(s.paymentMode || "Bank Transfer (Direct A/c)")}</td>
+						</tr>
+						<tr>
+							<td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Fixed Monthly Salary:</strong> ₹${Number(s.fixedSalary || 0).toLocaleString("en-IN")}</td>
+							<td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Paid From:</strong> ${escapeHtml(s.paidFrom || "Madhav Enterprises Bank A/c")}</td>
+						</tr>
+						<tr>
+							<td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>Employee Bank A/c:</strong> ${escapeHtml(bankLine)}</td>
+							<td style="padding:6px 8px; border:1px solid #cbd5e1;"><strong>UTR / Ref No:</strong> ${escapeHtml(s.utrNo || "-")}</td>
+						</tr>
+					</table>
+
+					<table style="width:100%; border-collapse:collapse; margin-bottom:14px; font-size:0.84rem;">
+						<thead>
+							<tr style="background:#f1f5f9;">
+								<th style="padding:7px 8px; border:1px solid #cbd5e1; text-align:left; width:35%;">Earnings</th>
+								<th style="padding:7px 8px; border:1px solid #cbd5e1; text-align:right; width:15%;">Amount (₹)</th>
+								<th style="padding:7px 8px; border:1px solid #cbd5e1; text-align:left; width:35%;">Deductions</th>
+								<th style="padding:7px 8px; border:1px solid #cbd5e1; text-align:right; width:15%;">Amount (₹)</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1;">Earned Basic Salary (${escapeHtml(String(s.presentDays))}/${escapeHtml(String(s.totalDays))} days)</td>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1; text-align:right;">${Number(s.earnedBasic || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1;">Salary Advance</td>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1; text-align:right;">${Number(s.advanceDeduction || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+							</tr>
+							<tr>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1;">Collection Incentive</td>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1; text-align:right;">${Number(s.collectionIncentive || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1;">Other Deduction</td>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1; text-align:right;">${Number(s.otherDeduction || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+							</tr>
+							<tr>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1;">Petrol Allowance</td>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1; text-align:right;">${Number(s.petrolAllowance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1;"></td>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1;"></td>
+							</tr>
+							<tr style="background:#f8fafc; font-weight:700;">
+								<td style="padding:7px 8px; border:1px solid #cbd5e1;">Total Earnings (A)</td>
+								<td style="padding:7px 8px; border:1px solid #cbd5e1; text-align:right;">₹${Number(s.grossEarnings || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+								<td style="padding:7px 8px; border:1px solid #cbd5e1;">Total Deductions (B)</td>
+								<td style="padding:7px 8px; border:1px solid #cbd5e1; text-align:right;">₹${Number(s.totalDeductions || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+							</tr>
+						</tbody>
+					</table>
+
+					<div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:10px 12px; margin-bottom:26px; font-size:0.86rem;">
+						<div style="font-size:1rem; font-weight:800; color:#166534;">Net Salary Paid (A - B): ₹${Number(s.netSalary || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</div>
+						<div style="color:#334155; font-style:italic; margin-top:2px;"><strong>In Words:</strong> ${escapeHtml(words)}</div>
+						${s.remarks ? `<div style="color:#475569; margin-top:4px;"><strong>Remarks:</strong> ${escapeHtml(s.remarks)}</div>` : ""}
+					</div>
+
+					<div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:34px; padding-top:10px; font-size:0.82rem;">
+						<div style="text-align:center; width:42%;">
+							<div style="border-top:1px solid #334155; padding-top:5px; font-weight:700;">Employee Signature</div>
+							<div style="font-size:0.74rem; color:#64748b;">(Received By)</div>
+						</div>
+						<div style="text-align:center; width:42%;">
+							<div style="border-top:1px solid #334155; padding-top:5px; font-weight:700;">Authorized Signature</div>
+							<div style="font-size:0.74rem; color:#64748b;">(Madhav Enterprises)</div>
+						</div>
+					</div>
+				</div>`;
+			}
+
+			function openSalarySlipPreviewModal(slip) {
+				if (!slip) return;
+				activeSalaryPreviewSlip = slip;
+				const container = document.getElementById("salarySlipPreviewBody");
+				const modal = document.getElementById("salarySlipPreviewModal");
+				if (container) container.innerHTML = buildSalarySlipPrintHtml(slip);
+				if (modal) modal.style.display = "flex";
+			}
+
+			function previewCurrentSalarySlipForm() {
+				const slip = buildSalarySlipObjectFromForm();
+				if (!slip) {
+					showToast("Please select an employee first");
+					return;
+				}
+				openSalarySlipPreviewModal(slip);
+			}
+
+			function openSalarySlipPreviewById(id) {
+				const slip = (state.salarySlips || []).find((s) => s.id === id);
+				if (slip) openSalarySlipPreviewModal(slip);
+			}
+
+			function closeSalarySlipPreviewModal() {
+				const modal = document.getElementById("salarySlipPreviewModal");
+				if (modal) modal.style.display = "none";
+			}
+
+			async function downloadActiveSalarySlipPdf() {
+				if (!activeSalaryPreviewSlip) return;
+				const s = activeSalaryPreviewSlip;
+				const safeName = String(s.employeeName || "Employee").replace(/[^a-zA-Z0-9_-]+/g, "_");
+				const fileName = `Salary_Slip_${safeName}_${s.month || "Slip"}.pdf`;
+				await exportCleanPdf("salarySlipPrintSheet", fileName, "save", [8, 8, 8, 8], 2);
+			}
+
+			function printActiveSalarySlip() {
+				const el = document.getElementById("salarySlipPrintSheet");
+				if (!el) return;
+				const win = window.open("", "_blank", "width=850,height=700");
+				if (!win) {
+					window.print();
+					return;
+				}
+				win.document.write(`<!DOCTYPE html><html><head><title>Salary Slip</title></head><body style="margin:20px;font-family:Arial,sans-serif;">${el.outerHTML}</body></html>`);
+				win.document.close();
+				setTimeout(() => { win.focus(); win.print(); }, 250);
+			}
+
+			async function saveSalaryProfileForm(e) {
+				if (e) e.preventDefault();
+				if (!isAdminLoggedIn) return;
+				const editId = document.getElementById("salProfEditId").value;
+				const name = (document.getElementById("salProfName").value || "").trim();
+				if (!name) return;
+				const profile = {
+					id: editId || "salprof-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5),
+					staffId: document.getElementById("salProfStaffLink").value || "",
+					name,
+					designation: (document.getElementById("salProfDesignation").value || "Staff").trim(),
+					mobile: (document.getElementById("salProfMobile").value || "").trim(),
+					fixedSalary: Math.max(0, Number(document.getElementById("salProfFixedSalary").value || 0)),
+					collectionIncentivePct: Math.max(0, Number(document.getElementById("salProfIncentivePct").value || 0)),
+					petrolEligible: document.getElementById("salProfPetrolEligible").value === "true",
+					active: document.getElementById("salProfActive").value !== "false",
+					bankName: (document.getElementById("salProfBankName").value || "").trim(),
+					accountNo: (document.getElementById("salProfAccountNo").value || "").trim(),
+					ifsc: (document.getElementById("salProfIfsc").value || "").trim().toUpperCase(),
+					updatedAt: new Date().toISOString(),
+				};
+				await saveRecord("salaryProfiles", profile);
+				showToast(`Profile saved for ${profile.name}`);
+				resetSalaryProfileForm();
+				populateSalaryEmployeeDropdowns();
+				renderSalaryProfilesTable();
+			}
+
+			function resetSalaryProfileForm() {
+				document.getElementById("salProfEditId").value = "";
+				document.getElementById("salProfStaffLink").value = "";
+				document.getElementById("salProfName").value = "";
+				document.getElementById("salProfDesignation").value = "";
+				document.getElementById("salProfMobile").value = "";
+				document.getElementById("salProfFixedSalary").value = 10000;
+				document.getElementById("salProfIncentivePct").value = 0;
+				document.getElementById("salProfPetrolEligible").value = "false";
+				document.getElementById("salProfActive").value = "true";
+				document.getElementById("salProfBankName").value = "";
+				document.getElementById("salProfAccountNo").value = "";
+				document.getElementById("salProfIfsc").value = "";
+			}
+
+			function editSalaryProfile(id) {
+				const p = (state.salaryProfiles || []).find((x) => x.id === id);
+				if (!p) return;
+				document.getElementById("salProfEditId").value = p.id;
+				document.getElementById("salProfStaffLink").value = p.staffId || "";
+				document.getElementById("salProfName").value = p.name || "";
+				document.getElementById("salProfDesignation").value = p.designation || "";
+				document.getElementById("salProfMobile").value = p.mobile || "";
+				document.getElementById("salProfFixedSalary").value = p.fixedSalary || 0;
+				document.getElementById("salProfIncentivePct").value = p.collectionIncentivePct || 0;
+				document.getElementById("salProfPetrolEligible").value = p.petrolEligible ? "true" : "false";
+				document.getElementById("salProfActive").value = p.active === false ? "false" : "true";
+				document.getElementById("salProfBankName").value = p.bankName || "";
+				document.getElementById("salProfAccountNo").value = p.accountNo || "";
+				document.getElementById("salProfIfsc").value = p.ifsc || "";
+				window.scrollTo({ top: 0, behavior: "smooth" });
+			}
+
+			async function deleteSalaryProfile(id) {
+				if (!isAdminLoggedIn) return;
+				if (!confirm("Delete this employee salary profile?")) return;
+				await deleteRecord("salaryProfiles", id);
+				showToast("Profile moved to Trash");
+				populateSalaryEmployeeDropdowns();
+				renderSalaryProfilesTable();
+			}
+
+			function renderSalaryProfilesTable() {
+				const tbody = document.getElementById("salaryProfilesBody");
+				if (!tbody) return;
+				const list = Array.isArray(state.salaryProfiles) ? state.salaryProfiles : [];
+				if (list.length === 0) {
+					tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:18px;">No salary profiles configured yet.</td></tr>';
+					return;
+				}
+				tbody.innerHTML = list.map((p) => {
+					const bankTxt = [p.bankName, p.accountNo ? "A/c " + p.accountNo : "", p.ifsc].filter(Boolean).join(" • ") || "-";
+					return `<tr>
+						<td><strong>${escapeHtml(p.name)}</strong>${p.mobile ? `<br><span style="font-size:0.74rem;color:#64748b;">${escapeHtml(p.mobile)}</span>` : ""}</td>
+						<td>${escapeHtml(p.designation || "-")}</td>
+						<td style="text-align:right;font-weight:700;">₹${Number(p.fixedSalary || 0).toLocaleString("en-IN")}</td>
+						<td>${Number(p.collectionIncentivePct || 0) > 0 ? escapeHtml(String(p.collectionIncentivePct)) + "%" : "-"}</td>
+						<td>${p.petrolEligible ? "✅ Yes" : "No"}</td>
+						<td style="font-size:0.76rem;color:#475569;">${escapeHtml(bankTxt)}</td>
+						<td>${p.active === false ? '<span style="color:#dc2626;">Inactive</span>' : '<span style="color:#16a34a;font-weight:600;">Active</span>'}</td>
+						<td style="white-space:nowrap;">
+							<button type="button" class="btn btn-sm" style="background:#e2e8f0;color:#0f172a;" onclick="editSalaryProfile('${escapeHtml(p.id)}')">✏️</button>
+							<button type="button" class="btn btn-sm btn-danger" onclick="deleteSalaryProfile('${escapeHtml(p.id)}')">🗑️</button>
+						</td>
+					</tr>`;
+				}).join("");
+			}
 		</script>
+
+		<!-- Modal: Salary Slip Preview & PDF -->
+		<div
+			id="salarySlipPreviewModal"
+			class="modal-backdrop"
+			style="display: none; z-index: 99998;"
+			onclick="if (event.target === this) closeSalarySlipPreviewModal();"
+		>
+			<div class="modal-card" style="max-width: 840px; width: 95%; max-height: 92vh; overflow-y: auto; padding: 18px;">
+				<div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px;">
+					<h3 style="margin: 0;">📄 Salary Slip Preview (Internal Record)</h3>
+					<div style="display: flex; gap: 8px; flex-wrap: wrap;">
+						<button type="button" class="btn btn-primary btn-sm" onclick="downloadActiveSalarySlipPdf()">📥 Download PDF</button>
+						<button type="button" class="btn btn-sm" style="background: #0f766e; color: #fff;" onclick="printActiveSalarySlip()">🖨️ Print</button>
+						<button type="button" class="btn btn-sm" style="background: #f1f5f9; color: #334155;" onclick="closeSalarySlipPreviewModal()">✕ Close</button>
+					</div>
+				</div>
+				<div id="salarySlipPreviewBody"></div>
+			</div>
+		</div>
 
 		<!-- Modal: Madhav QR Code Fullscreen -->
 		<div

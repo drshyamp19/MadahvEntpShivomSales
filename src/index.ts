@@ -66,6 +66,8 @@ const ADMIN_DELETE_COLLECTIONS = new Set<CollectionName>([
 	"auditLogs",
 	"products",
 	"parties",
+	"salaryProfiles",
+	"salarySlips",
 	"trash",
 ]);
 
@@ -1053,6 +1055,8 @@ export default {
 				return jsonNoStore({
 					ok: true,
 					...snapshot,
+					salaryProfiles: session.isAdmin ? snapshot.salaryProfiles || [] : [],
+					salarySlips: session.isAdmin ? snapshot.salarySlips || [] : [],
 					trash: session.isAdmin ? snapshot.trash || [] : [],
 					chatMessages: mergedChatMessages,
 				});
@@ -1069,7 +1073,13 @@ export default {
 				if (col === "auditLogs") {
 					return jsonNoStore({ ok: false, error: "Audit logs are immutable" }, 403);
 				}
-				if ((col === "salespersons" || col === "trash") && !session.isAdmin) {
+				if (
+					(col === "salespersons" ||
+						col === "trash" ||
+						col === "salaryProfiles" ||
+						col === "salarySlips") &&
+					!session.isAdmin
+				) {
 					return jsonNoStore({ ok: false, error: "Admin permission required" }, 403);
 				}
 				if (
