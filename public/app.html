@@ -16314,22 +16314,6 @@
 						system: snap.system || {},
 					};
 					purgeTrialCashRecords();
-					if (ev.collection === "partyEditRequests") {
-						const req = ev.item || {};
-						const reqStatus = req.status || "Pending";
-						if (isAdminLoggedIn && reqStatus === "Pending") {
-							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
-						} else if (!isAdminLoggedIn && currentStaff) {
-							const isMine =
-								(req.requestedById && req.requestedById === currentStaff.id) ||
-								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
-							if (isMine && reqStatus === "Approved") {
-								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
-							} else if (isMine && reqStatus === "Rejected") {
-								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
-							}
-						}
-					}
 					persistLocal();
 					refreshAll();
 				}
@@ -16395,23 +16379,7 @@
 				} else if (ev.type === "delete" && ev.collection && ev.id) {
 					if (Array.isArray(state[ev.collection])) {
 						state[ev.collection] = state[ev.collection].filter((x) => x && x.id !== ev.id);
-						if (ev.collection === "partyEditRequests") {
-						const req = ev.item || {};
-						const reqStatus = req.status || "Pending";
-						if (isAdminLoggedIn && reqStatus === "Pending") {
-							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
-						} else if (!isAdminLoggedIn && currentStaff) {
-							const isMine =
-								(req.requestedById && req.requestedById === currentStaff.id) ||
-								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
-							if (isMine && reqStatus === "Approved") {
-								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
-							} else if (isMine && reqStatus === "Rejected") {
-								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
-							}
-						}
-					}
-					persistLocal();
+						persistLocal();
 						if (ev.collection === "chatMessages") {
 							if (typeof isChatModalOpen !== "undefined" && isChatModalOpen && typeof renderChatMessages === "function") {
 								renderChatMessages();
@@ -16422,22 +16390,6 @@
 					}
 				} else if (ev.type === "settings" && ev.settings) {
 					state.settings = { ...(state.settings || {}), ...ev.settings };
-					if (ev.collection === "partyEditRequests") {
-						const req = ev.item || {};
-						const reqStatus = req.status || "Pending";
-						if (isAdminLoggedIn && reqStatus === "Pending") {
-							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
-						} else if (!isAdminLoggedIn && currentStaff) {
-							const isMine =
-								(req.requestedById && req.requestedById === currentStaff.id) ||
-								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
-							if (isMine && reqStatus === "Approved") {
-								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
-							} else if (isMine && reqStatus === "Rejected") {
-								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
-							}
-						}
-					}
 					persistLocal();
 					if (typeof syncMasterUpiInput === "function") syncMasterUpiInput();
 					if (typeof renderAccountingHub === "function") renderAccountingHub();
@@ -16490,22 +16442,6 @@
 						});
 					}
 					state._clearedAt = ev.resetAt || Date.now();
-					if (ev.collection === "partyEditRequests") {
-						const req = ev.item || {};
-						const reqStatus = req.status || "Pending";
-						if (isAdminLoggedIn && reqStatus === "Pending") {
-							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
-						} else if (!isAdminLoggedIn && currentStaff) {
-							const isMine =
-								(req.requestedById && req.requestedById === currentStaff.id) ||
-								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
-							if (isMine && reqStatus === "Approved") {
-								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
-							} else if (isMine && reqStatus === "Rejected") {
-								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
-							}
-						}
-					}
 					persistLocal();
 					refreshAll();
 				} else if (ev.type === "reload") {
@@ -16659,22 +16595,6 @@
 				const prevList = Array.isArray(state[col]) ? [...state[col]] : null;
 				if (Array.isArray(state[col])) {
 					state[col] = state[col].filter((x) => x && x.id !== id);
-					if (ev.collection === "partyEditRequests") {
-						const req = ev.item || {};
-						const reqStatus = req.status || "Pending";
-						if (isAdminLoggedIn && reqStatus === "Pending") {
-							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
-						} else if (!isAdminLoggedIn && currentStaff) {
-							const isMine =
-								(req.requestedById && req.requestedById === currentStaff.id) ||
-								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
-							if (isMine && reqStatus === "Approved") {
-								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
-							} else if (isMine && reqStatus === "Rejected") {
-								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
-							}
-						}
-					}
 					persistLocal();
 					refreshAll();
 				}
@@ -18517,23 +18437,7 @@
 						const targetParty = state.parties.find((x) => x.id === partyId);
 						if (targetParty) {
 							targetParty.statementDriveUrl = res.fileUrl;
-							if (ev.collection === "partyEditRequests") {
-						const req = ev.item || {};
-						const reqStatus = req.status || "Pending";
-						if (isAdminLoggedIn && reqStatus === "Pending") {
-							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
-						} else if (!isAdminLoggedIn && currentStaff) {
-							const isMine =
-								(req.requestedById && req.requestedById === currentStaff.id) ||
-								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
-							if (isMine && reqStatus === "Approved") {
-								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
-							} else if (isMine && reqStatus === "Rejected") {
-								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
-							}
-						}
-					}
-					persistLocal();
+							persistLocal();
 						}
 						return res.fileUrl;
 					}
@@ -33732,22 +33636,6 @@ ${closingNote}`;
 					if (!res.ok) throw new Error("Failed to save petrol rate");
 					const json = await res.json();
 					state.settings = (json && json.settings) ? json.settings : { ...(state.settings || {}), pettyCashPetrolRate: Number(newRate.toFixed(2)) };
-					if (ev.collection === "partyEditRequests") {
-						const req = ev.item || {};
-						const reqStatus = req.status || "Pending";
-						if (isAdminLoggedIn && reqStatus === "Pending") {
-							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
-						} else if (!isAdminLoggedIn && currentStaff) {
-							const isMine =
-								(req.requestedById && req.requestedById === currentStaff.id) ||
-								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
-							if (isMine && reqStatus === "Approved") {
-								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
-							} else if (isMine && reqStatus === "Rejected") {
-								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
-							}
-						}
-					}
 					persistLocal();
 					closeModal("changePetrolRateModal");
 					showToast(`⛽ Petrol Rate updated to ₹${newRate} / km!`);
@@ -36326,22 +36214,6 @@ ${closingNote}`;
 					}
 					state._clearedAt = resetTimestamp;
 					getLegacyStorageKeys(activeCompany).forEach((pk) => localStorage.removeItem(pk));
-					if (ev.collection === "partyEditRequests") {
-						const req = ev.item || {};
-						const reqStatus = req.status || "Pending";
-						if (isAdminLoggedIn && reqStatus === "Pending") {
-							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
-						} else if (!isAdminLoggedIn && currentStaff) {
-							const isMine =
-								(req.requestedById && req.requestedById === currentStaff.id) ||
-								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
-							if (isMine && reqStatus === "Approved") {
-								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
-							} else if (isMine && reqStatus === "Rejected") {
-								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
-							}
-						}
-					}
 					persistLocal();
 
 					// Step 3: Clear Durable Object SQLite & broadcast reset via WebSocket
@@ -38599,23 +38471,7 @@ ${closingNote}`;
 							else state.chatMessages.push(msgObj);
 						});
 						state.chatMessages.sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0));
-						if (ev.collection === "partyEditRequests") {
-						const req = ev.item || {};
-						const reqStatus = req.status || "Pending";
-						if (isAdminLoggedIn && reqStatus === "Pending") {
-							showToast(`📩 New Party Edit Request from ${req.requestedBy || "Salesperson"}: ${req.partyName || ""}`);
-						} else if (!isAdminLoggedIn && currentStaff) {
-							const isMine =
-								(req.requestedById && req.requestedById === currentStaff.id) ||
-								(req.requestedBy && currentStaff.name && req.requestedBy.toUpperCase() === currentStaff.name.toUpperCase());
-							if (isMine && reqStatus === "Approved") {
-								showToast(`✅ Party edit request for "${req.partyName || "Party"}" was Approved by Admin!`);
-							} else if (isMine && reqStatus === "Rejected") {
-								showToast(`❌ Party edit request for "${req.partyName || "Party"}" was Rejected by Admin.`);
-							}
-						}
-					}
-					persistLocal();
+						persistLocal();
 						if (typeof renderChatMessages === "function") {
 							renderChatMessages();
 							scrollChatToBottom(true);
