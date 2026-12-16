@@ -57,6 +57,7 @@ const TRASHABLE_COLLECTIONS = new Set<CollectionName>([
 	"parties",
 	"suppliers",
 	"salespersons",
+	"chatMessages",
 ]);
 
 interface RecordRow extends Record<string, SqlStorageValue> {

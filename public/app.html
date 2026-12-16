@@ -8999,6 +8999,10 @@
 									<option value="products">Products</option>
 									<option value="suppliers">Suppliers</option>
 									<option value="salespersons">Staff / Team</option>
+									<option value="pettyCashTopups">Petty Cash Topups</option>
+									<option value="pettyCashKmLogs">Petrol KM Logs</option>
+									<option value="partyEditRequests">Party Edit Requests</option>
+									<option value="chatMessages">Staff Chat Messages</option>
 								</select>
 								<input
 									type="text"
@@ -23601,7 +23605,7 @@ Thank you!`;
 
 				if (
 					!confirm(
-						`Are you sure you want to permanently delete Receipt #${col.receiptNo} (${col.partyName} - ${fmtINR(col.amount)})?`,
+						`Move Receipt #${col.receiptNo} (${col.partyName} - ${fmtINR(col.amount)}) to Trash?\n\nYou can restore it anytime from Owner → Trash.`,
 					)
 				) {
 					return;
@@ -23609,7 +23613,7 @@ Thank you!`;
 
 				await deleteRecord("collections", colId);
 
-				showToast(`🗑️ Receipt #${col.receiptNo} deleted successfully.`);
+				showToast(`🗑️ Receipt #${col.receiptNo} moved to Trash.`);
 			}
 
 			function numberToWordsINR(num) {
@@ -26622,6 +26626,47 @@ ${closingNote}`;
 						partyOrSupplier: orig.name || "-",
 						origDate: "",
 						amount: Number(orig.salary || 0),
+					};
+				}
+				if (col === "pettyCashTopups") {
+					return {
+						typeLabel: "Petty Cash Topup",
+						badgeStyle: "background: #fef3c7; color: #92400e;",
+						refNo: orig.fromAccount || orig.id || "-",
+						partyOrSupplier: orig.note || orig.createdBy || "Expense Account",
+						origDate: orig.date || "",
+						amount: Number(orig.amount || 0),
+					};
+				}
+				if (col === "pettyCashKmLogs") {
+					return {
+						typeLabel: "Petrol KM Log",
+						badgeStyle: "background: #ecfccb; color: #3f6212;",
+						refNo: orig.totalKm ? `${orig.totalKm} km` : orig.id || "-",
+						partyOrSupplier: orig.staff || "-",
+						origDate: orig.date || "",
+						amount: Number(orig.amount || 0),
+					};
+				}
+				if (col === "partyEditRequests") {
+					return {
+						typeLabel: "Party Edit Request",
+						badgeStyle: "background: #e0f2fe; color: #075985;",
+						refNo: orig.status || orig.id || "-",
+						partyOrSupplier: orig.partyName || orig.requestedBy || "-",
+						origDate: orig.date || (orig.createdAt ? String(orig.createdAt).slice(0, 10) : ""),
+						amount: 0,
+					};
+				}
+				if (col === "chatMessages") {
+					const msgPreview = String(orig.text || orig.message || "").trim();
+					return {
+						typeLabel: "Chat Message",
+						badgeStyle: "background: #f3f4f6; color: #374151;",
+						refNo: orig.senderName || orig.sender || orig.id || "-",
+						partyOrSupplier: msgPreview ? msgPreview.slice(0, 80) : "-",
+						origDate: orig.createdAt ? String(orig.createdAt).slice(0, 10) : "",
+						amount: 0,
 					};
 				}
 				return {
