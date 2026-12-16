@@ -17705,6 +17705,9 @@
 				if (typeof renderReplacementsTab === "function") renderReplacementsTab();
 				if (typeof updateReplacementBadge === "function") updateReplacementBadge();
 				if (typeof renderTrash === "function") renderTrash();
+				if (typeof renderSmsGatewayPanel === "function" && typeof _smsGatewayStateCache !== "undefined" && _smsGatewayStateCache) {
+					renderSmsGatewayPanel();
+				}
 			}
 
 			function populateDropdowns() {
