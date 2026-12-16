@@ -36870,7 +36870,7 @@ ${closingNote}`;
 				showToast(`Ready to record collection for ${p.name} (Balance: ${fmtINR(p.netBalance)})`);
 			}
 
-			function openOrderBookingMemo(orderId) {
+			function openOrderBookingMemo(orderId, silent = false) {
 				const ord = state.orders.find((o) => o.id === orderId);
 				if (!ord) return;
 				lastActiveMemoOrderId = orderId;
@@ -36896,7 +36896,7 @@ ${closingNote}`;
 					memoDisplayNo,
 					false,
 				);
-				openModal("invoiceModal");
+				if (!silent) openModal("invoiceModal");
 			}
 
 			function openOrderBookingMemoFromSuccess() {
@@ -36925,7 +36925,7 @@ ${closingNote}`;
 					if (isDispatched) {
 						openTaxInvoice(ord.id);
 					} else {
-						openOrderBookingMemo(ord.id);
+						openOrderBookingMemo(ord.id, true);
 					}
 
 					const element = document.getElementById("invoicePrintArea");
@@ -36991,7 +36991,7 @@ ${closingNote}`;
 				if (isDispatched) {
 					openTaxInvoice(ord.id);
 				} else {
-					openOrderBookingMemo(ord.id);
+					openOrderBookingMemo(ord.id, true);
 				}
 
 				const element = document.getElementById("invoicePrintArea");
@@ -37271,7 +37271,7 @@ ${closingNote}`;
 				if (isDispatched) {
 					openTaxInvoice(ord.id);
 				} else {
-					openOrderBookingMemo(ord.id);
+					openOrderBookingMemo(ord.id, true);
 				}
 
 				const element = document.getElementById("invoicePrintArea");
