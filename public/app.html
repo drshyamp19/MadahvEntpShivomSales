@@ -20914,7 +20914,7 @@ Thank you!`;
 
       const isDispatched = Number(o.dispatchedQty || 0) > 0;
       const regStatus = getOrderRegisterStatus(o);
-      const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+      const canDispatch = isAdminLoggedIn || (currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
       const canEditOrder = isDispatched ? isAdminLoggedIn : true;
       const driveLink = o.driveUrl || o.invoiceDriveUrl;
 
@@ -21181,7 +21181,7 @@ Thank you!`;
 
       info.textContent = `${count} order(s) selected | Pending: ${totUnits} units | Value: ${fmtINR(totVal)}`;
 
-      const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+      const canDispatch = isAdminLoggedIn || (currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
       if (btnCombine) {
         const pendingSelected = selectedOrders.filter(o => (Number(o.orderQty || 0) - Number(o.dispatchedQty || 0)) > 0);
         if (pendingSelected.length >= 2 && partiesSet.size === 1 && canDispatch) {
@@ -21325,7 +21325,7 @@ Thank you!`;
 
     function renderOrdersTable() {
       const isSalesperson = currentStaff && currentStaff.role === "Salesperson";
-      const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+      const canDispatch = isAdminLoggedIn || (currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
       const allOrders = state.orders || [];
       const computedParties = (typeof computePartiesForState === "function") ? computePartiesForState(state) : (state.parties || []);
 
@@ -21884,7 +21884,7 @@ Thank you!`;
         </div>
       `;
 
-      const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+      const canDispatch = isAdminLoggedIn || (currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
       if (leftActs) {
         leftActs.innerHTML = `
           <button type="button" class="btn btn-sm" style="background:#0284c7;color:#fff;font-weight:700;padding:6px 14px;" onclick="closeModal('quickOrderPreviewModal');openOrderBookingMemo('${ord.id}')">
@@ -22108,7 +22108,7 @@ Thank you!`;
 			let combineDispatchOrderList = [];
 
 			function openCombinedDispatchModal() {
-				const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+				const canDispatch = isAdminLoggedIn || (currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
 				if (!canDispatch) {
 					alert("Only Owner and Manager (Prashik Hajare) are authorized to dispatch orders.");
 					return;
@@ -22230,7 +22230,7 @@ Thank you!`;
 
 			async function submitCombinedDispatch(e) {
 				e.preventDefault();
-				const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+				const canDispatch = isAdminLoggedIn || (currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
 				if (!canDispatch) {
 					alert("Only Owner and Manager (Prashik Hajare) are authorized to dispatch orders.");
 					return;
@@ -26811,7 +26811,7 @@ ${closingNote}`;
 			}
 
 			function openDispatchModal(orderId) {
-				const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+				const canDispatch = isAdminLoggedIn || (currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
 				if (!canDispatch) {
 					alert("Only Owner and Manager (Prashik Hajare) are authorized to generate bills and dispatch orders.");
 					return;
@@ -26907,7 +26907,7 @@ ${closingNote}`;
 
 			async function submitDispatch(e) {
 				e.preventDefault();
-				const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+				const canDispatch = isAdminLoggedIn || (currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
 				if (!canDispatch) {
 					alert("Only Owner and Manager (Prashik Hajare) are authorized to dispatch orders.");
 					return;
@@ -27058,7 +27058,7 @@ ${closingNote}`;
 			}
 
 			function openMarkPhysicalDispatchModal(orderId) {
-				const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+				const canDispatch = isAdminLoggedIn || (currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
 				if (!canDispatch) {
 					alert("Only Owner and Manager (Prashik Hajare) are authorized to dispatch orders.");
 					return;
@@ -27083,7 +27083,7 @@ ${closingNote}`;
 
 			async function submitMarkPhysicalDispatch(e) {
 				e.preventDefault();
-				const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+				const canDispatch = isAdminLoggedIn || (currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
 				if (!canDispatch) {
 					alert("Only Owner and Manager (Prashik Hajare) are authorized to dispatch orders.");
 					return;
@@ -27116,7 +27116,7 @@ ${closingNote}`;
 			}
 
 			async function moveOrderBackToReadyToDispatch(orderId) {
-				const canDispatch = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
+				const canDispatch = isAdminLoggedIn || (currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
 				if (!canDispatch) {
 					alert("Only Owner and Manager (Prashik Hajare) are authorized to update dispatch status.");
 					return;
