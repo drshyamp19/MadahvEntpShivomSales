@@ -2897,7 +2897,7 @@
 				>
 					<img
 						id="gatewayLogo1"
-						alt="MADHAV ENTERPRISES &amp; SHIVOM SALES"
+						alt="MADHAV ENTERPRISES"
 						style="height: 52px; max-width: 220px; object-fit: contain; display: block"
 					/>
 				</div>
@@ -2905,7 +2905,7 @@
 					id="gatewayBrandTitle"
 					style="font-size: 2.1rem; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.5px"
 				>
-					MADHAV &amp; SHIVOM ERP
+					MADHAV ENTERPRISES
 				</h1>
 				<p style="font-size: 0.9rem; opacity: 0.9; margin-bottom: 10px">
 					Cloud ERP: Stock, Orders, GST Billing &amp; Payment Recovery Portal
@@ -3122,9 +3122,8 @@
 					line-height: 1.5;
 				"
 			>
-				<div>
-					<strong>MADHAV ENTERPRISES</strong> (Indora, Nagpur) &bull;
-					<strong>SHIVOM SALES</strong> (Indora, Nagpur)
+				<div id="gatewayBrandFooter">
+					<strong>MADHAV ENTERPRISES</strong> (Indora, Nagpur)
 				</div>
 			</div>
 
@@ -14695,11 +14694,21 @@
 				const bCfg = getBrandConfig();
 				const activeBrandKey = bCfg.activeBrand || bCfg.defaultBrand || "MADHAV";
 				const gwLogo = document.getElementById("gatewayLogo1");
-				if (gwLogo) gwLogo.src = getCompanyLogo(activeBrandKey);
+				if (gwLogo) {
+					gwLogo.src = getCompanyLogo(activeBrandKey);
+					gwLogo.alt = activeBrandKey === "SHIVOM" ? "SHIVOM SALES" : "MADHAV ENTERPRISES";
+				}
 				const gwTitle = document.getElementById("gatewayBrandTitle");
 				if (gwTitle) {
 					gwTitle.textContent =
-						activeBrandKey === "SHIVOM" ? "SHIVOM SALES & SERVICES" : "MADHAV & SHIVOM ERP";
+						activeBrandKey === "SHIVOM" ? "SHIVOM SALES & SERVICES" : "MADHAV ENTERPRISES";
+				}
+				const gwFooter = document.getElementById("gatewayBrandFooter");
+				if (gwFooter) {
+					gwFooter.innerHTML =
+						activeBrandKey === "SHIVOM"
+							? "<strong>SHIVOM SALES</strong> (Indora, Nagpur)"
+							: "<strong>MADHAV ENTERPRISES</strong> (Indora, Nagpur)";
 				}
 
 				const remId = localStorage.getItem("erp_remember_id");
