@@ -682,7 +682,7 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 		expect(morningJson.reportType).toBe("morning");
 		expect(morningJson.istDateStr).toBe("2026-12-09");
 		expect(morningJson.posted).toEqual(["MADHAV", "SHIVOM"]);
-		expect(morningJson.reports[0].text).toContain("Morning Brief (8:30 AM)");
+		expect(morningJson.reports[0].text).toContain("Morning Brief (7:00 AM)");
 		expect(morningJson.reports[0].text).toContain("Monthly Collection");
 		expect(morningJson.reports[0].text).not.toContain("Madhav IOB Account");
 		expect(morningJson.reports[1].text).toContain("Monthly Collection");
@@ -736,7 +736,9 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 		expect(closingJson.ok).toBe(true);
 		expect(closingJson.reportType).toBe("closing");
 		expect(closingJson.posted).toEqual(["MADHAV", "SHIVOM"]);
-		expect(closingJson.reports[0].text).toContain("Daily Closing Report (9:30 PM)");
+		expect(closingJson.reports[0].text).toContain("Staff Daily EOD (9:30 PM)");
+		expect(closingJson.reports.some((r) => r.text.includes("Daily Accounts & Office EOD (9:30 PM)"))).toBe(true);
+		expect(closingJson.reports.some((r) => r.text.includes("Passbook EOD (9:30 PM)"))).toBe(true);
 
 		// Verify messages appear in /api/state chatMessages
 		const stateRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/state?co=MADHAV`, {
@@ -758,7 +760,25 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 		expect(
 			stateJson.chatMessages?.some(
 				(m) =>
-					m.id === "bot_auto_closing_SHIVOM_2026-12-09" &&
+					m.id === "bot_auto_eod_staff_SHIVOM_GOPAL_2026-12-09" &&
+					m.channel === "SHIVOM" &&
+					m.senderId === "ERP_BOT" &&
+					m.isBot === true,
+			),
+		).toBe(true);
+		expect(
+			stateJson.chatMessages?.some(
+				(m) =>
+					m.id === "bot_auto_eod_dipali_SHIVOM_2026-12-09" &&
+					m.channel === "SHIVOM" &&
+					m.senderId === "ERP_BOT" &&
+					m.isBot === true,
+			),
+		).toBe(true);
+		expect(
+			stateJson.chatMessages?.some(
+				(m) =>
+					m.id === "bot_auto_bank_passbook_SHIVOM_SAVITA_2026-12-09" &&
 					m.channel === "SHIVOM" &&
 					m.senderId === "ERP_BOT" &&
 					m.isBot === true,

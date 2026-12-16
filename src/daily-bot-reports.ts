@@ -94,7 +94,7 @@ export function resolveScheduledReportType(
 	scheduledTimeMs?: number,
 ): DailyBotReportType {
 	const normalizedCron = String(cron || "").trim();
-	if (normalizedCron === "0 3 * * *") return "morning";
+	if (normalizedCron === "30 1 * * *" || normalizedCron === "0 3 * * *") return "morning";
 	if (normalizedCron === "0 16 * * *") return "closing";
 	const { hour } = getIstHourMinute(scheduledTimeMs || Date.now());
 	return hour < 14 ? "morning" : "closing";
@@ -105,7 +105,7 @@ export function resolveScheduledTaskKind(
 	scheduledTimeMs?: number,
 ): ScheduledTaskKind {
 	const normalizedCron = String(cron || "").trim();
-	if (normalizedCron === "0 3 * * *") return "morning_report";
+	if (normalizedCron === "30 1 * * *" || normalizedCron === "0 3 * * *") return "morning_report";
 	if (normalizedCron === "10 3 * * *") return "morning_cheque_alert";
 	if (normalizedCron === "30 11 * * *") return "evening_cheque_alert";
 	if (normalizedCron === "0 16 * * *") return "closing_report";
@@ -1020,7 +1020,7 @@ export function buildMorningOpeningReport(snapshot: ErpStateSnapshot, istDateStr
 			: "⚠️ 60+ Overdue: Nil";
 
 	return [
-		`🤖 ERP BOT • Morning Brief (8:30 AM)`,
+		`🤖 ERP BOT • Morning Brief (7:00 AM)`,
 		`🏢 ${coName} • 📅 ${fmtDateDisplay(istDateStr)}`,
 		``,
 		`💼 Expense Account (Petty Cash): ${fmtINR(pettyCashBal)}`,
@@ -1285,6 +1285,964 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 	].join("\n");
 }
 
+function getDefaultBankDepositAccount(company: CompanyKey): string {
+	return company === "SHIVOM" ? "SAVITA" : "IOB";
+}
+
+interface StaffEodDef {
+	key: "PRASHIK" | "GOPAL" | "VIKRAM";
+	fullName: string;
+	allowCash: boolean;
+}
+
+const INDIVIDUAL_EOD_STAFF: StaffEodDef[] = [
+	{ key: "PRASHIK", fullName: "Prashik Hajare", allowCash: true },
+	{ key: "GOPAL", fullName: "Gopal Ambagade", allowCash: true },
+	{ key: "VIKRAM", fullName: "Vikram Singh Chouhan", allowCash: false },
+];
+
+function isNonDirectorOfficeCashCollector(rawName: unknown): boolean {
+	const n = asText(rawName).trim().toUpperCase();
+	if (!n) return true;
+	if (n.includes("ROSHAN") || n.includes("SHYAM")) return false;
+	return (
+		n.includes("OWNER") ||
+		n.includes("ADMIN") ||
+		n.includes("DIPALI") ||
+		n.includes("DHANSHYAM") ||
+		n.includes("ACCOUNTANT")
+	);
+}
+
+interface PrashikCashFlowResult {
+	openingBalance: number;
+	selfCashToday: number;
+	gopalAcceptedToday: number;
+	gopalPendingApprovalAmt: number;
+	gopalPocket: number;
+	gopalInHand: number;
+	bankDepositsToday: number;
+	bankDepositsByAcc: Record<string, number>;
+	cashExpensesToday: number;
+	cashSupPaymentsToday: number;
+	contraCashInToday: number;
+	contraCashOutToday: number;
+	cashOutToday: number;
+	closingCash: number;
+	roshanInHand: number;
+	shyamInHand: number;
+	totalOfficeCash: number;
+}
+
+function computePrashikCashFlowForDate(
+	snapshot: ErpStateSnapshot,
+	istDateStr: string,
+): PrashikCashFlowResult {
+	const co = snapshot.company;
+	const defaultDepositAcc = getDefaultBankDepositAccount(co);
+	const cashOpening = Number((snapshot.settings && snapshot.settings.cashOpeningBalance) || 0);
+
+	let prashikBeforeIn = cashOpening;
+	let prashikBeforeOut = 0;
+	let selfCashToday = 0;
+	let contraCashInToday = 0;
+	let contraCashOutToday = 0;
+
+	let gopalCashTotal = 0;
+	let gopalAcceptedAll = 0;
+	let gopalPendingAll = 0;
+	let gopalAcceptedToday = 0;
+
+	let roshanInHand = 0;
+	let shyamInHand = 0;
+
+	for (const c of asArray(snapshot.collections)) {
+		if (c.mode !== "Cash") continue;
+		const d = recordDateOnly(c.date);
+		if (d && d > istDateStr) continue;
+		const amt = Number(c.amount || 0);
+		const sp = asText(c.salespersonName).trim().toUpperCase();
+		if (sp.includes("VIKARAM") || sp.includes("VIKRAM")) continue;
+
+		if (sp.includes("GOPAL")) {
+			gopalCashTotal += amt;
+			continue;
+		}
+		if (sp.includes("ROSHAN")) {
+			roshanInHand += amt;
+			continue;
+		}
+		if (sp.includes("SHYAM")) {
+			shyamInHand += amt;
+			continue;
+		}
+
+		if (sp.includes("PRASHIK") || isNonDirectorOfficeCashCollector(sp)) {
+			if (d && d < istDateStr) prashikBeforeIn += amt;
+			else if (d === istDateStr) selfCashToday += amt;
+		}
+	}
+
+	for (const h of asArray(snapshot.cashHandovers)) {
+		const d = recordDateOnly(h.date);
+		if (d && d > istDateStr) continue;
+		const amt = Number(h.amount || 0);
+		const from = asText(h.fromStaffName).trim().toUpperCase();
+		const to = asText(h.toStaffName).trim().toUpperCase();
+		const isAccepted = h.status === "Accepted" || h.status === "Received";
+		const isPending = h.status === "Pending";
+
+		if (from.includes("VIKARAM") || from.includes("VIKRAM")) continue;
+
+		if (isAccepted && (to.includes("ROSHAN") || to.includes("SHYAM"))) {
+			if (to.includes("ROSHAN")) roshanInHand += amt;
+			if (to.includes("SHYAM")) shyamInHand += amt;
+			if (!from.includes("GOPAL")) {
+				if (d && d < istDateStr) prashikBeforeOut += amt;
+			}
+			continue;
+		}
+
+		if (from.includes("ROSHAN") && isAccepted) {
+			roshanInHand -= amt;
+			if (d && d < istDateStr) prashikBeforeIn += amt;
+			else if (d === istDateStr) selfCashToday += amt;
+			continue;
+		}
+		if (from.includes("SHYAM") && isAccepted) {
+			shyamInHand -= amt;
+			if (d && d < istDateStr) prashikBeforeIn += amt;
+			else if (d === istDateStr) selfCashToday += amt;
+			continue;
+		}
+
+		if (from.includes("GOPAL")) {
+			if (isAccepted) {
+				gopalAcceptedAll += amt;
+				if (d && d < istDateStr) prashikBeforeIn += amt;
+				else if (d === istDateStr) gopalAcceptedToday += amt;
+			} else if (isPending) {
+				gopalPendingAll += amt;
+			}
+		} else if (from && isAccepted) {
+			if (d && d < istDateStr) prashikBeforeIn += amt;
+			else if (d === istDateStr) selfCashToday += amt;
+		}
+	}
+
+	const bankDepositsByAcc: Record<string, number> = {};
+	let bankDepositsToday = 0;
+	for (const b of asArray(snapshot.bankDeposits)) {
+		const d = recordDateOnly(b.date);
+		if (d && d > istDateStr) continue;
+		const amt = Number(b.amount || 0);
+		if (d && d < istDateStr) {
+			prashikBeforeOut += amt;
+		} else if (d === istDateStr) {
+			bankDepositsToday += amt;
+			const acc = normalizeBankAccountId(b.depositAccount || defaultDepositAcc, co) || defaultDepositAcc;
+			bankDepositsByAcc[acc] = (bankDepositsByAcc[acc] || 0) + amt;
+		}
+	}
+
+	let cashExpensesToday = 0;
+	for (const e of asArray(snapshot.expenses)) {
+		if (
+			e.mode === "Cash" &&
+			(e.status === "Paid" || e.status === "Salary Advance" || !e.status)
+		) {
+			const d = recordDateOnly(e.date);
+			if (d && d > istDateStr) continue;
+			const amt = Number(e.amount || 0);
+			if (d && d < istDateStr) prashikBeforeOut += amt;
+			else if (d === istDateStr) cashExpensesToday += amt;
+		}
+	}
+
+	let cashSupPaymentsToday = 0;
+	for (const p of asArray(snapshot.supplierPayments)) {
+		if (p.mode !== "Cash") continue;
+		const d = recordDateOnly(p.date);
+		if (d && d > istDateStr) continue;
+		const amt = Number(p.amount || 0);
+		if (d && d < istDateStr) prashikBeforeOut += amt;
+		else if (d === istDateStr) cashSupPaymentsToday += amt;
+	}
+
+	for (const ct of asArray(snapshot.contraEntries)) {
+		const d = recordDateOnly(ct.date);
+		if (d && d > istDateStr) continue;
+		const amt = Number(ct.amount || 0);
+		if (ct.toAccount === "CASH") {
+			if (d && d < istDateStr) prashikBeforeIn += amt;
+			else if (d === istDateStr) contraCashInToday += amt;
+		}
+		if (ct.fromAccount === "CASH") {
+			if (d && d < istDateStr) prashikBeforeOut += amt;
+			else if (d === istDateStr) contraCashOutToday += amt;
+		}
+	}
+
+	const openingBalance = Number(Math.max(0, prashikBeforeIn - prashikBeforeOut).toFixed(2));
+	const cashOutToday = Number(
+		(bankDepositsToday + cashExpensesToday + cashSupPaymentsToday + contraCashOutToday).toFixed(2),
+	);
+	const closingCash = Number(
+		Math.max(
+			0,
+			openingBalance + selfCashToday + gopalAcceptedToday + contraCashInToday - cashOutToday,
+		).toFixed(2),
+	);
+
+	const gopalPocket = Number(Math.max(0, gopalCashTotal - gopalAcceptedAll - gopalPendingAll).toFixed(2));
+	const gopalPendingApprovalAmt = Number(Math.max(0, gopalPendingAll).toFixed(2));
+	const gopalInHand = Number((gopalPocket + gopalPendingApprovalAmt).toFixed(2));
+
+	const safeRoshan = Number(Math.max(0, roshanInHand).toFixed(2));
+	const safeShyam = Number(Math.max(0, shyamInHand).toFixed(2));
+	const totalOfficeCash = Number((closingCash + safeRoshan + safeShyam).toFixed(2));
+
+	return {
+		openingBalance,
+		selfCashToday: Number(selfCashToday.toFixed(2)),
+		gopalAcceptedToday: Number(gopalAcceptedToday.toFixed(2)),
+		gopalPendingApprovalAmt,
+		gopalPocket,
+		gopalInHand,
+		bankDepositsToday: Number(bankDepositsToday.toFixed(2)),
+		bankDepositsByAcc,
+		cashExpensesToday: Number(cashExpensesToday.toFixed(2)),
+		cashSupPaymentsToday: Number(cashSupPaymentsToday.toFixed(2)),
+		contraCashInToday: Number(contraCashInToday.toFixed(2)),
+		contraCashOutToday: Number(contraCashOutToday.toFixed(2)),
+		cashOutToday,
+		closingCash,
+		roshanInHand: safeRoshan,
+		shyamInHand: safeShyam,
+		totalOfficeCash,
+	};
+}
+
+export function buildStaffIndividualEodReport(
+	snapshot: ErpStateSnapshot,
+	istDateStr: string,
+	staffDef: StaffEodDef,
+): string {
+	const co = snapshot.company;
+	const coName = co === "SHIVOM" ? "Shivom Sales & Services" : "Madhav Enterprises";
+	const monthPrefix = String(istDateStr || "").trim().slice(0, 7);
+
+	const dayOrders = asArray(snapshot.orders).filter(
+		(o) =>
+			recordDateOnly(o.date) === istDateStr &&
+			o.status !== "CANCELLED" &&
+			!o.isReplacementDiff &&
+			classifyStaffBucket(o.salespersonName) === staffDef.key,
+	);
+	const dayCols = asArray(snapshot.collections).filter(
+		(c) =>
+			recordDateOnly(c.date) === istDateStr &&
+			classifyStaffBucket(c.salespersonName) === staffDef.key,
+	);
+
+	const orderLines: string[] = [];
+	if (dayOrders.length === 0) {
+		orderLines.push(`🛒 Orders Booked Today: Nil`);
+	} else {
+		const ordTotal = dayOrders.reduce((s, o) => s + getOrderTotalAmount(o), 0);
+		orderLines.push(
+			`🛒 Orders Booked Today (${dayOrders.length} ${dayOrders.length === 1 ? "Bill" : "Bills"}):`,
+		);
+		dayOrders.forEach((o, idx) => {
+			const memo = asText(o.memoNo) || (o.orderNo ? `OB-${asText(o.orderNo)}` : "ORD");
+			const pName = asText(o.partyName, "Party") || "Party";
+			orderLines.push(`   ${idx + 1}. #${memo} • ${pName} — ${fmtINR(getOrderTotalAmount(o))}`);
+		});
+		orderLines.push(`   ➜ Total Orders: ${fmtINR(ordTotal)}`);
+	}
+
+	const colLines: string[] = [];
+	if (dayCols.length === 0) {
+		colLines.push(`💰 Collections Today: Nil`);
+	} else {
+		let stCash = 0;
+		let stUpi = 0;
+		let stChq = 0;
+		colLines.push(
+			`💰 Collections Today (${dayCols.length} ${dayCols.length === 1 ? "Receipt" : "Receipts"}):`,
+		);
+		dayCols.forEach((c, idx) => {
+			const amt = Number(c.amount || 0);
+			if (c.mode === "Cash") stCash += amt;
+			else if (c.mode === "Cheque") stChq += amt;
+			else stUpi += amt;
+			colLines.push(
+				`   ${idx + 1}. ${asText(c.partyName, "Party") || "Party"} — ${fmtINR(amt)} (${formatClosingCollectionDetail(c, co)})`,
+			);
+		});
+		const stColTotal = stCash + stUpi + stChq;
+		colLines.push(`   ➜ Today's Collection: ${fmtINR(stColTotal)}`);
+		colLines.push(
+			staffDef.allowCash
+				? `   (Cash: ${fmtAmtOrNil(stCash)} | UPI/Bank: ${fmtAmtOrNil(stUpi)} | Cheque: ${fmtAmtOrNil(stChq)})`
+				: `   (UPI/Bank: ${fmtAmtOrNil(stUpi)} | Cheque: ${fmtAmtOrNil(stChq)})`,
+		);
+	}
+
+	const pendingChequesWithStaff = asArray(snapshot.collections)
+		.filter((c) => {
+			if (c.mode !== "Cheque" || (c.chequeStatus || "Pending") !== "Pending") return false;
+			if (c.chequeLocation === "AT_OFFICE" || Boolean(c.chequeHandedToPrashik)) return false;
+			if (c.chequeLocation === "DEPOSITED_BANK") return false;
+			return classifyStaffBucket(c.salespersonName) === staffDef.key;
+		})
+		.map((c) => ({
+			partyName: asText(c.partyName, "Party") || "Party",
+			amount: Number(c.amount || 0),
+			chequeNo: asText(c.chequeNo, "Cheque") || "Cheque",
+			chequeDate: recordDateOnly(c.chequeDate || c.date),
+		}))
+		.sort((a, b) => a.chequeDate.localeCompare(b.chequeDate));
+
+	const pendingLines: string[] = [`📌 Pending With You:`];
+	if (staffDef.key === "GOPAL") {
+		const cash = computePrashikCashFlowForDate(snapshot, istDateStr);
+		if (cash.gopalInHand <= 0) {
+			pendingLines.push(`   • Cash in Hand / Handover Pending: Nil`);
+		} else if (cash.gopalPendingApprovalAmt > 0 && cash.gopalPocket <= 0) {
+			pendingLines.push(
+				`   • Cash in Hand / Handover Pending: ${fmtINR(cash.gopalInHand)} (Submitted • Accept Pending)`,
+			);
+		} else if (cash.gopalPendingApprovalAmt > 0) {
+			pendingLines.push(
+				`   • Cash in Hand / Handover Pending: ${fmtINR(cash.gopalInHand)} (Accept Pending: ${fmtINR(cash.gopalPendingApprovalAmt)} | Unsubmitted: ${fmtINR(cash.gopalPocket)})`,
+			);
+		} else {
+			pendingLines.push(`   • Cash in Hand / Handover Pending: ${fmtINR(cash.gopalInHand)}`);
+		}
+	}
+
+	if (pendingChequesWithStaff.length === 0) {
+		pendingLines.push(`   • Cheques With You: Nil`);
+	} else {
+		const chqTot = pendingChequesWithStaff.reduce((s, c) => s + c.amount, 0);
+		pendingLines.push(
+			`   • Cheques With You (${pendingChequesWithStaff.length} • ${fmtINR(chqTot)}):`,
+		);
+		pendingChequesWithStaff.forEach((c, idx) => {
+			const dtLabel = c.chequeDate ? fmtDateDisplay(c.chequeDate) : "-";
+			pendingLines.push(
+				`     ${idx + 1}. ${c.partyName} — ${fmtINR(c.amount)} (#${c.chequeNo} • Dt: ${dtLabel})`,
+			);
+		});
+	}
+
+	const monthOrdersAmt = asArray(snapshot.orders)
+		.filter((o) => {
+			const d = recordDateOnly(o.date);
+			return (
+				d.startsWith(monthPrefix) &&
+				d <= istDateStr &&
+				o.status !== "CANCELLED" &&
+				!o.isReplacementDiff &&
+				classifyStaffBucket(o.salespersonName) === staffDef.key
+			);
+		})
+		.reduce((s, o) => s + getOrderTotalAmount(o), 0);
+
+	const monthCols = asArray(snapshot.collections).filter((c) => {
+		const d = recordDateOnly(c.date);
+		return (
+			d.startsWith(monthPrefix) &&
+			d <= istDateStr &&
+			classifyStaffBucket(c.salespersonName) === staffDef.key
+		);
+	});
+
+	let mCash = 0;
+	let mUpi = 0;
+	let mClrChq = 0;
+	let mPendChq = 0;
+	for (const c of monthCols) {
+		const amt = Number(c.amount || 0);
+		if (c.mode === "Cash") {
+			if (staffDef.allowCash) mCash += amt;
+		} else if (c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI") {
+			mUpi += amt;
+		} else if (c.mode === "Cheque") {
+			if (c.chequeStatus === "Cleared") mClrChq += amt;
+			else if ((c.chequeStatus || "Pending") === "Pending") mPendChq += amt;
+		}
+	}
+	const finalMonthTotal = mCash + mUpi + mClrChq + mPendChq;
+
+	const monthLines: string[] = [
+		`📅 Your Month Summary (${fmtMonthYearDisplay(istDateStr)}):`,
+		`   • Month Orders: ${fmtAmtOrNil(monthOrdersAmt)}`,
+		`   • Month Collections:`,
+		...(staffDef.allowCash ? [`     - Cash: ${fmtAmtOrNil(mCash)}`] : []),
+		`     - UPI / Bank: ${fmtAmtOrNil(mUpi)}`,
+		`     - Cleared Cheques: ${fmtAmtOrNil(mClrChq)}`,
+		`     - Clearance Pending Cheques: ${fmtAmtOrNil(mPendChq)}`,
+		`     ➜ Final Month Total: ${fmtINR(finalMonthTotal)}`,
+	];
+
+	return [
+		`🤖 ERP BOT • Staff Daily EOD (9:30 PM)`,
+		`👤 ${staffDef.fullName} • 📅 ${fmtDateDisplay(istDateStr)}`,
+		`🏢 ${coName}`,
+		`=========================================`,
+		...orderLines,
+		``,
+		...colLines,
+		``,
+		...pendingLines,
+		``,
+		...monthLines,
+		`=========================================`,
+	].join("\n");
+}
+
+export function buildDipaliOfficeEodReport(snapshot: ErpStateSnapshot, istDateStr: string): string {
+	const co = snapshot.company;
+	const coName = co === "SHIVOM" ? "Shivom Sales & Services" : "Madhav Enterprises";
+	const cashFlow = computePrashikCashFlowForDate(snapshot, istDateStr);
+
+	const bankDepAccParts = Object.entries(cashFlow.bankDepositsByAcc)
+		.filter(([, amt]) => amt > 0)
+		.map(([accId, amt]) => `${getCompactBankLabel(accId, co)}: ${fmtINR(amt)}`);
+
+	const cashOutParts: string[] = [];
+	if (cashFlow.bankDepositsToday > 0) {
+		if (co === "MADHAV") {
+			cashOutParts.push(`Bank Deposit (IOB): ${fmtINR(cashFlow.bankDepositsToday)}`);
+		} else if (bankDepAccParts.length === 1) {
+			const onlyAccId = Object.keys(cashFlow.bankDepositsByAcc)[0];
+			cashOutParts.push(
+				`Bank Deposit (${getCompactBankLabel(onlyAccId, co)}): ${fmtINR(cashFlow.bankDepositsToday)}`,
+			);
+		} else {
+			cashOutParts.push(
+				`Bank Deposit: ${fmtINR(cashFlow.bankDepositsToday)} [${bankDepAccParts.join(" | ")}]`,
+			);
+		}
+	}
+	if (cashFlow.cashExpensesToday > 0) cashOutParts.push(`Cash Exp: ${fmtINR(cashFlow.cashExpensesToday)}`);
+	if (cashFlow.cashSupPaymentsToday > 0) {
+		cashOutParts.push(`Supplier Cash: ${fmtINR(cashFlow.cashSupPaymentsToday)}`);
+	}
+	if (cashFlow.contraCashOutToday > 0) {
+		cashOutParts.push(`Contra Out: ${fmtINR(cashFlow.contraCashOutToday)}`);
+	}
+
+	const cashBoxLines: string[] = [
+		`💵 Prashik Hajare (Office Cash Box):`,
+		`   • Opening Balance (Morning): ${fmtINR(cashFlow.openingBalance)}`,
+		`   • (+) Prashik Self Cash Collection: ${fmtAmtOrNil(cashFlow.selfCashToday)}`,
+		`   • (+) Gopal Cash Handover (Accepted): ${fmtAmtOrNil(cashFlow.gopalAcceptedToday)}`,
+		`     ↳ (Gopal Accept Pending: ${fmtAmtOrNil(cashFlow.gopalPendingApprovalAmt)} | With Gopal: ${fmtAmtOrNil(cashFlow.gopalPocket)})`,
+		...(cashFlow.contraCashInToday > 0
+			? [`   • (+) Contra Cash In: ${fmtINR(cashFlow.contraCashInToday)}`]
+			: []),
+		cashFlow.cashOutToday > 0
+			? `   • (-) Cash Out Today: ${fmtINR(cashFlow.cashOutToday)}`
+			: `   • (-) Cash Out Today: Nil`,
+		...(cashOutParts.length > 0 ? [`     (${cashOutParts.join(" | ")})`] : []),
+		`   ➜ Closing Cash With Prashik: ${fmtINR(cashFlow.closingCash)}`,
+	];
+
+	const directorLines: string[] = [
+		`💼 Other Cash Holders (Directors):`,
+		`   • Roshan: ${fmtAmtOrNil(cashFlow.roshanInHand)}`,
+		`   • Shyam: ${fmtAmtOrNil(cashFlow.shyamInHand)}`,
+		`   ➜ Total Office Cash (Prashik + Directors): ${fmtINR(cashFlow.totalOfficeCash)}`,
+	];
+
+	const defaultAccId = co === "SHIVOM" ? "ROSHAN" : "IOB";
+	const dayUpiBankCols = asArray(snapshot.collections).filter(
+		(c) =>
+			recordDateOnly(c.date) === istDateStr &&
+			(c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI"),
+	);
+	const upiBankTotal = dayUpiBankCols.reduce((s, c) => s + Number(c.amount || 0), 0);
+	const shivomAccCols: Record<string, number> = { SAVITA: 0, ROSHAN: 0, PRASHIK: 0 };
+	if (co === "SHIVOM") {
+		for (const c of dayUpiBankCols) {
+			const acc = normalizeBankAccountId(c.depositAccount || defaultAccId, co);
+			const key = acc in shivomAccCols ? acc : "ROSHAN";
+			shivomAccCols[key] += Number(c.amount || 0);
+		}
+	}
+
+	const clearedTodayCols = asArray(snapshot.collections).filter((c) => {
+		if (c.mode !== "Cheque" || c.chequeStatus !== "Cleared") return false;
+		const clrDate =
+			recordDateOnly(c.chequeClearedDate) ||
+			recordDateOnly(c.clearedDate) ||
+			recordDateOnly(c.date);
+		return clrDate === istDateStr;
+	});
+	const clearedTodayTotal = clearedTodayCols.reduce((s, c) => s + Number(c.amount || 0), 0);
+
+	const chequesAtOffice = asArray(snapshot.collections).filter(
+		(c) =>
+			c.mode === "Cheque" &&
+			(c.chequeStatus || "Pending") === "Pending" &&
+			(c.chequeLocation === "AT_OFFICE" || Boolean(c.chequeHandedToPrashik)) &&
+			c.chequeLocation !== "DEPOSITED_BANK",
+	);
+	const chequesAtOfficeTotal = chequesAtOffice.reduce((s, c) => s + Number(c.amount || 0), 0);
+
+	const bankChqLines: string[] = [
+		`🏦 Bank & Cheque Operations Today:`,
+		`   • Bank / UPI Received Today: ${fmtAmtOrNil(upiBankTotal)}`,
+		...(co === "SHIVOM" && upiBankTotal > 0
+			? [
+					`     (Savita A/c: ${fmtAmtOrNil(shivomAccCols.SAVITA)} | Roshan A/c: ${fmtAmtOrNil(shivomAccCols.ROSHAN)} | Prashik A/c: ${fmtAmtOrNil(shivomAccCols.PRASHIK)})`,
+				]
+			: []),
+	];
+
+	if (clearedTodayCols.length === 0) {
+		bankChqLines.push(`   • Cheques Cleared Today: Nil`);
+	} else {
+		bankChqLines.push(
+			`   • Cheques Cleared Today (${clearedTodayCols.length} • ${fmtINR(clearedTodayTotal)}):`,
+		);
+		clearedTodayCols.forEach((c, idx) => {
+			const party = asText(c.partyName, "Party") || "Party";
+			const chqNo = asText(c.chequeNo, "Cheque") || "Cheque";
+			const accLbl = getCompactBankLabel(c.depositAccount || defaultAccId, co);
+			bankChqLines.push(
+				`     ${idx + 1}. ${party} — ${fmtINR(c.amount)} (#${chqNo} • ${accLbl})`,
+			);
+		});
+	}
+
+	bankChqLines.push(
+		chequesAtOffice.length > 0
+			? `   • Cheques At Office (To Deposit): ${chequesAtOffice.length} ${chequesAtOffice.length === 1 ? "Cheque" : "Cheques"} (${fmtINR(chequesAtOfficeTotal)})`
+			: `   • Cheques At Office (To Deposit): Nil`,
+	);
+
+	const tomorrowStr = nextDateStr(istDateStr);
+	const tomorrowCheques = getTomorrowUndepositedCheques(snapshot, istDateStr);
+	const tomorrowChqTotal = tomorrowCheques.reduce((s, c) => s + c.amount, 0);
+	const tomorrowChqLines: string[] =
+		tomorrowCheques.length === 0
+			? [`📅 Cheques Due Tomorrow (${fmtDateDisplay(tomorrowStr)}): Nil`]
+			: [
+					`📅 Cheques Due Tomorrow (${fmtDateDisplay(tomorrowStr)} — ${tomorrowCheques.length} ${tomorrowCheques.length === 1 ? "Cheque" : "Cheques"} • ${fmtINR(tomorrowChqTotal)}):`,
+					...tomorrowCheques.map(
+						(c, idx) =>
+							`   ${idx + 1}. ${c.partyName} — ${fmtINR(c.amount)} (#${c.chequeNo} • ${c.locationLabel})`,
+					),
+				];
+
+	const billedTodayOrders = asArray(snapshot.orders).filter((o) => {
+		if (o.status === "CANCELLED" || o.isReplacementDiff) return false;
+		const bDate = recordDateOnly(o.billDate) || recordDateOnly(o.dispatchDate);
+		if (bDate) return bDate === istDateStr && getOrderDispatchedAmount(o, co) > 0;
+		return recordDateOnly(o.date) === istDateStr && getOrderDispatchedAmount(o, co) > 0;
+	});
+	const billedTodayAmt = billedTodayOrders.reduce((s, o) => s + getOrderDispatchedAmount(o, co), 0);
+
+	const dispatchedTodayOrders = asArray(snapshot.orders).filter((o) =>
+		isOrderPhysicallyDispatchedOnDate(o, co, istDateStr),
+	);
+	const dispatchedTodayAmt = dispatchedTodayOrders.reduce(
+		(s, o) => s + getOrderDispatchedAmount(o, co),
+		0,
+	);
+
+	let readyCount = 0;
+	let readyAmt = 0;
+	let pendingDispatchCount = 0;
+	let pendingDispatchAmt = 0;
+	for (const o of asArray(snapshot.orders)) {
+		const pChk = isOrderPendingDispatch(o, co);
+		if (pChk.pending) {
+			pendingDispatchCount++;
+			pendingDispatchAmt += pChk.pendingAmt;
+		} else {
+			const rChk = isOrderReadyToDispatch(o, co);
+			if (rChk.ready) {
+				readyCount++;
+				readyAmt += rChk.billedAmt;
+			}
+		}
+	}
+
+	const billingLines: string[] = [
+		`🧾 Billing & Dispatch Status:`,
+		billedTodayOrders.length > 0
+			? `   • Billed / Invoiced Today: ${billedTodayOrders.length} ${billedTodayOrders.length === 1 ? "Bill" : "Bills"} (${fmtINR(billedTodayAmt)})`
+			: `   • Billed / Invoiced Today: Nil`,
+		dispatchedTodayOrders.length > 0
+			? `   • Dispatched Today: ${dispatchedTodayOrders.length} ${dispatchedTodayOrders.length === 1 ? "Bill" : "Bills"} (${fmtINR(dispatchedTodayAmt)})`
+			: `   • Dispatched Today: Nil`,
+		readyCount > 0
+			? `   • Ready to Dispatch (Billed): ${readyCount} ${readyCount === 1 ? "Bill" : "Bills"} (${fmtINR(readyAmt)})`
+			: `   • Ready to Dispatch (Billed): Nil`,
+		pendingDispatchCount > 0
+			? `   • Dispatch Pending (Unbilled): ${pendingDispatchCount} ${pendingDispatchCount === 1 ? "Order" : "Orders"} (${fmtINR(pendingDispatchAmt)})`
+			: `   • Dispatch Pending (Unbilled): Nil`,
+	];
+
+	const dayExps = asArray(snapshot.expenses).filter((e) => recordDateOnly(e.date) === istDateStr);
+	const pettyExpAmt = dayExps
+		.filter((e) => e.mode === "PettyCash" || e.mode === "Cash")
+		.reduce((s, e) => s + Number(e.amount || 0), 0);
+	const bankExpAmt = dayExps
+		.filter((e) => e.mode === "Bank")
+		.reduce((s, e) => s + Number(e.amount || 0), 0);
+	const dayKmLogs = asArray(snapshot.pettyCashKmLogs).filter(
+		(k) => recordDateOnly(k.date) === istDateStr && k.entryType !== "advance",
+	);
+	const totalKmToday = dayKmLogs.reduce((s, k) => s + Number(k.totalKm || 0), 0);
+	const pettyCashBal = computePettyCashBalance(snapshot);
+
+	const pendExp = asArray(snapshot.expenses).filter((e) => e.status === "Pending").length;
+	const pendRet = asArray(snapshot.returnRequests).filter((r) => (r.status || "Pending") === "Pending").length;
+	const pendRep = asArray(snapshot.replacements).filter((r) => (r.status || "Pending") === "Pending").length;
+	const pendKm = asArray(snapshot.pettyCashKmLogs).filter((k) => (k.status || "Pending") === "Pending").length;
+	const pendPartyEdits = asArray(snapshot.partyEditRequests).filter(
+		(p) => (p.status || "Pending") === "Pending",
+	).length;
+
+	const approvalParts: string[] = [];
+	if (pendExp > 0) approvalParts.push(`Expenses ${pendExp}`);
+	if (pendRet > 0) approvalParts.push(`Returns ${pendRet}`);
+	if (pendRep > 0) approvalParts.push(`Replacements ${pendRep}`);
+	if (pendKm > 0) approvalParts.push(`KM ${pendKm}`);
+	if (pendPartyEdits > 0) approvalParts.push(`Party Edits ${pendPartyEdits}`);
+
+	const expenseLines: string[] = [
+		`💸 Expenses & Approvals:`,
+		`   • Today's Expenses: Petty ${fmtAmtOrNil(pettyExpAmt)} | Bank ${fmtAmtOrNil(bankExpAmt)} | Petrol ${totalKmToday > 0 ? `${totalKmToday} km` : "Nil"}`,
+		`   • Petty Cash Balance: ${fmtINR(pettyCashBal)}`,
+		`   • Pending Approvals: ${approvalParts.length > 0 ? approvalParts.join(" | ") : "Nil"}`,
+	];
+
+	return [
+		`🤖 ERP BOT • Daily Accounts & Office EOD (9:30 PM)`,
+		`📊 Dipali (Accountant) • 📅 ${fmtDateDisplay(istDateStr)}`,
+		`🏢 ${coName}`,
+		`=========================================`,
+		...cashBoxLines,
+		``,
+		...directorLines,
+		``,
+		...bankChqLines,
+		``,
+		...tomorrowChqLines,
+		``,
+		...billingLines,
+		``,
+		...expenseLines,
+		`=========================================`,
+	].join("\n");
+}
+
+export function buildBankPassbookEodReport(
+	snapshot: ErpStateSnapshot,
+	istDateStr: string,
+	bankAccountId: string,
+): string {
+	const co = snapshot.company;
+	const coName = co === "SHIVOM" ? "Shivom Sales & Services" : "Madhav Enterprises";
+	const defaultAccId = co === "SHIVOM" ? "ROSHAN" : "IOB";
+	const defaultDepositAcc = getDefaultBankDepositAccount(co);
+	const targetAcc = normalizeBankAccountId(bankAccountId, co);
+	const accLabel = getBankAccountShortLabel(targetAcc, co);
+
+	const monthPrefix = String(istDateStr || "").trim().slice(0, 7);
+	const monthStartStr = `${monthPrefix}-01`;
+
+	const bankOpenings = (snapshot.settings && snapshot.settings.bankOpeningBalances) || {};
+	let monthOpening = Number(bankOpenings[targetAcc] || 0);
+	if (co === "MADHAV" && targetAcc === "IOB") {
+		monthOpening += Number(bankOpenings.MADHAV_QR || 0);
+	}
+
+	const dateCredits: Record<string, number> = {};
+	const dateDebits: Record<string, number> = {};
+	const todayCreditsList: Array<{ label: string; amount: number }> = [];
+	const todayDebitsList: Array<{ label: string; amount: number }> = [];
+
+	const addTx = (isCredit: boolean, txDate: string, amt: number, label: string) => {
+		if (!txDate || txDate > istDateStr || amt <= 0) return;
+		if (txDate < monthStartStr) {
+			monthOpening += isCredit ? amt : -amt;
+			return;
+		}
+		if (isCredit) {
+			dateCredits[txDate] = (dateCredits[txDate] || 0) + amt;
+			if (txDate === istDateStr) todayCreditsList.push({ label, amount: amt });
+		} else {
+			dateDebits[txDate] = (dateDebits[txDate] || 0) + amt;
+			if (txDate === istDateStr) todayDebitsList.push({ label, amount: amt });
+		}
+	};
+
+	for (const c of asArray(snapshot.collections)) {
+		const amt = Number(c.amount || 0);
+		if (c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI") {
+			const aid = normalizeBankAccountId(c.depositAccount || defaultAccId, co);
+			if (aid === targetAcc) {
+				addTx(
+					true,
+					recordDateOnly(c.date),
+					amt,
+					`${asText(c.partyName, "Party") || "Party"} (${c.mode})`,
+				);
+			}
+		} else if (c.mode === "Cheque" && c.chequeStatus === "Cleared") {
+			const aid = normalizeBankAccountId(c.depositAccount || defaultAccId, co);
+			if (aid === targetAcc) {
+				const clrDate =
+					recordDateOnly(c.chequeClearedDate) ||
+					recordDateOnly(c.clearedDate) ||
+					recordDateOnly(c.date);
+				const chqNo = asText(c.chequeNo, "Cheque") || "Cheque";
+				addTx(
+					true,
+					clrDate,
+					amt,
+					`${asText(c.partyName, "Party") || "Party"} (Clr Chq #${chqNo})`,
+				);
+			}
+		}
+	}
+
+	for (const b of asArray(snapshot.bankDeposits)) {
+		const aid = normalizeBankAccountId(b.depositAccount || defaultDepositAcc, co);
+		if (aid === targetAcc) {
+			addTx(true, recordDateOnly(b.date), Number(b.amount || 0), "Cash Deposit");
+		}
+	}
+
+	for (const e of asArray(snapshot.expenses)) {
+		if (
+			e.mode === "Bank" &&
+			(e.status === "Paid" || e.status === "Salary Advance" || !e.status)
+		) {
+			const aid = normalizeBankAccountId(e.bankAccount || defaultAccId, co);
+			if (aid === targetAcc) {
+				const expTitle = asText(e.category || e.title || "Bank Expense", "Bank Expense");
+				addTx(false, recordDateOnly(e.date), Number(e.amount || 0), `${expTitle} (Expense)`);
+			}
+		}
+	}
+
+	for (const p of asArray(snapshot.supplierPayments)) {
+		if (p.mode !== "Cash") {
+			const aid = normalizeBankAccountId(p.bankAccount || defaultAccId, co);
+			if (aid === targetAcc) {
+				const sup = asText(p.supplierName || p.partyName || "Supplier", "Supplier");
+				addTx(false, recordDateOnly(p.date), Number(p.amount || 0), `${sup} (Supplier)`);
+			}
+		}
+	}
+
+	for (const ct of asArray(snapshot.contraEntries)) {
+		const amt = Number(ct.amount || 0);
+		const toAcc = ct.toAccount === "CASH" ? "CASH" : normalizeBankAccountId(ct.toAccount, co);
+		const fromAcc =
+			ct.fromAccount === "CASH" ? "CASH" : normalizeBankAccountId(ct.fromAccount, co);
+		if (toAcc === fromAcc) continue;
+		const d = recordDateOnly(ct.date);
+		if (toAcc === targetAcc) {
+			addTx(true, d, amt, `Contra In (From ${fromAcc})`);
+		}
+		if (fromAcc === targetAcc) {
+			addTx(false, d, amt, `Contra Out (To ${toAcc})`);
+		}
+	}
+
+	const sortedCreditDates = Object.keys(dateCredits).sort();
+	const sortedDebitDates = Object.keys(dateDebits).sort();
+	const totalMonthCredits = sortedCreditDates.reduce((s, d) => s + dateCredits[d], 0);
+	const totalMonthDebits = sortedDebitDates.reduce((s, d) => s + dateDebits[d], 0);
+
+	const todayCreditsTotal = todayCreditsList.reduce((s, x) => s + x.amount, 0);
+	const todayDebitsTotal = todayDebitsList.reduce((s, x) => s + x.amount, 0);
+	const todayNet = todayCreditsTotal - todayDebitsTotal;
+
+	const monthPlusOpening = monthOpening + totalMonthCredits;
+	const closingBalance = monthPlusOpening - totalMonthDebits;
+
+	const shortDateLabel = (yyyyMmDd: string): string => {
+		const disp = fmtDateDisplay(yyyyMmDd);
+		return disp.slice(0, 6);
+	};
+
+	const creditDateLines =
+		sortedCreditDates.length === 0
+			? [`• Nil`]
+			: sortedCreditDates.map((d) => `• ${shortDateLabel(d)}: ${fmtINR(dateCredits[d])}`);
+
+	const debitDateLines =
+		sortedDebitDates.length === 0
+			? [`• Nil`]
+			: sortedDebitDates.map((d) => `• ${shortDateLabel(d)}: ${fmtINR(dateDebits[d])}`);
+
+	const todayCreditLines =
+		todayCreditsList.length === 0
+			? [`➕ Credits / Collections Today: Nil`]
+			: [
+					`➕ Credits / Collections Today (+${fmtINR(todayCreditsTotal)}):`,
+					...todayCreditsList.map((x, idx) => `   ${idx + 1}. ${x.label} — ${fmtINR(x.amount)}`),
+					`   ➜ Total Credits Today: ${fmtINR(todayCreditsTotal)}`,
+				];
+
+	const todayDebitLines =
+		todayDebitsList.length === 0
+			? [`➖ Debits Today: Nil`]
+			: [
+					`➖ Debits Today (-${fmtINR(todayDebitsTotal)}):`,
+					...todayDebitsList.map((x, idx) => `   ${idx + 1}. ${x.label} — ${fmtINR(x.amount)}`),
+					`   ➜ Total Debits Today: ${fmtINR(todayDebitsTotal)}`,
+				];
+
+	const todayNetStr =
+		todayNet === 0
+			? "Nil"
+			: todayNet > 0
+				? `+${fmtINR(todayNet)}`
+				: `-${fmtINR(Math.abs(todayNet))}`;
+
+	return [
+		`🤖 ERP BOT • ${accLabel} Passbook EOD (9:30 PM)`,
+		`🏦 ${accLabel} • ${coName}`,
+		`📅 Period: ${fmtDateDisplay(monthStartStr)} to ${fmtDateDisplay(istDateStr)} • 🔒 Owner & Dipali Only`,
+		`=========================================`,
+		`💰 Month Opening Balance (${fmtDateDisplay(monthStartStr)}): ${fmtINR(monthOpening)}`,
+		``,
+		`📆 Date-wise Credits (${shortDateLabel(monthStartStr)} – ${fmtDateDisplay(istDateStr)}):`,
+		...creditDateLines,
+		`────────────────────`,
+		`➜ Total Month Credits (In): ${fmtAmtOrNil(totalMonthCredits)}`,
+		``,
+		`📆 Date-wise Debits (${shortDateLabel(monthStartStr)} – ${fmtDateDisplay(istDateStr)}):`,
+		...debitDateLines,
+		`────────────────────`,
+		`➜ Total Month Debits (Out): ${fmtAmtOrNil(totalMonthDebits)}`,
+		``,
+		`=========================================`,
+		`📌 Today's Details (${fmtDateDisplay(istDateStr)}):`,
+		``,
+		...todayCreditLines,
+		``,
+		...todayDebitLines,
+		``,
+		`────────────────────`,
+		`📊 Today's Net (In − Out): ${todayNetStr}`,
+		``,
+		`=========================================`,
+		`🏦 Final Month Closing Summary:`,
+		`• (+) Total Month Credits (In): ${fmtINR(totalMonthCredits)}`,
+		`• (+) Month Opening Balance (${fmtDateDisplay(monthStartStr)}): ${fmtINR(monthOpening)}`,
+		`• (=) Total: ${fmtINR(monthPlusOpening)}`,
+		`• (-) Total Month Debits (Out): ${fmtINR(totalMonthDebits)}`,
+		`➜ Closing Balance (${fmtDateDisplay(istDateStr)}): ${fmtINR(closingBalance)}`,
+		`=========================================`,
+	].join("\n");
+}
+
+export function buildNightClosingBotChatRecords(
+	snapshot: ErpStateSnapshot,
+	istDateStr: string,
+	baseTimestampMs: number,
+): ChatMessageRecord[] {
+	const co = snapshot.company;
+	const records: ChatMessageRecord[] = [];
+	let offset = 0;
+
+	for (const st of INDIVIDUAL_EOD_STAFF) {
+		const ts = baseTimestampMs + offset++;
+		records.push({
+			id: `bot_auto_eod_staff_${co}_${st.key}_${istDateStr}`,
+			channel: co,
+			senderId: "ERP_BOT",
+			senderName: "🤖 ERP BOT",
+			senderRole: "System Bot",
+			isBot: true,
+			text: buildStaffIndividualEodReport(snapshot, istDateStr, st),
+			metadata: {
+				type: "AUTO_STAFF_EOD",
+				reportType: "closing",
+				tabCategory: "DAILY_REPORTS",
+				targetStaff: st.fullName,
+				staffKey: st.key,
+				ownerOnly: false,
+				ownerAndAccountantOnly: false,
+				date: istDateStr,
+				scheduled: true,
+				company: co,
+			},
+			createdAt: new Date(ts).toISOString(),
+			timestamp: ts,
+		});
+	}
+
+	{
+		const ts = baseTimestampMs + offset++;
+		records.push({
+			id: `bot_auto_eod_dipali_${co}_${istDateStr}`,
+			channel: co,
+			senderId: "ERP_BOT",
+			senderName: "🤖 ERP BOT",
+			senderRole: "System Bot",
+			isBot: true,
+			text: buildDipaliOfficeEodReport(snapshot, istDateStr),
+			metadata: {
+				type: "AUTO_DIPALI_OFFICE_EOD",
+				reportType: "closing",
+				tabCategory: "DAILY_REPORTS",
+				targetStaff: "DIPALI",
+				ownerOnly: false,
+				ownerAndAccountantOnly: false,
+				date: istDateStr,
+				scheduled: true,
+				company: co,
+			},
+			createdAt: new Date(ts).toISOString(),
+			timestamp: ts,
+		});
+	}
+
+	const bankAccounts = COMPANY_LEDGER_BANKS[co] || [];
+	for (const acc of bankAccounts) {
+		const ts = baseTimestampMs + offset++;
+		records.push({
+			id: `bot_auto_bank_passbook_${co}_${acc.id}_${istDateStr}`,
+			channel: co,
+			senderId: "ERP_BOT",
+			senderName: "🤖 ERP BOT",
+			senderRole: "System Bot",
+			isBot: true,
+			text: buildBankPassbookEodReport(snapshot, istDateStr, acc.id),
+			metadata: {
+				type: "AUTO_BANK_PASSBOOK_EOD",
+				reportType: "closing",
+				tabCategory: "BANK_PASSBOOK",
+				bankAccountId: acc.id,
+				bankAccountName: acc.shortName,
+				ownerOnly: true,
+				ownerAndAccountantOnly: true,
+				date: istDateStr,
+				scheduled: true,
+				company: co,
+			},
+			createdAt: new Date(ts).toISOString(),
+			timestamp: ts,
+		});
+	}
+
+	return records;
+}
+
 export function buildDailyBotChatRecord(
 	snapshot: ErpStateSnapshot,
 	reportType: DailyBotReportType,
@@ -1308,6 +2266,9 @@ export function buildDailyBotChatRecord(
 		metadata: {
 			type: reportType === "morning" ? "AUTO_MORNING_REPORT" : "AUTO_CLOSING_REPORT",
 			reportType,
+			tabCategory: "DAILY_REPORTS",
+			ownerOnly: false,
+			ownerAndAccountantOnly: false,
 			date: istDateStr,
 			scheduled: true,
 			company: co,
@@ -1491,6 +2452,19 @@ export function isOwnerOrPrashikStaffName(staffName: string): boolean {
 		norm.includes("ROSHAN") ||
 		norm.includes("OWNER") ||
 		norm.includes("ADMIN")
+	);
+}
+
+export function isOwnerOrAccountantStaffName(staffName: string): boolean {
+	const norm = normalizeStaffMatchKey(staffName);
+	if (!norm) return false;
+	return (
+		norm.includes("SHYAM") ||
+		norm.includes("ROSHAN") ||
+		norm.includes("OWNER") ||
+		norm.includes("ADMIN") ||
+		norm.includes("DIPALI") ||
+		norm.includes("ACCOUNTANT")
 	);
 }
 

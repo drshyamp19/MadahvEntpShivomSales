@@ -43,11 +43,10 @@ export default defineConfig(({ mode }) => {
 				? {}
 				: {
 						triggers: [
+							// 07:00 AM IST (UTC+05:30) = 01:30 UTC (Morning Opening Brief)
+							triggers.scheduled({ schedule: "30 1 * * *" }),
 							// 08:00 AM IST (UTC+05:30) = 02:30 UTC (Flush overnight / next-day queued SMS)
 							triggers.scheduled({ schedule: "30 2 * * *" }),
-							// 08:30 AM IST (UTC+05:30) = 03:00 UTC
-							triggers.scheduled({ schedule: "0 3 * * *" }),
-							triggers.scheduled({ schedule: "0 3 * * *" }),
 							// 08:40 AM IST (UTC+05:30) = 03:10 UTC (10 mins after Morning Opening Brief: Cheque Due/Overdue Alert)
 							triggers.scheduled({ schedule: "10 3 * * *" }),
 							// 05:00 PM IST (UTC+05:30) = 11:30 UTC (Evening-before alert for tomorrow's undeposited cheques)

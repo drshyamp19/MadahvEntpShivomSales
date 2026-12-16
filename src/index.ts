@@ -16,11 +16,14 @@ import {
 	buildAutoDailyReportId,
 	buildChequeAlertChatRecord,
 	buildDailyBotChatRecord,
+	buildNightClosingBotChatRecords,
 	buildTargetedChequePushPlans,
 	type DailyBotReportType,
+	doesTokenMatchCollector,
 	type FcmTokenEntry,
 	getDueTodayAndOverdueCheques,
 	getTomorrowUndepositedCheques,
+	isOwnerOrAccountantStaffName,
 	resolveScheduledReportType,
 	resolveScheduledTaskKind,
 	toIstDateStr,
@@ -97,70 +100,134 @@ async function postAutomatedDailyBotReports(options: {
 	const posted: CompanyKey[] = [];
 	const skipped: CompanyKey[] = [];
 	const reports: Array<{ company: CompanyKey; id: string; text: string }> = [];
-	const postedBotMessages: Array<{ company: CompanyKey; id: string; text: string }> = [];
+	const postedBotMessages: Array<{
+		company: CompanyKey;
+		id: string;
+		text: string;
+		metadata?: Record<string, unknown>;
+	}> = [];
 
 	for (let i = 0; i < targets.length; i++) {
 		const co = targets[i];
 		const stub = getLedgerStub(co);
 		const snapshot = await stub.getSnapshot(co);
-		const expectedId = buildAutoDailyReportId(options.reportType, co, istDateStr);
-		const alreadyExists = (snapshot.chatMessages || []).some(
-			(m: ErpRecord) => m && m.id === expectedId,
-		);
+		const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
 
-		if (alreadyExists && !options.force) {
-			skipped.push(co);
-			continue;
+		const candidateRecords =
+			options.reportType === "morning"
+				? [buildDailyBotChatRecord(snapshot, "morning", istDateStr, baseTs + i)]
+				: buildNightClosingBotChatRecords(snapshot, istDateStr, baseTs + i * 20);
+
+		let companyPostedAny = false;
+		for (const botMsg of candidateRecords) {
+			const alreadyExists = (snapshot.chatMessages || []).some(
+				(m: ErpRecord) => m && m.id === botMsg.id,
+			);
+			if (alreadyExists && !options.force) {
+				continue;
+			}
+
+			await stub.upsertRecord(co, "chatMessages", botMsg, actor, true, "System Bot");
+			await getLedgerStub(otherCo)
+				.upsertRecord(otherCo, "chatMessages", botMsg, actor, true, "System Bot")
+				.catch((err: unknown) => {
+					console.error(
+						JSON.stringify({
+							message: "daily_bot_chat_cross_sync_failed",
+							company: co,
+							otherCo,
+							id: botMsg.id,
+							error: err instanceof Error ? err.message : String(err),
+						}),
+					);
+				});
+
+			companyPostedAny = true;
+			reports.push({ company: co, id: botMsg.id, text: botMsg.text });
+			postedBotMessages.push({
+				company: co,
+				id: botMsg.id,
+				text: botMsg.text,
+				metadata:
+					botMsg.metadata && typeof botMsg.metadata === "object"
+						? (botMsg.metadata as Record<string, unknown>)
+						: undefined,
+			});
 		}
 
-		const botMsg = buildDailyBotChatRecord(snapshot, options.reportType, istDateStr, baseTs + i);
-		await stub.upsertRecord(co, "chatMessages", botMsg, actor, true, "System Bot");
-
-		const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
-		await getLedgerStub(otherCo)
-			.upsertRecord(otherCo, "chatMessages", botMsg, actor, true, "System Bot")
-			.catch((err: unknown) => {
-				console.error(
-					JSON.stringify({
-						message: "daily_bot_chat_cross_sync_failed",
-						company: co,
-						otherCo,
-						id: botMsg.id,
-						error: err instanceof Error ? err.message : String(err),
-					}),
-				);
-			});
-
-		posted.push(co);
-		reports.push({ company: co, id: botMsg.id, text: botMsg.text });
-		postedBotMessages.push({ company: co, id: botMsg.id, text: botMsg.text });
+		if (companyPostedAny) posted.push(co);
+		else skipped.push(co);
 	}
 
 	if (options.sendPush !== false && postedBotMessages.length > 0) {
 		try {
-			const [mTokens, sTokens] = await Promise.all([
-				getLedgerStub("MADHAV").getFcmTokens(),
-				getLedgerStub("SHIVOM").getFcmTokens(),
-			]);
-			const uniqueTokens = Array.from(new Set([...mTokens, ...sTokens]));
-			if (uniqueTokens.length > 0) {
-				await Promise.allSettled(
-					postedBotMessages.map((msg) => {
-						const coLabel = msg.company === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
-						const previewLines = msg.text.split("\n").slice(0, 3).join(" • ");
-						const preview =
-							previewLines.length > 140 ? `${previewLines.slice(0, 137)}...` : previewLines;
-						return sendFcmPushNotification(uniqueTokens, {
-							title: `🤖 ERP BOT • ${coLabel}`,
-							body: preview,
-							data: {
-								type: "chat",
-								company: msg.company,
-								id: msg.id,
-							},
-						});
-					}),
-				);
+			if (options.reportType === "morning") {
+				const [mTokens, sTokens] = await Promise.all([
+					getLedgerStub("MADHAV").getFcmTokens(),
+					getLedgerStub("SHIVOM").getFcmTokens(),
+				]);
+				const uniqueTokens = Array.from(new Set([...mTokens, ...sTokens]));
+				if (uniqueTokens.length > 0) {
+					await Promise.allSettled(
+						postedBotMessages.map((msg) => {
+							const coLabel = msg.company === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+							const previewLines = msg.text.split("\n").slice(0, 3).join(" • ");
+							const preview =
+								previewLines.length > 140 ? `${previewLines.slice(0, 137)}...` : previewLines;
+							return sendFcmPushNotification(uniqueTokens, {
+								title: `🤖 ERP BOT • ${coLabel}`,
+								body: preview,
+								data: {
+									type: "chat",
+									company: msg.company,
+									id: msg.id,
+								},
+							});
+						}),
+					);
+				}
+			} else {
+				const tokenEntries = await getMergedFcmTokenEntries();
+				if (tokenEntries.length > 0) {
+					await Promise.allSettled(
+						postedBotMessages.map((msg) => {
+							const meta = msg.metadata || {};
+							const msgType = String(meta.type || "");
+							let targetTokens: string[] = [];
+							if (meta.ownerAndAccountantOnly === true || msgType === "AUTO_BANK_PASSBOOK_EOD") {
+								targetTokens = tokenEntries
+									.filter((e) => isOwnerOrAccountantStaffName(e.staff))
+									.map((e) => e.token);
+							} else if (msgType === "AUTO_STAFF_EOD" && meta.targetStaff) {
+								const tStaff = String(meta.targetStaff);
+								targetTokens = tokenEntries
+									.filter((e) => doesTokenMatchCollector(e.staff, tStaff))
+									.map((e) => e.token);
+							} else if (msgType === "AUTO_DIPALI_OFFICE_EOD") {
+								targetTokens = tokenEntries
+									.filter((e) => isOwnerOrAccountantStaffName(e.staff))
+									.map((e) => e.token);
+							} else {
+								targetTokens = tokenEntries.map((e) => e.token);
+							}
+							const uniqueTargets = Array.from(new Set(targetTokens));
+							if (uniqueTargets.length === 0) return Promise.resolve();
+							const coLabel = msg.company === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+							const previewLines = msg.text.split("\n").slice(0, 3).join(" • ");
+							const preview =
+								previewLines.length > 140 ? `${previewLines.slice(0, 137)}...` : previewLines;
+							return sendFcmPushNotification(uniqueTargets, {
+								title: `🤖 ERP BOT • ${coLabel}`,
+								body: preview,
+								data: {
+									type: "chat",
+									company: msg.company,
+									id: msg.id,
+								},
+							});
+						}),
+					);
+				}
 			}
 		} catch (pushErr) {
 			console.error("Scheduled daily bot FCM push failed:", pushErr);
@@ -964,9 +1031,25 @@ export default {
 				for (const m of [...(snapshot.chatMessages || []), ...otherChatMessages]) {
 					if (m && m.id) mergedChatMap.set(String(m.id), m);
 				}
-				const mergedChatMessages = Array.from(mergedChatMap.values()).sort(
-					(a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0),
-				);
+				const canViewBankPassbook =
+					session.isAdmin ||
+					isOwnerOrAccountantStaffName(session.name) ||
+					String(session.role || "").toLowerCase() === "accountant";
+				const mergedChatMessages = Array.from(mergedChatMap.values())
+					.filter((m) => {
+						const meta =
+							m && typeof m.metadata === "object"
+								? (m.metadata as Record<string, unknown>)
+								: null;
+						if (
+							meta &&
+							(meta.ownerAndAccountantOnly === true || meta.type === "AUTO_BANK_PASSBOOK_EOD")
+						) {
+							return canViewBankPassbook;
+						}
+						return true;
+					})
+					.sort((a, b) => Number(a.timestamp || 0) - Number(b.timestamp || 0));
 				return jsonNoStore({
 					ok: true,
 					...snapshot,

@@ -4042,7 +4042,7 @@
 							</div>
 						</div>
 
-						<!-- Message Filter Pills: All / Team / Bot -->
+						<!-- Message Filter Pills: All / Team / Daily Reports / Bot / Bank A/c -->
 						<div class="chat-filter-bar">
 							<button
 								type="button"
@@ -4062,11 +4062,28 @@
 							</button>
 							<button
 								type="button"
+								id="chatFilterBtn_DAILY_REPORTS"
+								class="chat-filter-pill"
+								onclick="setChatFilter('DAILY_REPORTS')"
+							>
+								📋 Daily Reports
+							</button>
+							<button
+								type="button"
 								id="chatFilterBtn_BOT"
 								class="chat-filter-pill"
 								onclick="setChatFilter('BOT')"
 							>
 								🤖 Bot
+							</button>
+							<button
+								type="button"
+								id="chatFilterBtn_BANK_PASSBOOK"
+								class="chat-filter-pill"
+								style="display: none;"
+								onclick="setChatFilter('BANK_PASSBOOK')"
+							>
+								🏦 Bank A/c 🔒
 							</button>
 							<div
 								id="ownerManualBotReportWrap"
@@ -38210,6 +38227,16 @@ ${closingNote}`;
 				return false;
 			}
 
+			function isOwnerOrAccountantLoggedIn() {
+				if (isRealOwnerLoggedIn()) return true;
+				if (typeof currentStaff !== "undefined" && currentStaff) {
+					const role = String(currentStaff.role || "").toLowerCase();
+					const name = String(currentStaff.name || "").toUpperCase();
+					if (role === "accountant" || name.includes("DIPALI")) return true;
+				}
+				return false;
+			}
+
 			function getChatCurrentUser() {
 				if (typeof currentStaff !== "undefined" && currentStaff) {
 					return {
@@ -38296,7 +38323,15 @@ ${closingNote}`;
 			}
 
 			function renderChatFilterPills() {
-				["ALL", "TEAM", "BOT"].forEach((f) => {
+				const canSeeBankTab = isOwnerOrAccountantLoggedIn();
+				if (currentChatFilter === "BANK_PASSBOOK" && !canSeeBankTab) {
+					currentChatFilter = "ALL";
+				}
+				const bankBtn = document.getElementById("chatFilterBtn_BANK_PASSBOOK");
+				if (bankBtn) {
+					bankBtn.style.display = canSeeBankTab ? "inline-flex" : "none";
+				}
+				["ALL", "TEAM", "DAILY_REPORTS", "BOT", "BANK_PASSBOOK"].forEach((f) => {
 					const el = document.getElementById(`chatFilterBtn_${f}`);
 					if (el) {
 						el.classList.toggle("active", currentChatFilter === f);
@@ -38320,7 +38355,7 @@ ${closingNote}`;
 						: "ALL";
 				const label =
 					type === "morning"
-						? "Morning Opening Brief (8:30 AM)"
+						? "Morning Opening Brief (7:00 AM)"
 						: "Daily Business Closing Report (9:30 PM)";
 				const coLabel =
 					targetCo === "ALL"
@@ -38647,13 +38682,33 @@ ${closingNote}`;
 				if (!container) return;
 				const allMsgs = Array.isArray(state.chatMessages) ? state.chatMessages : [];
 
+				const canSeeBankPassbook = isOwnerOrAccountantLoggedIn();
+				const DAILY_REPORT_TYPES = new Set([
+					"AUTO_MORNING_REPORT",
+					"AUTO_CLOSING_REPORT",
+					"AUTO_STAFF_EOD",
+					"AUTO_DIPALI_OFFICE_EOD",
+				]);
+
 				const filtered = allMsgs.filter((m) => {
 					if (!m) return false;
+					const meta = m.metadata && typeof m.metadata === "object" ? m.metadata : {};
+					const mType = String(meta.type || "");
+					const isBankPassbook =
+						meta.tabCategory === "BANK_PASSBOOK" || mType === "AUTO_BANK_PASSBOOK_EOD";
+					const isOwnerAccountantOnly = Boolean(meta.ownerAndAccountantOnly) || isBankPassbook;
+					if (isOwnerAccountantOnly && !canSeeBankPassbook) return false;
+
 					const matchesChannel = currentChatChannel === "ALL" || m.channel === currentChatChannel || m.channel === "ALL";
 					if (!matchesChannel) return false;
 					const isBot = Boolean(m.isBot || m.senderId === "ERP_BOT");
+					const isDailyReport =
+						meta.tabCategory === "DAILY_REPORTS" || DAILY_REPORT_TYPES.has(mType);
+
 					if (currentChatFilter === "TEAM") return !isBot;
-					if (currentChatFilter === "BOT") return isBot;
+					if (currentChatFilter === "DAILY_REPORTS") return isDailyReport;
+					if (currentChatFilter === "BANK_PASSBOOK") return isBankPassbook;
+					if (currentChatFilter === "BOT") return isBot && !isDailyReport && !isBankPassbook;
 					return true;
 				});
 

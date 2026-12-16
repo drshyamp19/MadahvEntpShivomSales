@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
 	buildAutoChequeAlertId,
 	buildAutoDailyReportId,
+	buildBankPassbookEodReport,
 	buildChequeAlertChatRecord,
 	buildDailyBotChatRecord,
+	buildDipaliOfficeEodReport,
 	buildMorningOpeningReport,
+	buildNightClosingBotChatRecords,
 	buildNightClosingReport,
 	buildTargetedChequePushPlans,
 	getDueTodayAndOverdueCheques,
 	getTomorrowUndepositedCheques,
+	isOwnerOrAccountantStaffName,
 	nextDateStr,
 	resolveScheduledReportType,
 	resolveScheduledTaskKind,
@@ -223,6 +227,7 @@ function createSampleSnapshot(company: "MADHAV" | "SHIVOM" = "MADHAV"): ErpState
 
 describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 	it("maps UTC cron schedules and IST timestamps accurately", () => {
+		expect(resolveScheduledReportType("30 1 * * *", Date.UTC(2026, 11, 10, 1, 30, 0))).toBe("morning");
 		expect(resolveScheduledReportType("0 3 * * *", Date.UTC(2026, 11, 10, 3, 0, 0))).toBe("morning");
 		expect(toIstDateStr(Date.UTC(2026, 11, 10, 3, 0, 0))).toBe("2026-12-10");
 		expect(resolveScheduledReportType("0 16 * * *", Date.UTC(2026, 11, 10, 16, 0, 0))).toBe("closing");
@@ -234,7 +239,7 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		const snap = createSampleSnapshot("MADHAV");
 		const text = buildMorningOpeningReport(snap, "2026-12-09");
 
-		expect(text).toContain("Morning Brief (8:30 AM)");
+		expect(text).toContain("Morning Brief (7:00 AM)");
 		expect(text).toContain("🏢 Madhav Enterprises • 📅 09 Dec 2026");
 		expect(text).not.toContain("Madhav IOB Account:");
 		expect(text).not.toContain("Bank Balance (Opening):");
@@ -424,6 +429,7 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 	});
 
 	it("resolves scheduled task kinds for daily reports and 8:40 AM / 5:00 PM cheque alerts", () => {
+		expect(resolveScheduledTaskKind("30 1 * * *")).toBe("morning_report");
 		expect(resolveScheduledTaskKind("0 3 * * *")).toBe("morning_report");
 		expect(resolveScheduledTaskKind("10 3 * * *")).toBe("morning_cheque_alert");
 		expect(resolveScheduledTaskKind("30 11 * * *")).toBe("evening_cheque_alert");
@@ -531,5 +537,72 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 			"tok_shyam",
 			"tok_vikram",
 		]);
+	});
+
+	it("builds separate Staff EOD, Dipali Office EOD, and Owner/Dipali-only Bank Passbook EOD records", () => {
+		const madhavSnap = createSampleSnapshot("MADHAV");
+		const madhavRecs = buildNightClosingBotChatRecords(
+			madhavSnap,
+			"2026-12-09",
+			Date.UTC(2026, 11, 9, 16, 0, 0),
+		);
+		expect(madhavRecs).toHaveLength(5);
+
+		const gopalRec = madhavRecs.find((r) => r.id.includes("_GOPAL_"));
+		const gopalMeta = gopalRec?.metadata as Record<string, unknown> | undefined;
+		expect(gopalMeta?.tabCategory).toBe("DAILY_REPORTS");
+		expect(gopalMeta?.ownerAndAccountantOnly).toBe(false);
+		expect(gopalRec?.text).toContain("Staff Daily EOD (9:30 PM)");
+		expect(gopalRec?.text).toContain("Gopal Ambagade");
+		expect(gopalRec?.text).toContain("Cash in Hand / Handover Pending: ₹800.00");
+		expect(gopalRec?.text).toContain("Final Month Total: ₹2,000.00");
+
+		const vikramRec = madhavRecs.find((r) => r.id.includes("_VIKRAM_"));
+		expect(vikramRec?.text).not.toContain("- Cash:");
+		expect(vikramRec?.text).toContain("Clearance Pending Cheques: ₹500.00");
+		expect(vikramRec?.text).toContain("Final Month Total: ₹500.00");
+
+		const dipaliRec = madhavRecs.find((r) => r.id.includes("_dipali_"));
+		const dipaliMeta = dipaliRec?.metadata as Record<string, unknown> | undefined;
+		expect(dipaliMeta?.tabCategory).toBe("DAILY_REPORTS");
+		expect(dipaliMeta?.ownerAndAccountantOnly).toBe(false);
+		expect(dipaliRec?.text).toContain("Daily Accounts & Office EOD (9:30 PM)");
+		expect(dipaliRec?.text).toContain("Prashik Hajare (Office Cash Box):");
+		expect(dipaliRec?.text).toContain("Bank Deposit (IOB): ₹500.00");
+		expect(dipaliRec?.text).toContain("Other Cash Holders (Directors):");
+		expect(dipaliRec?.text).toContain("Roshan: Nil");
+		expect(dipaliRec?.text).toContain("Shyam: Nil");
+
+		const iobPassbook = madhavRecs.find((r) => r.id.includes("_bank_passbook_MADHAV_IOB_"));
+		const iobMeta = iobPassbook?.metadata as Record<string, unknown> | undefined;
+		expect(iobMeta?.tabCategory).toBe("BANK_PASSBOOK");
+		expect(iobMeta?.ownerAndAccountantOnly).toBe(true);
+		expect(iobPassbook?.text).toContain("Madhav IOB Account Passbook EOD (9:30 PM)");
+		expect(iobPassbook?.text).toContain("Final Month Closing Summary:");
+
+		const shivomSnap = createSampleSnapshot("SHIVOM");
+		const shivomRecs = buildNightClosingBotChatRecords(
+			shivomSnap,
+			"2026-12-09",
+			Date.UTC(2026, 11, 9, 16, 0, 0),
+		);
+		expect(shivomRecs).toHaveLength(7);
+		const dipaliShivomText = buildDipaliOfficeEodReport(shivomSnap, "2026-12-09");
+		expect(dipaliShivomText).toContain("Bank Deposit (Roshan A/c): ₹500.00");
+
+		shivomSnap.bankDeposits.push({ id: "BD_DEF", date: "2026-12-09", amount: 250 });
+		const savitaPassbook = buildBankPassbookEodReport(shivomSnap, "2026-12-09", "SAVITA");
+		expect(savitaPassbook).toContain("Cash Deposit — ₹250.00");
+		expect(savitaPassbook).toContain("Closing Balance (09 Dec 2026):");
+
+		const prashikPassbook = buildBankPassbookEodReport(shivomSnap, "2026-12-09", "PRASHIK");
+		expect(prashikPassbook).toContain("Total Month Credits (In): Nil");
+		expect(prashikPassbook).toContain("Total Month Debits (Out): Nil");
+
+		expect(isOwnerOrAccountantStaffName("SHYAM PIMPLKAR")).toBe(true);
+		expect(isOwnerOrAccountantStaffName("ROSHAN THAKRE")).toBe(true);
+		expect(isOwnerOrAccountantStaffName("DIPALI")).toBe(true);
+		expect(isOwnerOrAccountantStaffName("PRASHIK HAJARE")).toBe(false);
+		expect(isOwnerOrAccountantStaffName("GOPAL AMBAGADE")).toBe(false);
 	});
 });
