@@ -404,6 +404,8 @@ interface PendingChequeRow {
 
 interface CashAndChequesResult {
 	prashikInHand: number;
+	roshanInHand: number;
+	shyamInHand: number;
 	gopalInHand: number;
 	gopalPendingApprovalAmt: number;
 	otherCashHolders: Array<{ name: string; amount: number }>;
@@ -411,6 +413,8 @@ interface CashAndChequesResult {
 	pendingCheques: PendingChequeRow[];
 	pendingChequesTotal: number;
 }
+
+const OWNER_CASH_SPLIT_DATE = "2026-12-14";
 
 function formatStaffShortName(rawName: unknown): string {
 	const clean = asText(rawName).trim();
@@ -425,14 +429,15 @@ function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndChequesResult
 		"GOPAL AMBAGADE": 0,
 	};
 	let otherOfficeCash = 0;
+	let legacyOwnerCash = 0;
+	let shyamSeparateCash = 0;
+	let roshanSeparateCash = 0;
 	const otherStaffCash: Record<string, number> = {};
 
 	const isOfficeCollector = (n: string): boolean =>
 		!n ||
 		n.includes("OWNER") ||
 		n.includes("ADMIN") ||
-		n.includes("SHYAM") ||
-		n.includes("ROSHAN") ||
 		n.includes("DIPALI") ||
 		n.includes("DHANSHYAM") ||
 		n.includes("ACCOUNTANT");
@@ -442,24 +447,33 @@ function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndChequesResult
 		if (c.mode !== "Cash") continue;
 		const amt = Number(c.amount || 0);
 		const spName = asText(c.salespersonName).trim().toUpperCase();
+		const cDate = recordDateOnly(c.date);
 		if (spName.includes("VIKARAM") || spName.includes("VIKRAM")) {
-			// Vikram does not have Cash permission
 			continue;
 		}
 		if (spName.includes("GOPAL")) spCash["GOPAL AMBAGADE"] += amt;
 		else if (spName.includes("PRASHIK")) spCash["PRASHIK HAJARE"] += amt;
-		else if (isOfficeCollector(spName)) otherOfficeCash += amt;
+		else if (spName.includes("SHYAM")) {
+			if (cDate >= OWNER_CASH_SPLIT_DATE) shyamSeparateCash += amt;
+			else legacyOwnerCash += amt;
+		} else if (spName.includes("ROSHAN")) {
+			if (cDate >= OWNER_CASH_SPLIT_DATE) roshanSeparateCash += amt;
+			else legacyOwnerCash += amt;
+		} else if (isOfficeCollector(spName)) otherOfficeCash += amt;
 		else otherStaffCash[spName] = (otherStaffCash[spName] || 0) + amt;
 	}
 
 	const handoversAccepted: Record<string, number> = { "GOPAL AMBAGADE": 0 };
 	const handoversPending: Record<string, number> = { "GOPAL AMBAGADE": 0 };
 	const otherHandoversAccepted: Record<string, number> = {};
-	let totalHandedToPrashikAccepted = 0;
+	let toPrashikAccepted = 0;
+	let toShyamAccepted = 0;
+	let toRoshanAccepted = 0;
 
 	for (const h of asArray(snapshot.cashHandovers)) {
 		const amt = Number(h.amount || 0);
 		const from = asText(h.fromStaffName).trim().toUpperCase();
+		const to = asText(h.toStaffName || "PRASHIK HAJARE").trim().toUpperCase();
 		const isAccepted = h.status === "Accepted" || h.status === "Received";
 		const isPending = h.status === "Pending";
 
@@ -471,7 +485,11 @@ function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndChequesResult
 			if (isAccepted) otherHandoversAccepted[from] = (otherHandoversAccepted[from] || 0) + amt;
 		}
 
-		if (isAccepted) totalHandedToPrashikAccepted += amt;
+		if (isAccepted) {
+			if (to.includes("SHYAM")) toShyamAccepted += amt;
+			else if (to.includes("ROSHAN")) toRoshanAccepted += amt;
+			else toPrashikAccepted += amt;
+		}
 	}
 
 	// All cash Gopal collected that Prashik has NOT accepted yet remains with Gopal
@@ -492,21 +510,33 @@ function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndChequesResult
 		}
 	}
 
-	const totalBankDeposits = asArray(snapshot.bankDeposits).reduce(
-		(s, b) => s + Number(b.amount || 0),
-		0,
-	);
-	const totalCashExpenses = asArray(snapshot.expenses)
-		.filter(
-			(e) =>
-				e.mode === "Cash" &&
-				(e.status === "Paid" || e.status === "Salary Advance" || !e.status),
-		)
-		.reduce((s, e) => s + Number(e.amount || 0), 0);
+	let prashikOut = 0;
+	let roshanOut = 0;
+	let shyamOut = 0;
+	const addOutBySource = (src: unknown, amt: number) => {
+		const s = asText(src, "PRASHIK").trim().toUpperCase();
+		if (s.includes("ROSHAN")) roshanOut += amt;
+		else if (s.includes("SHYAM")) shyamOut += amt;
+		else prashikOut += amt;
+	};
+
+	for (const b of asArray(snapshot.bankDeposits)) {
+		addOutBySource(b.cashSource, Number(b.amount || 0));
+	}
+	for (const e of asArray(snapshot.expenses)) {
+		if (
+			e.mode === "Cash" &&
+			(e.status === "Paid" || e.status === "Salary Advance" || !e.status)
+		) {
+			addOutBySource(e.cashSource, Number(e.amount || 0));
+		}
+	}
 	const cashOpening = Number((snapshot.settings && snapshot.settings.cashOpeningBalance) || 0);
-	const cashSupPayments = asArray(snapshot.supplierPayments)
-		.filter((p) => p.mode === "Cash")
-		.reduce((s, p) => s + Number(p.amount || 0), 0);
+	for (const p of asArray(snapshot.supplierPayments)) {
+		if (p.mode === "Cash") {
+			addOutBySource(p.cashSource, Number(p.amount || 0));
+		}
+	}
 
 	let contraCashIn = 0;
 	let contraCashOut = 0;
@@ -520,18 +550,20 @@ function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndChequesResult
 		cashOpening +
 		spCash["PRASHIK HAJARE"] +
 		otherOfficeCash +
-		totalHandedToPrashikAccepted +
+		legacyOwnerCash +
+		toPrashikAccepted +
 		contraCashIn;
 	const prashikInHand = Number(
-		Math.max(
-			0,
-			prashikTotalReceived - totalBankDeposits - totalCashExpenses - cashSupPayments - contraCashOut,
-		).toFixed(2),
+		Math.max(0, prashikTotalReceived - prashikOut - contraCashOut).toFixed(2),
 	);
+	const roshanInHand = Number(Math.max(0, roshanSeparateCash + toRoshanAccepted - roshanOut).toFixed(2));
+	const shyamInHand = Number(Math.max(0, shyamSeparateCash + toShyamAccepted - shyamOut).toFixed(2));
 
 	const totalCashInHand = Number(
 		(
 			prashikInHand +
+			roshanInHand +
+			shyamInHand +
 			gopalInHand +
 			otherCashHolders.reduce((s, x) => s + x.amount, 0)
 		).toFixed(2),
@@ -565,6 +597,8 @@ function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndChequesResult
 
 	return {
 		prashikInHand,
+		roshanInHand,
+		shyamInHand,
 		gopalInHand,
 		gopalPendingApprovalAmt,
 		otherCashHolders,
@@ -893,6 +927,8 @@ function buildCashLines(cash: CashAndChequesResult, mode: "opening" | "closing")
 	return [
 		header,
 		`• Prashik Hajare (Office Cash Box): ${fmtINR(cash.prashikInHand)}`,
+		...(cash.roshanInHand > 0 ? [`• Roshan Thakre (Owner Cash): ${fmtINR(cash.roshanInHand)}`] : []),
+		...(cash.shyamInHand > 0 ? [`• Shyam Pimplkar (Owner Cash): ${fmtINR(cash.shyamInHand)}`] : []),
 		`• ${gopalLabel}: ${fmtINR(cash.gopalInHand)}`,
 		...cash.otherCashHolders.map((h) => `• ${h.name} (In Hand): ${fmtINR(h.amount)}`),
 		`💼 Total Cash in Hand: ${fmtINR(cash.totalCashInHand)}`,
@@ -1369,11 +1405,21 @@ function computePrashikCashFlowForDate(
 			continue;
 		}
 		if (sp.includes("ROSHAN")) {
-			roshanInHand += amt;
+			if (d >= OWNER_CASH_SPLIT_DATE) {
+				roshanInHand += amt;
+			} else {
+				if (d && d < istDateStr) prashikBeforeIn += amt;
+				else if (d === istDateStr) selfCashToday += amt;
+			}
 			continue;
 		}
 		if (sp.includes("SHYAM")) {
-			shyamInHand += amt;
+			if (d >= OWNER_CASH_SPLIT_DATE) {
+				shyamInHand += amt;
+			} else {
+				if (d && d < istDateStr) prashikBeforeIn += amt;
+				else if (d === istDateStr) selfCashToday += amt;
+			}
 			continue;
 		}
 
@@ -1436,6 +1482,15 @@ function computePrashikCashFlowForDate(
 		const d = recordDateOnly(b.date);
 		if (d && d > istDateStr) continue;
 		const amt = Number(b.amount || 0);
+		const src = asText(b.cashSource, "PRASHIK").trim().toUpperCase();
+		if (src.includes("ROSHAN")) {
+			roshanInHand -= amt;
+			continue;
+		}
+		if (src.includes("SHYAM")) {
+			shyamInHand -= amt;
+			continue;
+		}
 		if (d && d < istDateStr) {
 			prashikBeforeOut += amt;
 		} else if (d === istDateStr) {
@@ -1454,6 +1509,15 @@ function computePrashikCashFlowForDate(
 			const d = recordDateOnly(e.date);
 			if (d && d > istDateStr) continue;
 			const amt = Number(e.amount || 0);
+			const src = asText(e.cashSource, "PRASHIK").trim().toUpperCase();
+			if (src.includes("ROSHAN")) {
+				roshanInHand -= amt;
+				continue;
+			}
+			if (src.includes("SHYAM")) {
+				shyamInHand -= amt;
+				continue;
+			}
 			if (d && d < istDateStr) prashikBeforeOut += amt;
 			else if (d === istDateStr) cashExpensesToday += amt;
 		}
@@ -1465,6 +1529,15 @@ function computePrashikCashFlowForDate(
 		const d = recordDateOnly(p.date);
 		if (d && d > istDateStr) continue;
 		const amt = Number(p.amount || 0);
+		const src = asText(p.cashSource, "PRASHIK").trim().toUpperCase();
+		if (src.includes("ROSHAN")) {
+			roshanInHand -= amt;
+			continue;
+		}
+		if (src.includes("SHYAM")) {
+			shyamInHand -= amt;
+			continue;
+		}
 		if (d && d < istDateStr) prashikBeforeOut += amt;
 		else if (d === istDateStr) cashSupPaymentsToday += amt;
 	}
