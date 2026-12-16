@@ -4786,8 +4786,12 @@
 								<input
 									type="text"
 									id="inwardSupplierName"
+									list="supplierDatalist"
+									autocomplete="off"
 									class="form-control"
-									placeholder="e.g. Greenchef Appliances Ltd."
+									placeholder="Select or type supplier..."
+									onfocus="populateSupplierDatalist()"
+									oninput="onInwardSupplierNameInput()"
 								/>
 							</div>
 							<div class="form-group">
@@ -41052,6 +41056,26 @@ ${closingNote}`;
 					.sort((a, b) => b.netPayable - a.netPayable);
 			}
 
+			function populateSupplierDatalist() {
+				const rows = computeSupplierSummaries();
+				const dl = document.getElementById("supplierDatalist");
+				if (dl) {
+					dl.innerHTML = rows.map((r) => `<option value="${escapeHtml(r.name)}">${escapeHtml(r.gstin || "")}</option>`).join("");
+				}
+				return rows;
+			}
+
+			function onInwardSupplierNameInput() {
+				const val = (document.getElementById("inwardSupplierName")?.value || "").trim().toLowerCase();
+				if (!val) return;
+				const match = computeSupplierSummaries().find((r) => r.name.toLowerCase() === val);
+				const gstInp = document.getElementById("inwardSupplierGstin");
+				if (match && match.gstin && gstInp && !gstInp.value.trim()) {
+					gstInp.value = match.gstin;
+					if (typeof updateInwardItcPreview === "function") updateInwardItcPreview();
+				}
+			}
+
 			function renderSuppliersSubTab() {
 				populateAccountingBankDropdowns();
 				const today = getLocalTodayStr();
@@ -41075,11 +41099,7 @@ ${closingNote}`;
 					dnNoInp.value = "DN-" + String(maxDn + 1).padStart(3, "0");
 				}
 
-				const rows = computeSupplierSummaries();
-				const dl = document.getElementById("supplierDatalist");
-				if (dl) {
-					dl.innerHTML = rows.map((r) => `<option value="${escapeHtml(r.name)}">${escapeHtml(r.gstin || "")}</option>`).join("");
-				}
+				const rows = populateSupplierDatalist();
 
 				const totPurchased = rows.reduce((s, r) => s + r.purchased, 0);
 				const totPaid = rows.reduce((s, r) => s + r.paid, 0);
