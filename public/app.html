@@ -5088,7 +5088,7 @@
 											<div id="ordPartyDueAlert" style="font-size: 0.76rem; margin-top: 4px"></div>
 										</div>
 										<div id="ordRetailFieldsWrap" style="display: none">
-											<div style="margin-bottom: 8px">
+											<div style="margin-bottom: 8px; position: relative">
 												<label style="margin: 0 0 4px 0; font-weight: 600; display: block">
 													Customer / Staff Name *
 												</label>
@@ -5099,6 +5099,11 @@
 													placeholder="Type customer or staff name..."
 													autocomplete="off"
 												/>
+												<div
+													id="ordRetailCustomerSuggestions"
+													class="custom-autocomplete-dropdown"
+													style="display: none"
+												></div>
 											</div>
 											<div>
 												<label style="margin: 0 0 4px 0; font-weight: 600; display: block; font-size: 0.78rem; color: #475569;">
@@ -14267,6 +14272,31 @@
 					},
 				});
 
+				// 1b. Order Memo Retail Customer / Staff Autocomplete
+				setupAutocomplete({
+					inputId: "ordRetailCustomerName",
+					dropdownId: "ordRetailCustomerSuggestions",
+					getItems: () => getRetailCustomerAndStaffItems(),
+					renderItem: (item, q) => renderRetailCustomerAutocompleteItem(item, q),
+					onEmpty: (q) =>
+						`<div style="padding:10px 12px;text-align:center;color:#64748b;font-size:0.82rem;background:#ffffff;">✨ New entry: "<strong>${escapeHtml(q)}</strong>" — continue typing or press Enter</div>`,
+					onSelect: (selectedName) => {
+						const match = getRetailCustomerAndStaffItems().find(
+							(it) => it.name.toLowerCase() === String(selectedName || "").trim().toLowerCase(),
+						);
+						const mobInp = document.getElementById("ordRetailCustomerMobile");
+						const prodInp = document.getElementById("ordProductInput");
+						if (match && match.mobile && mobInp) {
+							mobInp.value = match.mobile;
+							if (prodInp) prodInp.focus();
+						} else if (mobInp && !mobInp.value.trim()) {
+							mobInp.focus();
+						} else if (prodInp) {
+							prodInp.focus();
+						}
+					},
+				});
+
 				// 2. Collection Party Autocomplete
 				setupAutocomplete({
 					inputId: "colPartyInput",
@@ -14507,6 +14537,100 @@
 						dropdown.style.display = "none";
 					}, 220);
 				});
+			}
+
+			function getRetailCustomerAndStaffItems() {
+				const staffMap = new Map();
+				const addStaff = (s) => {
+					const name = String((s && s.name) || "").trim();
+					if (!name) return;
+					const key = name.toLowerCase();
+					const mob = String((s && (s.mobile || s.phone)) || "")
+						.replace(/\D/g, "")
+						.slice(-10);
+					const role = String((s && s.role) || "Staff").trim();
+					if (!staffMap.has(key)) {
+						staffMap.set(key, {
+							name,
+							mobile: mob,
+							type: "staff",
+							role,
+							area: `Staff ${role}`,
+						});
+					} else if (mob && !staffMap.get(key).mobile) {
+						staffMap.get(key).mobile = mob;
+					}
+				};
+
+				(state.salespersons || []).forEach(addStaff);
+				(state.staff || []).forEach(addStaff);
+
+				const customerMap = new Map();
+				const orders = Array.isArray(state.orders) ? state.orders : [];
+				// Iterate from newest to oldest so recent customers and latest mobile numbers come first
+				for (let i = orders.length - 1; i >= 0; i--) {
+					const ord = orders[i];
+					if (!ord || !ord.isRetail) continue;
+					const name = String(ord.retailCustomerName || "").trim();
+					if (!name) continue;
+					const key = name.toLowerCase();
+					const mob = String(ord.retailCustomerMobile || "")
+						.replace(/\D/g, "")
+						.slice(-10);
+
+					if (staffMap.has(key)) {
+						if (mob && !staffMap.get(key).mobile) {
+							staffMap.get(key).mobile = mob;
+						}
+						continue;
+					}
+
+					if (!customerMap.has(key)) {
+						customerMap.set(key, {
+							name,
+							mobile: mob,
+							type: "customer",
+							area: "Previous Customer",
+							orderCount: 1,
+						});
+					} else {
+						const existing = customerMap.get(key);
+						existing.orderCount += 1;
+						if (mob && !existing.mobile) {
+							existing.mobile = mob;
+						}
+					}
+				}
+
+				const staffList = Array.from(staffMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+				const customerList = Array.from(customerMap.values());
+				return [...staffList, ...customerList];
+			}
+
+			function renderRetailCustomerAutocompleteItem(item, q) {
+				const isStaff = item.type === "staff";
+				const mobTxt = item.mobile ? `📞 ${item.mobile}` : "";
+				const infoTxt = isStaff
+					? [item.role ? `🏷️ ${item.role}` : "", mobTxt].filter(Boolean).join(" | ")
+					: [item.orderCount > 1 ? `🔁 ${item.orderCount} Orders` : "🕒 Previous Order", mobTxt]
+							.filter(Boolean)
+							.join(" | ");
+				const badgeClass = isStaff ? "pill-green" : "pill-gray";
+				const badgeLabel = isStaff ? "👤 Staff" : "🛒 Customer";
+
+				return `
+        <div class="custom-autocomplete-item" data-item-name="${escapeHtml(item.name)}">
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:700;color:#0f172a;font-size:0.92rem;word-break:break-word;">${escapeHtml(item.name)}</div>
+            ${infoTxt ? `<div style="font-size:0.75rem;color:#64748b;margin-top:2px;">${escapeHtml(infoTxt)}</div>` : ""}
+          </div>
+          <div style="text-align:right;flex-shrink:0;">
+            <span class="pill ${badgeClass}" style="font-size:0.72rem;padding:3px 7px;font-weight:700;">
+              ${badgeLabel}
+            </span>
+          </div>
+        </div>
+      `;
 			}
 
 			function renderPartyAutocompleteItem(p, q) {
