@@ -423,7 +423,7 @@ function formatStaffShortName(rawName: unknown): string {
 	return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
 }
 
-function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndChequesResult {
+export function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndChequesResult {
 	const spCash: Record<string, number> = {
 		"PRASHIK HAJARE": 0,
 		"GOPAL AMBAGADE": 0,
@@ -1370,7 +1370,7 @@ interface PrashikCashFlowResult {
 	totalOfficeCash: number;
 }
 
-function computePrashikCashFlowForDate(
+export function computePrashikCashFlowForDate(
 	snapshot: ErpStateSnapshot,
 	istDateStr: string,
 ): PrashikCashFlowResult {

@@ -10,6 +10,8 @@ import {
 	buildNightClosingBotChatRecords,
 	buildNightClosingReport,
 	buildTargetedChequePushPlans,
+	computeCashAndCheques,
+	computePrashikCashFlowForDate,
 	getDueTodayAndOverdueCheques,
 	getTomorrowUndepositedCheques,
 	isOwnerOrAccountantStaffName,
@@ -604,5 +606,55 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		expect(isOwnerOrAccountantStaffName("DIPALI")).toBe(true);
 		expect(isOwnerOrAccountantStaffName("PRASHIK HAJARE")).toBe(false);
 		expect(isOwnerOrAccountantStaffName("GOPAL AMBAGADE")).toBe(false);
+	});
+
+	it("maintains exact cash parity across Morning Brief, Dipali EOD, and Cash Handover rules (OWNER_CASH_SPLIT_DATE & cashSource)", () => {
+		const snap = createSampleSnapshot("SHIVOM");
+		// Legacy Roshan cash before 2026-12-14 goes to Prashik Office Box
+		snap.collections.push({
+			id: "COL_ROSHAN_LEGACY",
+			date: "2026-12-13",
+			partyId: "PTY1",
+			partyName: "GANESH TRADERS",
+			amount: 1000,
+			mode: "Cash",
+			salespersonName: "ROSHAN THAKRE",
+		});
+		// Roshan cash from 2026-12-14 onwards stays in Roshan's own hand
+		snap.collections.push({
+			id: "COL_ROSHAN_NEW",
+			date: "2026-12-15",
+			partyId: "PTY1",
+			partyName: "GANESH TRADERS",
+			amount: 5000,
+			mode: "Cash",
+			salespersonName: "ROSHAN THAKRE",
+		});
+		// Deposit from Roshan's cash source deducts from Roshan, not Prashik
+		snap.bankDeposits.push({
+			id: "BD_ROSHAN",
+			date: "2026-12-15",
+			amount: 1200,
+			depositAccount: "ROSHAN",
+			cashSource: "ROSHAN",
+		});
+
+		const cashSummary = computeCashAndCheques(snap);
+		const dipaliCash = computePrashikCashFlowForDate(snap, "2026-12-15");
+
+		expect(cashSummary.prashikInHand).toBe(dipaliCash.closingCash);
+		expect(cashSummary.roshanInHand).toBe(dipaliCash.roshanInHand);
+		expect(cashSummary.shyamInHand).toBe(dipaliCash.shyamInHand);
+		expect(cashSummary.gopalInHand).toBe(dipaliCash.gopalInHand);
+		expect(cashSummary.roshanInHand).toBe(3800);
+		expect(cashSummary.prashikInHand).toBe(2500);
+
+		const morning = buildMorningOpeningReport(snap, "2026-12-15");
+		const dipali = buildDipaliOfficeEodReport(snap, "2026-12-15");
+		expect(morning).toContain("Prashik Hajare (Office Cash Box): ₹2,500.00");
+		expect(morning).toContain("Roshan Thakre (Owner Cash): ₹3,800.00");
+		expect(dipali).toContain("Closing Cash With Prashik: ₹2,500.00");
+		expect(dipali).toContain("Roshan: ₹3,800.00");
+		expect(dipali).toContain("Total Office Cash (Prashik + Directors): ₹6,300.00");
 	});
 });

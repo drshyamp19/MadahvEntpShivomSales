@@ -29181,6 +29181,24 @@ ${closingNote}`;
             Bank / UPI Inflow: <strong>${fmtINR(totalBankAmt)}</strong>
           </div>
         </div>
+        ${
+					!isSalesperson && typeof getCashSummary === "function"
+						? (() => {
+								const cs = getCashSummary();
+								return `<div style="padding:8px 14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;font-size:11px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;">
+          <div>
+            <strong>Office Cash Box (Prashik):</strong> ${fmtINR(cs.prashikInHand)}
+            ${cs.roshanInHand > 0 ? ` &nbsp;|&nbsp; <strong>Roshan:</strong> ${fmtINR(cs.roshanInHand)}` : ""}
+            ${cs.shyamInHand > 0 ? ` &nbsp;|&nbsp; <strong>Shyam:</strong> ${fmtINR(cs.shyamInHand)}` : ""}
+            ${cs.gopalInHand > 0 ? ` &nbsp;|&nbsp; <strong>Gopal:</strong> ${fmtINR(cs.gopalInHand)}` : ""}
+          </div>
+          <div style="font-weight:800;color:#15803d;">
+            Total Cash in Hand: ${fmtINR(cs.totalCashInHand)}
+          </div>
+        </div>`;
+							})()
+						: ""
+				}
 
         <!-- Sign-off Block -->
         <div style="margin-top:20px;padding-top:10px;border-top:1px solid #cbd5e1;display:flex;justify-content:space-between;align-items:flex-end;font-size:10.5px;">
