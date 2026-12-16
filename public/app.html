@@ -9104,8 +9104,15 @@
 				<form onsubmit="confirmOwnerPayExpense(event)">
 					<input type="hidden" id="ownerPayType" value="expense" />
 					<input type="hidden" id="ownerPayTargetId" value="" />
-					<div class="form-group" style="margin-bottom: 10px;">
-						<label style="font-weight: 700;">Pay From (Payment Mode) *</label>
+					<div id="ownerPayAdvanceAdjustWrap" style="display: none; margin-bottom: 10px; padding: 8px 10px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px;">
+						<label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; color: #166534; font-size: 0.85rem; margin: 0;">
+							<input type="checkbox" id="ownerPayAdjustAdvanceChk" onchange="updateOwnerPayAdvancePreview()" />
+							<span id="ownerPayAdjustAdvanceLabel">⛽ Auto-Adjust Available Petrol Advance</span>
+						</label>
+						<div id="ownerPayNetBreakdown" style="margin-top: 6px; font-size: 0.8rem; color: #15803d;"></div>
+					</div>
+					<div class="form-group" id="ownerPayModeGroup" style="margin-bottom: 10px;">
+						<label id="ownerPayModeLabel" style="font-weight: 700;">Pay From (Payment Mode) *</label>
 						<select id="ownerPayMode" class="form-control" onchange="toggleOwnerPayBankGroup()" required>
 							<option value="PettyCash" selected>💼 Expense Account (Petty Cash)</option>
 							<option value="Cash">💵 Cash (Counter)</option>
@@ -32512,10 +32519,54 @@ ${closingNote}`;
 				openOwnerPayModal("expense", expId);
 			}
 
+			let ownerPayCurrentTotAmt = 0;
+			let ownerPayCurrentAdvBal = 0;
+
 			function toggleOwnerPayBankGroup() {
-				const mode = document.getElementById("ownerPayMode")?.value || "PettyCash";
+				const modeEl = document.getElementById("ownerPayMode");
+				const mode = modeEl?.value || "PettyCash";
 				const grp = document.getElementById("ownerPayBankGroup");
-				if (grp) grp.style.display = mode === "Bank" ? "block" : "none";
+				const modeGrp = document.getElementById("ownerPayModeGroup");
+				const showMode = !modeGrp || modeGrp.style.display !== "none";
+				if (grp) grp.style.display = showMode && mode === "Bank" ? "block" : "none";
+			}
+
+			function updateOwnerPayAdvancePreview() {
+				const type = document.getElementById("ownerPayType")?.value || "expense";
+				const advWrap = document.getElementById("ownerPayAdvanceAdjustWrap");
+				const chk = document.getElementById("ownerPayAdjustAdvanceChk");
+				const breakdownEl = document.getElementById("ownerPayNetBreakdown");
+				const modeGrp = document.getElementById("ownerPayModeGroup");
+				const modeLabel = document.getElementById("ownerPayModeLabel");
+				const modeEl = document.getElementById("ownerPayMode");
+				if (type !== "petrol_staff_all" || ownerPayCurrentAdvBal <= 0) {
+					if (advWrap) advWrap.style.display = "none";
+					if (modeGrp) modeGrp.style.display = "block";
+					if (modeLabel) modeLabel.textContent = "Pay From (Payment Mode) *";
+					toggleOwnerPayBankGroup();
+					return;
+				}
+				const isAdj = Boolean(chk && chk.checked);
+				const adjusted = isAdj ? Number(Math.min(ownerPayCurrentAdvBal, ownerPayCurrentTotAmt).toFixed(2)) : 0;
+				const netPayable = Number(Math.max(0, ownerPayCurrentTotAmt - adjusted).toFixed(2));
+				if (breakdownEl) {
+					breakdownEl.innerHTML = isAdj
+						? `Total Bill: <strong>${fmtINR(ownerPayCurrentTotAmt)}</strong> &nbsp;|&nbsp; Advance Adjusted: <strong>-${fmtINR(adjusted)}</strong> &nbsp;|&nbsp; Net Payable: <strong style="color:#0f172a;">${fmtINR(netPayable)}</strong>`
+						: `Full amount <strong>${fmtINR(ownerPayCurrentTotAmt)}</strong> will be paid without deducting Advance.`;
+				}
+				if (isAdj && netPayable <= 0) {
+					if (modeEl) modeEl.value = "PetrolAdvance";
+					if (modeGrp) modeGrp.style.display = "none";
+				} else {
+					if (modeGrp) modeGrp.style.display = "block";
+					if (modeEl && modeEl.value === "PetrolAdvance") modeEl.value = "Bank";
+					if (modeLabel) {
+						modeLabel.textContent = isAdj && adjusted > 0
+							? `Pay Remaining ${fmtINR(netPayable)} From *`
+							: "Pay From (Payment Mode) *";
+					}
+				}
+				toggleOwnerPayBankGroup();
 			}
 
 			function getBankAccountsList() {
@@ -32546,8 +32597,11 @@ ${closingNote}`;
 					.filter((k) => k.entryType === "advance")
 					.reduce((s, k) => s + Number(k.amount || 0), 0);
 				const totalAdjusted = logs
-					.filter((k) => k.entryType !== "advance" && k.status === "Paid" && k.mode === "PetrolAdvance")
-					.reduce((s, k) => s + Number(k.amount || 0), 0);
+					.filter((k) => k.entryType !== "advance" && k.status === "Paid")
+					.reduce((s, k) => {
+						if (k.mode === "PetrolAdvance") return s + Number(k.amount || 0);
+						return s + Number(k.advanceAdjusted || 0);
+					}, 0);
 				return {
 					totalGiven: Number(totalGiven.toFixed(2)),
 					totalAdjusted: Number(totalAdjusted.toFixed(2)),
@@ -32565,8 +32619,18 @@ ${closingNote}`;
 				populateBankSelectOptions("ownerPayBankAccount");
 				const modeEl = document.getElementById("ownerPayMode");
 				const advOpt = document.getElementById("ownerPayModePetrolAdvOpt");
+				const advWrap = document.getElementById("ownerPayAdvanceAdjustWrap");
+				const advChk = document.getElementById("ownerPayAdjustAdvanceChk");
+				const advLbl = document.getElementById("ownerPayAdjustAdvanceLabel");
+				const modeGrp = document.getElementById("ownerPayModeGroup");
+				const modeLabel = document.getElementById("ownerPayModeLabel");
+				if (advWrap) advWrap.style.display = "none";
+				if (modeGrp) modeGrp.style.display = "block";
+				if (modeLabel) modeLabel.textContent = "Pay From (Payment Mode) *";
+				ownerPayCurrentTotAmt = 0;
+				ownerPayCurrentAdvBal = 0;
 				const isPetrolType = type === "petrol_single" || type === "petrol_staff_all";
-				if (advOpt) advOpt.style.display = isPetrolType ? "" : "none";
+				if (advOpt) advOpt.style.display = type === "petrol_single" ? "" : "none";
 				if (modeEl) modeEl.value = "PettyCash";
 				toggleOwnerPayBankGroup();
 
@@ -32630,6 +32694,8 @@ ${closingNote}`;
 					const totKm = pending.reduce((s, k) => s + Number(k.totalKm || 0), 0);
 					const totAmt = pending.reduce((s, k) => s + Number(k.amount || 0), 0);
 					const advBal = getStaffPetrolAdvanceSummary(staffName).balance;
+					ownerPayCurrentTotAmt = Number(totAmt.toFixed(2));
+					ownerPayCurrentAdvBal = advBal;
 					if (advOpt) advOpt.textContent = `⛽ Adjust from Petrol Advance (Bal: ${fmtINR(advBal)})`;
 					if (titleEl) titleEl.textContent = "✅ Pay All Pending Petrol Claims";
 					if (sumBox) {
@@ -32641,8 +32707,17 @@ ${closingNote}`;
 						`;
 					}
 					if (proofWrap) proofWrap.style.display = "none";
-					if (modeEl) modeEl.value = advBal >= totAmt && totAmt > 0 ? "PetrolAdvance" : "Bank";
-					toggleOwnerPayBankGroup();
+					if (advBal > 0 && advWrap && advChk) {
+						advWrap.style.display = "block";
+						advChk.checked = true;
+						if (advLbl) advLbl.textContent = `⛽ Auto-Adjust Available Petrol Advance (${fmtINR(advBal)})`;
+						if (modeEl) modeEl.value = advBal >= totAmt && totAmt > 0 ? "PetrolAdvance" : "Bank";
+						updateOwnerPayAdvancePreview();
+					} else {
+						if (advOpt) advOpt.style.display = "";
+						if (modeEl) modeEl.value = "Bank";
+						toggleOwnerPayBankGroup();
+					}
 				}
 				openModal("ownerPayExpenseModal");
 			}
@@ -32694,34 +32769,64 @@ ${closingNote}`;
 					await saveRecord("pettyCashKmLogs", km);
 					showToast(mode === "PetrolAdvance" ? `⛽ Adjusted ${fmtINR(km.amount)} from ${km.staff}'s Petrol Advance!` : `✅ Petrol Paid: ${fmtINR(km.amount)} to ${km.staff}!`);
 				} else if (type === "petrol_staff_all") {
-					const pending = (state.pettyCashKmLogs || []).filter(
-						(k) => k.entryType !== "advance" && k.staff === targetId && !isPetrolKmOpen(k) && k.status === "Pending",
-					);
+					const pending = (state.pettyCashKmLogs || [])
+						.filter((k) => k.entryType !== "advance" && k.staff === targetId && !isPetrolKmOpen(k) && k.status === "Pending")
+						.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
 					if (pending.length === 0) {
 						alert("No completed Pending petrol entries to pay.");
 						return;
 					}
-					const totAmt = pending.reduce((s, k) => s + Number(k.amount || 0), 0);
-					if (mode === "PetrolAdvance") {
-						const advBal = getStaffPetrolAdvanceSummary(targetId).balance;
-						if (advBal < totAmt) {
-							alert(`Insufficient Petrol Advance balance for ${targetId} (Available: ${fmtINR(advBal)}, Required: ${fmtINR(totAmt)}). Please give advance first or select Bank / Cash.`);
-							return;
-						}
-					} else if ((mode === "PettyCash" || mode === "Cash") && totAmt > 10000) {
-						alert("⚠️ GST & Income Tax Rule (Sec 40A(3)): Total payout above ₹10,000 must be paid via Bank / Online UPI.");
+					const totAmt = Number(pending.reduce((s, k) => s + Number(k.amount || 0), 0).toFixed(2));
+					const advBal = getStaffPetrolAdvanceSummary(targetId).balance;
+					const adjChk = document.getElementById("ownerPayAdjustAdvanceChk");
+					const useAutoAdjust = Boolean(adjChk && adjChk.checked && advBal > 0);
+					const adjAmt = useAutoAdjust
+						? Number(Math.min(advBal, totAmt).toFixed(2))
+						: (mode === "PetrolAdvance" ? totAmt : 0);
+					const netPayable = Number(Math.max(0, totAmt - adjAmt).toFixed(2));
+
+					if (mode === "PetrolAdvance" && !useAutoAdjust && advBal < totAmt) {
+						alert(`Insufficient Petrol Advance balance for ${targetId} (Available: ${fmtINR(advBal)}, Required: ${fmtINR(totAmt)}). Please tick Auto-Adjust Advance or select Bank / Cash.`);
+						return;
+					}
+					if (netPayable > 10000 && (mode === "PettyCash" || mode === "Cash")) {
+						alert("⚠️ GST & Income Tax Rule (Sec 40A(3)): Net payout above ₹10,000 must be paid via Bank / Online UPI.");
 						return;
 					}
 					const nowIso = new Date().toISOString();
+					let remAdv = adjAmt;
 					for (const km of pending) {
+						const entryAmt = Number(km.amount || 0);
 						km.status = "Paid";
-						km.mode = mode;
-						km.bankAccount = bankAccount;
 						km.paidAt = nowIso;
 						km.paidBy = "Owner (Admin)";
+						if (remAdv >= entryAmt) {
+							km.mode = "PetrolAdvance";
+							km.bankAccount = null;
+							km.advanceAdjusted = entryAmt;
+							km.netPaid = 0;
+							remAdv = Number((remAdv - entryAmt).toFixed(2));
+						} else if (remAdv > 0) {
+							km.mode = mode === "PetrolAdvance" ? "Bank" : mode;
+							km.bankAccount = km.mode === "Bank" ? bankAccount : null;
+							km.advanceAdjusted = remAdv;
+							km.netPaid = Number((entryAmt - remAdv).toFixed(2));
+							remAdv = 0;
+						} else {
+							km.mode = mode;
+							km.bankAccount = bankAccount;
+							km.advanceAdjusted = 0;
+							km.netPaid = entryAmt;
+						}
 						await saveRecord("pettyCashKmLogs", km);
 					}
-					showToast(mode === "PetrolAdvance" ? `⛽ Adjusted all ${pending.length} entries (${fmtINR(totAmt)}) from ${targetId}'s Petrol Advance!` : `✅ Paid all ${pending.length} petrol entries (${fmtINR(totAmt)}) to ${targetId}!`);
+					if (adjAmt > 0 && netPayable > 0) {
+						showToast(`⛽ Adjusted ${fmtINR(adjAmt)} from Advance + Paid ${fmtINR(netPayable)} via ${mode}!`);
+					} else if (adjAmt > 0) {
+						showToast(`⛽ Adjusted all ${pending.length} entries (${fmtINR(totAmt)}) from ${targetId}'s Petrol Advance!`);
+					} else {
+						showToast(`✅ Paid all ${pending.length} petrol entries (${fmtINR(totAmt)}) to ${targetId}!`);
+					}
 				}
 				closeModal("ownerPayExpenseModal");
 				renderExpensesTab();
@@ -34173,7 +34278,7 @@ ${closingNote}`;
 						const stBadge = isOpen
 							? `<span class="badge" style="background:#fef3c7;color:#92400e;font-weight:700;">🌅 Morning Open</span>`
 							: (k.status === "Paid"
-								? `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:700;">🟢 Paid${k.mode === "PetrolAdvance" ? " (Adv)" : ""}</span>`
+								? `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:700;">🟢 Paid${k.mode === "PetrolAdvance" ? " (Adv)" : (Number(k.advanceAdjusted || 0) > 0 ? " (Part Adv)" : "")}</span>`
 								: `<span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:700;">🔴 Pending</span>`);
 						const startBtn = k.startPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.startPhoto)}', 'Start Meter (${k.startKm} km)')">📷</button>` : "";
 						const endBtn = k.endPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.endPhoto)}', 'End Meter (${k.endKm} km)')">📷</button>` : "";
