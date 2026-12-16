@@ -11958,6 +11958,49 @@
 			</div>
 		</div>
 
+		<!-- ==================== EDIT SUPPLIER MODAL ==================== -->
+		<div class="modal-backdrop" id="editSupplierModal">
+			<div class="modal" style="max-width: 520px">
+				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px">
+					<h3 style="margin: 0; color: var(--primary)">✏️ Edit Supplier / Party</h3>
+					<button type="button" class="btn btn-sm" style="background: #e2e8f0" onclick="closeModal('editSupplierModal')">✕ Close</button>
+				</div>
+				<form onsubmit="handleUpdateSupplier(event)">
+					<input type="hidden" id="editSupOrigName" />
+					<input type="hidden" id="editSupId" />
+					<div class="form-grid" style="grid-template-columns: 1fr 1fr; gap: 10px">
+						<div class="form-group" style="grid-column: 1 / -1">
+							<label>Supplier / Party Name *</label>
+							<input type="text" id="editSupName" class="form-control" required />
+						</div>
+						<div class="form-group">
+							<label>Mobile</label>
+							<input type="text" id="editSupMobile" class="form-control" placeholder="10-digit mobile" />
+						</div>
+						<div class="form-group">
+							<label>Supplier GSTIN</label>
+							<input type="text" id="editSupGstin" class="form-control" placeholder="15-char GSTIN" style="text-transform: uppercase" />
+						</div>
+						<div class="form-group">
+							<label>Opening Payable (₹)</label>
+							<input type="number" id="editSupOpeningBal" class="form-control" step="0.01" />
+						</div>
+						<div class="form-group">
+							<label>Address / City</label>
+							<input type="text" id="editSupAddress" class="form-control" placeholder="City / State" />
+						</div>
+					</div>
+					<p style="font-size: 0.78rem; color: var(--muted); margin: 10px 0 14px">
+						Note: Changing the Supplier Name will automatically update all linked Purchase Bills, Supplier Payments, and Debit Notes.
+					</p>
+					<div style="display: flex; justify-content: flex-end; gap: 8px">
+						<button type="button" class="btn btn-outline" onclick="closeModal('editSupplierModal')">Cancel</button>
+						<button type="submit" class="btn btn-primary" id="editSupSaveBtn">Save Changes</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
 		<!-- ==================== SUPPLIER LEDGER DRAWER MODAL ==================== -->
 		<div class="modal-backdrop" id="supplierLedgerModal">
 			<div class="modal modal-lg">
@@ -41102,7 +41145,8 @@ ${closingNote}`;
 							<td class="text-right" style="color:#16a34a;">${fmtINR(r.paid)}</td>
 							<td class="text-right" style="color:#0284c7;">${fmtINR(r.debitNotes)}</td>
 							<td class="text-right" style="font-weight:800;color:${r.netPayable > 0 ? "#dc2626" : "#16a34a"};">${fmtINR(r.netPayable)}</td>
-							<td class="text-center">
+							<td class="text-center" style="white-space:nowrap;">
+								<button type="button" class="btn btn-outline btn-sm" onclick="openEditSupplierModal('${escapeHtml(r.name).replace(/'/g, "\\'")}')">✏️ Edit</button>
 								<button type="button" class="btn btn-outline btn-sm" onclick="openSupplierLedgerModal('${escapeHtml(r.name).replace(/'/g, "\\'")}')">📒 Ledger</button>
 							</td>
 						</tr>`,
@@ -41177,6 +41221,99 @@ ${closingNote}`;
 				if (await saveRecord("suppliers", rec)) {
 					e.target.reset();
 					showToast(`✅ Supplier "${name}" saved!`);
+				}
+			}
+
+			function openEditSupplierModal(supplierName) {
+				const supKey = String(supplierName || "").trim().toLowerCase();
+				const summary = computeSupplierSummaries().find((r) => r.name.toLowerCase() === supKey);
+				const existing = (state.suppliers || []).find((s) => (s.name || "").trim().toLowerCase() === supKey);
+
+				document.getElementById("editSupOrigName").value = summary ? summary.name : supplierName;
+				document.getElementById("editSupId").value = existing ? existing.id : "";
+				document.getElementById("editSupName").value = summary ? summary.name : supplierName;
+				document.getElementById("editSupMobile").value = (existing && existing.mobile) || (summary && summary.mobile) || "";
+				document.getElementById("editSupGstin").value = (existing && existing.gstin) || (summary && summary.gstin) || "";
+				document.getElementById("editSupOpeningBal").value = existing ? Number(existing.openingBalance || 0) : Number(summary?.opening || 0);
+				document.getElementById("editSupAddress").value = (existing && existing.address) || (summary && summary.address) || "";
+
+				openModal("editSupplierModal");
+			}
+
+			async function handleUpdateSupplier(e) {
+				e.preventDefault();
+				const origName = (document.getElementById("editSupOrigName")?.value || "").trim();
+				const supId = (document.getElementById("editSupId")?.value || "").trim();
+				const newName = (document.getElementById("editSupName")?.value || "").trim();
+				if (!newName) return;
+
+				const mobile = (document.getElementById("editSupMobile")?.value || "").trim();
+				const gstin = (document.getElementById("editSupGstin")?.value || "").trim().toUpperCase();
+				const openingBalance = Number(document.getElementById("editSupOpeningBal")?.value || 0);
+				const address = (document.getElementById("editSupAddress")?.value || "").trim();
+
+				const origKey = origName.toLowerCase();
+				const newKey = newName.toLowerCase();
+				const nowIso = new Date().toISOString();
+
+				const btn = document.getElementById("editSupSaveBtn");
+				if (btn) {
+					btn.disabled = true;
+					btn.textContent = "Saving...";
+				}
+
+				try {
+					let linkedUpdated = 0;
+					if (origKey && origKey !== newKey) {
+						const billsToUpdate = (state.purchaseBills || []).filter(
+							(b) => String(b.supplierName || b.supplier || "").trim().toLowerCase() === origKey,
+						);
+						for (const b of billsToUpdate) {
+							const updatedBill = { ...b, supplierName: newName, updatedAt: nowIso };
+							if (b.supplier) updatedBill.supplier = newName;
+							if (await saveRecord("purchaseBills", updatedBill)) linkedUpdated++;
+						}
+
+						const paysToUpdate = (state.supplierPayments || []).filter(
+							(p) => String(p.supplierName || "").trim().toLowerCase() === origKey,
+						);
+						for (const p of paysToUpdate) {
+							if (await saveRecord("supplierPayments", { ...p, supplierName: newName, updatedAt: nowIso })) linkedUpdated++;
+						}
+
+						const dnsToUpdate = (state.debitNotes || []).filter(
+							(d) => String(d.supplierName || "").trim().toLowerCase() === origKey,
+						);
+						for (const d of dnsToUpdate) {
+							if (await saveRecord("debitNotes", { ...d, supplierName: newName, updatedAt: nowIso })) linkedUpdated++;
+						}
+					}
+
+					const existingTarget = !supId
+						? (state.suppliers || []).find((s) => (s.name || "").trim().toLowerCase() === origKey)
+						: null;
+					const finalId = supId || (existingTarget ? existingTarget.id : "SUP_" + Date.now());
+					const rec = {
+						id: finalId,
+						name: newName,
+						mobile,
+						gstin,
+						openingBalance,
+						address,
+						updatedAt: nowIso,
+					};
+
+					if (await saveRecord("suppliers", rec)) {
+						closeModal("editSupplierModal");
+						renderSuppliersSubTab();
+						const suffix = linkedUpdated > 0 ? ` (${linkedUpdated} linked records synced)` : "";
+						showToast(`✅ Supplier "${newName}" updated!${suffix}`);
+					}
+				} finally {
+					if (btn) {
+						btn.disabled = false;
+						btn.textContent = "Save Changes";
+					}
 				}
 			}
 
