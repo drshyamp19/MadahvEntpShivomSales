@@ -24799,40 +24799,66 @@ Thank you!`;
             `);
 						}
 
-						// C: Reminder: Cheques in Office Ready for Bank Deposit
+						// C: Reminder: Cheques in Office Ready for Bank Deposit (Due Today / Overdue & Due Tomorrow)
 						if (cs.chequesInOffice.length > 0) {
-							const officeSum = cs.chequesInOffice.reduce((s, c) => s + Number(c.amount || 0), 0);
+							const todayMidnight = new Date();
+							todayMidnight.setHours(0, 0, 0, 0);
+							const todayMs = todayMidnight.getTime();
+							const tomorrowMidnight = new Date(todayMidnight);
+							tomorrowMidnight.setDate(tomorrowMidnight.getDate() + 1);
+							const tomorrowMs = tomorrowMidnight.getTime();
+
+							const dueOfficeCheques = [];
+							const futureOfficeCheques = [];
+							cs.chequesInOffice.forEach((c) => {
+								const chqDateStr = String(c.chequeDate || c.date || "").slice(0, 10);
+								const chqDate = chqDateStr ? new Date(chqDateStr + "T00:00:00") : null;
+								const chqMs = chqDate && !isNaN(chqDate.getTime()) ? chqDate.getTime() : null;
+								if (chqMs === null || chqMs <= tomorrowMs) {
+									dueOfficeCheques.push({ c, chqMs });
+								} else {
+									futureOfficeCheques.push(c);
+								}
+							});
+
+							dueOfficeCheques.sort((a, b) => (a.chqMs || 0) - (b.chqMs || 0));
+							const dueOfficeSum = dueOfficeCheques.reduce((s, item) => s + Number(item.c.amount || 0), 0);
+							const futureOfficeSum = futureOfficeCheques.reduce((s, c) => s + Number(c.amount || 0), 0);
+
 							pCards.push(`
               <div class="card" style="background:#f0fdf4;border:2px solid #059669;padding:16px;margin-bottom:12px;">
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
                   <span style="font-size:1.6rem;">🏦</span>
                   <div>
-                    <h4 style="margin:0;color:#047857;font-size:1.05rem;">🔔 REMINDER: Cheques in Office Ready for Bank Deposit (${cs.chequesInOffice.length} Cheques - Total: ${fmtINR(officeSum)})</h4>
+                    <h4 style="margin:0;color:#047857;font-size:1.05rem;">🔔 REMINDER: Cheques in Office Ready for Bank Deposit (${dueOfficeCheques.length} Due Today / Tomorrow - Total: ${fmtINR(dueOfficeSum)})</h4>
                     <div style="font-size:0.8rem;color:#065f46;">
-                      These cheques are physically in office custody. Please deposit them into the assigned bank accounts (IOB / HDFC) and click 'Mark Deposited in Bank'.
+                      Showing cheques due today, overdue, or due tomorrow for bank deposit into assigned accounts (IOB / HDFC).
                     </div>
                   </div>
                 </div>
                 <div style="display:grid;gap:10px;">
-                  ${cs.chequesInOffice
-										.map(
-											(c) => {
-												const handedDateStr = c.chequeHandedDate || c.date;
-												let daysInOffice = 0;
-												if (handedDateStr) {
-													const d = new Date(handedDateStr + "T00:00:00");
-													if (!isNaN(d.getTime())) {
-														daysInOffice = Math.max(0, Math.floor((new Date() - d) / (1000 * 60 * 60 * 24)));
+                  ${dueOfficeCheques.length === 0
+										? `<div style="background:#ffffff;border:1px solid #bbf7d0;border-radius:8px;padding:12px 14px;font-size:0.85rem;color:#065f46;font-weight:600;">
+                        ✅ No cheques in office are due today or tomorrow.
+                      </div>`
+										: dueOfficeCheques
+												.map(({ c, chqMs }) => {
+													let dueBadge = "";
+													if (chqMs !== null) {
+														if (chqMs < todayMs) {
+															const overdueDays = Math.max(1, Math.round((todayMs - chqMs) / (1000 * 60 * 60 * 24)));
+															dueBadge = `<span class="pill pill-red" style="font-size:0.72rem;font-weight:700;margin-left:6px;">🔴 Overdue (${overdueDays}d)</span>`;
+														} else if (chqMs === todayMs) {
+															dueBadge = `<span class="pill pill-red" style="font-size:0.72rem;font-weight:700;margin-left:6px;">🔴 Due Today</span>`;
+														} else if (chqMs === tomorrowMs) {
+															dueBadge = `<span class="pill pill-yellow" style="font-size:0.72rem;font-weight:700;margin-left:6px;">🟡 Due Tomorrow</span>`;
+														}
 													}
-												}
-												const staleBadge = daysInOffice >= 3
-													? `<span class="pill pill-red" style="font-size:0.72rem;font-weight:700;margin-left:6px;">⚠️ ${daysInOffice}d in Office! Deposit Soon</span>`
-													: "";
 
-												return `
+													return `
                     <div style="background:#ffffff;border:1px solid #bbf7d0;border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
                       <div>
-                        <div style="font-size:0.95rem;font-weight:800;color:#1e293b;">${c.partyName} ${staleBadge}</div>
+                        <div style="font-size:0.95rem;font-weight:800;color:#1e293b;">${c.partyName} ${dueBadge}</div>
                         <div style="font-size:0.78rem;color:#64748b;">
                           Chq #${c.chequeNo || "-"} | ${c.chequeBank || "Bank"} | Date: ${fmtDate(c.chequeDate || c.date)} | Target Bank: <strong style="color:#047857;">${getAccShortName(c.depositAccount)}</strong>
                         </div>
@@ -24852,10 +24878,14 @@ Thank you!`;
                       </div>
                     </div>
                   `;
-											}
-										)
-										.join("")}
+												})
+												.join("")}
                 </div>
+                ${futureOfficeCheques.length > 0
+									? `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed #86efac;font-size:0.78rem;color:#065f46;">
+                      📅 Future-dated PDC Cheques in Office: <strong>${futureOfficeCheques.length} Cheques (${fmtINR(futureOfficeSum)})</strong> — visible in <em>Cheques &amp; Bank Accounts → Pending / Active</em>.
+                    </div>`
+									: ""}
               </div>
             `);
 						}
