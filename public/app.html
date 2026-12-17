@@ -4675,6 +4675,20 @@
 								+ New Order / Bill
 							</button>
 						</div>
+						<div id="chequeRegisterFilterTabs" style="display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px;background:#ffffff;border-bottom:1px solid #e2e8f0;">
+							<button type="button" class="btn btn-sm" data-chq-filter="pending" onclick="setChequeRegisterFilter('pending')" style="font-weight:700;padding:5px 12px;border-radius:999px;">
+								⏳ Pending / Active (<span id="chqTabCount-pending">0</span>)
+							</button>
+							<button type="button" class="btn btn-sm" data-chq-filter="deposited" onclick="setChequeRegisterFilter('deposited')" style="font-weight:700;padding:5px 12px;border-radius:999px;">
+								🏦 Deposited in Bank (<span id="chqTabCount-deposited">0</span>)
+							</button>
+							<button type="button" class="btn btn-sm" data-chq-filter="cleared" onclick="setChequeRegisterFilter('cleared')" style="font-weight:700;padding:5px 12px;border-radius:999px;">
+								🟢 Cleared / Bounced (<span id="chqTabCount-cleared">0</span>)
+							</button>
+							<button type="button" class="btn btn-sm" data-chq-filter="all" onclick="setChequeRegisterFilter('all')" style="font-weight:700;padding:5px 12px;border-radius:999px;">
+								📋 All (<span id="chqTabCount-all">0</span>)
+							</button>
+						</div>
 						<div class="table-wrap">
 							<table>
 								<thead>
@@ -6674,6 +6688,20 @@
 								📥 + Receive Cheque from Salesman
 							</button>
 						</div>
+						<div id="chequeRegisterFilterTabs" style="display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px;background:#ffffff;border-bottom:1px solid #e2e8f0;">
+							<button type="button" class="btn btn-sm" data-chq-filter="pending" onclick="setChequeRegisterFilter('pending')" style="font-weight:700;padding:5px 12px;border-radius:999px;">
+								⏳ Pending / Active (<span id="chqTabCount-pending">0</span>)
+							</button>
+							<button type="button" class="btn btn-sm" data-chq-filter="deposited" onclick="setChequeRegisterFilter('deposited')" style="font-weight:700;padding:5px 12px;border-radius:999px;">
+								🏦 Deposited in Bank (<span id="chqTabCount-deposited">0</span>)
+							</button>
+							<button type="button" class="btn btn-sm" data-chq-filter="cleared" onclick="setChequeRegisterFilter('cleared')" style="font-weight:700;padding:5px 12px;border-radius:999px;">
+								🟢 Cleared / Bounced (<span id="chqTabCount-cleared">0</span>)
+							</button>
+							<button type="button" class="btn btn-sm" data-chq-filter="all" onclick="setChequeRegisterFilter('all')" style="font-weight:700;padding:5px 12px;border-radius:999px;">
+								📋 All (<span id="chqTabCount-all">0</span>)
+							</button>
+						</div>
 						<div class="table-wrap">
 							<table>
 								<thead>
@@ -7441,6 +7469,20 @@
 								"
 							>
 								+ Add Purchase Bill (Stock)
+							</button>
+						</div>
+						<div id="chequeRegisterFilterTabs" style="display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px;background:#ffffff;border-bottom:1px solid #e2e8f0;">
+							<button type="button" class="btn btn-sm" data-chq-filter="pending" onclick="setChequeRegisterFilter('pending')" style="font-weight:700;padding:5px 12px;border-radius:999px;">
+								⏳ Pending / Active (<span id="chqTabCount-pending">0</span>)
+							</button>
+							<button type="button" class="btn btn-sm" data-chq-filter="deposited" onclick="setChequeRegisterFilter('deposited')" style="font-weight:700;padding:5px 12px;border-radius:999px;">
+								🏦 Deposited in Bank (<span id="chqTabCount-deposited">0</span>)
+							</button>
+							<button type="button" class="btn btn-sm" data-chq-filter="cleared" onclick="setChequeRegisterFilter('cleared')" style="font-weight:700;padding:5px 12px;border-radius:999px;">
+								🟢 Cleared / Bounced (<span id="chqTabCount-cleared">0</span>)
+							</button>
+							<button type="button" class="btn btn-sm" data-chq-filter="all" onclick="setChequeRegisterFilter('all')" style="font-weight:700;padding:5px 12px;border-radius:999px;">
+								📋 All (<span id="chqTabCount-all">0</span>)
 							</button>
 						</div>
 						<div class="table-wrap">
@@ -25332,6 +25374,31 @@ Thank you!`;
 				}
 
 				// 7. Render Office Cheques & Sales Team Cheque Register Table (Manager & Admin Only)
+				renderStaffChequesOfficeRegister();
+			}
+
+			let currentChequeRegisterFilter = "pending";
+
+			function getChequeRegisterCategory(c) {
+				const loc = c.chequeLocation || (c.chequeHandedToPrashik ? "AT_OFFICE" : "WITH_SALESPERSON");
+				if (c.chequeStatus === "Cleared" || loc === "CLEARED" || c.chequeStatus === "Bounced" || loc === "BOUNCED") {
+					return "cleared";
+				}
+				if (loc === "DEPOSITED_BANK") {
+					return "deposited";
+				}
+				return "pending";
+			}
+
+			function setChequeRegisterFilter(filter) {
+				currentChequeRegisterFilter = filter || "pending";
+				renderStaffChequesOfficeRegister();
+			}
+
+			function renderStaffChequesOfficeRegister() {
+				const canViewAllCash =
+					isAdminLoggedIn ||
+					(currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
 				const officeChequesCard = document.getElementById("staffChequesOfficeCard");
 				const officeChequesTbody = document.getElementById("staffChequesOfficeTbody");
 				const officeChequesBadge = document.getElementById("staffChequesOfficeCountBadge");
@@ -25350,17 +25417,40 @@ Thank you!`;
 						officeChequesBadge.textContent = `${inOfficeCount} In Office / ${allCheques.length} Total`;
 					}
 
-					if (allCheques.length === 0) {
+					const counts = { pending: 0, deposited: 0, cleared: 0, all: allCheques.length };
+					allCheques.forEach((c) => {
+						const cat = getChequeRegisterCategory(c);
+						if (counts[cat] !== undefined) counts[cat]++;
+					});
+					["pending", "deposited", "cleared", "all"].forEach((key) => {
+						const el = document.getElementById(`chqTabCount-${key}`);
+						if (el) el.textContent = counts[key];
+					});
+					document.querySelectorAll("#chequeRegisterFilterTabs [data-chq-filter]").forEach((btn) => {
+						const isActive = btn.getAttribute("data-chq-filter") === currentChequeRegisterFilter;
+						btn.style.background = isActive ? "#0f766e" : "#f1f5f9";
+						btn.style.color = isActive ? "#ffffff" : "#334155";
+						btn.style.border = isActive ? "1px solid #0f766e" : "1px solid #cbd5e1";
+					});
+
+					const filteredCheques =
+						currentChequeRegisterFilter === "all"
+							? allCheques
+							: allCheques.filter((c) => getChequeRegisterCategory(c) === currentChequeRegisterFilter);
+
+					if (filteredCheques.length === 0) {
 						officeChequesTbody.innerHTML = `
             <tr>
               <td colspan="8" class="text-center" style="color:var(--muted);padding:18px;">
-                No cheques recorded yet. Click <strong>'+ Receive Cheque from Salesman'</strong> to record and receive a cheque into the office box.
+                ${allCheques.length === 0
+									? "No cheques recorded yet. Click <strong>'+ Receive Cheque from Salesman'</strong> to record and receive a cheque into the office box."
+									: "No cheques found in this filter category."}
               </td>
             </tr>
           `;
 					} else {
 						// Sort descending by date
-						const sortedCheques = [...allCheques].sort(
+						const sortedCheques = [...filteredCheques].sort(
 							(a, b) => new Date(b.date || 0) - new Date(a.date || 0),
 						);
 						officeChequesTbody.innerHTML = sortedCheques
@@ -25370,7 +25460,17 @@ Thank you!`;
 								let locBadge = "";
 								let actionBtns = "";
 
-								if (loc === "WITH_SALESPERSON") {
+								if (c.chequeStatus === "Cleared" || loc === "CLEARED") {
+									locBadge =
+										'<span class="pill pill-green" style="font-weight:700;">🟢 Cleared</span>';
+									actionBtns =
+										'<span style="font-size:0.75rem;color:#15803d;font-weight:700;">✓ Cleared</span>';
+								} else if (c.chequeStatus === "Bounced" || loc === "BOUNCED") {
+									locBadge =
+										'<span class="pill pill-red" style="font-weight:700;">🔴 Bounced</span>';
+									actionBtns =
+										'<span style="font-size:0.75rem;color:#b91c1c;font-weight:700;">Bounced</span>';
+								} else if (loc === "WITH_SALESPERSON") {
 									locBadge = `<span class="pill pill-yellow" style="font-weight:700;">🚶 With ${c.salespersonName || "Salesperson"}</span>`;
 									actionBtns = `
                 <button type="button" class="btn btn-sm btn-teal" onclick="acceptChequeAtOffice('${c.id}')" style="padding:4px 10px;font-size:0.75rem;font-weight:700;white-space:nowrap;">
@@ -25414,16 +25514,6 @@ Thank you!`;
                 </div>
               `
 										: '<span style="font-size:0.75rem;color:#7c3aed;font-weight:700;">🏦 In Bank (Awaiting Clearance)</span>';
-								} else if (c.chequeStatus === "Cleared" || loc === "CLEARED") {
-									locBadge =
-										'<span class="pill pill-green" style="font-weight:700;">🟢 Cleared</span>';
-									actionBtns =
-										'<span style="font-size:0.75rem;color:#15803d;font-weight:700;">✓ Cleared</span>';
-								} else if (c.chequeStatus === "Bounced") {
-									locBadge =
-										'<span class="pill pill-red" style="font-weight:700;">🔴 Bounced</span>';
-									actionBtns =
-										'<span style="font-size:0.75rem;color:#b91c1c;font-weight:700;">Bounced</span>';
 								}
 
 								const proofBtn =
@@ -25444,6 +25534,7 @@ Thank you!`;
                 <td>
                   <strong>#${c.chequeNo || "-"}</strong>
                   <div style="font-size:0.75rem;color:var(--muted);">${c.chequeBank || "Bank"} ${proofBtn}</div>
+                  <div style="font-size:0.72rem;color:#0f766e;font-weight:600;">Chq Date: ${fmtDate(c.chequeDate || c.date)}</div>
                 </td>
                 <td class="text-right font-bold" style="color:#0f766e;font-size:0.95rem;">${fmtINR(c.amount)}</td>
                 <td>
