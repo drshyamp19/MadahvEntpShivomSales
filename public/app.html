@@ -35117,8 +35117,9 @@ ${closingNote}`;
 						Number(p.inwardStock || 0) +
 						returnedGood -
 						returnedToSupplier;
-					const dispatched = Math.max(0, rawDispatched - Number(p.stockDispatchedOffset || 0));
-					const totalStock = totalIn - dispatched;
+					const netDispatched = rawDispatched - Number(p.stockDispatchedOffset || 0);
+					const dispatched = Math.max(0, netDispatched);
+					const totalStock = totalIn - netDispatched;
 					const bookedStock = bookedByProd[p.id] || 0;
 					const available = totalStock - bookedStock;
 					return {
