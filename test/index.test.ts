@@ -888,31 +888,29 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 	});
 
 	it("enforces Owner-only Cancel Bill with dispatched warning & GST invoice preservation", async () => {
-		const ownerRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/auth/login`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ pin: "789987" }),
-		});
-		const ownerToken = ((await ownerRes.json()) as { token: string }).token;
+		const ownerLogin = await loginAs("9309543825", "9850", "unified");
+		expect(ownerLogin.res.status).toBe(200);
+		const ownerToken = ownerLogin.data.token!;
 
-		const acctStaffId = "STAFF_ACCT_CANCEL_TEST";
-		await SELF.fetch(`${MADHAV_ORIGIN}/api/records/staffUsers?co=MADHAV`, {
+		const acctStaffId = "SP_ACCT_CANCEL_TEST";
+		const addAcctRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/records/salespersons?co=MADHAV`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json", Authorization: `Bearer ${ownerToken}` },
 			body: JSON.stringify({
 				id: acctStaffId,
 				name: "TEST ACCOUNTANT",
+				mobile: "9988776644",
 				role: "Accountant",
+				area: "Nagpur",
+				allowCash: false,
 				pin: "4455",
 				active: true,
 			}),
 		});
-		const acctRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/auth/login`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ pin: "4455" }),
-		});
-		const acctToken = ((await acctRes.json()) as { token: string }).token;
+		expect(addAcctRes.status).toBe(200);
+		const acctLogin = await loginAs("9988776644", "4455", "staff");
+		expect(acctLogin.res.status).toBe(200);
+		const acctToken = acctLogin.data.token!;
 
 		// 1. Create a billed ReadyToDispatch order (not physically dispatched yet)
 		const readyOrderId = "ORD_CANCEL_READY_1";
