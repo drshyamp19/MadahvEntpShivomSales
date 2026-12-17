@@ -1363,7 +1363,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		const colRows = this.ctx.storage.sql
 			.exec<RecordRow>("SELECT data FROM records WHERE collection = 'collections'")
 			.toArray();
-		const hasLinkedPayment = colRows.some((row) => {
+		const hasLinkedPayment = colRows.some((row: RecordRow) => {
 			try {
 				const c = JSON.parse(row.data) as ErpRecord;
 				if (!c) return false;
@@ -1383,7 +1383,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		const srRows = this.ctx.storage.sql
 			.exec<RecordRow>("SELECT data FROM records WHERE collection = 'salesReturns'")
 			.toArray();
-		const hasLinkedCn = srRows.some((row) => {
+		const hasLinkedCn = srRows.some((row: RecordRow) => {
 			try {
 				const r = JSON.parse(row.data) as ErpRecord;
 				if (!r) return false;
