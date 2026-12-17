@@ -30,6 +30,7 @@ import {
 	type ErpLeafValue,
 	type ErpRecord,
 	type ErpStateSnapshot,
+	type ErpSubObject,
 	type PublicStaffMember,
 	type SessionUser,
 	type StaffMember,
@@ -1412,14 +1413,13 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		const now = Date.now();
 		const nowIso = new Date(now).toISOString();
 		const updatedItems = Array.isArray(existing.items)
-			? existing.items.map((it) => {
-					const itemObj = it as Record<string, unknown>;
-					return {
+			? (existing.items as ErpSubObject[]).map(
+					(itemObj): ErpSubObject => ({
 						...itemObj,
 						previousDispatchedQty: Number(itemObj.dispatchedQty || 0),
 						dispatchedQty: 0,
-					};
-				})
+					}),
+				)
 			: existing.items;
 
 		const updatedOrder: ErpRecord = {
