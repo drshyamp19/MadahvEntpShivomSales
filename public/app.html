@@ -12358,6 +12358,52 @@
 			</div>
 		</div>
 
+		<!-- Cancel Bill Modal (Owner Admin Only - GST Compliant) -->
+		<div class="modal-backdrop" id="cancelBillModal">
+			<div class="modal" style="max-width: 480px">
+				<h3 style="margin-bottom: 6px; color: #b91c1c">🚫 Cancel Bill (GST Audit Record)</h3>
+				<p id="cancelBillInfo" style="font-size: 0.84rem; color: var(--muted); margin-bottom: 12px"></p>
+				<div
+					id="cancelBillWarningBox"
+					style="display:none;background:#fef2f2;border:1.5px solid #fca5a5;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:0.8rem;color:#991b1b;"
+				>
+					<div style="font-weight:800;margin-bottom:4px;">⚠️ Attention Required Before Cancelling</div>
+					<ul id="cancelBillWarningList" style="margin:0 0 8px 18px;padding:0;"></ul>
+					<label style="display:flex;align-items:flex-start;gap:7px;cursor:pointer;font-weight:700;color:#7f1d1d;">
+						<input type="checkbox" id="cancelBillForceCheck" style="margin-top:2px;width:15px;height:15px;" />
+						<span>I confirm goods were not delivered / I want to cancel this bill instead of issuing a Credit Note.</span>
+					</label>
+				</div>
+				<form onsubmit="submitCancelBill(event)">
+					<input type="hidden" id="cancelBillOrderId" />
+					<div class="form-group" style="margin-bottom: 10px">
+						<label style="font-size:0.8rem;font-weight:700;color:#0f172a;">Cancellation Reason (Required)</label>
+						<input
+							type="text"
+							id="cancelBillReasonInput"
+							class="form-control"
+							placeholder="e.g. Data entry mistake / Order cancelled by party"
+							required
+						/>
+						<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">
+							<button type="button" class="btn btn-xs" style="background:#f1f5f9;border:1px solid #cbd5e1;font-size:0.7rem;" onclick="document.getElementById('cancelBillReasonInput').value='Order cancelled by party'">Order cancelled by party</button>
+							<button type="button" class="btn btn-xs" style="background:#f1f5f9;border:1px solid #cbd5e1;font-size:0.7rem;" onclick="document.getElementById('cancelBillReasonInput').value='Data entry mistake'">Data entry mistake</button>
+							<button type="button" class="btn btn-xs" style="background:#f1f5f9;border:1px solid #cbd5e1;font-size:0.7rem;" onclick="document.getElementById('cancelBillReasonInput').value='Rate or GST correction'">Rate / GST correction</button>
+							<button type="button" class="btn btn-xs" style="background:#f1f5f9;border:1px solid #cbd5e1;font-size:0.7rem;" onclick="document.getElementById('cancelBillReasonInput').value='Duplicate bill'">Duplicate bill</button>
+						</div>
+					</div>
+					<div style="font-size:0.75rem;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;margin-bottom:14px;">
+						• Invoice number will remain on record as <strong>CANCELLED</strong> (GST sequence preserved).<br/>
+						• Warehouse stock will be restored &amp; party outstanding will be reversed automatically.
+					</div>
+					<div style="display: flex; justify-content: flex-end; gap: 8px">
+						<button type="button" class="btn btn-sm" style="background: #e2e8f0" onclick="closeModal('cancelBillModal')">Close</button>
+						<button type="submit" id="cancelBillSubmitBtn" class="btn btn-sm" style="background:#dc2626;color:#fff;font-weight:700;">🚫 Confirm Cancel Bill</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
 		<!-- Day-End Closing Summary Modal -->
 		<div class="modal-backdrop" id="dayEndSummaryModal">
 			<div class="modal" style="max-width: 580px; max-height: 90vh; overflow-y: auto">
@@ -16962,7 +17008,7 @@
 
 			// ==================== BUSINESS CALCULATIONS ====================
 			function getOrderDispatchedAmount(o) {
-				if (!o) return 0;
+				if (!o || String(o.status || "").toUpperCase() === "CANCELLED") return 0;
 				let rawAmt = 0;
 				const isExcl = o.gstPricingMode === "exclusive";
 				if (Array.isArray(o.items) && o.items.length > 0) {
@@ -21016,6 +21062,7 @@ Thank you!`;
 
     function getOrderRegisterStatus(o) {
       if (!o) return "Pending";
+      if (String(o.status || "").toUpperCase() === "CANCELLED") return "Cancelled";
       const ordQ = Number(o.orderQty || 0);
       const dispQ = Number(o.dispatchedQty || 0);
       if (ordQ - dispQ > 0 || (ordQ === 0 && dispQ === 0)) return "Pending";
@@ -21142,11 +21189,27 @@ Thank you!`;
 
       const isDispatched = Number(o.dispatchedQty || 0) > 0;
       const regStatus = getOrderRegisterStatus(o);
+      const isCancelled = regStatus === "Cancelled";
       const canDispatch = isAdminLoggedIn || (currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
-      const canEditOrder = isDispatched ? isAdminLoggedIn : true;
+      const canEditOrder = !isCancelled && (isDispatched ? isAdminLoggedIn : true);
       const driveLink = o.driveUrl || o.invoiceDriveUrl;
 
       let items = [];
+
+      if (isCancelled) {
+        items.push(`
+          <a href="javascript:void(0)" onclick="openQuickOrderPreviewModal('${o.id}');closeAllOrderMenus();" class="order-menu-item">
+            <span>👁️</span> <span>Quick Order Preview</span>
+          </a>
+        `);
+        items.push(`
+          <a href="javascript:void(0)" onclick="openTaxInvoice('${o.id}');closeAllOrderMenus();" class="order-menu-item" style="color:#b91c1c;font-weight:700;">
+            <span>🧾</span> <span>View Cancelled Bill PDF</span>
+          </a>
+        `);
+        menu.innerHTML = items.join("");
+        return;
+      }
 
       if (regStatus === "ReadyToDispatch" && canDispatch) {
         items.push(`
@@ -21231,9 +21294,16 @@ Thank you!`;
         `);
       }
 
-      // 7. Delete Order (Owner Admin always; Salesperson only for their own unbilled orders)
+      // 7. Cancel Bill (Owner Admin ONLY for billed or dispatched orders) & Delete Order (unbilled only)
       const isBilledOrDispatched = isDispatched || Boolean(o.gstInvoiceNo);
-      const canDeleteOrder = isAdminLoggedIn || (currentStaff && currentStaff.role === "Salesperson" && isOrderOwnedByCurrentSalesperson(o) && !isBilledOrDispatched);
+      if (isAdminLoggedIn && isBilledOrDispatched) {
+        items.push(`
+          <a href="javascript:void(0)" onclick="openCancelBillModal('${o.id}');closeAllOrderMenus();" class="order-menu-item order-menu-item-danger" style="font-weight:700;">
+            <span>🚫</span> <span>Cancel Bill</span>
+          </a>
+        `);
+      }
+      const canDeleteOrder = (isAdminLoggedIn && !Boolean(o.gstInvoiceNo)) || (currentStaff && currentStaff.role === "Salesperson" && isOrderOwnedByCurrentSalesperson(o) && !isBilledOrDispatched);
       if (canDeleteOrder) {
         items.push(`
           <a href="javascript:void(0)" onclick="deleteOrderMemo('${o.id}');closeAllOrderMenus();" class="order-menu-item order-menu-item-danger">
@@ -21494,6 +21564,7 @@ Thank you!`;
         list = list.filter(o =>
           (o.orderNo || "").toLowerCase().includes(q) ||
           (o.memoNo || "").toLowerCase().includes(q) ||
+          (o.gstInvoiceNo || "").toLowerCase().includes(q) ||
           (o.partyName || "").toLowerCase().includes(q) ||
           (o.isRetail && "retail".includes(q)) ||
           (o.retailCustomerMobile || "").toLowerCase().includes(q) ||
@@ -21649,6 +21720,7 @@ Thank you!`;
       let totalCompletedCount = 0;
 
       visibleOrdersForStats.forEach(o => {
+        if (String(o.status || "").toUpperCase() === "CANCELLED") return;
         const ordQ = Number(o.orderQty || 0);
         const dispQ = Number(o.dispatchedQty || 0);
         const lineTotal = getOrderTotalAmount(o);
@@ -21691,6 +21763,7 @@ Thank you!`;
 
       baseOrdersForBadges.forEach(o => {
         const regSt = getOrderRegisterStatus(o);
+        if (regSt === "Cancelled") return;
         if (regSt === "Pending") {
           myPendingCount++;
         } else if (regSt === "ReadyToDispatch") {
@@ -21732,11 +21805,14 @@ Thank you!`;
       list.forEach(o => {
         const pending = Number(o.orderQty || 0) - Number(o.dispatchedQty || 0);
         const regStatus = getOrderRegisterStatus(o);
+        const isCancelled = (regStatus === "Cancelled");
         const isDispatched = Number(o.dispatchedQty || 0) > 0;
         const isBilledReady = (regStatus === "ReadyToDispatch");
         const isCompleted = (regStatus === "Completed");
-        const isPartial = (pending > 0 && isDispatched);
-        const st = isCompleted
+        const isPartial = (!isCancelled && pending > 0 && isDispatched);
+        const st = isCancelled
+          ? ["Cancelled", "pill-red"]
+          : isCompleted
           ? ["Dispatched", "pill-green"]
           : (isBilledReady
             ? ["Ready to Dispatch", "pill-yellow"]
@@ -21820,7 +21896,10 @@ Thank you!`;
         let primaryBtn1 = "";
         let primaryBtn2 = "";
 
-        if (isCompleted) {
+        if (isCancelled) {
+          primaryBtn1 = `<button class="btn btn-sm" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;" onclick="openTaxInvoice('${o.id}')" title="View Cancelled Bill PDF">🧾 Cancelled PDF</button>`;
+          primaryBtn2 = `<button class="btn btn-sm" style="background:#f8fafc;color:#475569;border:1px solid #e2e8f0;" onclick="openQuickOrderPreviewModal('${o.id}')" title="Quick Preview">👁️ Preview</button>`;
+        } else if (isCompleted) {
           primaryBtn1 = `<button class="btn btn-primary btn-sm" onclick="openTaxInvoice('${o.id}')" title="View Final Tax Invoice Bill">🧾 Bill PDF</button>`;
           primaryBtn2 = `<button class="btn btn-whatsapp btn-sm" onclick="sendInvoiceWhatsAppDirect('${o.id}')" title="Send Bill to Party">💬 Send Bill</button>`;
         } else if (isBilledReady) {
@@ -21843,7 +21922,9 @@ Thank you!`;
 
         const memoDisplay = o.memoNo ? o.memoNo : `#${o.orderNo}`;
         const isChecked = selectedOrderIds.has(o.id) ? "checked" : "";
-        const readyDispatchSubHtml = isBilledReady
+        const readyDispatchSubHtml = isCancelled
+          ? `<div style="font-size:0.70rem;color:#b91c1c;font-weight:700;margin-top:2px;">🚫 <span style="text-decoration:line-through;">${escapeHtml(o.gstInvoiceNo || o.memoNo || `#${o.orderNo}`)}</span> • Cancelled${o.cancelReason ? ` (${escapeHtml(o.cancelReason)})` : ""}</div>`
+          : isBilledReady
           ? `<div style="font-size:0.70rem;color:#b45309;font-weight:700;margin-top:2px;">🧾 ${o.gstInvoiceNo ? `Bill ${escapeHtml(o.gstInvoiceNo)}` : "Billed"} (${fmtDate(o.billDate || o.dispatchDate || o.date)}) • Goods Pending</div>`
           : (isCompleted && o.actualDispatchDate
             ? `<div style="font-size:0.70rem;color:#15803d;font-weight:600;margin-top:2px;">🚚 Dispatched: ${fmtDate(o.actualDispatchDate)}</div>`
@@ -22003,7 +22084,10 @@ Thank you!`;
       if (subEl) subEl.textContent = `Booked on ${fmtDate(ord.date)} by ${ord.salespersonName || "Salesperson"}`;
       
       if (badgeEl) {
-        if (isCompleted) {
+        if (isCancelled) {
+          primaryBtn1 = `<button class="btn btn-sm" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;" onclick="openTaxInvoice('${o.id}')" title="View Cancelled Bill PDF">🧾 Cancelled PDF</button>`;
+          primaryBtn2 = `<button class="btn btn-sm" style="background:#f8fafc;color:#475569;border:1px solid #e2e8f0;" onclick="openQuickOrderPreviewModal('${o.id}')" title="Quick Preview">👁️ Preview</button>`;
+        } else if (isCompleted) {
           badgeEl.className = "pill pill-green";
           badgeEl.textContent = "Dispatched";
         } else if (isBilledReady) {
@@ -23098,9 +23182,17 @@ Thank you!`;
 				const ord = state.orders.find((o) => o.id === orderId);
 				if (!ord) return;
 
+				if (String(ord.status || "").toUpperCase() === "CANCELLED") {
+					alert("🔒 GST Compliance: Cancelled bills are preserved on record for audit and cannot be deleted.");
+					return;
+				}
 				const isDispatched = Number(ord.dispatchedQty || 0) > 0;
 				const isBilled = Boolean(ord.gstInvoiceNo);
-				if ((isDispatched || isBilled) && !isAdminLoggedIn) {
+				if (isBilled) {
+					alert("🔒 GST Compliance: Generated bills cannot be deleted. Owner Admin can use 'Cancel Bill' from the ⋮ menu so the invoice number remains on record.");
+					return;
+				}
+				if (isDispatched && !isAdminLoggedIn) {
 					alert(
 						"🔒 Bill Locked: Once a bill is generated or goods are dispatched, this order cannot be deleted by staff. Only Owner can delete billed/dispatched orders.",
 					);
@@ -23124,6 +23216,143 @@ Thank you!`;
 				const ok = await deleteRecord("orders", orderId);
 				if (ok) {
 					showToast(`🗑️ Order Memo #${memoDisplayNo} moved to Trash.`);
+				}
+			}
+
+			function openCancelBillModal(orderId) {
+				if (!isAdminLoggedIn) {
+					alert("🔒 Only Owner Admin can cancel a bill.");
+					return;
+				}
+				const ord = (state.orders || []).find((o) => o.id === orderId);
+				if (!ord) return;
+				if (String(ord.status || "").toUpperCase() === "CANCELLED") {
+					alert("This bill is already cancelled.");
+					return;
+				}
+
+				const invLabel = ord.gstInvoiceNo || ord.memoNo || `#${ord.orderNo}`;
+				const billAmt = getOrderDispatchedAmount(ord) || getOrderTotalAmount(ord);
+				document.getElementById("cancelBillOrderId").value = ord.id;
+				document.getElementById("cancelBillReasonInput").value = "";
+				document.getElementById("cancelBillInfo").innerHTML =
+					`Bill: <strong>${escapeHtml(invLabel)}</strong> | Party: <strong>${escapeHtml(ord.partyName || "-")}</strong> | Amount: <strong>${fmtINR(billAmt)}</strong>`;
+
+				const warnings = [];
+				const isPhysDisp =
+					Number(ord.dispatchedQty || 0) > 0 &&
+					(Boolean(ord.actualDispatchDate) ||
+						Boolean(ord.isPhysicallyDispatched) ||
+						String(ord.status || "") === "Dispatched" ||
+						String(ord.status || "") === "Completed");
+				if (isPhysDisp) {
+					warnings.push(
+						"This order is marked as <strong>Dispatched</strong>. If goods were physically sent, consider issuing a Credit Note (CN) instead.",
+					);
+				}
+
+				const invNo = String(ord.gstInvoiceNo || "").trim();
+				const hasLinkedPay = (state.collections || []).some(
+					(c) =>
+						c &&
+						(c.orderId === ord.id ||
+							(invNo && (c.billNo === invNo || c.invoiceNo === invNo))),
+				);
+				if (hasLinkedPay) {
+					warnings.push(
+						"A <strong>Payment / Receipt</strong> is linked to this bill. Cancelling will reverse the bill outstanding.",
+					);
+				}
+				const hasLinkedCn = (state.salesReturns || []).some(
+					(r) =>
+						r &&
+						(r.orderId === ord.id ||
+							(invNo && (r.invoiceNo === invNo || r.billNo === invNo))),
+				);
+				if (hasLinkedCn) {
+					warnings.push(
+						"A <strong>Credit Note (Sales Return)</strong> is linked to this bill. Verify party ledger after cancelling.",
+					);
+				}
+
+				const warnBox = document.getElementById("cancelBillWarningBox");
+				const warnList = document.getElementById("cancelBillWarningList");
+				const forceChk = document.getElementById("cancelBillForceCheck");
+				if (forceChk) forceChk.checked = false;
+				if (warnings.length > 0 && warnBox && warnList) {
+					warnList.innerHTML = warnings.map((w) => `<li>${w}</li>`).join("");
+					warnBox.style.display = "block";
+				} else if (warnBox) {
+					warnBox.style.display = "none";
+				}
+
+				openModal("cancelBillModal");
+			}
+
+			async function submitCancelBill(e) {
+				if (e) e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("🔒 Only Owner Admin can cancel a bill.");
+					return;
+				}
+				const orderId = document.getElementById("cancelBillOrderId").value;
+				const reason = (document.getElementById("cancelBillReasonInput").value || "").trim();
+				if (!reason) {
+					alert("Please enter a cancellation reason.");
+					return;
+				}
+
+				const warnBox = document.getElementById("cancelBillWarningBox");
+				const forceChk = document.getElementById("cancelBillForceCheck");
+				const hasVisibleWarning = warnBox && warnBox.style.display !== "none";
+				if (hasVisibleWarning && forceChk && !forceChk.checked) {
+					alert("Please tick the confirmation checkbox above to proceed.");
+					return;
+				}
+
+				const submitBtn = document.getElementById("cancelBillSubmitBtn");
+				if (submitBtn) submitBtn.disabled = true;
+
+				try {
+					const res = await apiFetch(
+						`/api/orders/cancel-bill?co=${encodeURIComponent(activeCompany)}`,
+						{
+							method: "POST",
+							headers: { "Content-Type": "application/json" },
+							body: JSON.stringify({
+								orderId,
+								reason,
+								forceConfirm: Boolean(hasVisibleWarning && forceChk && forceChk.checked),
+							}),
+						},
+					);
+					const data = await res.json().catch(() => ({}));
+					if (!res.ok || !data.ok) {
+						if (data && data.requiresWarningConfirm && Array.isArray(data.warnings)) {
+							const warnList = document.getElementById("cancelBillWarningList");
+							if (warnBox && warnList) {
+								warnList.innerHTML = data.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join("");
+								warnBox.style.display = "block";
+							}
+							alert("⚠️ Please review the warnings and tick the confirmation checkbox.");
+							return;
+						}
+						alert(data.error || "Failed to cancel bill.");
+						return;
+					}
+
+					if (data.order) {
+						const idx = (state.orders || []).findIndex((o) => o.id === data.order.id);
+						if (idx >= 0) state.orders[idx] = data.order;
+					}
+					closeModal("cancelBillModal");
+					refreshAll();
+					const invNo = (data.order && (data.order.gstInvoiceNo || data.order.memoNo || data.order.orderNo)) || "";
+					showToast(`🚫 Bill ${invNo} cancelled. Stock & party balance updated.`);
+				} catch (err) {
+					alert("Network error while cancelling bill: " + (err.message || err));
+				} finally {
+					if (submitBtn) submitBtn.disabled = false;
 				}
 			}
 
@@ -30025,17 +30254,34 @@ ${closingNote}`;
         `;
 				}
 
+				const isCancelledOrder = String(ord.status || "").toUpperCase() === "CANCELLED";
+				if (isCancelledOrder) {
+					const cancelBanner = `
+						<div style="background:#fef2f2;border:2px solid #dc2626;color:#991b1b;padding:10px 14px;border-radius:8px;margin-bottom:12px;text-align:center;">
+							<div style="font-size:1.15rem;font-weight:900;letter-spacing:2px;">🚫 CANCELLED BILL</div>
+							<div style="font-size:0.8rem;margin-top:3px;">
+								Reason: <strong>${escapeHtml(ord.cancelReason || "Cancelled by Owner")}</strong>
+								${ord.cancelledBy ? ` | Cancelled By: <strong>${escapeHtml(ord.cancelledBy)}</strong>` : ""}
+								${ord.cancelledAt ? ` | On: <strong>${fmtDate(String(ord.cancelledAt).slice(0, 10))}</strong>` : ""}
+							</div>
+						</div>
+					`;
+					contentHtml = cancelBanner + contentHtml;
+				}
+
 				document.getElementById("invoicePrintArea").innerHTML = contentHtml;
 
 				currentPreviewInvoiceOrderId = orderId;
 				currentPreviewDocType = "INVOICE";
 				const titleEl = document.getElementById("invoiceModalTitle");
 				if (titleEl)
-					titleEl.textContent = isShivom
+					titleEl.textContent = isCancelledOrder
+						? "🚫 Cancelled Bill Preview (GST Audit Copy)"
+						: isShivom
 						? "🧾 Shivom Commercial Sales Invoice Preview"
 						: "🧾 Official GST Tax Invoice Preview";
 				const waBtn = document.getElementById("invoiceWaShareBtn");
-				if (waBtn) waBtn.style.display = "inline-flex";
+				if (waBtn) waBtn.style.display = isCancelledOrder ? "none" : "inline-flex";
 				openModal("invoiceModal");
 			}
 

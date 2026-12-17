@@ -886,4 +886,132 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 		const matchingReq = stateJson.returnRequests.find((rr) => rr.id === reqId);
 		expect(matchingReq?.status).toBe("Approved");
 	});
+
+	it("enforces Owner-only Cancel Bill with dispatched warning & GST invoice preservation", async () => {
+		const ownerRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/auth/login`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ pin: "789987" }),
+		});
+		const ownerToken = ((await ownerRes.json()) as { token: string }).token;
+
+		const acctStaffId = "STAFF_ACCT_CANCEL_TEST";
+		await SELF.fetch(`${MADHAV_ORIGIN}/api/records/staffUsers?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${ownerToken}` },
+			body: JSON.stringify({
+				id: acctStaffId,
+				name: "TEST ACCOUNTANT",
+				role: "Accountant",
+				pin: "4455",
+				active: true,
+			}),
+		});
+		const acctRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/auth/login`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ pin: "4455" }),
+		});
+		const acctToken = ((await acctRes.json()) as { token: string }).token;
+
+		// 1. Create a billed ReadyToDispatch order (not physically dispatched yet)
+		const readyOrderId = "ORD_CANCEL_READY_1";
+		await SELF.fetch(`${MADHAV_ORIGIN}/api/records/orders?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${ownerToken}` },
+			body: JSON.stringify({
+				id: readyOrderId,
+				orderNo: 991,
+				date: "2026-12-17",
+				billDate: "2026-12-17",
+				partyName: "TEST PARTY",
+				orderQty: 2,
+				dispatchedQty: 2,
+				gstInvoiceNo: "ME/26-27/991",
+				status: "ReadyToDispatch",
+				items: [{ productName: "Mixer", qty: 2, dispatchedQty: 2, rate: 1500 }],
+				totalAmt: 3000,
+			}),
+		});
+
+		// Non-owner (Accountant) must be blocked with 403
+		const nonOwnerRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/orders/cancel-bill?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${acctToken}` },
+			body: JSON.stringify({ orderId: readyOrderId, reason: "Test" }),
+		});
+		expect(nonOwnerRes.status).toBe(403);
+
+		// Owner cancels ReadyToDispatch bill directly
+		const cancelReadyRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/orders/cancel-bill?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${ownerToken}` },
+			body: JSON.stringify({ orderId: readyOrderId, reason: "Order cancelled by party" }),
+		});
+		expect(cancelReadyRes.status).toBe(200);
+		const cancelReadyJson = (await cancelReadyRes.json()) as {
+			ok: boolean;
+			order: { status: string; dispatchedQty: number; gstInvoiceNo: string; cancelReason: string };
+		};
+		expect(cancelReadyJson.ok).toBe(true);
+		expect(cancelReadyJson.order.status).toBe("CANCELLED");
+		expect(cancelReadyJson.order.dispatchedQty).toBe(0);
+		expect(cancelReadyJson.order.gstInvoiceNo).toBe("ME/26-27/991");
+		expect(cancelReadyJson.order.cancelReason).toBe("Order cancelled by party");
+
+		// 2. Physically Dispatched order requires warning confirmation first
+		const dispOrderId = "ORD_CANCEL_DISP_1";
+		await SELF.fetch(`${MADHAV_ORIGIN}/api/records/orders?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${ownerToken}` },
+			body: JSON.stringify({
+				id: dispOrderId,
+				orderNo: 992,
+				date: "2026-12-17",
+				billDate: "2026-12-17",
+				actualDispatchDate: "2026-12-17",
+				partyName: "TEST PARTY",
+				orderQty: 1,
+				dispatchedQty: 1,
+				gstInvoiceNo: "ME/26-27/992",
+				status: "Dispatched",
+				totalAmt: 2000,
+			}),
+		});
+
+		const warnRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/orders/cancel-bill?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${ownerToken}` },
+			body: JSON.stringify({ orderId: dispOrderId, reason: "Marked dispatched by mistake" }),
+		});
+		expect(warnRes.status).toBe(400);
+		const warnJson = (await warnRes.json()) as {
+			ok: boolean;
+			requiresWarningConfirm: boolean;
+			warnings: string[];
+		};
+		expect(warnJson.ok).toBe(false);
+		expect(warnJson.requiresWarningConfirm).toBe(true);
+		expect(warnJson.warnings.length).toBeGreaterThan(0);
+
+		// With forceConfirm=true, Owner can cancel
+		const forceRes = await SELF.fetch(`${MADHAV_ORIGIN}/api/orders/cancel-bill?co=MADHAV`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Authorization: `Bearer ${ownerToken}` },
+			body: JSON.stringify({
+				orderId: dispOrderId,
+				reason: "Marked dispatched by mistake",
+				forceConfirm: true,
+			}),
+		});
+		expect(forceRes.status).toBe(200);
+		const forceJson = (await forceRes.json()) as {
+			ok: boolean;
+			order: { status: string; dispatchedQty: number; gstInvoiceNo: string };
+		};
+		expect(forceJson.ok).toBe(true);
+		expect(forceJson.order.status).toBe("CANCELLED");
+		expect(forceJson.order.dispatchedQty).toBe(0);
+		expect(forceJson.order.gstInvoiceNo).toBe("ME/26-27/992");
+	});
 });

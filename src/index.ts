@@ -1411,6 +1411,53 @@ export default {
 				return jsonNoStore(result);
 			}
 
+			if (pathname === "/api/orders/cancel-bill" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin) {
+					return jsonNoStore(
+						{ ok: false, error: "Only Owner Admin can cancel a bill" },
+						403,
+					);
+				}
+				const body = (await request.json().catch(() => null)) as {
+					orderId?: string;
+					reason?: string;
+					forceConfirm?: boolean;
+				} | null;
+				const orderId = String(body?.orderId || "").trim();
+				const reason = String(body?.reason || "").trim();
+				if (!orderId) {
+					return jsonNoStore({ ok: false, error: "Order id is required" }, 400);
+				}
+				if (!reason) {
+					return jsonNoStore({ ok: false, error: "Cancellation reason is required" }, 400);
+				}
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const result = await getLedgerStub(co).cancelOrderBill(
+					co,
+					orderId,
+					reason,
+					Boolean(body?.forceConfirm),
+					session.name,
+					session.id || "",
+					session.role || "Owner",
+				);
+				if (result.locked) {
+					return jsonNoStore(
+						{ ok: false, error: result.error || "Period is locked by Owner" },
+						423,
+					);
+				}
+				if (!result.ok) {
+					return jsonNoStore(
+						result,
+						result.error === "Order not found" ? 404 : 400,
+					);
+				}
+				return jsonNoStore(result);
+			}
+
 			if (pathname === "/api/party-edit-requests/decide" && request.method === "POST") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);

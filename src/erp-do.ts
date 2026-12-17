@@ -1287,6 +1287,193 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		};
 	}
 
+	async cancelOrderBill(
+		company: CompanyKey,
+		orderId: string,
+		reason: string,
+		forceConfirm: boolean,
+		actor: string,
+		actorId = "",
+		actorRole = "Owner",
+	): Promise<{
+		ok: boolean;
+		rev: number;
+		order?: ErpRecord;
+		locked?: boolean;
+		requiresWarningConfirm?: boolean;
+		warnings?: string[];
+		error?: string;
+	}> {
+		this.ensureSeeded(company);
+		const cleanOrderId = String(orderId || "").trim();
+		const cleanReason = String(reason || "").trim();
+		if (!cleanOrderId) {
+			return { ok: false, rev: this.getRev(), error: "Order id is required" };
+		}
+		if (!cleanReason) {
+			return { ok: false, rev: this.getRev(), error: "Cancellation reason is required" };
+		}
+
+		const rows = this.ctx.storage.sql
+			.exec<RecordRow>(
+				"SELECT data FROM records WHERE collection = 'orders' AND id = ?",
+				cleanOrderId,
+			)
+			.toArray();
+		if (rows.length === 0) {
+			return { ok: false, rev: this.getRev(), error: "Order not found" };
+		}
+		const existing = JSON.parse(rows[0].data) as ErpRecord;
+
+		if (String(existing.status || "").toUpperCase() === "CANCELLED") {
+			return { ok: false, rev: this.getRev(), error: "Bill is already cancelled" };
+		}
+
+		const hasBill = Boolean(existing.gstInvoiceNo) || Number(existing.dispatchedQty || 0) > 0;
+		if (!hasBill) {
+			return {
+				ok: false,
+				rev: this.getRev(),
+				error: "Only billed or dispatched orders can be cancelled as a bill",
+			};
+		}
+
+		const lockCheck = this.checkPeriodLock(
+			existing.billDate || existing.dispatchDate || existing.date,
+		);
+		if (lockCheck.locked) {
+			return { ok: false, rev: this.getRev(), locked: true, error: lockCheck.reason };
+		}
+
+		const warnings: string[] = [];
+		const isPhysicallyDispatched =
+			Number(existing.dispatchedQty || 0) > 0 &&
+			(Boolean(existing.actualDispatchDate) ||
+				Boolean(existing.isPhysicallyDispatched) ||
+				String(existing.status || "") === "Dispatched" ||
+				String(existing.status || "") === "Completed");
+		if (isPhysicallyDispatched) {
+			warnings.push(
+				"This order is marked as Dispatched. If goods were physically sent, consider issuing a Credit Note (CN) instead.",
+			);
+		}
+
+		const invNo = asText(existing.gstInvoiceNo).trim();
+		const colRows = this.ctx.storage.sql
+			.exec<RecordRow>("SELECT data FROM records WHERE collection = 'collections'")
+			.toArray();
+		const hasLinkedPayment = colRows.some((row) => {
+			try {
+				const c = JSON.parse(row.data) as ErpRecord;
+				if (!c) return false;
+				if (asText(c.orderId) === cleanOrderId) return true;
+				if (invNo && (asText(c.billNo) === invNo || asText(c.invoiceNo) === invNo)) return true;
+				return false;
+			} catch {
+				return false;
+			}
+		});
+		if (hasLinkedPayment) {
+			warnings.push(
+				"A Payment/Receipt is linked to this bill. Cancelling will reverse the bill outstanding.",
+			);
+		}
+
+		const srRows = this.ctx.storage.sql
+			.exec<RecordRow>("SELECT data FROM records WHERE collection = 'salesReturns'")
+			.toArray();
+		const hasLinkedCn = srRows.some((row) => {
+			try {
+				const r = JSON.parse(row.data) as ErpRecord;
+				if (!r) return false;
+				if (asText(r.orderId) === cleanOrderId) return true;
+				if (invNo && (asText(r.invoiceNo) === invNo || asText(r.billNo) === invNo)) return true;
+				return false;
+			} catch {
+				return false;
+			}
+		});
+		if (hasLinkedCn) {
+			warnings.push(
+				"A Credit Note (Sales Return) is linked to this bill. Verify party ledger after cancelling.",
+			);
+		}
+
+		if (warnings.length > 0 && !forceConfirm) {
+			return {
+				ok: false,
+				rev: this.getRev(),
+				requiresWarningConfirm: true,
+				warnings,
+				error: warnings[0],
+			};
+		}
+
+		const now = Date.now();
+		const nowIso = new Date(now).toISOString();
+		const updatedItems = Array.isArray(existing.items)
+			? existing.items.map((it) => {
+					const itemObj = it as Record<string, unknown>;
+					return {
+						...itemObj,
+						previousDispatchedQty: Number(itemObj.dispatchedQty || 0),
+						dispatchedQty: 0,
+					};
+				})
+			: existing.items;
+
+		const updatedOrder: ErpRecord = {
+			...existing,
+			previousStatus: asText(existing.status),
+			previousDispatchedQty: Number(existing.dispatchedQty || 0),
+			status: "CANCELLED",
+			dispatchedQty: 0,
+			items: updatedItems,
+			cancelledAt: nowIso,
+			cancelledBy: actor || "Owner",
+			cancelledById: actorId || "",
+			cancelReason: cleanReason,
+		};
+
+		this.ctx.storage.sql.exec(
+			`INSERT INTO records (collection, id, data, updated_at)
+			 VALUES ('orders', ?, ?, ?)
+			 ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+			cleanOrderId,
+			JSON.stringify(updatedOrder),
+			now,
+		);
+
+		const rev = this.incrementRev();
+		this.broadcast({
+			type: "upsert",
+			company,
+			collection: "orders",
+			id: cleanOrderId,
+			item: updatedOrder,
+			rev,
+			actor,
+			ts: now,
+		});
+		this.appendAuditLog(
+			company,
+			"UPDATE",
+			"orders",
+			cleanOrderId,
+			actor,
+			actorRole || "Owner",
+			`Cancelled Bill ${invNo || asText(existing.memoNo || existing.orderNo)} (${cleanReason})`,
+			existing,
+			updatedOrder,
+		);
+
+		return {
+			ok: true,
+			rev,
+			order: updatedOrder,
+		};
+	}
+
 	async decidePartyEditRequest(
 		company: CompanyKey,
 		reqId: string,
