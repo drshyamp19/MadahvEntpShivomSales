@@ -1444,7 +1444,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			now,
 		);
 
-		const rev = this.incrementRev();
+		const rev = this.bumpRev();
 		this.broadcast({
 			type: "upsert",
 			company,
