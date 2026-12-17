@@ -107,7 +107,7 @@ export function resolveScheduledTaskKind(
 ): ScheduledTaskKind {
 	const normalizedCron = String(cron || "").trim();
 	if (normalizedCron === "30 1 * * *" || normalizedCron === "0 3 * * *") return "morning_report";
-	if (normalizedCron === "10 3 * * *") return "morning_cheque_alert";
+	if (normalizedCron === "10 3 * * *" || normalizedCron === "30 2 * * *") return "morning_cheque_alert";
 	if (normalizedCron === "30 11 * * *") return "evening_cheque_alert";
 	if (normalizedCron === "0 14 * * *") return "evening_cash_balance";
 	if (normalizedCron === "0 16 * * *") return "closing_report";

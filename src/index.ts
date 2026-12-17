@@ -2085,7 +2085,7 @@ export default {
 		_ctx: ExecutionContext,
 	): Promise<void> {
 		if (controller.cron === "30 2 * * *") {
-			// 08:00 AM IST wake signal to flush overnight / next-day queued SMS
+			// 08:00 AM IST wake signal to flush overnight / next-day queued SMS (before running morning cheque alert)
 			try {
 				const entries = await getMergedFcmTokenEntries();
 				const tokens = Array.from(new Set(entries.map((e) => e.token)));
@@ -2095,7 +2095,6 @@ export default {
 			} catch (e) {
 				console.error("08:00 AM IST SMS wake failed:", e);
 			}
-			return;
 		}
 
 		const scheduledTimeMs = Number(controller.scheduledTime || Date.now());
