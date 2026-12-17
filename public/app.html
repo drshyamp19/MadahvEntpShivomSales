@@ -27472,23 +27472,22 @@ ${closingNote}`;
 							const prodStock = stockSnapshot.find(
 								(p) =>
 									p.id === it.productId ||
+									(it.code && p.code && p.code.trim().toLowerCase() === it.code.trim().toLowerCase()) ||
 									(p.name && it.productName && p.name.trim().toLowerCase() === it.productName.trim().toLowerCase()),
 							);
 							if (prodStock && safeAdd > Number(prodStock.physical || 0)) {
 								stockWarnings.push(
-									`${it.productName}: Dispatching ${safeAdd}, Physical Stock is ${prodStock.physical}`,
+									`• ${it.productName}: Billing ${safeAdd}, Physical Stock is ${prodStock.physical}`,
 								);
 							}
 						}
 						plannedAdds.push({ it, safeAdd });
 					});
 
-					if (
-						stockWarnings.length > 0 &&
-						!confirm(
-							`⚠️ Low Physical Stock Warning:\n\n${stockWarnings.join("\n")}\n\nDo you still want to proceed with dispatch?`,
-						)
-					) {
+					if (stockWarnings.length > 0) {
+						alert(
+							`❌ Insufficient Stock — Bill Cannot Be Generated:\n\n${stockWarnings.join("\n")}\n\nPlease reduce the billing quantity or add Purchase Stock first.`,
+						);
 						return;
 					}
 
@@ -27513,15 +27512,13 @@ ${closingNote}`;
 					const prodStock = stockSnapshot.find(
 						(p) =>
 							p.id === ord.productId ||
+							(ord.code && p.code && p.code.trim().toLowerCase() === ord.code.trim().toLowerCase()) ||
 							(p.name && ord.productName && p.name.trim().toLowerCase() === ord.productName.trim().toLowerCase()),
 					);
-					if (
-						prodStock &&
-						safeQty > Number(prodStock.physical || 0) &&
-						!confirm(
-							`⚠️ Low Physical Stock Warning:\n\n${ord.productName}: Dispatching ${safeQty}, Physical Stock is ${prodStock.physical}\n\nDo you still want to proceed with dispatch?`,
-						)
-					) {
+					if (prodStock && safeQty > Number(prodStock.physical || 0)) {
+						alert(
+							`❌ Insufficient Stock — Bill Cannot Be Generated:\n\n• ${ord.productName}: Billing ${safeQty}, Physical Stock is ${prodStock.physical}\n\nPlease reduce the billing quantity or add Purchase Stock first.`,
+						);
 						return;
 					}
 					ord.dispatchedQty = Number(ord.dispatchedQty || 0) + safeQty;
