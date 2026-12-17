@@ -24792,7 +24792,7 @@ Thank you!`;
                       <div>
                         <div style="font-size:0.95rem;font-weight:800;color:#1e293b;">${c.partyName} ${staleBadge}</div>
                         <div style="font-size:0.78rem;color:#64748b;">
-                          Chq #${c.chequeNo || "-"} | ${c.chequeBank || "Bank"} | Target Bank: <strong style="color:#047857;">${getAccShortName(c.depositAccount)}</strong>
+                          Chq #${c.chequeNo || "-"} | ${c.chequeBank || "Bank"} | Date: ${fmtDate(c.chequeDate || c.date)} | Target Bank: <strong style="color:#047857;">${getAccShortName(c.depositAccount)}</strong>
                         </div>
                       </div>
                       <div style="display:flex;align-items:center;gap:14px;">
