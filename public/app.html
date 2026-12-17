@@ -2346,8 +2346,9 @@
 			.chat-filter-bar {
 				display: flex;
 				align-items: center;
+				flex-wrap: wrap;
 				gap: 6px;
-				padding: 6px 10px;
+				padding: 6px 8px;
 				background: #e9edef;
 				border-bottom: 1px solid #d1d7db;
 				flex-shrink: 0;
@@ -2356,9 +2357,9 @@
 				border: 1px solid #cbd5e1;
 				background: #ffffff;
 				color: #475569;
-				padding: 4px 12px;
+				padding: 4px 10px;
 				border-radius: 999px;
-				font-size: 0.76rem;
+				font-size: 0.74rem;
 				font-weight: 700;
 				cursor: pointer;
 				white-space: nowrap;
@@ -4021,31 +4022,15 @@
 							</div>
 						</div>
 
-						<!-- Message Filter Pills: All / Team / Daily Reports / Bot / Bank A/c -->
+						<!-- Message Filter Pills: Cash Balance / Bot / Daily Reports / Bank A/c -->
 						<div class="chat-filter-bar">
 							<button
 								type="button"
-								id="chatFilterBtn_ALL"
+								id="chatFilterBtn_CASH_BALANCE"
 								class="chat-filter-pill active"
-								onclick="setChatFilter('ALL')"
+								onclick="setChatFilter('CASH_BALANCE')"
 							>
-								All
-							</button>
-							<button
-								type="button"
-								id="chatFilterBtn_TEAM"
-								class="chat-filter-pill"
-								onclick="setChatFilter('TEAM')"
-							>
-								💬 Team
-							</button>
-							<button
-								type="button"
-								id="chatFilterBtn_DAILY_REPORTS"
-								class="chat-filter-pill"
-								onclick="setChatFilter('DAILY_REPORTS')"
-							>
-								📋 Daily Reports
+								💵 Cash Balance
 							</button>
 							<button
 								type="button"
@@ -4054,6 +4039,14 @@
 								onclick="setChatFilter('BOT')"
 							>
 								🤖 Bot
+							</button>
+							<button
+								type="button"
+								id="chatFilterBtn_DAILY_REPORTS"
+								class="chat-filter-pill"
+								onclick="setChatFilter('DAILY_REPORTS')"
+							>
+								📋 Daily Reports
 							</button>
 							<button
 								type="button"
@@ -16656,7 +16649,7 @@
 						if (isIncomingFromOther) {
 							if (typeof playChatNotificationSound === "function") playChatNotificationSound();
 							if (typeof showBrowserNotification === "function") {
-								showBrowserNotification(`💬 ${ev.item.senderName || "Team"}`, ev.item.text || "New message received");
+								showBrowserNotification(`💬 ${ev.item.senderName || "Team"}`, ev.item.text || "New message received", ev.item);
 							}
 							if (typeof isChatModalOpen !== "undefined" && !isChatModalOpen) {
 								if (typeof chatUnreadCount !== "undefined") chatUnreadCount++;
@@ -38584,7 +38577,7 @@ ${closingNote}`;
 
 			// ==================== WHATSAPP-STYLE IN-APP TEAM CHAT ENGINE ====================
 			let currentChatChannel = "MADHAV";
-			let currentChatFilter = "ALL";
+			let currentChatFilter = "CASH_BALANCE";
 			let lastNonChatTabId = "open-stock";
 			let chatUnreadCount = 0;
 			let chatNotificationSoundEnabled = true;
@@ -38644,13 +38637,23 @@ ${closingNote}`;
 				}
 			}
 
-			function showBrowserNotification(title, body) {
+			function showBrowserNotification(title, body, msgObj) {
 				if ("Notification" in window && Notification.permission === "granted") {
 					try {
-						new Notification(title, {
+						const n = new Notification(title, {
 							body: body,
 							icon: activeCompany === "SHIVOM" ? "/shivom-logo-cropped.png" : "/madhav-logo.png",
 						});
+						n.onclick = function () {
+							try {
+								window.focus();
+								if (msgObj && typeof openTeamChat === "function") {
+									const tabCat = msgObj.metadata && msgObj.metadata.tabCategory ? msgObj.metadata.tabCategory : null;
+									openTeamChat(msgObj.channel || currentChatChannel, msgObj.id, tabCat);
+								}
+								n.close();
+							} catch (_) {}
+						};
 					} catch (e) {}
 				}
 			}
@@ -38755,9 +38758,48 @@ ${closingNote}`;
 				}, 80);
 			}
 
-			function openTeamChat(channel) {
+			function resolveChatFilterForMessage(m) {
+				if (!m) return "BOT";
+				const meta = m.metadata && typeof m.metadata === "object" ? m.metadata : {};
+				const mType = String(meta.type || "");
+				if (meta.tabCategory === "BANK_PASSBOOK" || mType === "AUTO_BANK_PASSBOOK_EOD") {
+					return "BANK_PASSBOOK";
+				}
+				if (
+					meta.tabCategory === "CASH_BALANCE" ||
+					mType === "AUTO_MORNING_REPORT" ||
+					mType === "AUTO_EVENING_CASH_BALANCE"
+				) {
+					return "CASH_BALANCE";
+				}
+				if (
+					meta.tabCategory === "DAILY_REPORTS" ||
+					mType === "AUTO_CLOSING_REPORT" ||
+					mType === "AUTO_STAFF_EOD" ||
+					mType === "AUTO_DIPALI_OFFICE_EOD"
+				) {
+					return "DAILY_REPORTS";
+				}
+				return "BOT";
+			}
+
+			function openTeamChat(channel, targetMsgId = null, targetTabCategory = null) {
 				if (channel) {
 					currentChatChannel = channel;
+				}
+				if (targetMsgId || targetTabCategory) {
+					const targetMsg = targetMsgId
+						? (state.chatMessages || []).find((m) => m && m.id === targetMsgId)
+						: null;
+					let resolvedTab = targetMsg
+						? resolveChatFilterForMessage(targetMsg)
+						: targetTabCategory || "BOT";
+					if (resolvedTab === "BANK_PASSBOOK" && !isOwnerOrAccountantLoggedIn()) {
+						resolvedTab = "CASH_BALANCE";
+					}
+					currentChatFilter = resolvedTab;
+				} else {
+					currentChatFilter = "CASH_BALANCE";
 				}
 				const navBtn = document.querySelector('.nav-tab[data-tab="team-chat"]');
 				if (typeof switchTab === "function") {
@@ -38765,7 +38807,18 @@ ${closingNote}`;
 				} else {
 					onTeamChatTabActivated();
 				}
+				if (targetMsgId) {
+					setTimeout(() => {
+						const rowEl = document.getElementById(`chatMsgRow_${targetMsgId}`);
+						if (rowEl && typeof rowEl.scrollIntoView === "function") {
+							rowEl.scrollIntoView({ behavior: "smooth", block: "center" });
+						}
+					}, 120);
+				}
 			}
+			window.openTeamChatFromNotification = function (channel, msgId, tabCategory) {
+				openTeamChat(channel, msgId, tabCategory);
+			};
 
 			function closeTeamChat() {
 				isChatModalOpen = false;
@@ -38786,7 +38839,7 @@ ${closingNote}`;
 			}
 
 			function setChatFilter(filter) {
-				currentChatFilter = filter || "ALL";
+				currentChatFilter = filter || "CASH_BALANCE";
 				renderChatFilterPills();
 				renderChatMessages();
 				setTimeout(() => scrollChatToBottom(true), 60);
@@ -38795,13 +38848,13 @@ ${closingNote}`;
 			function renderChatFilterPills() {
 				const canSeeBankTab = isOwnerOrAccountantLoggedIn();
 				if (currentChatFilter === "BANK_PASSBOOK" && !canSeeBankTab) {
-					currentChatFilter = "ALL";
+					currentChatFilter = "CASH_BALANCE";
 				}
 				const bankBtn = document.getElementById("chatFilterBtn_BANK_PASSBOOK");
 				if (bankBtn) {
 					bankBtn.style.display = canSeeBankTab ? "inline-flex" : "none";
 				}
-				["ALL", "TEAM", "DAILY_REPORTS", "BOT", "BANK_PASSBOOK"].forEach((f) => {
+				["CASH_BALANCE", "BOT", "DAILY_REPORTS", "BANK_PASSBOOK"].forEach((f) => {
 					const el = document.getElementById(`chatFilterBtn_${f}`);
 					if (el) {
 						el.classList.toggle("active", currentChatFilter === f);
@@ -38931,6 +38984,13 @@ ${closingNote}`;
 				if (force || isChatNearBottom()) {
 					body.scrollTop = body.scrollHeight;
 				}
+			}
+
+			function shareChatMessageWhatsApp(msgId) {
+				const targetMsg = (state.chatMessages || []).find((m) => m && m.id === msgId);
+				if (!targetMsg || !targetMsg.text) return;
+				const waUrl = `https://wa.me/?text=${encodeURIComponent(String(targetMsg.text))}`;
+				window.open(waUrl, "_blank");
 			}
 
 			function copyChatMessage(msgId) {
@@ -39137,12 +39197,6 @@ ${closingNote}`;
 				const allMsgs = Array.isArray(state.chatMessages) ? state.chatMessages : [];
 
 				const canSeeBankPassbook = isOwnerOrAccountantLoggedIn();
-				const DAILY_REPORT_TYPES = new Set([
-					"AUTO_MORNING_REPORT",
-					"AUTO_CLOSING_REPORT",
-					"AUTO_STAFF_EOD",
-					"AUTO_DIPALI_OFFICE_EOD",
-				]);
 
 				const filtered = allMsgs.filter((m) => {
 					if (!m) return false;
@@ -39155,15 +39209,13 @@ ${closingNote}`;
 
 					const matchesChannel = currentChatChannel === "ALL" || m.channel === currentChatChannel || m.channel === "ALL";
 					if (!matchesChannel) return false;
-					const isBot = Boolean(m.isBot || m.senderId === "ERP_BOT");
-					const isDailyReport =
-						meta.tabCategory === "DAILY_REPORTS" || DAILY_REPORT_TYPES.has(mType);
 
-					if (currentChatFilter === "TEAM") return !isBot;
-					if (currentChatFilter === "DAILY_REPORTS") return isDailyReport;
-					if (currentChatFilter === "BANK_PASSBOOK") return isBankPassbook;
-					if (currentChatFilter === "BOT") return isBot && !isDailyReport && !isBankPassbook;
-					return true;
+					const msgTab = resolveChatFilterForMessage(m);
+					if (currentChatFilter === "CASH_BALANCE") return msgTab === "CASH_BALANCE";
+					if (currentChatFilter === "DAILY_REPORTS") return msgTab === "DAILY_REPORTS";
+					if (currentChatFilter === "BANK_PASSBOOK") return msgTab === "BANK_PASSBOOK";
+					if (currentChatFilter === "BOT") return msgTab === "BOT";
+					return msgTab === "CASH_BALANCE";
 				});
 
 				if (filtered.length === 0) {
@@ -39254,6 +39306,9 @@ ${closingNote}`;
 									</button>
 									<button type="button" class="chat-action-btn" onclick="copyChatMessage('${escapeHtml(m.id)}')" title="Copy Message">
 										📋 Copy
+									</button>
+									<button type="button" class="chat-action-btn" onclick="shareChatMessageWhatsApp('${escapeHtml(m.id)}')" title="Share on WhatsApp" style="color:#15803d;">
+										💬 WhatsApp
 									</button>
 									${deleteBtn}
 									<span style="margin-left:auto;">${timeStr}</span>

@@ -116,8 +116,8 @@ async function postAutomatedDailyBotReports(options: {
 		const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
 
 		const candidateRecords =
-			options.reportType === "morning"
-				? [buildDailyBotChatRecord(snapshot, "morning", istDateStr, baseTs + i)]
+			options.reportType === "morning" || options.reportType === "evening_cash"
+				? [buildDailyBotChatRecord(snapshot, options.reportType, istDateStr, baseTs + i)]
 				: buildNightClosingBotChatRecords(snapshot, istDateStr, baseTs + i * 20);
 
 		let companyPostedAny = false;
@@ -163,7 +163,7 @@ async function postAutomatedDailyBotReports(options: {
 
 	if (options.sendPush !== false && postedBotMessages.length > 0) {
 		try {
-			if (options.reportType === "morning") {
+			if (options.reportType === "morning" || options.reportType === "evening_cash") {
 				const [mTokens, sTokens] = await Promise.all([
 					getLedgerStub("MADHAV").getFcmTokens(),
 					getLedgerStub("SHIVOM").getFcmTokens(),
@@ -183,6 +183,7 @@ async function postAutomatedDailyBotReports(options: {
 									type: "chat",
 									company: msg.company,
 									id: msg.id,
+									tabCategory: "CASH_BALANCE",
 								},
 							});
 						}),
@@ -225,6 +226,7 @@ async function postAutomatedDailyBotReports(options: {
 									type: "chat",
 									company: msg.company,
 									id: msg.id,
+									tabCategory: String(meta.tabCategory || "DAILY_REPORTS"),
 								},
 							});
 						}),
@@ -1926,7 +1928,7 @@ export default {
 				};
 				const rawType = String(body.type || url.searchParams.get("type") || "").toLowerCase();
 				const reportType: DailyBotReportType =
-					rawType === "morning" || rawType === "closing"
+					rawType === "morning" || rawType === "closing" || rawType === "evening_cash"
 						? rawType
 						: resolveScheduledReportType(undefined, Date.now());
 
@@ -2070,7 +2072,12 @@ export default {
 			return;
 		}
 
-		const reportType: DailyBotReportType = taskKind === "closing_report" ? "closing" : "morning";
+		const reportType: DailyBotReportType =
+			taskKind === "closing_report"
+				? "closing"
+				: taskKind === "evening_cash_balance"
+					? "evening_cash"
+					: "morning";
 		const result = await postAutomatedDailyBotReports({
 			reportType,
 			timestampMs: scheduledTimeMs,

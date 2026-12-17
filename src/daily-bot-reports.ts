@@ -1,10 +1,11 @@
 import { BRANDS } from "./brands.ts";
 import { asText, type ChatMessageRecord, type CompanyKey, type ErpRecord, type ErpStateSnapshot } from "./types.ts";
 
-export type DailyBotReportType = "morning" | "closing";
+export type DailyBotReportType = "morning" | "closing" | "evening_cash";
 export type ScheduledTaskKind =
 	| "morning_report"
 	| "closing_report"
+	| "evening_cash_balance"
 	| "morning_cheque_alert"
 	| "evening_cheque_alert";
 
@@ -108,10 +109,12 @@ export function resolveScheduledTaskKind(
 	if (normalizedCron === "30 1 * * *" || normalizedCron === "0 3 * * *") return "morning_report";
 	if (normalizedCron === "10 3 * * *") return "morning_cheque_alert";
 	if (normalizedCron === "30 11 * * *") return "evening_cheque_alert";
+	if (normalizedCron === "0 14 * * *") return "evening_cash_balance";
 	if (normalizedCron === "0 16 * * *") return "closing_report";
 	const { hour, minute } = getIstHourMinute(scheduledTimeMs || Date.now());
 	if (hour === 8 && minute >= 35) return "morning_cheque_alert";
 	if (hour >= 16 && hour < 19) return "evening_cheque_alert";
+	if (hour === 19 && minute >= 15 && minute <= 45) return "evening_cash_balance";
 	return hour < 14 ? "morning_report" : "closing_report";
 }
 
@@ -966,113 +969,32 @@ export function buildMorningOpeningReport(snapshot: ErpStateSnapshot, istDateStr
 
 	const pettyCashBal = computePettyCashBalance(snapshot);
 	const cash = computeCashAndCheques(snapshot);
-	const market = computeMarketDueSummary(snapshot, co, istDateStr);
-	const monthlyCollectionLines = buildMonthlyCollectionLines(snapshot, istDateStr);
-
-	let pendingOrdersCount = 0;
-	let pendingDispatchAmt = 0;
-	let readyOrdersCount = 0;
-	let readyOrdersAmt = 0;
-	for (const o of asArray(snapshot.orders)) {
-		const chk = isOrderPendingDispatch(o, co);
-		if (chk.pending) {
-			pendingOrdersCount++;
-			pendingDispatchAmt += chk.pendingAmt;
-		} else {
-			const rChk = isOrderReadyToDispatch(o, co);
-			if (rChk.ready) {
-				readyOrdersCount++;
-				readyOrdersAmt += rChk.billedAmt;
-			}
-		}
-	}
-
-	const pendingExpenses = asArray(snapshot.expenses).filter((e) => e.status === "Pending");
-	const pendingExpAmt = pendingExpenses.reduce((s, e) => s + Number(e.amount || 0), 0);
-	const pendingReturns = asArray(snapshot.returnRequests).filter(
-		(r) => (r.status || "Pending") === "Pending",
-	);
-	const pendingReplacements = asArray(snapshot.replacements).filter(
-		(r) => (r.status || "Pending") === "Pending",
-	);
-	const pendingKmLogs = asArray(snapshot.pettyCashKmLogs).filter(
-		(k) => (k.status || "Pending") === "Pending",
-	);
-
-	const approvalParts: string[] = [];
-	if (pendingExpenses.length > 0) {
-		approvalParts.push(`Expenses ${pendingExpenses.length} (${fmtINR(pendingExpAmt)})`);
-	}
-	if (pendingReturns.length > 0) approvalParts.push(`Returns ${pendingReturns.length}`);
-	if (pendingReplacements.length > 0) {
-		approvalParts.push(`Replacements ${pendingReplacements.length}`);
-	}
-	if (pendingKmLogs.length > 0) approvalParts.push(`KM ${pendingKmLogs.length}`);
-	const approvalsLine =
-		approvalParts.length > 0
-			? `• Pending Approvals: ${approvalParts.join(" | ")}`
-			: "• Pending Approvals: Nil";
-
-	const dispatchLine =
-		pendingOrdersCount > 0
-			? `• Dispatch Pending: ${pendingOrdersCount} ${pendingOrdersCount === 1 ? "Order" : "Orders"} (${fmtINR(pendingDispatchAmt)})`
-			: "• Dispatch Pending: Nil";
-
-	const readyLine =
-		readyOrdersCount > 0
-			? `• Ready to Dispatch (Billed): ${readyOrdersCount} ${readyOrdersCount === 1 ? "Bill" : "Bills"} (${fmtINR(readyOrdersAmt)})`
-			: "• Ready to Dispatch (Billed): Nil";
-
-	const todayCheques = cash.pendingCheques.filter((c) => c.chequeDate === istDateStr);
-	const todayChequesTotal = todayCheques.reduce((s, c) => s + c.amount, 0);
-	const todayChequesLines =
-		todayCheques.length > 0
-			? [
-					`• Today's Cheques (${todayCheques.length} • ${fmtINR(todayChequesTotal)}):`,
-					...todayCheques.map(
-						(c, idx) =>
-							`  ${idx + 1}. ${c.partyName} — ${fmtINR(c.amount)} (#${c.chequeNo} • ${c.locationLabel})`,
-					),
-				]
-			: [`• Today's Cheques: Nil`];
-
-	const tomorrowStr = nextDateStr(istDateStr);
-	const tomorrowCheques = cash.pendingCheques.filter((c) => c.chequeDate === tomorrowStr);
-	const tomorrowChequesTotal = tomorrowCheques.reduce((s, c) => s + c.amount, 0);
-	const tomorrowChequesLines =
-		tomorrowCheques.length > 0
-			? [
-					`• Tomorrow's Cheques (${tomorrowCheques.length} • ${fmtINR(tomorrowChequesTotal)}):`,
-					...tomorrowCheques.map(
-						(c, idx) =>
-							`  ${idx + 1}. ${c.partyName} — ${fmtINR(c.amount)} (#${c.chequeNo} • ${c.locationLabel})`,
-					),
-				]
-			: [`• Tomorrow's Cheques: Nil`];
-
-	const overdueLine =
-		market.overdue60Count > 0
-			? `⚠️ 60+ Overdue: ${fmtINR(market.overdue60Amt)} (${market.overdue60Count} ${market.overdue60Count === 1 ? "Party" : "Parties"})`
-			: "⚠️ 60+ Overdue: Nil";
 
 	return [
-		`🤖 ERP BOT • Morning Brief (7:00 AM)`,
+		`🤖 ERP BOT • Morning Opening Balance (7:00 AM)`,
 		`🏢 ${coName} • 📅 ${fmtDateDisplay(istDateStr)}`,
 		``,
 		`💼 Expense Account (Petty Cash): ${fmtINR(pettyCashBal)}`,
 		...buildCashLines(cash, "opening"),
+	].join("\n");
+}
+
+export function buildEveningCashBalanceReport(
+	snapshot: ErpStateSnapshot,
+	istDateStr: string,
+): string {
+	const co = snapshot.company;
+	const coName = co === "SHIVOM" ? "Shivom Sales & Services" : "Madhav Enterprises";
+
+	const pettyCashBal = computePettyCashBalance(snapshot);
+	const cash = computeCashAndCheques(snapshot);
+
+	return [
+		`🤖 ERP BOT • Evening Closing Balance (7:30 PM)`,
+		`🏢 ${coName} • 📅 ${fmtDateDisplay(istDateStr)}`,
 		``,
-		`📦 Operations & Alerts:`,
-		...todayChequesLines,
-		...tomorrowChequesLines,
-		dispatchLine,
-		readyLine,
-		approvalsLine,
-		``,
-		`🔴 Total Market Dues: ${fmtINR(market.totalMarketDue)} (${market.duePartiesCount} ${market.duePartiesCount === 1 ? "Party" : "Parties"})`,
-		overdueLine,
-		``,
-		...monthlyCollectionLines,
+		`💼 Expense Account (Petty Cash): ${fmtINR(pettyCashBal)}`,
+		...buildCashLines(cash, "closing"),
 	].join("\n");
 }
 
@@ -2326,7 +2248,18 @@ export function buildDailyBotChatRecord(
 	const text =
 		reportType === "morning"
 			? buildMorningOpeningReport(snapshot, istDateStr)
-			: buildNightClosingReport(snapshot, istDateStr);
+			: reportType === "evening_cash"
+				? buildEveningCashBalanceReport(snapshot, istDateStr)
+				: buildNightClosingReport(snapshot, istDateStr);
+
+	const msgType =
+		reportType === "morning"
+			? "AUTO_MORNING_REPORT"
+			: reportType === "evening_cash"
+				? "AUTO_EVENING_CASH_BALANCE"
+				: "AUTO_CLOSING_REPORT";
+	const tabCategory =
+		reportType === "morning" || reportType === "evening_cash" ? "CASH_BALANCE" : "DAILY_REPORTS";
 
 	return {
 		id: buildAutoDailyReportId(reportType, co, istDateStr),
@@ -2337,9 +2270,9 @@ export function buildDailyBotChatRecord(
 		isBot: true,
 		text,
 		metadata: {
-			type: reportType === "morning" ? "AUTO_MORNING_REPORT" : "AUTO_CLOSING_REPORT",
+			type: msgType,
 			reportType,
-			tabCategory: "DAILY_REPORTS",
+			tabCategory,
 			ownerOnly: false,
 			ownerAndAccountantOnly: false,
 			date: istDateStr,

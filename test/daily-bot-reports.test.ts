@@ -6,6 +6,7 @@ import {
 	buildChequeAlertChatRecord,
 	buildDailyBotChatRecord,
 	buildDipaliOfficeEodReport,
+	buildEveningCashBalanceReport,
 	buildMorningOpeningReport,
 	buildNightClosingBotChatRecords,
 	buildNightClosingReport,
@@ -237,37 +238,31 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		expect(toIstDateStr(Date.UTC(2026, 11, 10, 20, 0, 0))).toBe("2026-12-11");
 	});
 
-	it("builds Madhav Morning Brief with Monthly Collection at bottom (no bank balance), Petty Cash, Cash in Hand, and Today/Tomorrow cheques", () => {
+	it("builds clean Madhav Morning Opening Balance (7:00 AM) and Evening Closing Balance (7:30 PM) with Petty Cash and Cash in Hand only", () => {
 		const snap = createSampleSnapshot("MADHAV");
 		const text = buildMorningOpeningReport(snap, "2026-12-09");
 
-		expect(text).toContain("Morning Brief (7:00 AM)");
+		expect(text).toContain("Morning Opening Balance (7:00 AM)");
 		expect(text).toContain("🏢 Madhav Enterprises • 📅 09 Dec 2026");
-		expect(text).not.toContain("Madhav IOB Account:");
-		expect(text).not.toContain("Bank Balance (Opening):");
-		expect(text).not.toContain("Total Bank Balance:");
-		expect(text).not.toContain("Low Stock Alert");
-		// Petty Cash = 2000 topup - 150 paid exp - 105 paid petrol = 1745.00
+		expect(text).not.toContain("Operations & Alerts");
+		expect(text).not.toContain("Total Market Dues");
+		expect(text).not.toContain("Monthly Collection");
+		expect(text).not.toContain("Dispatch Pending");
 		expect(text).toContain("💼 Expense Account (Petty Cash): ₹1,745.00");
-		// Cash in Hand: Prashik = 1000 + 1200 - 500 - 200 = 1500.00; Gopal = 2000 - 1200 = 800.00 (500 pocket + 300 pending)
 		expect(text).toContain("• Prashik Hajare (Office Cash Box): ₹1,500.00");
 		expect(text).toContain("• Gopal Ambagade (In Hand • ₹300.00 Accept Pending): ₹800.00");
 		expect(text).toContain("💼 Total Cash in Hand: ₹2,300.00");
 		expect(text).not.toContain("Vikram Singh Chouhan (In Hand)");
-		// Today's & Tomorrow's cheques
-		expect(text).toContain("• Today's Cheques (1 • ₹500.00):");
-		expect(text).toContain("1. GANESH TRADERS — ₹500.00 (#451201 • At Office)");
-		expect(text).toContain("• Tomorrow's Cheques: Nil");
-		// Pending orders & approvals
-		expect(text).toContain("• Dispatch Pending: 2 Orders (₹3,000.00)");
-		expect(text).toContain("• Pending Approvals: Expenses 1 (₹100.00) | Returns 1 | Replacements 1 | KM 1");
-		// Market Due (PTY1 2500 + PTY2 1500 = 4000) & 60+ Overdue (PTY2 2026-09-15 -> 85 days)
-		expect(text).toContain("🔴 Total Market Dues: ₹4,000.00 (2 Parties)");
-		expect(text).toContain("⚠️ 60+ Overdue: ₹1,500.00 (1 Party)");
-		// Monthly Collection at bottom
-		expect(text).toContain("📅 Monthly Collection (Dec 2026): ₹3,500.00");
-		expect(text).toContain(" (Cash: ₹2,000.00 | UPI/Bank: ₹1,500.00 | Clr Chq: Nil)");
-		expect(text.indexOf("📅 Monthly Collection")).toBeGreaterThan(text.indexOf("🔴 Total Market Dues"));
+
+		const eveText = buildEveningCashBalanceReport(snap, "2026-12-09");
+		expect(eveText).toContain("Evening Closing Balance (7:30 PM)");
+		expect(eveText).toContain("💵 Closing Cash in Hand:");
+		expect(eveText).toContain("💼 Total Cash in Hand: ₹2,300.00");
+
+		const eveRec = buildDailyBotChatRecord(snap, "evening_cash", "2026-12-09", Date.UTC(2026, 11, 9, 14, 0, 0));
+		const eveMeta = eveRec.metadata as Record<string, unknown> | undefined;
+		expect(eveMeta?.tabCategory).toBe("CASH_BALANCE");
+		expect(eveMeta?.type).toBe("AUTO_EVENING_CASH_BALANCE");
 	});
 
 	it("builds Shivom Daily Closing Report with Monthly Collection (with account breakup) at bottom, staff month col, and unsubmitted cheques", () => {
@@ -332,13 +327,15 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 			products: [{ id: "P1", name: "Cooker", openingStock: 20, lowStockLimit: 2 }],
 		};
 		const morning = buildMorningOpeningReport(emptySnap, "2026-12-09");
-		expect(morning).toContain("• Today's Cheques: Nil");
-		expect(morning).toContain("• Tomorrow's Cheques: Nil");
-		expect(morning).toContain("• Dispatch Pending: Nil");
-		expect(morning).toContain("• Ready to Dispatch (Billed): Nil");
-		expect(morning).toContain("• Pending Approvals: Nil");
-		expect(morning).toContain("⚠️ 60+ Overdue: Nil");
+		expect(morning).toContain("Morning Opening Balance (7:00 AM)");
+		expect(morning).toContain("💼 Total Cash in Hand: ₹2,000.00");
+		expect(morning).not.toContain("Operations & Alerts");
 		expect(morning).not.toContain("Low Stock Alert");
+
+		const dipaliEmpty = buildDipaliOfficeEodReport(emptySnap, "2026-12-09");
+		expect(dipaliEmpty).toContain("Cheques Due Tomorrow (10 Dec 2026): Nil");
+		expect(dipaliEmpty).toContain("Ready to Dispatch (Billed): Nil");
+		expect(dipaliEmpty).toContain("Pending Approvals: Nil");
 	});
 
 	it("tracks unsubmitted cheques in Night Closing until submitted to office, and counts Cleared Cheques in Monthly Collection", () => {
@@ -371,11 +368,9 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 			},
 		);
 
-		const morning = buildMorningOpeningReport(snap, "2026-12-09");
-		expect(morning).toContain("• Tomorrow's Cheques (1 • ₹1,200.00):");
-		expect(morning).toContain("1. GANESH TRADERS — ₹1,200.00 (#998877 • With Vikram)");
-		expect(morning).toContain("📅 Monthly Collection (Dec 2026): ₹8,500.00");
-		expect(morning).toContain(" (Cash: ₹2,000.00 | UPI/Bank: ₹1,500.00 | Clr Chq: ₹5,000.00)");
+		const dipali = buildDipaliOfficeEodReport(snap, "2026-12-09");
+		expect(dipali).toContain("Cheques Due Tomorrow (10 Dec 2026 — 1 Cheque • ₹1,200.00):");
+		expect(dipali).toContain("1. GANESH TRADERS — ₹1,200.00 (#998877 • With Vikram)");
 
 		const closing = buildNightClosingReport(snap, "2026-12-09");
 		expect(closing).toContain("📝 Cheques Pending Office Submission (1 • ₹1,200.00):");
@@ -423,8 +418,8 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 			},
 		);
 
-		const morning = buildMorningOpeningReport(snap, "2026-12-10");
-		expect(morning).toContain("• Ready to Dispatch (Billed): 1 Bill (₹1,500.00)");
+		const dipali = buildDipaliOfficeEodReport(snap, "2026-12-10");
+		expect(dipali).toContain("• Ready to Dispatch (Billed): 1 Bill (₹1,500.00)");
 
 		const closing = buildNightClosingReport(snap, "2026-12-09");
 		expect(closing).toContain("• Dispatched: 1 Bill (₹1,000.00)");
@@ -435,6 +430,7 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		expect(resolveScheduledTaskKind("0 3 * * *")).toBe("morning_report");
 		expect(resolveScheduledTaskKind("10 3 * * *")).toBe("morning_cheque_alert");
 		expect(resolveScheduledTaskKind("30 11 * * *")).toBe("evening_cheque_alert");
+		expect(resolveScheduledTaskKind("0 14 * * *")).toBe("evening_cash_balance");
 		expect(resolveScheduledTaskKind("0 16 * * *")).toBe("closing_report");
 		expect(nextDateStr("2026-12-31")).toBe("2027-01-01");
 	});
