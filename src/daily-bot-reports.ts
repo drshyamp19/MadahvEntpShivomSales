@@ -473,6 +473,10 @@ export function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndCheque
 	let toShyamAccepted = 0;
 	let toRoshanAccepted = 0;
 
+	let prashikOut = 0;
+	let roshanOut = 0;
+	let shyamOut = 0;
+
 	for (const h of asArray(snapshot.cashHandovers)) {
 		const amt = Number(h.amount || 0);
 		const from = asText(h.fromStaffName).trim().toUpperCase();
@@ -489,9 +493,19 @@ export function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndCheque
 		}
 
 		if (isAccepted) {
-			if (to.includes("SHYAM")) toShyamAccepted += amt;
-			else if (to.includes("ROSHAN")) toRoshanAccepted += amt;
-			else toPrashikAccepted += amt;
+			if (to.includes("SHYAM")) {
+				toShyamAccepted += amt;
+				if (from.includes("ROSHAN")) roshanOut += amt;
+				else if (!from.includes("GOPAL") && !from.includes("SHYAM")) prashikOut += amt;
+			} else if (to.includes("ROSHAN")) {
+				toRoshanAccepted += amt;
+				if (from.includes("SHYAM")) shyamOut += amt;
+				else if (!from.includes("GOPAL") && !from.includes("ROSHAN")) prashikOut += amt;
+			} else {
+				toPrashikAccepted += amt;
+				if (from.includes("ROSHAN")) roshanOut += amt;
+				else if (from.includes("SHYAM")) shyamOut += amt;
+			}
 		}
 	}
 
@@ -513,9 +527,6 @@ export function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndCheque
 		}
 	}
 
-	let prashikOut = 0;
-	let roshanOut = 0;
-	let shyamOut = 0;
 	const addOutBySource = (src: unknown, amt: number) => {
 		const s = asText(src, "PRASHIK").trim().toUpperCase();
 		if (s.includes("ROSHAN")) roshanOut += amt;
@@ -638,7 +649,6 @@ function computeMarketDueSummary(
 		const partyOrders = orders.filter(
 			(o) =>
 				o.status !== "CANCELLED" &&
-				!o.isReplacementDiff &&
 				(o.partyId === party.id ||
 					(o.partyName && asText(o.partyName).trim().toUpperCase() === pNameClean)),
 		);

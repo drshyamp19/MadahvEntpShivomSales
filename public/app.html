@@ -24383,6 +24383,9 @@ Thank you!`;
 				let toShyamAccepted = 0;
 				let toRoshanAccepted = 0;
 				let totalPendingHandover = 0;
+				let handoverPrashikOut = 0;
+				let handoverRoshanOut = 0;
+				let handoverShyamOut = 0;
 
 				(state.cashHandovers || []).forEach((h) => {
 					const amt = Number(h.amount || 0);
@@ -24403,9 +24406,19 @@ Thank you!`;
 					}
 
 					if (isAccepted) {
-						if (to.includes("SHYAM")) toShyamAccepted += amt;
-						else if (to.includes("ROSHAN")) toRoshanAccepted += amt;
-						else toPrashikAccepted += amt;
+						if (to.includes("SHYAM")) {
+							toShyamAccepted += amt;
+							if (from.includes("ROSHAN")) handoverRoshanOut += amt;
+							else if (!from.includes("GOPAL") && !from.includes("VIKRAM") && !from.includes("VIKARAM") && !from.includes("SHYAM")) handoverPrashikOut += amt;
+						} else if (to.includes("ROSHAN")) {
+							toRoshanAccepted += amt;
+							if (from.includes("SHYAM")) handoverShyamOut += amt;
+							else if (!from.includes("GOPAL") && !from.includes("VIKRAM") && !from.includes("VIKARAM") && !from.includes("ROSHAN")) handoverPrashikOut += amt;
+						} else {
+							toPrashikAccepted += amt;
+							if (from.includes("ROSHAN")) handoverRoshanOut += amt;
+							else if (from.includes("SHYAM")) handoverShyamOut += amt;
+						}
 					} else if (isPending) {
 						totalPendingHandover += amt;
 					}
@@ -24469,9 +24482,9 @@ Thank you!`;
 						(c.chequeStatus || "Pending") === "Pending" && c.chequeLocation === "DEPOSITED_BANK",
 				);
 
-				let prashikOut = 0;
-				let roshanOut = 0;
-				let shyamOut = 0;
+				let prashikOut = handoverPrashikOut;
+				let roshanOut = handoverRoshanOut;
+				let shyamOut = handoverShyamOut;
 				const addOutBySource = (src, amt) => {
 					const s = String(src || "PRASHIK").trim().toUpperCase();
 					if (s.includes("ROSHAN")) roshanOut += amt;
@@ -41857,7 +41870,8 @@ ${closingNote}`;
 				if (cashWrap) cashWrap.style.display = mode === "Cash" ? "block" : "none";
 			}
 
-			function computeSupplierSummaries() {
+			function computeSupplierSummaries(asOfDate = "") {
+				const upTo = (d) => !asOfDate || !d || String(d).slice(0, 10) <= asOfDate;
 				const map = {};
 				const ensure = (name) => {
 					const clean = String(name || "").trim() || "Unknown Supplier";
@@ -41886,16 +41900,16 @@ ${closingNote}`;
 					row.address = s.address || row.address;
 					row.opening += Number(s.openingBalance || 0);
 				});
-				(state.purchaseBills || []).forEach((b) => {
+				(state.purchaseBills || []).filter((b) => upTo(b.date)).forEach((b) => {
 					const row = ensure(b.supplierName || b.supplier || "Direct Purchase");
 					if (!row.gstin && b.supplierGstin) row.gstin = b.supplierGstin;
 					row.purchased += Number(b.totalAmt || 0);
 				});
-				(state.supplierPayments || []).forEach((p) => {
+				(state.supplierPayments || []).filter((p) => upTo(p.date)).forEach((p) => {
 					const row = ensure(p.supplierName);
 					row.paid += Number(p.amount || 0);
 				});
-				(state.debitNotes || []).forEach((dn) => {
+				(state.debitNotes || []).filter((dn) => upTo(dn.date)).forEach((dn) => {
 					const row = ensure(dn.supplierName);
 					row.debitNotes += Number(dn.totalAmt || 0);
 				});
@@ -42217,8 +42231,11 @@ ${closingNote}`;
 
 				const prod = (state.products || []).find((p) => (p.name || "").trim().toLowerCase() === productName.toLowerCase());
 				const sup = (state.suppliers || []).find((s) => (s.name || "").trim().toLowerCase() === supplierName.toLowerCase());
+				const supBill = (state.purchaseBills || []).find(
+					(b) => ((b.supplierName || b.supplier || "").trim().toLowerCase() === supplierName.toLowerCase()) && b.supplierGstin,
+				);
 				const coState = (COMPANIES[activeCompany] && COMPANIES[activeCompany].stateCode) || "27";
-				const supGstin = (sup && sup.gstin) || "";
+				const supGstin = (sup && sup.gstin) || (supBill && supBill.supplierGstin) || "";
 				const isInterState = supGstin.length >= 2 && supGstin.slice(0, 2) !== coState;
 
 				const taxableAmt = Number((qty * rate).toFixed(2));
@@ -42476,7 +42493,7 @@ ${closingNote}`;
 							const modeLabel = c.depositAccount === "MADHAV_QR" ? "Official QR / UPI" : c.mode;
 							txns.push({ date: c.date || "", particulars: `${c.partyName || "Party"} (${modeLabel})`, ref: c.refNo || "-", inAmt: amt, outAmt: 0 });
 						} else if (aid === targetAccId && c.mode === "Cheque" && c.chequeStatus === "Cleared") {
-							txns.push({ date: c.clearedDate || c.date || "", particulars: `${c.partyName || "Party"} (Cheque Cleared)`, ref: c.chequeNo || "-", inAmt: amt, outAmt: 0 });
+							txns.push({ date: c.chequeClearedDate || c.clearedDate || c.date || "", particulars: `${c.partyName || "Party"} (Cheque Cleared)`, ref: c.chequeNo || "-", inAmt: amt, outAmt: 0 });
 						}
 					}
 				});
@@ -42622,7 +42639,7 @@ ${closingNote}`;
 					(state.orders || []).filter((o) => upTo(o.dispatchDate || o.date) && (o.partyId === p.id || (o.partyName || "").trim().toLowerCase() === (p.name || "").trim().toLowerCase())).forEach((o) => {
 						bal += getOrderDispatchedAmount(o);
 					});
-					(state.collections || []).filter((c) => upTo(c.date) && (c.partyId === p.id || (c.partyName || "").trim().toLowerCase() === (p.name || "").trim().toLowerCase()) && !(c.mode === "Cheque" && c.chequeStatus === "Bounced")).forEach((c) => {
+					(state.collections || []).filter((c) => upTo(c.date) && (c.partyId === p.id || (c.partyName || "").trim().toLowerCase() === (p.name || "").trim().toLowerCase()) && !(c.mode === "Cheque" && (c.chequeStatus !== "Cleared" || c.alreadyAdjustedInOutstanding))).forEach((c) => {
 						bal -= Number(c.amount || 0);
 					});
 					(state.salesReturns || []).filter((r) => upTo(r.date) && (r.partyId === p.id || (r.partyName || "").trim().toLowerCase() === (p.name || "").trim().toLowerCase())).forEach((r) => {
@@ -42631,8 +42648,8 @@ ${closingNote}`;
 					totalDebtors += bal;
 				});
 
-				// 2. Sundry Creditors (Suppliers)
-				const totalCreditors = computeSupplierSummaries().reduce((s, r) => s + r.netPayable, 0);
+				// 2. Sundry Creditors (Suppliers) as of date
+				const totalCreditors = computeSupplierSummaries(asOf).reduce((s, r) => s + r.netPayable, 0);
 
 				// 3. Cash & Bank Balances (As Of Date, aligned with Cash & Bank Book)
 				const cashLedger = getBankAccountTransactions("CASH");
@@ -42678,10 +42695,13 @@ ${closingNote}`;
 				const netPurchases = purTaxable - dnTaxable;
 				const netGstLiability = (outGst - retGst) - (purGst - dnGst);
 
-				// 5. Expenses & Staff Advances
+				// 5. Expenses, Petrol KM Logs & Staff Advances
+				const pcKmExpenses = (state.pettyCashKmLogs || [])
+					.filter((k) => upTo(k.date) && k.status === "Approved")
+					.reduce((s, k) => s + Number(k.amount || 0), 0);
 				const paidExpenses = (state.expenses || [])
 					.filter((e) => upTo(e.date) && e.status !== "Pending" && e.status !== "Salary Advance" && e.category !== "Staff Salary / Advance")
-					.reduce((s, e) => s + Number(e.amount || 0), 0);
+					.reduce((s, e) => s + Number(e.amount || 0), 0) + pcKmExpenses;
 				const staffAdvances = (state.expenses || [])
 					.filter((e) => upTo(e.date) && (e.status === "Salary Advance" || e.category === "Staff Salary / Advance"))
 					.reduce((s, e) => s + Number(e.amount || 0), 0);
@@ -42689,12 +42709,21 @@ ${closingNote}`;
 					.filter((e) => upTo(e.date) && e.status === "Pending")
 					.reduce((s, e) => s + Number(e.amount || 0), 0);
 
+				// Petty Cash (Expense Account) balance as of date
+				const pcTopupsAsOf = (state.pettyCashTopups || [])
+					.filter((t) => upTo(t.date))
+					.reduce((s, t) => s + Number(t.amount || 0), 0);
+				const pcModeExpAsOf = (state.expenses || [])
+					.filter((e) => upTo(e.date) && e.mode === "PettyCash")
+					.reduce((s, e) => s + Number(e.amount || 0), 0);
+				const pcBal = Number((pcTopupsAsOf - pcModeExpAsOf - pcKmExpenses).toFixed(2));
+
 				// 6. Opening & Closing Stock Valuation
 				const computedStock = getComputedStock();
 				const openingStockVal = (state.products || []).reduce((s, p) => s + Number(p.openingStock || 0) * Number(p.purchaseRate || p.costPrice || p.rate || 0), 0);
 				const closingStockVal = computedStock.reduce((s, p) => s + Number(p.totalStock || 0) * Number(p.purchaseRate || p.costPrice || p.rate || 0), 0);
 
-				const cogs = Math.max(0, openingStockVal + netPurchases - closingStockVal);
+				const cogs = openingStockVal + netPurchases - closingStockVal;
 				const grossProfit = netSales - cogs;
 				const netProfit = grossProfit - paidExpenses;
 
@@ -42702,16 +42731,13 @@ ${closingNote}`;
 				const tbRows = [
 					{ head: "Cash-in-Hand (Office + Field)", group: "Current Assets", dr: Math.max(0, cashBalance), cr: cashBalance < 0 ? Math.abs(cashBalance) : 0 },
 					{ head: "Bank Accounts (Net)", group: "Current Assets", dr: Math.max(0, bankBalance), cr: bankBalance < 0 ? Math.abs(bankBalance) : 0 },
-					...(() => {
-						const pcBal = typeof computePettyCashSummary === "function" ? computePettyCashSummary("", true).balance : 0;
-						return pcBal !== 0 ? [{ head: "Expense Account (Petty Cash)", group: "Current Assets", dr: Math.max(0, pcBal), cr: pcBal < 0 ? Math.abs(pcBal) : 0 }] : [];
-					})(),
+					...(pcBal !== 0 ? [{ head: "Expense Account (Petty Cash)", group: "Current Assets", dr: Math.max(0, pcBal), cr: pcBal < 0 ? Math.abs(pcBal) : 0 }] : []),
 					{ head: "Sundry Debtors (Parties)", group: "Current Assets", dr: Math.max(0, totalDebtors), cr: totalDebtors < 0 ? Math.abs(totalDebtors) : 0 },
 					{ head: "Staff Salary Advances", group: "Current Assets", dr: staffAdvances, cr: 0 },
 					{ head: "Opening Inventory", group: "Direct Assets", dr: openingStockVal, cr: 0 },
-					{ head: "Purchases (Net of Debit Notes)", group: "Direct Expenses", dr: Math.max(0, netPurchases), cr: 0 },
+					{ head: "Purchases (Net of Debit Notes)", group: "Direct Expenses", dr: netPurchases >= 0 ? netPurchases : 0, cr: netPurchases < 0 ? Math.abs(netPurchases) : 0 },
 					{ head: "Indirect Business Expenses", group: "Indirect Expenses", dr: paidExpenses, cr: 0 },
-					{ head: "Sales (Net of Credit Notes)", group: "Direct Income", dr: 0, cr: Math.max(0, netSales) },
+					{ head: "Sales (Net of Credit Notes)", group: "Direct Income", dr: netSales < 0 ? Math.abs(netSales) : 0, cr: netSales >= 0 ? netSales : 0 },
 					{ head: "Sundry Creditors (Suppliers)", group: "Current Liabilities", dr: totalCreditors < 0 ? Math.abs(totalCreditors) : 0, cr: Math.max(0, totalCreditors) },
 					{ head: "Net GST Payable / (ITC)", group: "Duties & Taxes", dr: netGstLiability < 0 ? Math.abs(netGstLiability) : 0, cr: netGstLiability >= 0 ? netGstLiability : 0 },
 					{ head: "Pending Staff Reimbursements", group: "Current Liabilities", dr: 0, cr: pendingStaffClaims },
@@ -42766,6 +42792,7 @@ ${closingNote}`;
 					{ label: "Sundry Debtors (Parties Receivable)", val: totalDebtors },
 					{ label: "Bank Accounts Balance", val: bankBalance },
 					{ label: "Cash-in-Hand", val: cashBalance },
+					...(pcBal !== 0 ? [{ label: "Expense Account (Petty Cash)", val: pcBal }] : []),
 					{ label: "Staff Salary Advances", val: staffAdvances },
 					{ label: "Input GST Credit (if Net ITC)", val: netGstLiability < 0 ? Math.abs(netGstLiability) : 0 },
 				];
@@ -42900,8 +42927,8 @@ ${closingNote}`;
 								: { txval: r2(r.txval), rt: r.rt, camt: r2(r.camt), samt: r2(r.samt), csamt: 0 },
 						}));
 						b2bByCtin[ctin].inv.push({
-							inum: g.invoiceNo,
-							idt: fmtGstnDate(g.invoiceDate),
+							inum: g.officialInvNo || (g.ord && (g.ord.invoiceNo || g.ord.memoNo || g.ord.id)) || "",
+							idt: fmtGstnDate((g.ord && (g.ord.dispatchDate || g.ord.date)) || ""),
 							val: r2(g.roundedGrandTotal),
 							pos: g.supply.posStateCode || co.stateCode || "27",
 							rchrg: "N",
@@ -42936,23 +42963,50 @@ ${closingNote}`;
 				const cdnrByCtin = {};
 				(returns || []).forEach((r) => {
 					const ctin = String(r.partyGstin || "").trim().toUpperCase();
+					const retGstPct = Number(r.gstPct || 0);
+					const retTaxable = Number(r.taxableAmt || 0);
+					const retCgst = Number(r.cgstAmt || 0);
+					const retSgst = Number(r.sgstAmt || 0);
+					const retIgst = Number(r.igstAmt || 0);
+					const retVal = Number(r.totalCreditAmt || 0);
 					if (ctin.length === 15) {
 						if (!cdnrByCtin[ctin]) cdnrByCtin[ctin] = { ctin, nt: [] };
 						cdnrByCtin[ctin].nt.push({
 							nt_num: r.cnNo || r.id,
 							nt_dt: fmtGstnDate(r.date),
 							ntty: "C",
-							val: r2(r.totalCreditAmt || 0),
+							val: r2(retVal),
 							pos: ctin.slice(0, 2),
 							rchrg: "N",
 							inv_typ: "R",
 							itms: [{
 								num: 101,
-								itm_det: Number(r.igstAmt || 0) > 0
-									? { txval: r2(r.taxableAmt || 0), rt: Number(r.gstPct || 0), iamt: r2(r.igstAmt || 0), csamt: 0 }
-									: { txval: r2(r.taxableAmt || 0), rt: Number(r.gstPct || 0), camt: r2(r.cgstAmt || 0), samt: r2(r.sgstAmt || 0), csamt: 0 },
+								itm_det: retIgst > 0
+									? { txval: r2(retTaxable), rt: retGstPct, iamt: r2(retIgst), csamt: 0 }
+									: { txval: r2(retTaxable), rt: retGstPct, camt: r2(retCgst), samt: r2(retSgst), csamt: 0 },
 							}],
 						});
+					} else {
+						const p = (state.parties || []).find((x) => x.id === r.partyId) || {};
+						const supInfo = getPartySupplyInfo(p);
+						const pos = supInfo.posStateCode || co.stateCode || "27";
+						const sply_ty = supInfo.isInterState || retIgst > 0 ? "INTER" : "INTRA";
+						const k = `${pos}|${retGstPct}|${sply_ty}`;
+						if (!b2csMap[k]) b2csMap[k] = { sply_ty, rt: retGstPct, typ: "OE", pos, txval: 0, camt: 0, samt: 0, iamt: 0, csamt: 0 };
+						b2csMap[k].txval -= retTaxable;
+						b2csMap[k].camt -= retCgst;
+						b2csMap[k].samt -= retSgst;
+						b2csMap[k].iamt -= retIgst;
+					}
+					const retHsn = String(r.hsn || "85166000").trim();
+					const hk = `${retHsn}|${retGstPct}`;
+					if (hsnMap[hk]) {
+						hsnMap[hk].qty -= Number(r.qty || 0);
+						hsnMap[hk].val -= retVal;
+						hsnMap[hk].txval -= retTaxable;
+						hsnMap[hk].camt -= retCgst;
+						hsnMap[hk].samt -= retSgst;
+						hsnMap[hk].iamt -= retIgst;
 					}
 				});
 
@@ -43064,7 +43118,7 @@ ${closingNote}`;
 						if (!billNo && taxable === 0 && tax === 0) return;
 
 						const match = erpList.find((e) => !e.matched && (
-							(billNo && e.billNo && e.billNo.toLowerCase() === billNo.toLowerCase()) ||
+							(billNo && e.billNo && e.billNo.toLowerCase() === billNo.toLowerCase() && (!gstin || !e.gstin || e.gstin === gstin)) ||
 							(gstin && e.gstin === gstin && Math.abs(e.taxable - taxable) <= 2)
 						));
 
