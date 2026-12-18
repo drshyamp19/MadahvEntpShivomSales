@@ -29325,6 +29325,11 @@ ${closingNote}`;
 						"MADHAV"
 					).toUpperCase();
 					activeCompany = viewCo === "SHIVOM" ? "SHIVOM" : "MADHAV";
+					document.body.classList.toggle("theme-shivom", activeCompany === "SHIVOM");
+					if (viewType !== "summary") {
+						const appHeader = document.querySelector("#appShell header, .app-header");
+						if (appHeader) appHeader.style.display = "none";
+					}
 					const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
 
 					const headerTitle = document.getElementById("headerTitle");
@@ -29378,6 +29383,7 @@ ${closingNote}`;
 					const hidePublicModalToolbar = (modalId, hideAll) => {
 						const modalEl = document.getElementById(modalId);
 						if (!modalEl) return;
+						modalEl.style.background = "#f1f5f9";
 						const toolbar = modalEl.querySelector(".no-print");
 						if (!toolbar) return;
 						if (hideAll) {
