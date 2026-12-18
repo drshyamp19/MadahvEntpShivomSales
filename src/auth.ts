@@ -254,15 +254,17 @@ export function mergeStaffDirectory(dynamicStaff: StaffMember[]): StaffMember[] 
 			sMobile === "9960376719" ||
 			upName.includes("DHANSHYAM") ||
 			upName === "DIPALI";
+		const isVikram = upName.includes("VIKRAM") || upName.includes("VIKARAM");
 		const existingKey = isPrashik
 			? BASE_STAFF_CREDENTIALS[1].mobile
 			: isRoshan
 				? BASE_STAFF_CREDENTIALS[4].mobile
 				: isDipali
 					? BASE_STAFF_CREDENTIALS[5].mobile
-					: sMobile;
+					: isVikram
+						? BASE_STAFF_CREDENTIALS[3].mobile
+						: sMobile;
 		const existing = map.get(existingKey);
-		const isVikram = upName.includes("VIKRAM") || upName.includes("VIKARAM");
 		const isVikramOldName = isVikram && (upName.includes("THAKUR") || upName.includes("VIKARAM"));
 		if (existing) {
 			const mergedMobile = isPrashik
@@ -302,11 +304,11 @@ export function mergeStaffDirectory(dynamicStaff: StaffMember[]): StaffMember[] 
 				pin: s.pin || existing.pin,
 			});
 		} else {
-			map.set(s.mobile, {
+			map.set(sMobile, {
 				...s,
 				id: s.id || `SP${String(map.size + 1).padStart(2, "0")}`,
 				name: s.name,
-				mobile: String(s.mobile).trim(),
+				mobile: sMobile,
 				role: s.role || "Salesperson",
 				area: s.area || "Field Route",
 				allowCash: typeof s.allowCash !== "undefined" ? Boolean(s.allowCash) : !isVikram,

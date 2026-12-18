@@ -1221,21 +1221,24 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			cnNo: cnRec.cnNo,
 		};
 
-		this.ctx.storage.sql.exec(
-			"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
-			"salesReturns",
-			cnId,
-			JSON.stringify(cnRec),
-			now,
-		);
-		this.ctx.storage.sql.exec(
-			"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
-			"returnRequests",
-			cleanReqId,
-			JSON.stringify(updatedReq),
-			now,
-		);
-		const rev = this.bumpRev();
+		let rev = this.getRev();
+		this.ctx.storage.transactionSync(() => {
+			this.ctx.storage.sql.exec(
+				"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
+				"salesReturns",
+				cnId,
+				JSON.stringify(cnRec),
+				now,
+			);
+			this.ctx.storage.sql.exec(
+				"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
+				"returnRequests",
+				cleanReqId,
+				JSON.stringify(updatedReq),
+				now,
+			);
+			rev = this.bumpRev();
+		});
 
 		this.broadcast({
 			type: "upsert",
@@ -1524,16 +1527,18 @@ export class ErpLedgerDO extends DurableObject<Env> {
 
 		const now = Date.now();
 		let updatedParty: ErpRecord | null = null;
+		let partyId = "";
+		let existingParty: ErpRecord | null = null;
 
 		if (decision === "Approved") {
-			const partyId = asText(existingReq.partyId).trim();
+			partyId = asText(existingReq.partyId).trim();
 			const partyRows = this.ctx.storage.sql
 				.exec<RecordRow>("SELECT data FROM records WHERE collection = 'parties' AND id = ?", partyId)
 				.toArray();
 			if (partyRows.length === 0) {
 				return { ok: false, rev: this.getRev(), error: "Target party not found" };
 			}
-			const existingParty = JSON.parse(partyRows[0].data) as ErpRecord;
+			existingParty = JSON.parse(partyRows[0].data) as ErpRecord;
 			const proposed =
 				existingReq.proposed &&
 				typeof existingReq.proposed === "object" &&
@@ -1557,14 +1562,40 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			}
 			updatedParty.updatedAt = now;
 			updatedParty.updatedBy = actor;
+		}
+		const updatedReq: ErpRecord = {
+			...existingReq,
+			status: decision,
+			decidedBy: actor,
+			decidedAt: now,
+			decisionReason: asText(reason).trim(),
+			updatedAt: now,
+		};
+
+		let partyRev = this.getRev();
+		let rev = partyRev;
+		this.ctx.storage.transactionSync(() => {
+			if (updatedParty) {
+				this.ctx.storage.sql.exec(
+					"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
+					"parties",
+					partyId,
+					JSON.stringify(updatedParty),
+					now,
+				);
+				partyRev = this.bumpRev();
+			}
 			this.ctx.storage.sql.exec(
 				"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
-				"parties",
-				partyId,
-				JSON.stringify(updatedParty),
+				"partyEditRequests",
+				cleanReqId,
+				JSON.stringify(updatedReq),
 				now,
 			);
-			const partyRev = this.bumpRev();
+			rev = this.bumpRev();
+		});
+
+		if (updatedParty) {
 			this.broadcast({
 				type: "upsert",
 				company,
@@ -1587,23 +1618,6 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				updatedParty,
 			);
 		}
-
-		const updatedReq: ErpRecord = {
-			...existingReq,
-			status: decision,
-			decidedBy: actor,
-			decidedAt: now,
-			decisionReason: asText(reason).trim(),
-			updatedAt: now,
-		};
-		this.ctx.storage.sql.exec(
-			"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
-			"partyEditRequests",
-			cleanReqId,
-			JSON.stringify(updatedReq),
-			now,
-		);
-		const rev = this.bumpRev();
 		this.broadcast({
 			type: "upsert",
 			company,

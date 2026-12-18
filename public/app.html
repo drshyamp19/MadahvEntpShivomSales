@@ -17424,7 +17424,7 @@
 						let locBadge = "";
 						if (isPending) {
 							if (loc === "WITH_SALESPERSON") {
-								locBadge = `<span class="pill pill-yellow" title="Physical cheque is with salesperson in market">🚶 With ${c.salespersonName || "Salesperson"}</span>`;
+								locBadge = `<span class="pill pill-yellow" title="Physical cheque is with salesperson in market">🚶 With ${escapeHtml(c.salespersonName || "Salesperson")}</span>`;
 							} else if (loc === "AT_OFFICE") {
 								locBadge = `<span class="pill pill-blue" style="background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;" title="Physical cheque in office custody (Prashik)">🏢 At Office (Prashik)</span>`;
 							} else if (loc === "DEPOSITED_BANK") {
@@ -17437,7 +17437,7 @@
 						} else if (chqSt === "Bounced") {
 							locBadge = `<span class="pill pill-red">🔴 Bounced</span>`;
 						} else {
-							locBadge = `<span class="pill pill-yellow">${chqSt}</span>`;
+							locBadge = `<span class="pill pill-yellow">${escapeHtml(chqSt)}</span>`;
 						}
 
 						let actionBtns = "";
@@ -17476,8 +17476,8 @@
 
 						return `
           <tr>
-            <td class="font-bold">${c.receiptNo}<br/><small style="color:var(--muted);">Chq #${c.chequeNo || "-"}</small>${c.proofUrl || c.proofImg ? `<br/><button type="button" onclick="openProofImageModal('${c.id}');" class="btn btn-sm" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;padding:2px 6px;font-size:0.7rem;font-weight:700;display:inline-flex;align-items:center;gap:2px;margin-top:3px;cursor:pointer;" title="View Cheque Photo">📷 Proof</button>` : ""}</td>
-            <td>${fmtDate(c.chequeDate || c.date)}<br/><small style="color:var(--muted);">${c.salespersonName || "-"}</small></td>
+            <td class="font-bold">${escapeHtml(c.receiptNo)}<br/><small style="color:var(--muted);">Chq #${escapeHtml(c.chequeNo || "-")}</small>${c.proofUrl || c.proofImg ? `<br/><button type="button" onclick="openProofImageModal('${escapeHtml(c.id)}');" class="btn btn-sm" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;padding:2px 6px;font-size:0.7rem;font-weight:700;display:inline-flex;align-items:center;gap:2px;margin-top:3px;cursor:pointer;" title="View Cheque Photo">📷 Proof</button>` : ""}</td>
+            <td>${escapeHtml(fmtDate(c.chequeDate || c.date))}<br/><small style="color:var(--muted);">${escapeHtml(c.salespersonName || "-")}</small></td>
             <td><strong>${c.partyName}</strong></td>
             <td>${c.chequeBank || "-"}</td>
             <td class="text-right font-bold" style="color:var(--primary);">${fmtINR(c.amount)}</td>
@@ -22743,16 +22743,10 @@ Thank you!`;
 						)
 						.join("\r\n");
 
-				const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-				const url = URL.createObjectURL(blob);
-				const link = document.createElement("a");
 				const today = getLocalTodayStr();
-				link.setAttribute("href", url);
-				link.setAttribute("download", `Orders_Register_${activeCompany}_${today}.csv`);
-				document.body.appendChild(link);
-				link.click();
-				document.body.removeChild(link);
-				URL.revokeObjectURL(url);
+				const fileName = `Orders_Register_${activeCompany}_${today}.csv`;
+				const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+				saveBlobViaAndroidOrBrowser(fileName, "text/csv", blob);
 				showToast(`📊 Exported ${list.length} orders to Excel / CSV.`);
 			}
 
@@ -31377,10 +31371,31 @@ ${closingNote}`;
 					: 0;
 				const supply = getPartySupplyInfo(party);
 
-				const totalCreditAmt = Number((qty * rate).toFixed(2));
+				const origInvClean = String(origInvNo || "").trim().toUpperCase();
+				const matchedOrder = origInvClean
+					? (state.orders || []).find(
+							(o) =>
+								o &&
+								(String(o.invoiceNo || "").trim().toUpperCase() === origInvClean ||
+									String(o.memoNo || "").trim().toUpperCase() === origInvClean ||
+									String(o.id || "").trim().toUpperCase() === origInvClean),
+						)
+					: null;
+				const isExclusiveOrig = Boolean(matchedOrder && matchedOrder.gstPricingMode === "exclusive");
+				const baseLineAmt = Number((qty * rate).toFixed(2));
 				const taxableAmt =
-					gstPct > 0 ? Number((totalCreditAmt / (1 + gstPct / 100)).toFixed(2)) : totalCreditAmt;
-				const totalGst = gstPct > 0 ? Number((totalCreditAmt - taxableAmt).toFixed(2)) : 0;
+					gstPct > 0
+						? isExclusiveOrig
+							? baseLineAmt
+							: Number((baseLineAmt / (1 + gstPct / 100)).toFixed(2))
+						: baseLineAmt;
+				const totalGst =
+					gstPct > 0
+						? isExclusiveOrig
+							? Number(((taxableAmt * gstPct) / 100).toFixed(2))
+							: Number((baseLineAmt - taxableAmt).toFixed(2))
+						: 0;
+				const totalCreditAmt = isExclusiveOrig ? Number((taxableAmt + totalGst).toFixed(2)) : baseLineAmt;
 				const igstAmt = supply.isInterState ? totalGst : 0;
 				const cgstAmt = supply.isInterState ? 0 : Number((totalGst / 2).toFixed(2));
 				const sgstAmt = supply.isInterState ? 0 : Number((totalGst - cgstAmt).toFixed(2));
@@ -38734,12 +38749,45 @@ ${closingNote}`;
 				openModal("proofModal");
 			}
 
+			function saveBlobViaAndroidOrBrowser(filename, mimeType, blob) {
+				if (window.AndroidApp && typeof window.AndroidApp.saveFileBase64 === "function") {
+					const reader = new FileReader();
+					reader.onloadend = () => {
+						if (reader.result) {
+							window.AndroidApp.saveFileBase64(filename, mimeType, String(reader.result));
+						}
+					};
+					reader.readAsDataURL(blob);
+					return;
+				}
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement("a");
+				a.href = url;
+				a.download = filename;
+				document.body.appendChild(a);
+				a.click();
+				document.body.removeChild(a);
+				URL.revokeObjectURL(url);
+			}
+
 			function downloadProofImage() {
 				const imgEl = document.getElementById("proofModalImg");
 				if (!imgEl || !imgEl.src) return;
+				const filename = `Proof_Receipt_${activeProofColId || Date.now()}.jpg`;
+				if (window.AndroidApp && typeof window.AndroidApp.saveFileBase64 === "function") {
+					if (imgEl.src.startsWith("data:")) {
+						window.AndroidApp.saveFileBase64(filename, "image/jpeg", imgEl.src);
+						return;
+					}
+					fetch(imgEl.src)
+						.then((r) => r.blob())
+						.then((b) => saveBlobViaAndroidOrBrowser(filename, "image/jpeg", b))
+						.catch(() => showToast("⚠️ Failed to download proof image."));
+					return;
+				}
 				const a = document.createElement("a");
 				a.href = imgEl.src;
-				a.download = `Proof_Receipt_${activeProofColId || Date.now()}.jpg`;
+				a.download = filename;
 				document.body.appendChild(a);
 				a.click();
 				document.body.removeChild(a);
@@ -38792,14 +38840,7 @@ ${closingNote}`;
 							: "MADHAV_SHIVOM_ERP_FULL_BACKUP";
 				const filename = `${filePrefix}_${ts}.json`;
 
-				const url = URL.createObjectURL(blob);
-				const a = document.createElement("a");
-				a.href = url;
-				a.download = filename;
-				document.body.appendChild(a);
-				a.click();
-				document.body.removeChild(a);
-				URL.revokeObjectURL(url);
+				saveBlobViaAndroidOrBrowser(filename, "application/json", blob);
 				showToast("✅ Full JSON Backup Downloaded Successfully!");
 			}
 
@@ -42948,14 +42989,7 @@ ${closingNote}`;
 				};
 
 				const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-				const url = URL.createObjectURL(blob);
-				const a = document.createElement("a");
-				a.href = url;
-				a.download = `${activeCompany}_GSTR1_${allTime ? "ALL" : fp}.json`;
-				document.body.appendChild(a);
-				a.click();
-				document.body.removeChild(a);
-				URL.revokeObjectURL(url);
+				saveBlobViaAndroidOrBrowser(`${activeCompany}_GSTR1_${allTime ? "ALL" : fp}.json`, "application/json", blob);
 				showToast(`✅ Exported GSTR-1 Portal JSON (${payload.b2b.length} B2B, ${payload.b2cs.length} B2CS)!`);
 			}
 

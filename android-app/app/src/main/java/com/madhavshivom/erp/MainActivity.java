@@ -388,6 +388,26 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
+            if (url == null) return;
+            if (url.startsWith("http://") || url.startsWith("https://")) {
+                openExternalUri(Uri.parse(url));
+            } else if (url.startsWith("data:")) {
+                try {
+                    int commaIdx = url.indexOf(',');
+                    if (commaIdx > 0) {
+                        String meta = url.substring(5, commaIdx);
+                        String b64 = url.substring(commaIdx + 1);
+                        String mime = meta.split(";")[0];
+                        String ext = mime.contains("png") ? ".png" : mime.contains("jpeg") ? ".jpg" : mime.contains("json") ? ".json" : ".bin";
+                        saveBytesToDownloads("Madhav_ERP_" + System.currentTimeMillis() + ext, mime, Base64.decode(b64, Base64.DEFAULT));
+                    }
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Download failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
     }
 
     private void openExternalUri(Uri uri) {
@@ -583,20 +603,20 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        @JavascriptInterface
-        public void saveExcelBase64(final String filename, final String base64Data) {
+        private void saveBytesToDownloads(final String filename, final String mimeType, final byte[] bytes) {
             runOnUiThread(() -> {
                 try {
                     String safeName = (filename != null && !filename.trim().isEmpty())
                             ? filename.replaceAll("[^a-zA-Z0-9._-]", "_")
-                            : "Madhav_ERP_Backup.xlsx";
-                    byte[] bytes = Base64.decode(base64Data, Base64.DEFAULT);
+                            : "Madhav_ERP_File";
+                    String safeMime = (mimeType != null && !mimeType.trim().isEmpty())
+                            ? mimeType.trim()
+                            : "application/octet-stream";
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         ContentValues values = new ContentValues();
                         values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
-                        values.put(MediaStore.Downloads.MIME_TYPE,
-                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                        values.put(MediaStore.Downloads.MIME_TYPE, safeMime);
                         values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
 
                         ContentResolver resolver = getContentResolver();
@@ -621,9 +641,35 @@ public class MainActivity extends AppCompatActivity {
                         Toast.makeText(MainActivity.this, "Saved to Downloads: " + safeName, Toast.LENGTH_LONG).show();
                     }
                 } catch (Exception e) {
-                    Toast.makeText(MainActivity.this, "Failed to save Excel: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(MainActivity.this, "Failed to save file: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void saveExcelBase64(final String filename, final String base64Data) {
+            try {
+                String fallbackName = (filename != null && !filename.trim().isEmpty()) ? filename : "Madhav_ERP_Backup.xlsx";
+                saveBytesToDownloads(
+                        fallbackName,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        Base64.decode(base64Data, Base64.DEFAULT)
+                );
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Failed to save Excel: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }
+
+        @JavascriptInterface
+        public void saveFileBase64(final String filename, final String mimeType, final String base64Data) {
+            try {
+                String cleanB64 = (base64Data != null && base64Data.contains(","))
+                        ? base64Data.substring(base64Data.indexOf(',') + 1)
+                        : base64Data;
+                saveBytesToDownloads(filename, mimeType, Base64.decode(cleanB64, Base64.DEFAULT));
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Failed to save file: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
         }
 
         @JavascriptInterface
