@@ -711,17 +711,41 @@ export default {
 			if (pathname === "/api/auth/me" && request.method === "GET") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				const authCo = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const liveStatus = await getLedgerStub(authCo).getStaffMemberStatus(
+					session.id,
+					session.mobile,
+				);
+				if (liveStatus && !liveStatus.active) {
+					return jsonNoStore(
+						{ ok: false, error: "Account deactivated by Owner" },
+						401,
+						{ "Set-Cookie": "erp_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" },
+					);
+				}
+				const liveUser = liveStatus?.user;
+				const liveRole = liveUser?.role || session.role;
+				const liveIsAdmin =
+					liveUser?.id === "SP00" || liveRole === "Owner" || liveRole === "Admin"
+						? true
+						: liveUser
+							? false
+							: session.isAdmin;
+				const nextUser = {
+					id: liveUser?.id || session.id,
+					name: liveUser?.name || session.name,
+					mobile: liveUser?.mobile || session.mobile,
+					role: liveRole,
+					area: liveUser?.area || session.area,
+					allowCash:
+						liveUser && typeof liveUser.allowCash !== "undefined"
+							? Boolean(liveUser.allowCash)
+							: session.allowCash,
+					isAdmin: liveIsAdmin,
+				};
 				// Sliding refresh: re-sign token for 10 years on every app resume
 				const refreshedToken = await signSessionToken(
-					{
-						id: session.id,
-						name: session.name,
-						mobile: session.mobile,
-						role: session.role,
-						area: session.area,
-						allowCash: session.allowCash,
-						isAdmin: session.isAdmin,
-					},
+					nextUser,
 					getAuthSecret(env.AUTH_SECRET),
 					true,
 				);
@@ -729,7 +753,7 @@ export default {
 				const isHttps = url.protocol === "https:";
 				const cookie = `erp_session=${encodeURIComponent(refreshedToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isHttps ? "; Secure" : ""}`;
 				return jsonNoStore(
-					{ ok: true, user: session, token: refreshedToken },
+					{ ok: true, user: nextUser, token: refreshedToken },
 					200,
 					{ "Set-Cookie": cookie },
 				);

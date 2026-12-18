@@ -641,6 +641,23 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		};
 	}
 
+	async getStaffMemberStatus(
+		userId: string,
+		mobile: string,
+	): Promise<{ active: boolean; user?: StaffMember } | null> {
+		const staffRaw = this.readCollection<StaffMember>("salespersons");
+		const allStaff = mergeStaffDirectory(staffRaw);
+		const cleanMob = String(mobile || "").trim();
+		const target = allStaff.find(
+			(u) => u.id === userId || (cleanMob && String(u.mobile || "").trim() === cleanMob),
+		);
+		if (!target) return null;
+		return {
+			active: target.active !== false,
+			user: target,
+		};
+	}
+
 	async changeOwnPassword(
 		userId: string,
 		mobile: string,

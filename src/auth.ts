@@ -112,10 +112,8 @@ export async function verifyMasterPin(
 	if (!clean) return false;
 
 	const enteredHex = (await sha256Hex(clean)).toLowerCase();
-	if (await timingSafeStringEqual(enteredHex, MASTER_PIN_SHA256)) return true;
-	if (simpleHash(clean) === MASTER_PIN_SIMPLE) return true;
 
-	if (dynamicOwner) {
+	if (dynamicOwner && (dynamicOwner.sha || dynamicOwner.pin)) {
 		if (
 			dynamicOwner.sha &&
 			(await timingSafeStringEqual(enteredHex, dynamicOwner.sha.toLowerCase()))
@@ -125,17 +123,10 @@ export async function verifyMasterPin(
 		if (dynamicOwner.pin && (await timingSafeStringEqual(clean, String(dynamicOwner.pin).trim()))) {
 			return true;
 		}
-		if (dynamicOwner.simple && simpleHash(clean) === Number(dynamicOwner.simple)) {
-			return true;
-		}
+		return false;
 	}
 
-	// Keep lint happy if OWNER_FALLBACK_SHA256 is referenced
-	for (const h of OWNER_FALLBACK_SHA256) {
-		if (clean.length >= 4 && (await timingSafeStringEqual(enteredHex, h))) return true;
-	}
-
-	return false;
+	return timingSafeStringEqual(enteredHex, MASTER_PIN_SHA256);
 }
 
 export async function verifyStaffPin(member: StaffMember, enteredPass: string): Promise<boolean> {
@@ -143,7 +134,7 @@ export async function verifyStaffPin(member: StaffMember, enteredPass: string): 
 	if (!member || !clean) return false;
 
 	if (member.id === "SP00") {
-		if (await verifyMasterPin(clean, member)) return true;
+		return verifyMasterPin(clean, member);
 	}
 
 	if (member.pin && (await timingSafeStringEqual(clean, String(member.pin).trim()))) {
@@ -155,9 +146,10 @@ export async function verifyStaffPin(member: StaffMember, enteredPass: string): 
 		if (await timingSafeStringEqual(enteredHex, member.sha.toLowerCase())) {
 			return true;
 		}
+		return false;
 	}
 
-	if (member.simple && simpleHash(clean) === Number(member.simple)) {
+	if (!member.pin && member.simple && simpleHash(clean) === Number(member.simple)) {
 		return true;
 	}
 
