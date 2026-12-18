@@ -6603,7 +6603,7 @@
 								onclick="openDayEndSummaryModal()"
 								style="font-weight: 700; padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px"
 							>
-								📋 Day-End Summary (डेली क्लोजिंग)
+								📋 Day-End Summary (Daily Closing)
 							</button>
 
 						</div>
@@ -6879,12 +6879,12 @@
 							<div class="kpi-sub" id="expKpiSplit">Petty A/C: ₹0 | Cash: ₹0 | Bank: ₹0</div>
 						</div>
 						<div class="kpi-card green" id="expKpiPaidCard">
-							<div class="kpi-label">✅ Paid / Settled (दिलेले)</div>
+							<div class="kpi-label">✅ Paid / Settled</div>
 							<div class="kpi-val" id="expKpiPaidVal">₹0</div>
 							<div class="kpi-sub" id="expKpiPaidSub">0 settled entries</div>
 						</div>
 						<div class="kpi-card" id="expKpiPendingReimbCard" style="background: #fff1f2; border: 1px solid #fecdd3;">
-							<div class="kpi-label" style="color: #be123c;">Pending Staff Claims (देणे बाकी)</div>
+							<div class="kpi-label" style="color: #be123c;">Pending Staff Claims (Payable)</div>
 							<div class="kpi-val" id="expKpiPendingReimbVal" style="color: #e11d48;">₹0</div>
 							<div class="kpi-sub" id="expKpiPendingReimbSub" style="color: #9f1239;">Awaiting Owner approval</div>
 						</div>
@@ -6898,17 +6898,17 @@
 							<div class="kpi-sub" id="expStaffKpiCount">0 entries this month</div>
 						</div>
 						<div class="kpi-card" style="background: #fff1f2; border: 1px solid #fecdd3;">
-							<div class="kpi-label" style="color: #be123c;">⏳ Pending Reimbursement (येणे बाकी)</div>
+							<div class="kpi-label" style="color: #be123c;">⏳ Pending Reimbursement (Receivable)</div>
 							<div class="kpi-val" id="expStaffKpiPending" style="color: #e11d48;">₹0</div>
 							<div class="kpi-sub" style="color: #9f1239;">Company to pay you</div>
 						</div>
 						<div class="kpi-card green">
-							<div class="kpi-label">✅ Paid / Reimbursed (मिळालेले)</div>
+							<div class="kpi-label">✅ Paid / Reimbursed (Received)</div>
 							<div class="kpi-val" id="expStaffKpiPaid">₹0</div>
 							<div class="kpi-sub">Settled by Company</div>
 						</div>
 						<div class="kpi-card teal">
-							<div class="kpi-label">👤 Salary Advance (उचल)</div>
+							<div class="kpi-label">👤 Salary Advance</div>
 							<div class="kpi-val" id="expStaffKpiAdvance">₹0</div>
 							<div class="kpi-sub">Month Advance Taken</div>
 						</div>
@@ -6918,7 +6918,7 @@
 						<div class="card-header" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
 							<span class="card-title" id="expFormTitle">+ Record New Daily Expense</span>
 							<button type="button" class="btn btn-outline btn-sm admin-only-item" onclick="openGiveAdvanceModal()" style="font-weight: 700; color: #4338ca; border-color: #c7d2fe; background: #eef2ff;">
-								👤 + Quick Salary Advance (उचल)
+								👤 + Quick Salary Advance
 							</button>
 						</div>
 						<form class="form-grid" onsubmit="handleAddExpense(event)">
@@ -6933,7 +6933,7 @@
 									<option value="Hamali / Loading">📦 Hamali / Loading</option>
 									<option value="Tea / Office Misc">☕ Tea / Daily Misc</option>
 									<option value="Other">📝 Other Expense</option>
-									<option value="Staff Salary / Advance" class="exp-admin-mgr-opt">👤 Staff Salary / Advance (उचल)</option>
+									<option value="Staff Salary / Advance" class="exp-admin-mgr-opt">👤 Staff Salary / Advance</option>
 									<option value="Staff Final Salary" class="exp-admin-mgr-opt">💼 Staff Final Salary</option>
 									<option value="Godown Rent & Electricity" class="exp-admin-only-opt">
 										🏭 Godown Rent &amp; Electricity
@@ -7203,7 +7203,7 @@
 							<div>
 								<span class="card-title" style="color: #3730a3;">👤 Staff Salary Advance &amp; Pending Expense Ledger</span>
 								<div style="font-size: 0.74rem; color: #4338ca; margin-top: 2px;">
-									Track monthly salary advances (उचल) and pending field expense reimbursements per staff member
+									Track monthly salary advances and pending field expense reimbursements per staff member
 								</div>
 							</div>
 							<div style="display: flex; gap: 8px; margin-left: auto;">
@@ -7223,8 +7223,8 @@
 									<tr>
 										<th>Staff Member</th>
 										<th>Role</th>
-										<th class="text-right">Month Salary Advance (उचल)</th>
-										<th class="text-right">Pending Expense Claims (देणे बाकी)</th>
+										<th class="text-right">Month Salary Advance</th>
+										<th class="text-right">Pending Expense Claims</th>
 										<th class="text-center">Action</th>
 									</tr>
 								</thead>
@@ -8021,7 +8021,7 @@
 							<div class="kpi-card red">
 								<div class="kpi-label">Net Payable (Creditors)</div>
 								<div class="kpi-val" id="supKpiPayable">₹0</div>
-								<div class="kpi-sub">Total देणे बाकी</div>
+								<div class="kpi-sub">Total Payable</div>
 							</div>
 						</div>
 
@@ -8194,7 +8194,7 @@
 					<div id="accPane-bank" style="display: none">
 						<div class="card">
 							<div class="card-header">
-								<span class="card-title">💰 Cash &amp; Bank Opening Balances (एकदाच सेट करा)</span>
+								<span class="card-title">💰 Cash &amp; Bank Opening Balances (One-Time Setup)</span>
 								<button type="button" class="btn btn-primary btn-sm" onclick="saveOpeningBalancesSettings()">Save Opening Balances</button>
 							</div>
 							<div id="openingBalancesFormGrid" class="form-grid"></div>
@@ -8423,7 +8423,7 @@
 
 						<div class="card">
 							<div class="card-header" style="flex-wrap: wrap; gap: 8px">
-								<span class="card-title">📜 Immutable Audit Trail (बदलांचा इतिहास)</span>
+								<span class="card-title">📜 Immutable Audit Trail (Change History)</span>
 								<div style="display: flex; gap: 8px; flex-wrap: wrap">
 									<select id="auditActionFilter" class="form-control" style="width: 130px" onchange="renderAuditSubTab()">
 										<option value="ALL">All Actions</option>
@@ -9024,7 +9024,7 @@
 										<th>Mobile (Login ID)</th>
 										<th>Assigned Area</th>
 										<th>Cash Rights</th>
-										<th>Month Advance (उचल)</th>
+										<th>Month Advance</th>
 										<th>Actions</th>
 									</tr>
 								</thead>
@@ -9524,7 +9524,7 @@
 			<div class="modal" style="max-width: 480px; text-align: left">
 				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">
 					<h3 style="margin: 0; color: #4338ca; font-size: 1.18rem; display: flex; align-items: center; gap: 8px;">
-						<span>👤</span> Give Staff Salary Advance (उचल)
+						<span>👤</span> Give Staff Salary Advance
 					</h3>
 					<button type="button" class="modal-close" onclick="closeModal('giveAdvanceModal')" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: #64748b;">✕</button>
 				</div>
@@ -9552,7 +9552,7 @@
 					</div>
 					<div class="form-group" style="margin-bottom: 16px;">
 						<label style="font-weight: 700; color: #334155;">Reason / Note *</label>
-						<input type="text" id="advNote" class="form-control" placeholder="e.g. सॅलरी उचल / घरगुती कामासाठी ॲडव्हान्स" required />
+						<input type="text" id="advNote" class="form-control" placeholder="e.g. Salary Advance / Personal advance" required />
 					</div>
 					<div style="display: flex; gap: 8px; justify-content: flex-end;">
 						<button type="button" class="btn btn-outline" onclick="closeModal('giveAdvanceModal')">Cancel</button>
@@ -9576,11 +9576,11 @@
 				</div>
 				<div class="kpi-grid" style="margin-bottom: 14px; grid-template-columns: repeat(3, 1fr);">
 					<div class="kpi-card teal" style="padding: 10px;">
-						<div class="kpi-label" style="font-size: 0.72rem;">Month Salary Advance (उचल)</div>
+						<div class="kpi-label" style="font-size: 0.72rem;">Month Salary Advance</div>
 						<div class="kpi-val" id="ledgerStaffAdvanceTotal" style="font-size: 1.2rem;">₹0</div>
 					</div>
 					<div class="kpi-card red" style="padding: 10px;">
-						<div class="kpi-label" style="font-size: 0.72rem;">Pending Expense Claims (देणे बाकी)</div>
+						<div class="kpi-label" style="font-size: 0.72rem;">Pending Expense Claims</div>
 						<div class="kpi-val" id="ledgerStaffPendingTotal" style="font-size: 1.2rem;">₹0</div>
 					</div>
 					<div class="kpi-card green" style="padding: 10px;">
@@ -9793,7 +9793,7 @@
 								margin-bottom: 6px;
 							"
 						>
-							<span>💵</span> Cash Collection Rights (कॅश घेण्याची परवानगी)
+							<span>💵</span> Cash Collection Rights (Allow Cash Collection)
 						</label>
 						<div style="font-size: 0.74rem; color: #475569; margin-bottom: 8px">
 							Choose whether this member is allowed to accept physical Cash payments or must take
@@ -14595,7 +14595,7 @@
 
 			// ==================== 100% OPAQUE CUSTOM AUTOCOMPLETE ENGINE ====================
 			function escapeHtml(str) {
-				if (!str) return "";
+				if (str === null || str === undefined) return "";
 				return String(str).replace(
 					/[&<>"']/g,
 					(m) =>
@@ -17023,7 +17023,13 @@
 								lineTotal = Number(it.totalAmt);
 							} else {
 								const base = q * Number(it.rate || 0);
-								const gstPct = Number(it.gst != null ? it.gst : o.gst != null ? o.gst : 18);
+								const gstRaw =
+									it.gst !== null && it.gst !== undefined && it.gst !== ""
+										? it.gst
+										: o.gst !== null && o.gst !== undefined && o.gst !== ""
+											? o.gst
+											: 18;
+								const gstPct = Number(gstRaw);
 								lineTotal = isExcl && Number(it.rate || 0) > 0 ? base * (1 + gstPct / 100) : base;
 							}
 							return sum + (dq / q) * lineTotal;
@@ -17038,7 +17044,9 @@
 							ordTot = Number(o.totalAmt);
 						} else {
 							const base = ordQty * Number(o.rate || 0);
-							const gstPct = Number(o.gst != null ? o.gst : 18);
+							const gstPct = Number(
+								o.gst !== null && o.gst !== undefined && o.gst !== "" ? o.gst : 18,
+							);
 							ordTot = isExcl && Number(o.rate || 0) > 0 ? base * (1 + gstPct / 100) : base;
 						}
 						rawAmt = (ordDisp / ordQty) * ordTot;
@@ -17928,6 +17936,14 @@
 				}
 				const c = (state.collections || []).find((x) => x.id === colId);
 				if (!c) return;
+				const prev = {
+					chequeStatus: c.chequeStatus,
+					chequeLocation: c.chequeLocation,
+					clearedDate: c.clearedDate,
+					bouncedDate: c.bouncedDate,
+					bankRef: c.bankRef,
+				};
+				let toastMsg = "";
 				if (newStatus === "Cleared") {
 					if (
 						!confirm(
@@ -17939,9 +17955,7 @@
 					c.chequeLocation = "CLEARED";
 					c.clearedDate = getLocalTodayStr();
 					c.bankRef = `Chq #${c.chequeNo || ""} (${c.chequeBank || "Bank"}) - Cleared on ${fmtDate(c.clearedDate)}`;
-					showToast(
-						`✓ Cheque #${c.chequeNo} (${fmtINR(c.amount)}) cleared! Party balance updated.`,
-					);
+					toastMsg = `✓ Cheque #${c.chequeNo} (${fmtINR(c.amount)}) cleared! Party balance updated.`;
 				} else if (newStatus === "Bounced") {
 					const reason = prompt(
 						"Reason for cheque bounce (e.g. Insufficient Funds / Signature mismatch):",
@@ -17952,21 +17966,26 @@
 					c.chequeLocation = "BOUNCED";
 					c.bouncedDate = getLocalTodayStr();
 					c.bankRef = `Chq #${c.chequeNo || ""} (${c.chequeBank || "Bank"}) - BOUNCED (${reason})`;
-					showToast(`⚠️ Cheque #${c.chequeNo} marked as Bounced.`);
+					toastMsg = `⚠️ Cheque #${c.chequeNo} marked as Bounced.`;
 				}
-					await saveRecord("collections", c);
-					if (newStatus === "Cleared" || newStatus === "Bounced") {
-						const afterBal = getPartyLatestBalance(c.partyId, c.partyName);
-						enqueuePartySms({
-							eventType: newStatus === "Cleared" ? "cheque_cleared" : "cheque_bounced",
-							partyId: c.partyId,
-							partyName: c.partyName,
-							chequeNo: c.chequeNo || "",
-							amount: c.amount,
-							balance: afterBal,
-						});
-					}
-					if (typeof renderStaffCashTab === "function") renderStaffCashTab();
+				const saved = await saveRecord("collections", c);
+				if (!saved) {
+					Object.assign(c, prev);
+					return;
+				}
+				if (toastMsg) showToast(toastMsg);
+				if (newStatus === "Cleared" || newStatus === "Bounced") {
+					const afterBal = getPartyLatestBalance(c.partyId, c.partyName);
+					enqueuePartySms({
+						eventType: newStatus === "Cleared" ? "cheque_cleared" : "cheque_bounced",
+						partyId: c.partyId,
+						partyName: c.partyName,
+						chequeNo: c.chequeNo || "",
+						amount: c.amount,
+						balance: afterBal,
+					});
+				}
+				if (typeof renderStaffCashTab === "function") renderStaffCashTab();
 			}
 
 			function refreshAll() {
@@ -22385,11 +22404,52 @@ Thank you!`;
 				openWarehousePickingSlipModal(Array.from(selectedOrderIds));
 			}
 
+			function printHtmlInPopupOrFrame(htmlDoc, title) {
+				const win = window.open("", "_blank", "width=760,height=680");
+				if (win) {
+					win.document.open();
+					win.document.write(htmlDoc);
+					win.document.close();
+					win.focus();
+					setTimeout(() => {
+						win.print();
+					}, 300);
+					return;
+				}
+				const iframe = document.createElement("iframe");
+				iframe.style.position = "fixed";
+				iframe.style.right = "0";
+				iframe.style.bottom = "0";
+				iframe.style.width = "0";
+				iframe.style.height = "0";
+				iframe.style.border = "0";
+				document.body.appendChild(iframe);
+				const doc = iframe.contentWindow && iframe.contentWindow.document;
+				if (doc) {
+					doc.open();
+					doc.write(htmlDoc);
+					doc.close();
+					setTimeout(() => {
+						try {
+							iframe.contentWindow.focus();
+							iframe.contentWindow.print();
+						} catch (e) {
+							if (window.AndroidApp && typeof window.AndroidApp.printPage === "function") {
+								window.AndroidApp.printPage(title || "Madhav_ERP_Document");
+							}
+						}
+						setTimeout(() => iframe.remove(), 1500);
+					}, 300);
+				} else {
+					iframe.remove();
+					showToast("⚠️ Unable to open print preview.");
+				}
+			}
+
 			function printWarehousePickingSlip() {
 				const printContent = document.getElementById("warehousePrintContainer");
 				if (!printContent) return;
-				const printWindow = window.open("", "_blank");
-				printWindow.document.write(`
+				const htmlDoc = `
         <html>
           <head>
             <title>Warehouse Picking Slip</title>
@@ -22407,13 +22467,8 @@ Thank you!`;
             ${printContent.innerHTML}
           </body>
         </html>
-      `);
-				printWindow.document.close();
-				printWindow.focus();
-				setTimeout(() => {
-					printWindow.print();
-					printWindow.close();
-				}, 300);
+      `;
+				printHtmlInPopupOrFrame(htmlDoc, "Warehouse_Picking_Slip");
 			}
 
 			// ==================== COMBINE DISPATCH FOR SAME DEALER ====================
@@ -26482,7 +26537,7 @@ ${closingNote}`;
 								(s.name.toUpperCase().includes("SHYAM") ||
 									s.name.toUpperCase().includes("ROSHAN")));
 
-						const curMonthStr = new Date().toISOString().slice(0, 7);
+						const curMonthStr = getLocalTodayStr().slice(0, 7);
 						const sAdvSum = (state.expenses || [])
 							.filter(
 								(x) =>
@@ -28768,7 +28823,9 @@ ${closingNote}`;
 
 			// ==================== OFFICIAL GST TAX INVOICE ====================
 			function numberToWordsINR(num) {
-				const n = Math.round(num);
+				const rawNum = Number(num);
+				if (!isFinite(rawNum)) return "Zero Rupees Only";
+				const n = Math.round(Math.abs(rawNum));
 				if (n === 0) return "Zero Rupees Only";
 				const a = [
 					"",
@@ -29039,7 +29096,10 @@ ${closingNote}`;
 								productName: ord.productName || "Appliances",
 								code: "",
 								hsn: ord.hsn || "85166000",
-								gst: ord.gst != null ? Number(ord.gst) : 18,
+								gst:
+									ord.gst !== null && ord.gst !== undefined && ord.gst !== ""
+										? Number(ord.gst)
+										: 18,
 								qty: useDispatchedQty
 									? Number(ord.dispatchedQty || 0)
 									: Number(ord.orderQty || 1),
@@ -29064,11 +29124,11 @@ ${closingNote}`;
 					);
 					const hsn = String(it.hsn || (prod && prod.hsn) || ord.hsn || "85166000").trim();
 					const gstPct = Number(
-						it.gst != null
+						it.gst !== null && it.gst !== undefined && it.gst !== ""
 							? it.gst
-							: prod && prod.gst != null
+							: prod && prod.gst !== null && prod.gst !== undefined && prod.gst !== ""
 								? prod.gst
-								: ord.gst != null
+								: ord.gst !== null && ord.gst !== undefined && ord.gst !== ""
 									? ord.gst
 									: 18,
 					);
@@ -30856,7 +30916,7 @@ ${closingNote}`;
 				const { allTime, selectedMonth, orders, purchases, returns } = getFilteredGstPeriodData();
 				const periodLabel = allTime
 					? "ALL_TIME"
-					: selectedMonth || new Date().toISOString().slice(0, 7);
+					: selectedMonth || getLocalTodayStr().slice(0, 7);
 
 				const wb = XLSX.utils.book_new();
 				const r2 = (n) => Number((Number(n) || 0).toFixed(2));
@@ -31291,7 +31351,13 @@ ${closingNote}`;
 					COMPANIES[activeCompany] &&
 					COMPANIES[activeCompany].gstin,
 				);
-				const gstPct = hasCompanyGstin ? Number(prod.gst != null ? prod.gst : 18) : 0;
+				const gstPct = hasCompanyGstin
+					? Number(
+							prod && prod.gst !== null && prod.gst !== undefined && prod.gst !== ""
+								? prod.gst
+								: 18,
+						)
+					: 0;
 				const supply = getPartySupplyInfo(party);
 
 				const totalCreditAmt = Number((qty * rate).toFixed(2));
@@ -32852,9 +32918,7 @@ ${closingNote}`;
 				const rep = (state.replacements || []).find((x) => x.id === repId);
 				if (!rep) return;
 				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
-				const win = window.open("", "_blank", "width=720,height=640");
-				if (!win) return;
-				win.document.write(`<!DOCTYPE html><html><head><title>Replacement Slip ${escapeHtml(rep.repNo || "")}</title>
+				const htmlDoc = `<!DOCTYPE html><html><head><title>Replacement Slip ${escapeHtml(rep.repNo || "")}</title>
 					<style>body{font-family:system-ui,-apple-system,sans-serif;padding:24px;color:#0f172a;max-width:680px;margin:0 auto;}
 					.hdr{border-bottom:2px solid #0284c7;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start;}
 					h2{margin:0;color:#0369a1;font-size:1.25rem;} .meta{font-size:0.85rem;color:#475569;margin-top:4px;}
@@ -32867,8 +32931,8 @@ ${closingNote}`;
 					<tbody><tr><td>${escapeHtml(rep.defectiveProductName || "")}</td><td>${escapeHtml(rep.newProductName || rep.defectiveProductName || "")}</td><td><strong>${Number(rep.qty || 0)}</strong></td><td>${escapeHtml(rep.reason || "")}</td></tr></tbody></table>
 					<div style="font-size:0.82rem;color:#475569;">${Number(rep.rateDiffTotal || 0) > 0 ? `<strong>Rate Difference Debit:</strong> +${fmtINR(rep.rateDiffTotal)} (${escapeHtml(rep.debitBillNo || "Party Debit")})` : Number(rep.rateDiffTotal || 0) < 0 ? `<strong>Rate Difference Credit Note:</strong> -${fmtINR(Math.abs(rep.rateDiffTotal))} (${escapeHtml(rep.cnNo || "Credit Note")})` : `Note: 1-to-1 product replacement issued against defective unit. No financial billing / balance change (₹0).`}</div>
 					<div class="no-print"><button onclick="window.print()" style="padding:8px 16px;background:#0284c7;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;">🖨️ Print Slip</button></div>
-					</body></html>`);
-				win.document.close();
+					</body></html>`;
+				printHtmlInPopupOrFrame(htmlDoc, `Replacement_Slip_${rep.repNo || rep.id}`);
 			}
 
 			async function deleteSalesReturn(returnId) {
@@ -33529,7 +33593,7 @@ ${closingNote}`;
 				const advAmt = document.getElementById("advAmount");
 				if (advAmt) advAmt.value = "";
 				const advNote = document.getElementById("advNote");
-				if (advNote) advNote.value = "सॅलरी उचल / Salary Advance";
+				if (advNote) advNote.value = "Salary Advance";
 				openModal("giveAdvanceModal");
 			}
 
@@ -33548,7 +33612,7 @@ ${closingNote}`;
 				const dateVal = (document.getElementById("advDate")?.value || "").trim() || getLocalTodayStr();
 				const amount = Number(document.getElementById("advAmount")?.value || 0);
 				const mode = document.getElementById("advMode")?.value || "Cash";
-				const note = (document.getElementById("advNote")?.value || "").trim() || "Salary Advance (उचल)";
+				const note = (document.getElementById("advNote")?.value || "").trim() || "Salary Advance";
 
 				if (amount <= 0 || !staff) {
 					alert("Please enter a valid staff name and advance amount.");
@@ -33585,7 +33649,7 @@ ${closingNote}`;
 				const subEl = document.getElementById("staffLedgerModalSubtitle");
 				const tbody = document.getElementById("staffLedgerTableBody");
 				if (titleEl) titleEl.innerHTML = `<span>👤</span> ${escapeHtml(staffName)} — Advance &amp; Expense Breakdown`;
-				if (subEl) subEl.textContent = `Detailed monthly ledger of salary advances (उचल) and field expense claims`;
+				if (subEl) subEl.textContent = `Detailed monthly ledger of salary advances and field expense claims`;
 
 				const now = new Date();
 				const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -33975,7 +34039,7 @@ ${closingNote}`;
 							if (isSalaryAdv) {
 								badgeHtml = `<span class="badge" style="background:#fef3c7;color:#92400e;font-weight:700;">👤 Salary Advance</span>`;
 							} else if (isPending) {
-								badgeHtml = `<span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:700;">🔴 Pending (देणे बाकी)</span>`;
+								badgeHtml = `<span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:700;">🔴 Pending (Payable)</span>`;
 							} else if (x.status === "Adjusted") {
 								badgeHtml = `<span class="badge" style="background:#e0f2fe;color:#0369a1;font-weight:700;">🔵 In Collection</span>`;
 							} else {
@@ -42745,7 +42809,7 @@ ${closingNote}`;
 				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
 				const { allTime, selectedMonth, orders, returns } = getFilteredGstPeriodData();
 				const r2 = (n) => Number((Number(n) || 0).toFixed(2));
-				const ym = selectedMonth || new Date().toISOString().slice(0, 7);
+				const ym = selectedMonth || getLocalTodayStr().slice(0, 7);
 				const [yyyy, mm] = ym.split("-");
 				const fp = `${mm || "01"}${yyyy || "2026"}`;
 				const fmtGstnDate = (d) => {
@@ -43631,7 +43695,7 @@ ${closingNote}`;
 				}
 				const payDateEl = document.getElementById("salPayDateInput");
 				if (payDateEl && !payDateEl.value) {
-					payDateEl.value = new Date().toISOString().slice(0, 10);
+					payDateEl.value = getLocalTodayStr();
 				}
 				populateSalaryEmployeeDropdowns();
 				populateSalaryStaffLinkDropdown();
@@ -43826,7 +43890,7 @@ ${closingNote}`;
 					netSalary,
 					paymentMode: document.getElementById("salPayModeInput").value || "Bank Transfer (Direct A/c)",
 					paidFrom: (document.getElementById("salPaidFromInput").value || "Madhav Enterprises Bank A/c").trim(),
-					payDate: document.getElementById("salPayDateInput").value || new Date().toISOString().slice(0, 10),
+					payDate: document.getElementById("salPayDateInput").value || getLocalTodayStr(),
 					utrNo: (document.getElementById("salUtrInput").value || "").trim(),
 					remarks: (document.getElementById("salRemarksInput").value || "").trim(),
 					updatedAt: new Date().toISOString(),

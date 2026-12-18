@@ -115,7 +115,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void sendFcmTokenToWebView(String token) {
         if (webView != null && token != null && !token.isEmpty()) {
-            String js = "if (typeof registerFcmTokenFromApp === 'function') { registerFcmTokenFromApp('" + token + "'); }";
+            String js = "if (typeof registerFcmTokenFromApp === 'function') { registerFcmTokenFromApp(" + JSONObject.quote(token) + "); }";
             webView.evaluateJavascript(js, null);
         }
     }
@@ -424,21 +424,17 @@ public class MainActivity extends AppCompatActivity {
             if (uploadMessage != null) {
                 Uri[] results = null;
                 if (resultCode == RESULT_OK) {
-                    if (data == null || data.getData() == null) {
+                    if (data != null && data.getData() != null) {
+                        results = new Uri[]{data.getData()};
+                    } else if (data != null && data.getClipData() != null) {
+                        int count = data.getClipData().getItemCount();
+                        results = new Uri[count];
+                        for (int i = 0; i < count; i++) {
+                            results[i] = data.getClipData().getItemAt(i).getUri();
+                        }
+                    } else if (cameraImageUri != null) {
                         // Camera capture used EXTRA_OUTPUT
-                        if (cameraImageUri != null) {
-                            results = new Uri[]{cameraImageUri};
-                        }
-                    } else {
-                        if (data.getData() != null) {
-                            results = new Uri[]{data.getData()};
-                        } else if (data.getClipData() != null) {
-                            int count = data.getClipData().getItemCount();
-                            results = new Uri[count];
-                            for (int i = 0; i < count; i++) {
-                                results[i] = data.getClipData().getItemAt(i).getUri();
-                            }
-                        }
+                        results = new Uri[]{cameraImageUri};
                     }
                 } else if (cameraImageUri != null) {
                     try {

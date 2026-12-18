@@ -100,7 +100,7 @@ public final class SmsGatewayHelper {
             String company = prefs.getString(KEY_COMPANY, "MADHAV");
             String phone = prefs.getString(KEY_PHONE, "9309543825");
 
-            String endpoint = BASE_ORIGIN + "/api/sms/gateway/pending?co=" + company + "&phone=" + phone;
+            String endpoint = BASE_ORIGIN + "/api/sms/gateway/pending?co=" + android.net.Uri.encode(company) + "&phone=" + android.net.Uri.encode(phone);
             String responseBody = httpGet(endpoint, token);
             if (responseBody == null) return;
 
@@ -170,10 +170,10 @@ public final class SmsGatewayHelper {
             );
 
             SmsManager smsManager = resolveSmsManagerForPhone(context, gatewayPhone);
-            if (message.length() <= 160) {
+            ArrayList<String> parts = smsManager.divideMessage(message);
+            if (parts.size() <= 1) {
                 smsManager.sendTextMessage(mobile, null, message, sentIntent, null);
             } else {
-                ArrayList<String> parts = smsManager.divideMessage(message);
                 ArrayList<PendingIntent> sentIntents = new ArrayList<>();
                 for (int j = 0; j < parts.size(); j++) {
                     sentIntents.add(j == 0 ? sentIntent : null);
