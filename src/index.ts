@@ -66,6 +66,7 @@ const ADMIN_DELETE_COLLECTIONS = new Set<CollectionName>([
 	"auditLogs",
 	"products",
 	"parties",
+	"partyEditRequests",
 	"salaryProfiles",
 	"salarySlips",
 	"trash",
@@ -504,7 +505,7 @@ self.addEventListener('fetch', (event) => {
             }
             return res;
           })
-          .catch(() => cached);
+          .catch(() => cached || new Response("Offline", { status: 503 }));
         return cached || fetchPromise;
       })
     );
@@ -521,7 +522,7 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('/')))
+      .catch(() => caches.match(req).then((cached) => cached || caches.match('/')).then((r) => r || new Response("Offline", { status: 503 })))
   );
 });
 `;
@@ -659,11 +660,12 @@ export default {
 
 			if (pathname === "/api/fcm/register" && request.method === "POST") {
 				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
 				const body = (await request.json().catch(() => ({}))) as { token?: string };
 				const fcmToken = body.token?.trim();
 				if (!fcmToken) return jsonNoStore({ ok: false, error: "Missing FCM token" }, 400);
 
-				const staffName = session ? session.name : "Guest/App";
+				const staffName = session.name;
 				await Promise.allSettled([
 					getLedgerStub("MADHAV").saveFcmToken(fcmToken, staffName),
 					getLedgerStub("SHIVOM").saveFcmToken(fcmToken, staffName),
@@ -733,11 +735,15 @@ export default {
 				);
 			}
 
-			// 5. Public Document Viewer API (?view=...) — no auth required, returns only requested document
+			// 5. Public Document Viewer API (?view=...) — dealer docs public, summary requires auth
 			if (pathname === "/api/public/view" && request.method === "GET") {
 				const co = normalizeCompanyKey(url.searchParams.get("co"), brand.key);
 				const viewType = url.searchParams.get("view") || "";
 				if (!viewType) return jsonNoStore({ ok: false, error: "Missing view parameter" }, 400);
+				if (viewType === "summary") {
+					const session = await requireSession(request);
+					if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				}
 				const id = url.searchParams.get("id");
 				const partyId = url.searchParams.get("partyId");
 				const date = url.searchParams.get("date");
@@ -882,7 +888,12 @@ export default {
 			if (pathname.startsWith("/api/media/") && request.method === "GET") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
-				const mediaId = decodeURIComponent(pathname.slice("/api/media/".length));
+				let mediaId = "";
+				try {
+					mediaId = decodeURIComponent(pathname.slice("/api/media/".length));
+				} catch {
+					return new Response("Invalid media ID", { status: 400 });
+				}
 				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
 				const media = await getLedgerStub(co).getMedia(co, mediaId);
 				if (!media) {
@@ -1232,12 +1243,31 @@ export default {
 					);
 				}
 
+				if (col === "cashHandovers") {
+					const reqStatus = String(item.status || "").trim();
+					const toStaff = String(item.toStaffName || "").trim().toUpperCase();
+					const myName = String(session.name || "").trim().toUpperCase();
+					const canAccept =
+						session.isAdmin ||
+						session.role === "Owner" ||
+						session.role === "Manager" ||
+						session.role === "Accountant" ||
+						(myName && toStaff.includes(myName));
+					if ((reqStatus === "Accepted" || reqStatus === "Received") && !canAccept) {
+						return jsonNoStore(
+							{ ok: false, error: "Only recipient or Owner/Manager can accept cash handovers" },
+							403,
+						);
+					}
+				}
+
 				if (col === "chatMessages") {
-					if (item.isBot || item.senderId === "ERP_BOT") {
+					if ((item.isBot || item.senderId === "ERP_BOT") && session.isAdmin) {
 						item.senderId = "ERP_BOT";
 						item.senderName = (item.senderName as string) || "🤖 ERP BOT";
 						item.senderRole = (item.senderRole as string) || "System Bot";
 					} else {
+						item.isBot = false;
 						item.senderId = session.id;
 						item.senderName = session.name;
 						item.senderRole = session.role;
@@ -1527,6 +1557,12 @@ export default {
 				if (!id) return jsonNoStore({ ok: false, error: "Missing trash record id" }, 400);
 				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
 				const result = await getLedgerStub(co).restoreFromTrash(co, id, session.name);
+				if (result.locked) {
+					return jsonNoStore(
+						{ ok: false, error: result.error || "Period is locked by Owner" },
+						423,
+					);
+				}
 				if (!result.restored) {
 					return jsonNoStore({ ok: false, error: "Trash item not found" }, 404);
 				}
@@ -1542,7 +1578,12 @@ export default {
 				if (slashIdx <= 0) return jsonNoStore({ ok: false, error: "Missing record id" }, 400);
 
 				const col = rest.slice(0, slashIdx);
-				const id = decodeURIComponent(rest.slice(slashIdx + 1));
+				let id = "";
+				try {
+					id = decodeURIComponent(rest.slice(slashIdx + 1));
+				} catch {
+					return jsonNoStore({ ok: false, error: "Invalid record id" }, 400);
+				}
 				if (!isValidCollection(col) || !id)
 					return jsonNoStore({ ok: false, error: "Invalid collection or id" }, 400);
 
@@ -1579,12 +1620,6 @@ export default {
 				if (result.forbidden) {
 					return jsonNoStore(
 						{ ok: false, error: result.error || "Action forbidden for your role" },
-						403,
-					);
-				}
-				if (result.forbidden) {
-					return jsonNoStore(
-						{ ok: false, error: "Action forbidden for this record" },
 						403,
 					);
 				}
@@ -1738,6 +1773,9 @@ export default {
 			if (pathname === "/api/sms/gateway/pending" && request.method === "GET") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin && session.role !== "Owner") {
+					return jsonNoStore({ ok: false, error: "Admin permission required for SMS Gateway" }, 403);
+				}
 				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
 				const phone = (url.searchParams.get("phone") || "").replace(/\D/g, "").slice(-10);
 				const primary = await getLedgerStub(co).claimPendingSmsForGateway(co, phone, false);
@@ -1757,6 +1795,9 @@ export default {
 			if (pathname === "/api/sms/gateway/report" && request.method === "POST") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin && session.role !== "Owner") {
+					return jsonNoStore({ ok: false, error: "Admin permission required for SMS Gateway" }, 403);
+				}
 				const body = (await request.json().catch(() => null)) as {
 					id?: string;
 					company?: CompanyKey;

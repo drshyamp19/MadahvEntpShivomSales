@@ -680,7 +680,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		};
 		delete updated.pin;
 
-		const now = new Date().toISOString();
+		const now = Date.now();
 		this.ctx.storage.sql.exec(
 			`INSERT INTO records (collection, id, data, updated_at)
 			 VALUES ('salespersons', ?, ?, ?)
@@ -689,6 +689,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			JSON.stringify(updated),
 			now,
 		);
+		this.bumpRev();
 		return { ok: true };
 	}
 
@@ -1898,6 +1899,8 @@ export class ErpLedgerDO extends DurableObject<Env> {
 	): Promise<{
 		rev: number;
 		restored: boolean;
+		locked?: boolean;
+		error?: string;
 		collection?: CollectionName;
 		item?: ErpRecord;
 	}> {
@@ -1925,6 +1928,12 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		const origId = asText(origData.id || parsed.originalId).trim();
 		if (!origId) {
 			return { rev: this.getRev(), restored: false };
+		}
+		if (this.isFinancialCollection(origCol)) {
+			const lockCheck = this.checkPeriodLock(origData.date || origData.dispatchDate);
+			if (lockCheck.locked) {
+				return { rev: this.getRev(), restored: false, locked: true, error: lockCheck.reason };
+			}
 		}
 		const restoredItem: ErpRecord = { ...origData, id: origId };
 		const publicRestored: ErpRecord =
@@ -2088,6 +2097,12 @@ export class ErpLedgerDO extends DurableObject<Env> {
 						"supplierPayments",
 						"debitNotes",
 						"contraEntries",
+						"pettyCashTopups",
+						"pettyCashKmLogs",
+						"partyEditRequests",
+						"salaryProfiles",
+						"salarySlips",
+						"trash",
 						"chatMessages",
 					]
 				: [
@@ -2103,6 +2118,10 @@ export class ErpLedgerDO extends DurableObject<Env> {
 						"supplierPayments",
 						"debitNotes",
 						"contraEntries",
+						"pettyCashTopups",
+						"pettyCashKmLogs",
+						"partyEditRequests",
+						"salarySlips",
 					];
 
 		const resetAt = Date.now();
@@ -2472,20 +2491,24 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				this.ctx.storage.sql.exec("DELETE FROM media");
 				for (const med of backup.media) {
 					if (!med || !med.id || !med.base64) continue;
-					const binary = atob(med.base64);
-					const bytes = new Uint8Array(binary.length);
-					for (let i = 0; i < binary.length; i++) {
-						bytes[i] = binary.charCodeAt(i);
+					try {
+						const binary = atob(med.base64);
+						const bytes = new Uint8Array(binary.length);
+						for (let i = 0; i < binary.length; i++) {
+							bytes[i] = binary.charCodeAt(i);
+						}
+						this.ctx.storage.sql.exec(
+							"INSERT OR REPLACE INTO media (id, mime_type, data, size, created_at) VALUES (?, ?, ?, ?, ?)",
+							med.id,
+							med.mime_type || "image/jpeg",
+							bytes,
+							bytes.byteLength,
+							Number(med.created_at || now),
+						);
+						restoredMedia++;
+					} catch {
+						// Skip corrupted base64 media entry instead of aborting entire restore
 					}
-					this.ctx.storage.sql.exec(
-						"INSERT OR REPLACE INTO media (id, mime_type, data, size, created_at) VALUES (?, ?, ?, ?, ?)",
-						med.id,
-						med.mime_type || "image/jpeg",
-						bytes,
-						bytes.byteLength,
-						Number(med.created_at || now),
-					);
-					restoredMedia++;
 				}
 			}
 
@@ -2720,9 +2743,9 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			now,
 		);
 
-		// Keep table bounded to last 500 SMS logs
+		// Keep table bounded to last 500 completed SMS logs without deleting unsent queued/pending messages
 		this.ctx.storage.sql.exec(
-			"DELETE FROM sms_messages WHERE id NOT IN (SELECT id FROM sms_messages ORDER BY created_at DESC LIMIT 500)",
+			"DELETE FROM sms_messages WHERE status IN ('sent', 'failed', 'cancelled') AND id NOT IN (SELECT id FROM sms_messages ORDER BY created_at DESC LIMIT 500)",
 		);
 
 		return { ok: true, id, status: initialStatus, message };
@@ -2779,11 +2802,11 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			);
 		}
 
-		// For failover, only pick up items sitting pending for > 2 minutes
+		// For failover, only pick up items sitting pending for > 2 minutes since becoming pending
 		const cutoff = isFailoverCheck ? now - 120_000 : now;
 		const rows = this.ctx.storage.sql
 			.exec<SmsRow>(
-				"SELECT * FROM sms_messages WHERE status = 'pending' AND created_at <= ? AND attempts < 5 ORDER BY created_at ASC LIMIT 5",
+				"SELECT * FROM sms_messages WHERE status = 'pending' AND updated_at <= ? AND attempts < 5 ORDER BY created_at ASC LIMIT 5",
 				cutoff,
 			)
 			.toArray();
@@ -2796,8 +2819,17 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			};
 		}
 
+		const inFlightCount = Number(
+			this.ctx.storage.sql
+				.exec<{ cnt: number }>(
+					"SELECT COUNT(*) as cnt FROM sms_messages WHERE status = 'sending' AND event_type != 'test'",
+				)
+				.toArray()[0]?.cnt || 0,
+		);
 		const remaining =
-			config.dailyLimit > 0 ? Math.max(0, config.dailyLimit - daily.sentCount) : rows.length;
+			config.dailyLimit > 0
+				? Math.max(0, config.dailyLimit - daily.sentCount - inFlightCount)
+				: rows.length;
 		const selected: SmsRow[] = [];
 		for (const row of rows) {
 			if (row.event_type === "test" || config.dailyLimit === 0 || selected.length < remaining) {

@@ -29315,29 +29315,51 @@ ${closingNote}`;
 						settings: data.settings || {},
 					};
 
+					const hidePublicModalToolbar = (modalId, hideAll) => {
+						const modalEl = document.getElementById(modalId);
+						if (!modalEl) return;
+						const toolbar = modalEl.querySelector(".no-print");
+						if (!toolbar) return;
+						if (hideAll) {
+							toolbar.style.display = "none";
+							return;
+						}
+						toolbar.querySelectorAll("button").forEach((btn) => {
+							const txt = (btn.textContent || "").toLowerCase();
+							if (txt.includes("print") || txt.includes("whatsapp") || txt.includes("back")) {
+								btn.style.display = "none";
+							}
+						});
+					};
+
 					if (viewType === "invoice" && data.order) {
 						currentPreviewInvoiceOrderId = data.order.id;
 						currentPreviewDocType = "INVOICE";
 						openTaxInvoice(data.order.id);
+						hidePublicModalToolbar("invoiceModal", autoDownload);
 						if (autoDownload) setTimeout(() => downloadOrderPdf(data.order.id), 350);
 					} else if (viewType === "memo" && data.order) {
 						lastActiveMemoOrderId = data.order.id;
 						currentPreviewInvoiceOrderId = data.order.id;
 						currentPreviewDocType = "MEMO";
 						openOrderBookingMemo(data.order.id);
+						hidePublicModalToolbar("orderMemoModal", autoDownload);
 						if (autoDownload) setTimeout(() => downloadOrderPdf(data.order.id), 350);
 					} else if (viewType === "challan" && data.order) {
 						lastActiveMemoOrderId = data.order.id;
 						currentPreviewInvoiceOrderId = data.order.id;
 						currentPreviewDocType = "CHALLAN";
 						openDeliveryChallan(data.order.id);
+						hidePublicModalToolbar("orderMemoModal", autoDownload);
 					} else if (viewType === "receipt" && data.collection) {
 						lastActiveColId = data.collection.id;
 						openPaymentReceipt(data.collection.id);
+						hidePublicModalToolbar("paymentReceiptModal", autoDownload);
 						if (autoDownload) setTimeout(() => downloadPaymentReceiptPdf(data.collection.id), 350);
 					} else if (viewType === "statement" && data.party) {
 						currentStatementPartyId = data.party.id;
 						printDealerStatement(data.party.id);
+						hidePublicModalToolbar("statementModal", autoDownload);
 						if (autoDownload) setTimeout(() => downloadCurrentStatementPdf(), 350);
 					} else if (viewType === "summary") {
 						const targetDate = viewDate || viewId;

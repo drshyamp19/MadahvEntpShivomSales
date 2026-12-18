@@ -362,8 +362,16 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 		expect(pubStmtData.ok).toBe(true);
 		expect(pubStmtData.party?.id).toBe("P001");
 
+		const unauthSummary = await SELF.fetch(
+			`${SHIVOM_ORIGIN}/api/public/view?view=summary&date=2099-01-01&co=SHIVOM`,
+		);
+		expect(unauthSummary.status).toBe(401);
+
 		const pubSummary = await SELF.fetch(
 			`${SHIVOM_ORIGIN}/api/public/view?view=summary&date=2099-01-01&co=SHIVOM`,
+			{
+				headers: { Authorization: `Bearer ${token}` },
+			},
 		);
 		expect(pubSummary.status).toBe(200);
 		const pubSummaryData = (await pubSummary.json()) as { ok: boolean; summaryParties?: unknown[] };

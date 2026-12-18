@@ -637,8 +637,10 @@ function computeMarketDueSummary(
 		const pNameClean = asText(party.name).trim().toUpperCase();
 		const partyOrders = orders.filter(
 			(o) =>
-				o.partyId === party.id ||
-				(o.partyName && asText(o.partyName).trim().toUpperCase() === pNameClean),
+				o.status !== "CANCELLED" &&
+				!o.isReplacementDiff &&
+				(o.partyId === party.id ||
+					(o.partyName && asText(o.partyName).trim().toUpperCase() === pNameClean)),
 		);
 		const dispatchedSales = partyOrders.reduce(
 			(s, o) => s + getOrderDispatchedAmount(o, company),
@@ -1305,6 +1307,7 @@ export function computePrashikCashFlowForDate(
 	let selfCashToday = 0;
 	let contraCashInToday = 0;
 	let contraCashOutToday = 0;
+	let directorHandoverOutToday = 0;
 
 	let gopalCashTotal = 0;
 	let gopalAcceptedAll = 0;
@@ -1365,8 +1368,11 @@ export function computePrashikCashFlowForDate(
 		if (isAccepted && (to.includes("ROSHAN") || to.includes("SHYAM"))) {
 			if (to.includes("ROSHAN")) roshanInHand += amt;
 			if (to.includes("SHYAM")) shyamInHand += amt;
-			if (!from.includes("GOPAL")) {
-				if (d && d < istDateStr) prashikBeforeOut += amt;
+			if (from.includes("GOPAL")) {
+				gopalAcceptedAll += amt;
+			} else {
+				if (!d || d < istDateStr) prashikBeforeOut += amt;
+				else if (d === istDateStr) directorHandoverOutToday += amt;
 			}
 			continue;
 		}
@@ -1480,7 +1486,13 @@ export function computePrashikCashFlowForDate(
 
 	const openingBalance = Number(Math.max(0, prashikBeforeIn - prashikBeforeOut).toFixed(2));
 	const cashOutToday = Number(
-		(bankDepositsToday + cashExpensesToday + cashSupPaymentsToday + contraCashOutToday).toFixed(2),
+		(
+			bankDepositsToday +
+			cashExpensesToday +
+			cashSupPaymentsToday +
+			contraCashOutToday +
+			directorHandoverOutToday
+		).toFixed(2),
 	);
 	const closingCash = Number(
 		Math.max(
