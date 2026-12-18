@@ -947,12 +947,20 @@ export default {
 
 			// 6b. Temporary PDF Download Relay (allows Android WebView -> Chrome Download Manager to save PDFs)
 			if (pathname.startsWith("/api/pdf-temp/") && request.method === "GET") {
-				const pdfId = decodeURIComponent(pathname.slice("/api/pdf-temp/".length));
+				let pdfId = "";
+				try {
+					pdfId = decodeURIComponent(pathname.slice("/api/pdf-temp/".length));
+				} catch {
+					return new Response("Invalid PDF ID", { status: 400 });
+				}
+				if (!pdfId.startsWith("pdf_")) {
+					return new Response("Not Found", { status: 404 });
+				}
 				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
 				const rawFn = (url.searchParams.get("fn") || "Document.pdf").replace(/[^a-zA-Z0-9._-]/g, "_");
 				const fileName = rawFn.toLowerCase().endsWith(".pdf") ? rawFn : `${rawFn}.pdf`;
 				const media = await getLedgerStub(co).getMedia(co, pdfId);
-				if (!media) {
+				if (!media || media.mimeType !== "application/pdf") {
 					return new Response("Not Found", { status: 404 });
 				}
 				return new Response(media.data, {
