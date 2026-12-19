@@ -196,7 +196,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 
 	private migrateShivomPreAdjustedCheques(company: CompanyKey): void {
 		if (company !== "SHIVOM") return;
-		const migKey = "migrated_shivom_pre_adjusted_cheques_v1";
+		const migKey = "migrated_shivom_pre_adjusted_cheques_v2";
 		if (this.getMeta<boolean>(migKey, false)) return;
 
 		const targets = [
@@ -229,10 +229,10 @@ export class ErpLedgerDO extends DurableObject<Env> {
 
 				rec.chequeStatus = "Cleared";
 				rec.chequeLocation = "CLEARED";
-				rec.alreadyAdjustedInOutstanding = true;
+				delete rec.alreadyAdjustedInOutstanding;
 				rec.depositAccount = rec.depositAccount || "ROSHAN";
 				rec.clearedDate = rec.clearedDate || "2026-12-13";
-				rec.bankRef = `Chq #${asText(rec.chequeNo, "-") || "-"} (${asText(rec.chequeBank, "Bank") || "Bank"}) - Cleared (Pre-Adjusted)`;
+				rec.bankRef = `Chq #${asText(rec.chequeNo, "-") || "-"} (${asText(rec.chequeBank, "Bank") || "Bank"}) - Cleared`;
 				this.ctx.storage.sql.exec(
 					"UPDATE records SET data = ?, updated_at = ? WHERE collection = 'collections' AND id = ?",
 					JSON.stringify(rec),
