@@ -3292,6 +3292,14 @@
 					<button
 						class="nav-tab admin-or-staff-item"
 						style="display: none"
+						data-tab="retail-register"
+						onclick="switchTab('retail-register', this)"
+					>
+						🛍️ Retail Register
+					</button>
+					<button
+						class="nav-tab admin-or-staff-item"
+						style="display: none"
 						data-tab="admin-collection"
 						onclick="switchTab('admin-collection', this)"
 					>
@@ -5769,6 +5777,311 @@
 						</div>
 					</div>
 				</section>
+
+				<!-- ==================== RETAIL REGISTER & BILLING TAB ==================== -->
+				<section id="tab-retail-register" class="tab-panel">
+					<!-- Create Retail Bill Card -->
+					<div class="card" style="margin-bottom: 16px;">
+						<div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+							<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+								<span class="card-title" style="margin: 0;">🛍️ Create Retail Bill (Instant Counter Sale)</span>
+								<span id="rtlNextBillNoBadge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 0.78rem; font-weight: 800; padding: 2px 10px; border-radius: 999px;">RTL-01</span>
+							</div>
+							<div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+								<select id="rtlBillType" class="form-control" style="width: auto; font-size: 0.82rem; font-weight: 700; padding: 5px 10px; border-color: #0f766e; color: #0f766e;" onchange="renderRetailCart()">
+									<option value="GST_INCLUSIVE">🧾 B2C Tax Invoice (GST Inclusive)</option>
+									<option value="SIMPLE_MEMO">📄 Simple Cash/Credit Memo (Without GST)</option>
+								</select>
+							</div>
+						</div>
+
+						<div class="form-grid" style="margin-top: 10px;">
+							<div class="form-group">
+								<label>Bill Date</label>
+								<input type="date" id="rtlDate" class="form-control" required />
+							</div>
+							<div class="form-group custom-autocomplete-wrap">
+								<label>Customer / Staff Name *</label>
+								<input type="text" id="rtlCustomerName" class="form-control font-bold" placeholder="Enter customer name..." autocomplete="off" />
+								<div id="rtlCustomerSuggestions" class="autocomplete-dropdown" style="display: none;"></div>
+							</div>
+							<div class="form-group">
+								<label>Mobile No. (for WhatsApp)</label>
+								<input type="tel" id="rtlCustomerMobile" class="form-control" placeholder="10-digit mobile..." maxlength="15" />
+							</div>
+							<div class="form-group">
+								<label>Sold By (Staff)</label>
+								<select id="rtlSoldBy" class="form-control"></select>
+							</div>
+						</div>
+
+						<!-- Add Item Row -->
+						<div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-top: 10px;">
+							<div style="font-size: 0.82rem; font-weight: 800; color: #0f766e; margin-bottom: 8px;">➕ Add Item to Retail Bill</div>
+							<div class="form-grid" style="align-items: end;">
+								<div class="form-group custom-autocomplete-wrap" style="grid-column: span 2;">
+									<label>Select Product</label>
+									<input type="text" id="rtlProductInput" class="form-control" placeholder="Type product name or code..." autocomplete="off" />
+									<div id="rtlProductSuggestions" class="autocomplete-dropdown" style="display: none;"></div>
+								</div>
+								<div class="form-group">
+									<label>Qty</label>
+									<input type="number" id="rtlItemQty" class="form-control" value="1" min="1" step="1" />
+								</div>
+								<div class="form-group">
+									<label>Rate (₹) <span id="rtlRateHint" style="font-size: 0.72rem; color: #64748b; font-weight: 600;"></span></label>
+									<input type="number" id="rtlItemRate" class="form-control" placeholder="Rate ₹" min="0" step="0.01" />
+								</div>
+								<div class="form-group">
+									<button type="button" class="btn btn-teal" style="width: 100%; font-weight: 700;" onclick="addRetailCartItem()">➕ Add Item</button>
+								</div>
+							</div>
+
+							<!-- Cart Table -->
+							<div class="table-responsive" style="margin-top: 10px;">
+								<table class="data-table" style="font-size: 0.84rem;">
+									<thead>
+										<tr>
+											<th>#</th>
+											<th>Product</th>
+											<th class="text-center">Qty</th>
+											<th class="text-right">Rate (₹)</th>
+											<th class="text-right">Total (₹)</th>
+											<th class="text-center">Action</th>
+										</tr>
+									</thead>
+									<tbody id="rtlCartBody">
+										<tr><td colspan="6" class="text-center" style="color: #64748b; padding: 14px;">No items added yet.</td></tr>
+									</tbody>
+								</table>
+							</div>
+							<div id="rtlCartSummaryBar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;">
+								<div id="rtlGstPreviewText" style="font-size: 0.8rem; color: #475569; font-weight: 600;"></div>
+								<div style="font-size: 1.05rem; font-weight: 800; color: #0f172a;">Grand Total: <span id="rtlGrandTotalDisplay" style="color: #0f766e;">₹0.00</span></div>
+							</div>
+						</div>
+
+						<!-- Payment Section -->
+						<div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px; margin-top: 12px;">
+							<div style="font-size: 0.82rem; font-weight: 800; color: #166534; margin-bottom: 8px;">💰 Payment Details (Instant Paid / Partial / Credit Due)</div>
+							<div class="form-grid">
+								<div class="form-group">
+									<label>Payment Status</label>
+									<select id="rtlPaymentType" class="form-control font-bold" onchange="onRetailPaymentTypeChange()">
+										<option value="FULL">✅ Full Paid Now</option>
+										<option value="PARTIAL">🌗 Partial Payment Now</option>
+										<option value="DUE">🔴 Credit / Due (Pay Later)</option>
+									</select>
+								</div>
+								<div class="form-group" id="rtlPayModeGroup">
+									<label>Payment Mode</label>
+									<select id="rtlPayMode" class="form-control font-bold" onchange="onRetailPayModeChange()">
+										<option value="Cash">💵 Cash (Cash-in-Hand)</option>
+										<option value="Bank">📱 UPI / Bank Transfer</option>
+									</select>
+								</div>
+								<div class="form-group" id="rtlPaidAmtGroup">
+									<label>Paid Amount (₹)</label>
+									<input type="number" id="rtlPaidAmt" class="form-control font-bold" min="0" step="0.01" placeholder="0.00" oninput="updateRetailDuePreview()" />
+								</div>
+								<div class="form-group" id="rtlDepositAccountGroup" style="display: none;">
+									<label>Deposit Account *</label>
+									<select id="rtlDepositAccount" class="form-control"></select>
+								</div>
+								<div class="form-group" id="rtlBankRefGroup" style="display: none;">
+									<label>UTR / Reference No.</label>
+									<input type="text" id="rtlBankRef" class="form-control" placeholder="Optional UTR / Ref..." />
+								</div>
+							</div>
+
+							<!-- Mandatory UPI Screenshot Proof -->
+							<div id="rtlProofWrap" style="display: none; margin-top: 8px; padding: 10px; background: #fff; border: 1px dashed #0284c7; border-radius: 8px;">
+								<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+									<div>
+										<div style="font-size: 0.82rem; font-weight: 800; color: #0369a1;">📸 UPI / Bank Payment Screenshot (Mandatory) *</div>
+										<div style="font-size: 0.74rem; color: #64748b;">Upload screenshot of payment received in bank/QR.</div>
+									</div>
+									<label class="btn btn-sm" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-weight: 700; cursor: pointer; margin: 0;">
+										🖼️ Upload Screenshot
+										<input type="file" id="rtlProofFileInput" accept="image/*" style="display: none;" onchange="handleRetailProofFileSelect(event, 'bill')" />
+									</label>
+								</div>
+								<div id="rtlProofPreviewBox" style="display: none; margin-top: 8px; align-items: center; gap: 10px;">
+									<img id="rtlProofPreviewImg" src="" alt="Proof" style="height: 54px; border-radius: 6px; border: 1px solid #cbd5e1;" />
+									<button type="button" class="btn btn-xs" style="background: #fee2e2; color: #b91c1c;" onclick="clearRetailProof('bill')">✕ Remove</button>
+								</div>
+							</div>
+
+							<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px;">
+								<div id="rtlBalanceDuePreview" style="font-size: 0.88rem; font-weight: 800; color: #166534;">Balance Due: ₹0.00</div>
+								<button type="button" id="rtlSaveBillBtn" class="btn btn-teal" style="font-weight: 800; padding: 10px 22px; font-size: 0.95rem;" onclick="saveRetailBill()">✅ Save Retail Bill</button>
+							</div>
+						</div>
+					</div>
+
+					<!-- Retail Register List Card -->
+					<div class="card">
+						<div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+							<span class="card-title" style="margin: 0;">📋 Retail Sales Register</span>
+							<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+								<input type="text" id="rtlSearch" class="form-control" style="width: 220px; font-size: 0.84rem;" placeholder="🔍 Search customer, mobile, RTL..." oninput="renderRetailRegister()" />
+								<select id="rtlStatusFilter" class="form-control" style="width: auto; font-size: 0.84rem;" onchange="renderRetailRegister()">
+									<option value="ALL">All Status</option>
+									<option value="DUE">🔴 Due / Partial</option>
+									<option value="PAID">🟢 Fully Paid</option>
+								</select>
+								<select id="rtlDateFilter" class="form-control" style="width: auto; font-size: 0.84rem;" onchange="renderRetailRegister()">
+									<option value="ALL">All Dates</option>
+									<option value="TODAY">Today</option>
+									<option value="MONTH">This Month</option>
+								</select>
+								<div style="display: inline-flex; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden;">
+									<button type="button" id="rtlViewCardsBtn" class="btn btn-xs" style="background: #0f766e; color: #fff; border-radius: 0; padding: 6px 10px;" onclick="setRetailViewMode('cards')">🗂️ Cards</button>
+									<button type="button" id="rtlViewTableBtn" class="btn btn-xs" style="background: #fff; color: #334155; border-radius: 0; padding: 6px 10px;" onclick="setRetailViewMode('table')">📊 Table</button>
+								</div>
+							</div>
+						</div>
+
+						<!-- KPI Strip -->
+						<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 12px 0;">
+							<div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px;">
+								<div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Total Retail Sales</div>
+								<div id="rtlKpiSales" style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin-top: 2px;">₹0.00</div>
+							</div>
+							<div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 10px 14px;">
+								<div style="font-size: 0.72rem; font-weight: 700; color: #166534; text-transform: uppercase;">Cash Collected</div>
+								<div id="rtlKpiCash" style="font-size: 1.15rem; font-weight: 800; color: #15803d; margin-top: 2px;">₹0.00</div>
+							</div>
+							<div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 10px 14px;">
+								<div style="font-size: 0.72rem; font-weight: 700; color: #1d4ed8; text-transform: uppercase;">UPI / Bank Collected</div>
+								<div id="rtlKpiBank" style="font-size: 1.15rem; font-weight: 800; color: #1e40af; margin-top: 2px;">₹0.00</div>
+							</div>
+							<div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 10px 14px;">
+								<div style="font-size: 0.72rem; font-weight: 700; color: #b91c1c; text-transform: uppercase;">Total Retail Due</div>
+								<div id="rtlKpiDue" style="font-size: 1.15rem; font-weight: 800; color: #dc2626; margin-top: 2px;">₹0.00</div>
+							</div>
+						</div>
+
+						<!-- Cards View -->
+						<div id="rtlCardsContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 10px;"></div>
+
+						<!-- Table View -->
+						<div id="rtlTableWrap" class="table-responsive" style="display: none; margin-top: 10px;">
+							<table class="data-table" style="font-size: 0.84rem;">
+								<thead>
+									<tr>
+										<th>Bill No. &amp; Date</th>
+										<th>Customer &amp; Mobile</th>
+										<th>Items</th>
+										<th class="text-right">Bill Total</th>
+										<th class="text-right">Paid</th>
+										<th class="text-right">Due / Status</th>
+										<th>Sold By</th>
+										<th class="text-center">Actions</th>
+									</tr>
+								</thead>
+								<tbody id="rtlTableBody"></tbody>
+							</table>
+						</div>
+					</div>
+				</section>
+
+				<!-- Retail Collect Payment Modal -->
+				<div class="modal-backdrop" id="retailCollectModal">
+					<div class="modal" style="max-width: 480px;">
+						<div class="modal-header">
+							<div class="modal-title">💵 Collect Retail Payment</div>
+							<button type="button" class="modal-close" onclick="closeModal('retailCollectModal')">&times;</button>
+						</div>
+						<div class="modal-body">
+							<div id="rtlColInfoBanner" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-bottom: 12px; font-size: 0.85rem;"></div>
+							<div class="form-grid" style="grid-template-columns: 1fr 1fr;">
+								<div class="form-group">
+									<label>Payment Date</label>
+									<input type="date" id="rtlColDate" class="form-control" required />
+								</div>
+								<div class="form-group">
+									<label>Amount to Collect (₹) *</label>
+									<input type="number" id="rtlColAmount" class="form-control font-bold" min="0.01" step="0.01" required />
+								</div>
+								<div class="form-group">
+									<label>Payment Mode</label>
+									<select id="rtlColMode" class="form-control font-bold" onchange="onRetailCollectModeChange()">
+										<option value="Cash">💵 Cash (Cash-in-Hand)</option>
+										<option value="Bank">📱 UPI / Bank Transfer</option>
+									</select>
+								</div>
+								<div class="form-group">
+									<label>Collected By</label>
+									<select id="rtlColSalesperson" class="form-control"></select>
+								</div>
+								<div class="form-group" id="rtlColDepositAccountGroup" style="display: none; grid-column: span 2;">
+									<label>Deposit Account *</label>
+									<select id="rtlColDepositAccount" class="form-control"></select>
+								</div>
+								<div class="form-group" id="rtlColBankRefGroup" style="display: none; grid-column: span 2;">
+									<label>UTR / Reference No.</label>
+									<input type="text" id="rtlColBankRef" class="form-control" placeholder="Optional UTR / Ref..." />
+								</div>
+							</div>
+							<div id="rtlColProofWrap" style="display: none; margin-top: 8px; padding: 10px; background: #f0f9ff; border: 1px dashed #0284c7; border-radius: 8px;">
+								<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+									<div style="font-size: 0.8rem; font-weight: 800; color: #0369a1;">📸 UPI Screenshot (Mandatory) *</div>
+									<label class="btn btn-xs" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-weight: 700; cursor: pointer; margin: 0;">
+										🖼️ Choose Image
+										<input type="file" id="rtlColProofFileInput" accept="image/*" style="display: none;" onchange="handleRetailProofFileSelect(event, 'collect')" />
+									</label>
+								</div>
+								<div id="rtlColProofPreviewBox" style="display: none; margin-top: 8px; align-items: center; gap: 10px;">
+									<img id="rtlColProofPreviewImg" src="" alt="Proof" style="height: 50px; border-radius: 6px; border: 1px solid #cbd5e1;" />
+									<button type="button" class="btn btn-xs" style="background: #fee2e2; color: #b91c1c;" onclick="clearRetailProof('collect')">✕ Remove</button>
+								</div>
+							</div>
+						</div>
+						<div class="modal-footer">
+							<button type="button" class="btn" onclick="closeModal('retailCollectModal')">Cancel</button>
+							<button type="button" id="rtlColSubmitBtn" class="btn btn-teal" style="font-weight: 800;" onclick="submitRetailCollect()">✅ Save Payment</button>
+						</div>
+					</div>
+				</div>
+
+				<!-- Retail Edit Modal (Owner Admin Only) -->
+				<div class="modal-backdrop" id="retailEditModal">
+					<div class="modal" style="max-width: 520px;">
+						<div class="modal-header">
+							<div class="modal-title">✏️ Edit Retail Bill (<span id="rtlEditBillNoLabel"></span>)</div>
+							<button type="button" class="modal-close" onclick="closeModal('retailEditModal')">&times;</button>
+						</div>
+						<div class="modal-body">
+							<div class="form-grid" style="grid-template-columns: 1fr 1fr;">
+								<div class="form-group">
+									<label>Bill Date</label>
+									<input type="date" id="rtlEditDate" class="form-control" required />
+								</div>
+								<div class="form-group">
+									<label>Bill Format</label>
+									<select id="rtlEditBillType" class="form-control">
+										<option value="GST_INCLUSIVE">🧾 B2C Tax Invoice (GST Inclusive)</option>
+										<option value="SIMPLE_MEMO">📄 Simple Cash/Credit Memo</option>
+									</select>
+								</div>
+								<div class="form-group">
+									<label>Customer Name *</label>
+									<input type="text" id="rtlEditCustomerName" class="form-control font-bold" required />
+								</div>
+								<div class="form-group">
+									<label>Mobile No.</label>
+									<input type="tel" id="rtlEditCustomerMobile" class="form-control" maxlength="15" />
+								</div>
+							</div>
+							<div id="rtlEditItemsWrap" style="margin-top: 10px;"></div>
+						</div>
+						<div class="modal-footer">
+							<button type="button" class="btn" onclick="closeModal('retailEditModal')">Cancel</button>
+							<button type="button" class="btn btn-teal" style="font-weight: 800;" onclick="saveRetailEdit()">💾 Save Changes</button>
+						</div>
+					</div>
+				</div>
 
 				<!-- ==================== ADMIN TAB 4: COLLECTION ==================== -->
 				<section id="tab-admin-collection" class="tab-panel">
@@ -15708,6 +16021,7 @@
 						tabId === "open-dues" ||
 						tabId === "party-details" ||
 						tabId === "admin-orders" ||
+						tabId === "retail-register" ||
 						tabId === "admin-collection" ||
 						tabId === "staff-cash" ||
 						tabId === "return-requests" ||
@@ -15750,6 +16064,8 @@
 					if (typeof renderOrdersTable === "function") renderOrdersTable();
 					if (typeof renderMemoCart === "function") renderMemoCart();
 					if (typeof updateSubTabBadges === "function") updateSubTabBadges();
+				} else if (tabId === "retail-register") {
+					if (typeof initRetailRegisterTab === "function") initRetailRegisterTab();
 				} else if (tabId === "admin-collection") {
 					if (typeof renderCollectionTable === "function") renderCollectionTable();
 					if (typeof updateSubTabBadges === "function") updateSubTabBadges();
@@ -20068,8 +20384,16 @@
 			let currentOrderSaleMode = "party";
 
 			function setOrderSaleMode(mode) {
-				currentOrderSaleMode = mode === "retail" ? "retail" : "party";
-				const isRetail = currentOrderSaleMode === "retail";
+				if (mode === "retail") {
+					currentOrderSaleMode = "party";
+					const retailBtnNav = document.querySelector('[data-tab="retail-register"]');
+					if (typeof switchTab === "function") {
+						switchTab("retail-register", retailBtnNav);
+					}
+					return;
+				}
+				currentOrderSaleMode = "party";
+				const isRetail = false;
 				const partyBtn = document.getElementById("ordModePartyBtn");
 				const retailBtn = document.getElementById("ordModeRetailBtn");
 				const partyWrap = document.getElementById("ordPartySelectWrap");
@@ -21570,7 +21894,7 @@ Thank you!`;
     }
 
     function getFilteredAndSortedOrdersList() {
-      const allOrders = state.orders || [];
+      const allOrders = (state.orders || []).filter(o => !o.isRetail);
       const q = (document.getElementById("orderSearch") ? document.getElementById("orderSearch").value : "").toLowerCase();
       const spFilterEl = document.getElementById("orderSalespersonFilter");
       const selectedSp = (spFilterEl && spFilterEl.value) ? spFilterEl.value : "all";
@@ -21651,7 +21975,7 @@ Thank you!`;
     function renderOrdersTable() {
       const isSalesperson = currentStaff && currentStaff.role === "Salesperson";
       const canDispatch = isAdminLoggedIn || (currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Accountant"));
-      const allOrders = state.orders || [];
+      const allOrders = (state.orders || []).filter(o => !o.isRetail);
       const computedParties = (typeof computePartiesForState === "function") ? computePartiesForState(state) : (state.parties || []);
 
       // Toggle Admin Actions Bar & Salesperson Filter for Salespersons
@@ -29077,10 +29401,19 @@ ${closingNote}`;
 
 			function computeOrderGstBreakdown(ord, opts = {}) {
 				const useDispatchedQty = Boolean(opts && opts.useDispatchedQty);
-				const party = state.parties.find((p) => p.id === ord.partyId) ||
-					state.parties.find(
-						(p) => (p.name || "").toLowerCase() === (ord.partyName || "").toLowerCase(),
-					) || { name: ord.partyName || "Customer", area: "Nagpur", mobile: "", gstin: "" };
+				const party = ord.isRetail
+					? {
+							id: ord.partyId || "PARTY_RETAIL_COUNTER",
+							name: ord.retailCustomerName || ord.partyName || "Walk-in Customer",
+							area: "Retail / Counter",
+							mobile: ord.retailCustomerMobile || "",
+							phone: ord.retailCustomerMobile || "",
+							gstin: "",
+						}
+					: state.parties.find((p) => p.id === ord.partyId) ||
+						state.parties.find(
+							(p) => (p.name || "").toLowerCase() === (ord.partyName || "").toLowerCase(),
+						) || { name: ord.partyName || "Customer", area: "Nagpur", mobile: "", gstin: "" };
 				const supply = getPartySupplyInfo(party);
 				const pricingMode = ord.gstPricingMode || "inclusive";
 				const hasItemsArr = Array.isArray(ord.items) && ord.items.length > 0;
@@ -30547,6 +30880,7 @@ ${closingNote}`;
 					? []
 					: (state.orders || [])
 							.filter((o) => {
+								if (o.isRetail && (o.retailBillType === "SIMPLE_MEMO" || o.isGstExcluded === true)) return false;
 								if (getOrderDispatchedAmount(o) <= 0) return false;
 								if (allTime || !selectedMonth) return true;
 								const invDate = String(o.dispatchDate || o.date || "");
@@ -44448,6 +44782,954 @@ ${closingNote}`;
 						</td>
 					</tr>`;
 				}).join("");
+			}
+
+			// ==================== RETAIL REGISTER & BILLING MODULE ====================
+			let retailCart = [];
+			let rtlBillProofBase64 = "";
+			let rtlColProofBase64 = "";
+			let currentRetailViewMode = "cards";
+			let currentRetailCollectOrderId = null;
+			let currentRetailEditOrderId = null;
+
+			function getNextRetailBillNumber() {
+				let maxNum = 0;
+				const scanRtl = (val) => {
+					const s = String(val || "").trim();
+					const m = s.match(/^RTL-(\d+)$/i);
+					if (m) {
+						const n = parseInt(m[1], 10);
+						if (!isNaN(n) && n > maxNum) maxNum = n;
+					}
+				};
+				(state.orders || []).forEach((o) => {
+					if (o) {
+						scanRtl(o.retailBillNo);
+						scanRtl(o.memoNo);
+					}
+				});
+				(state.trash || []).forEach((t) => {
+					if (t && t.originalCollection === "orders" && t.data) {
+						scanRtl(t.data.retailBillNo);
+						scanRtl(t.data.memoNo);
+					}
+				});
+				const hw = Number(state.settings?.numberHighWater?.rtlNo || 0);
+				if (hw > maxNum) maxNum = hw;
+				return "RTL-" + String(maxNum + 1).padStart(2, "0");
+			}
+
+			function populateRetailStaffSelect(selectId) {
+				const sel = document.getElementById(selectId);
+				if (!sel) return;
+				const members = typeof getAllStaffMembers === "function" ? getAllStaffMembers() : [];
+				const activeMembers = members.filter((m) => m && m.active !== false);
+				sel.innerHTML = activeMembers
+					.map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)} (${escapeHtml(m.role || "Staff")})</option>`)
+					.join("");
+				if (!isAdminLoggedIn && currentStaff && currentStaff.name) {
+					sel.value = currentStaff.name;
+					sel.disabled = true;
+				} else {
+					sel.disabled = false;
+					if (currentStaff && currentStaff.name) sel.value = currentStaff.name;
+				}
+			}
+
+			function populateRetailDepositAccounts(selectId) {
+				const sel = document.getElementById(selectId);
+				if (!sel) return;
+				const co = String(activeCompany || "MADHAV").toUpperCase();
+				const accounts = COMPANY_BANK_ACCOUNTS.filter((a) => a.company === co);
+				sel.innerHTML = accounts
+					.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.shortName || a.name)}</option>`)
+					.join("");
+				sel.value = co === "MADHAV" ? "MADHAV_QR" : "SAVITA";
+			}
+
+			function enforceRetailCashPermission(modeSelectId, staffSelectId) {
+				const modeSel = document.getElementById(modeSelectId);
+				const spSel = document.getElementById(staffSelectId);
+				if (!modeSel) return;
+				const spName = spSel ? spSel.value : currentStaff ? currentStaff.name : "";
+				const restricted = typeof isCashCollectionRestricted === "function" && isCashCollectionRestricted(spName, currentStaff);
+				const cashOpt = Array.from(modeSel.options).find((o) => o.value === "Cash");
+				if (cashOpt) {
+					cashOpt.disabled = Boolean(restricted);
+					cashOpt.textContent = restricted ? "💵 Cash (Restricted)" : "💵 Cash (Cash-in-Hand)";
+				}
+				if (restricted && modeSel.value === "Cash") {
+					modeSel.value = "Bank";
+				}
+			}
+
+			function initRetailRegisterTab() {
+				const dateEl = document.getElementById("rtlDate");
+				if (dateEl && !dateEl.value) dateEl.value = getLocalTodayStr();
+				const badge = document.getElementById("rtlNextBillNoBadge");
+				if (badge) badge.textContent = getNextRetailBillNumber();
+
+				populateRetailStaffSelect("rtlSoldBy");
+				populateRetailDepositAccounts("rtlDepositAccount");
+				enforceRetailCashPermission("rtlPayMode", "rtlSoldBy");
+
+				const soldByEl = document.getElementById("rtlSoldBy");
+				if (soldByEl && !soldByEl._rtlBound) {
+					soldByEl._rtlBound = true;
+					soldByEl.addEventListener("change", () => {
+						enforceRetailCashPermission("rtlPayMode", "rtlSoldBy");
+						onRetailPayModeChange();
+					});
+				}
+
+				if (!window._rtlAutocompleteBound) {
+					window._rtlAutocompleteBound = true;
+					setupAutocomplete({
+						inputId: "rtlCustomerName",
+						dropdownId: "rtlCustomerSuggestions",
+						getItems: () => getRetailCustomerAndStaffItems(),
+						renderItem: (item, q) => renderRetailCustomerAutocompleteItem(item, q),
+						onEmpty: (q) =>
+							`<div style="padding:10px 12px;text-align:center;color:#64748b;font-size:0.82rem;background:#ffffff;">✨ New customer: "<strong>${escapeHtml(q)}</strong>"</div>`,
+						onSelect: (selectedName) => {
+							const match = getRetailCustomerAndStaffItems().find(
+								(it) => it.name.toLowerCase() === String(selectedName || "").trim().toLowerCase(),
+							);
+							const mobEl = document.getElementById("rtlCustomerMobile");
+							if (match && match.mobile && mobEl) mobEl.value = match.mobile;
+						},
+					});
+					setupAutocomplete({
+						inputId: "rtlProductInput",
+						dropdownId: "rtlProductSuggestions",
+						getItems: () => getVisibleStockForSales(),
+						renderItem: (prod, q) => renderProductAutocompleteItem(prod, q),
+						onEmpty: (q) =>
+							`<div style="padding:12px;text-align:center;color:#64748b;font-size:0.85rem;background:#ffffff;">No product found matching "<strong>${escapeHtml(q)}</strong>"</div>`,
+						onSelect: (selectedName) => {
+							const prod = getVisibleStockForSales().find(
+								(p) => (p.name || "").toLowerCase() === String(selectedName || "").trim().toLowerCase(),
+							);
+							const rateInp = document.getElementById("rtlItemRate");
+							const hint = document.getElementById("rtlRateHint");
+							if (prod && rateInp) {
+								const defRate = Number(prod.rate || prod.sellingPrice || prod.mrp || 0);
+								if (defRate > 0) rateInp.value = defRate;
+								if (hint) hint.textContent = `(Stock: ${Number(prod.liveStock ?? prod.stock ?? 0)})`;
+							}
+							const qtyInp = document.getElementById("rtlItemQty");
+							if (qtyInp) qtyInp.focus();
+						},
+					});
+				}
+
+				onRetailPaymentTypeChange();
+				onRetailPayModeChange();
+				renderRetailCart();
+				renderRetailRegister();
+			}
+
+			function addRetailCartItem() {
+				const prodName = String(document.getElementById("rtlProductInput")?.value || "").trim();
+				const prod = getVisibleStockForSales().find(
+					(p) => (p.name || "").trim().toLowerCase() === prodName.toLowerCase(),
+				);
+				if (!prod) {
+					alert("Please select a valid product from the dropdown.");
+					return;
+				}
+				const qty = Number(document.getElementById("rtlItemQty")?.value || 0);
+				const rate = Number(document.getElementById("rtlItemRate")?.value || 0);
+				if (isNaN(qty) || qty <= 0) {
+					alert("Please enter a valid Quantity (> 0).");
+					return;
+				}
+				if (isNaN(rate) || rate < 0) {
+					alert("Please enter a valid Rate.");
+					return;
+				}
+				retailCart.push({
+					productId: prod.id,
+					productName: prod.name,
+					code: prod.code || "",
+					hsn: prod.hsn || "85166000",
+					gst: prod.gst !== undefined && prod.gst !== null && prod.gst !== "" ? Number(prod.gst) : 18,
+					qty,
+					rate,
+					total: Number((qty * rate).toFixed(2)),
+				});
+				document.getElementById("rtlProductInput").value = "";
+				document.getElementById("rtlItemQty").value = "1";
+				document.getElementById("rtlItemRate").value = "";
+				const hint = document.getElementById("rtlRateHint");
+				if (hint) hint.textContent = "";
+				renderRetailCart();
+				document.getElementById("rtlProductInput").focus();
+			}
+
+			function removeRetailCartItem(idx) {
+				retailCart.splice(idx, 1);
+				renderRetailCart();
+			}
+
+			function getRetailCartTotal() {
+				return Number(retailCart.reduce((s, it) => s + Number(it.total || 0), 0).toFixed(2));
+			}
+
+			function renderRetailCart() {
+				const tbody = document.getElementById("rtlCartBody");
+				const totalEl = document.getElementById("rtlGrandTotalDisplay");
+				const gstPrevEl = document.getElementById("rtlGstPreviewText");
+				if (!tbody) return;
+
+				if (retailCart.length === 0) {
+					tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="color:#64748b;padding:14px;">No items added yet.</td></tr>`;
+					if (totalEl) totalEl.textContent = "₹0.00";
+					if (gstPrevEl) gstPrevEl.textContent = "";
+					onRetailPaymentTypeChange();
+					return;
+				}
+
+				tbody.innerHTML = retailCart
+					.map(
+						(it, idx) => `<tr>
+							<td>${idx + 1}</td>
+							<td><strong>${escapeHtml(it.productName)}</strong></td>
+							<td class="text-center">${it.qty}</td>
+							<td class="text-right">${fmtINR(it.rate)}</td>
+							<td class="text-right font-bold">${fmtINR(it.total)}</td>
+							<td class="text-center"><button type="button" class="btn btn-xs" style="background:#fee2e2;color:#b91c1c;" onclick="removeRetailCartItem(${idx})">✕</button></td>
+						</tr>`,
+					)
+					.join("");
+
+				const grand = getRetailCartTotal();
+				if (totalEl) totalEl.textContent = fmtINR(grand);
+
+				const billType = document.getElementById("rtlBillType")?.value || "GST_INCLUSIVE";
+				if (gstPrevEl) {
+					if (billType === "GST_INCLUSIVE") {
+						let taxableSum = 0;
+						let taxSum = 0;
+						retailCart.forEach((it) => {
+							const gstPct = Number(it.gst ?? 18);
+							const taxable = it.total / (1 + gstPct / 100);
+							taxableSum += taxable;
+							taxSum += it.total - taxable;
+						});
+						gstPrevEl.textContent = `GST Inclusive Breakup: Taxable ${fmtINR(taxableSum)} + CGST ${fmtINR(taxSum / 2)} + SGST ${fmtINR(taxSum / 2)}`;
+					} else {
+						gstPrevEl.textContent = "Simple Cash/Credit Memo (Without GST Breakup & Excluded from GSTR-1)";
+					}
+				}
+				onRetailPaymentTypeChange();
+			}
+
+			function onRetailPaymentTypeChange() {
+				const payType = document.getElementById("rtlPaymentType")?.value || "FULL";
+				const modeGrp = document.getElementById("rtlPayModeGroup");
+				const amtGrp = document.getElementById("rtlPaidAmtGroup");
+				const amtInp = document.getElementById("rtlPaidAmt");
+				const total = getRetailCartTotal();
+
+				if (payType === "DUE") {
+					if (modeGrp) modeGrp.style.display = "none";
+					if (amtGrp) amtGrp.style.display = "none";
+					if (amtInp) {
+						amtInp.value = "0";
+						amtInp.readOnly = true;
+					}
+				} else if (payType === "FULL") {
+					if (modeGrp) modeGrp.style.display = "";
+					if (amtGrp) amtGrp.style.display = "";
+					if (amtInp) {
+						amtInp.value = total > 0 ? total.toFixed(2) : "0";
+						amtInp.readOnly = true;
+					}
+				} else {
+					if (modeGrp) modeGrp.style.display = "";
+					if (amtGrp) amtGrp.style.display = "";
+					if (amtInp) {
+						amtInp.readOnly = false;
+						if (Number(amtInp.value || 0) >= total) amtInp.value = "";
+					}
+				}
+				onRetailPayModeChange();
+				updateRetailDuePreview();
+			}
+
+			function onRetailPayModeChange() {
+				const payType = document.getElementById("rtlPaymentType")?.value || "FULL";
+				const mode = document.getElementById("rtlPayMode")?.value || "Cash";
+				const showBank = payType !== "DUE" && mode === "Bank";
+				const depGrp = document.getElementById("rtlDepositAccountGroup");
+				const refGrp = document.getElementById("rtlBankRefGroup");
+				const proofWrap = document.getElementById("rtlProofWrap");
+				if (depGrp) depGrp.style.display = showBank ? "" : "none";
+				if (refGrp) refGrp.style.display = showBank ? "" : "none";
+				if (proofWrap) proofWrap.style.display = showBank ? "block" : "none";
+			}
+
+			function updateRetailDuePreview() {
+				const total = getRetailCartTotal();
+				const payType = document.getElementById("rtlPaymentType")?.value || "FULL";
+				const paid = payType === "DUE" ? 0 : payType === "FULL" ? total : Math.max(0, Number(document.getElementById("rtlPaidAmt")?.value || 0));
+				const due = Math.max(0, Number((total - paid).toFixed(2)));
+				const el = document.getElementById("rtlBalanceDuePreview");
+				if (!el) return;
+				if (due <= 0.01 && total > 0) {
+					el.style.color = "#15803d";
+					el.textContent = "🟢 Fully Paid (Balance Due: ₹0.00)";
+				} else {
+					el.style.color = "#b91c1c";
+					el.textContent = `🔴 Balance Due: ${fmtINR(due)}`;
+				}
+			}
+
+			function compressRetailImageToDataUrl(file) {
+				return new Promise((resolve, reject) => {
+					const reader = new FileReader();
+					reader.onerror = () => reject(new Error("Could not read image file."));
+					reader.onload = () => {
+						const img = new Image();
+						img.onerror = () => resolve(String(reader.result || ""));
+						img.onload = () => {
+							const maxDim = 1280;
+							let w = img.width;
+							let h = img.height;
+							if (w > maxDim || h > maxDim) {
+								if (w > h) {
+									h = Math.round((h * maxDim) / w);
+									w = maxDim;
+								} else {
+									w = Math.round((w * maxDim) / h);
+									h = maxDim;
+								}
+							}
+							const canvas = document.createElement("canvas");
+							canvas.width = w;
+							canvas.height = h;
+							const ctx = canvas.getContext("2d");
+							ctx.drawImage(img, 0, 0, w, h);
+							resolve(canvas.toDataURL("image/jpeg", 0.78));
+						};
+						img.src = String(reader.result || "");
+					};
+					reader.readAsDataURL(file);
+				});
+			}
+
+			async function handleRetailProofFileSelect(event, target) {
+				const file = event?.target?.files?.[0];
+				if (!file) return;
+				try {
+					const dataUrl = await compressRetailImageToDataUrl(file);
+					if (target === "collect") {
+						rtlColProofBase64 = dataUrl;
+						const box = document.getElementById("rtlColProofPreviewBox");
+						const img = document.getElementById("rtlColProofPreviewImg");
+						if (img) img.src = dataUrl;
+						if (box) box.style.display = "flex";
+					} else {
+						rtlBillProofBase64 = dataUrl;
+						const box = document.getElementById("rtlProofPreviewBox");
+						const img = document.getElementById("rtlProofPreviewImg");
+						if (img) img.src = dataUrl;
+						if (box) box.style.display = "flex";
+					}
+				} catch (err) {
+					alert("Error reading image: " + (err?.message || err));
+				}
+			}
+
+			function clearRetailProof(target) {
+				if (target === "collect") {
+					rtlColProofBase64 = "";
+					const inp = document.getElementById("rtlColProofFileInput");
+					if (inp) inp.value = "";
+					const box = document.getElementById("rtlColProofPreviewBox");
+					if (box) box.style.display = "none";
+				} else {
+					rtlBillProofBase64 = "";
+					const inp = document.getElementById("rtlProofFileInput");
+					if (inp) inp.value = "";
+					const box = document.getElementById("rtlProofPreviewBox");
+					if (box) box.style.display = "none";
+				}
+			}
+
+			function getNextReceiptNumber() {
+				let maxRcpNum = 99;
+				const scanRcp = (val) => {
+					const s = String(val || "").trim();
+					const m = s.match(/^RCP-(\d+)$/i);
+					if (m) {
+						const n = parseInt(m[1], 10);
+						if (!isNaN(n) && n > maxRcpNum) maxRcpNum = n;
+					}
+				};
+				(state.collections || []).forEach((c) => scanRcp(c && c.receiptNo));
+				(state.trash || []).forEach((t) => {
+					if (t && t.originalCollection === "collections" && t.data) scanRcp(t.data.receiptNo);
+				});
+				const hw = Number(state.settings?.numberHighWater?.rcpNo || 0);
+				if (hw > maxRcpNum) maxRcpNum = hw;
+				return "RCP-" + String(maxRcpNum + 1);
+			}
+
+			async function saveRetailBill() {
+				if (!isAdminLoggedIn && !currentStaff) {
+					alert("Please login first.");
+					return;
+				}
+				const customerName = String(document.getElementById("rtlCustomerName")?.value || "").trim();
+				if (!customerName) {
+					alert("Please enter Customer / Staff Name.");
+					document.getElementById("rtlCustomerName")?.focus();
+					return;
+				}
+				const rawDigits = String(document.getElementById("rtlCustomerMobile")?.value || "").replace(/\D/g, "");
+				if (rawDigits.length > 0 && rawDigits.length < 10) {
+					alert("Please enter a valid 10-digit Mobile Number (or leave blank).");
+					document.getElementById("rtlCustomerMobile")?.focus();
+					return;
+				}
+				const customerMobile = rawDigits.length >= 10 ? rawDigits.slice(-10) : "";
+				if (retailCart.length === 0) {
+					alert("Please add at least one item to the Retail Bill.");
+					return;
+				}
+
+				const dateVal = document.getElementById("rtlDate")?.value || getLocalTodayStr();
+				const billType = document.getElementById("rtlBillType")?.value || "GST_INCLUSIVE";
+				const soldBy = document.getElementById("rtlSoldBy")?.value || (currentStaff ? currentStaff.name : "Admin");
+				const grandTotal = getRetailCartTotal();
+				const payType = document.getElementById("rtlPaymentType")?.value || "FULL";
+				const payMode = document.getElementById("rtlPayMode")?.value || "Cash";
+				const paidAmt = payType === "DUE" ? 0 : payType === "FULL" ? grandTotal : Number(document.getElementById("rtlPaidAmt")?.value || 0);
+
+				if (isNaN(paidAmt) || paidAmt < 0 || paidAmt > grandTotal + 0.01) {
+					alert(`Paid Amount must be between ₹0 and ${fmtINR(grandTotal)}.`);
+					return;
+				}
+				if (payType === "PARTIAL" && (paidAmt <= 0 || paidAmt >= grandTotal)) {
+					alert("For Partial Payment, enter an amount greater than 0 and less than Grand Total.");
+					return;
+				}
+				if (paidAmt > 0 && payMode === "Cash" && isCashCollectionRestricted(soldBy, currentStaff)) {
+					alert(`⚠️ Security Rule: ${soldBy} is not authorized to accept Cash payments. Please select UPI / Bank or Credit/Due.`);
+					return;
+				}
+				if (paidAmt > 0 && payMode === "Bank" && !rtlBillProofBase64) {
+					alert("⚠️ Mandatory Proof Required: Please upload the UPI / Bank payment screenshot before saving.");
+					return;
+				}
+
+				const btn = document.getElementById("rtlSaveBillBtn");
+				const origText = btn ? btn.innerHTML : "";
+				if (btn) {
+					btn.disabled = true;
+					btn.innerHTML = "⏳ Saving...";
+				}
+				try {
+					const party = await ensureRetailPartyAccount();
+					const rtlNo = getNextRetailBillNumber();
+					const totalQty = retailCart.reduce((s, it) => s + Number(it.qty || 0), 0);
+					const itemsSummary = retailCart.map((it) => `${it.productName} (${it.qty})`).join(", ");
+
+					const newOrder = {
+						id: "ORD_" + Date.now(),
+						orderNo: rtlNo,
+						memoNo: rtlNo,
+						retailBillNo: rtlNo,
+						date: dateVal,
+						dispatchDate: dateVal,
+						partyId: party.id,
+						partyName: customerName,
+						isRetail: true,
+						retailCustomerName: customerName,
+						retailCustomerMobile: customerMobile,
+						retailBillType: billType,
+						isGstExcluded: billType === "SIMPLE_MEMO",
+						gstPricingMode: "inclusive",
+						salespersonName: soldBy,
+						productId: retailCart[0].productId,
+						productName: itemsSummary,
+						orderQty: totalQty,
+						dispatchedQty: totalQty,
+						rate: retailCart.length === 1 ? retailCart[0].rate : Number((grandTotal / Math.max(1, totalQty)).toFixed(2)),
+						totalAmt: grandTotal,
+						status: "Dispatched",
+						physicalDispatched: true,
+						items: retailCart.map((it) => ({ ...it, dispatchedQty: it.qty })),
+					};
+					const savedOrder = await saveRecord("orders", newOrder);
+					if (!savedOrder) throw new Error("Failed to save Retail Bill.");
+
+					if (paidAmt > 0) {
+						const colId = "COL_" + (Date.now() + 1);
+						const depositAccount =
+							payMode === "Bank"
+								? document.getElementById("rtlDepositAccount")?.value || (activeCompany === "MADHAV" ? "MADHAV_QR" : "SAVITA")
+								: null;
+						const bankRef = payMode === "Bank" ? String(document.getElementById("rtlBankRef")?.value || "").trim() : "";
+						let proofUrl = null;
+						let proofImg = null;
+						if (payMode === "Bank" && rtlBillProofBase64) {
+							const mediaUrl = await uploadProofToCloudflare(rtlBillProofBase64, colId);
+							if (mediaUrl) proofUrl = mediaUrl;
+							else proofImg = rtlBillProofBase64;
+						}
+						const newCol = {
+							id: colId,
+							receiptNo: getNextReceiptNumber(),
+							date: dateVal,
+							partyId: party.id,
+							partyName: party.name,
+							isRetail: true,
+							retailOrderId: newOrder.id,
+							retailBillNo: rtlNo,
+							retailCustomerName: customerName,
+							retailCustomerMobile: customerMobile,
+							salespersonName: soldBy,
+							amount: Number(paidAmt.toFixed(2)),
+							mode: payMode,
+							depositAccount,
+							bankRef: bankRef || `${rtlNo} (${customerName})`,
+							proofUrl,
+							proofImg,
+						};
+						await saveRecord("collections", newCol);
+					}
+
+					// Reset form
+					retailCart = [];
+					document.getElementById("rtlCustomerName").value = "";
+					document.getElementById("rtlCustomerMobile").value = "";
+					if (document.getElementById("rtlBankRef")) document.getElementById("rtlBankRef").value = "";
+					clearRetailProof("bill");
+					document.getElementById("rtlPaymentType").value = "FULL";
+					initRetailRegisterTab();
+					if (typeof renderStockTable === "function") renderStockTable();
+					if (typeof renderCollectionTable === "function") renderCollectionTable();
+					showToast(`✅ Retail Bill ${rtlNo} saved (${fmtINR(grandTotal)})!`);
+				} catch (err) {
+					alert("Error saving Retail Bill: " + (err?.message || err));
+				} finally {
+					if (btn) {
+						btn.disabled = false;
+						btn.innerHTML = origText || "✅ Save Retail Bill";
+					}
+				}
+			}
+
+			function getRetailLinkedCollections(ord) {
+				const rtlNo = String(ord.retailBillNo || ord.memoNo || ord.orderNo || "").trim().toUpperCase();
+				const obTag = ord.orderNo ? `OB-${ord.orderNo}`.toUpperCase() : "";
+				return (state.collections || []).filter((c) => {
+					if (!c) return false;
+					if (c.retailOrderId && c.retailOrderId === ord.id) return true;
+					if (c.isRetail && rtlNo && String(c.retailBillNo || "").trim().toUpperCase() === rtlNo) return true;
+					if (obTag && String(c.bankRef || "").toUpperCase().includes(obTag)) return true;
+					return false;
+				});
+			}
+
+			function getRetailBillPaymentSummary(ord) {
+				const billTotal = Number(getOrderDispatchedAmount(ord) || ord.totalAmt || 0);
+				const cols = getRetailLinkedCollections(ord);
+				const paidAmt = Number(cols.reduce((s, c) => s + Number(c.amount || 0), 0).toFixed(2));
+				const cashPaid = Number(cols.filter((c) => c.mode === "Cash").reduce((s, c) => s + Number(c.amount || 0), 0).toFixed(2));
+				const bankPaid = Number(cols.filter((c) => c.mode !== "Cash").reduce((s, c) => s + Number(c.amount || 0), 0).toFixed(2));
+				const dueAmt = Math.max(0, Number((billTotal - paidAmt).toFixed(2)));
+				const status = dueAmt <= 0.01 ? "PAID" : paidAmt > 0 ? "PARTIAL" : "DUE";
+				return { billTotal, paidAmt, cashPaid, bankPaid, dueAmt, status, cols };
+			}
+
+			function setRetailViewMode(mode) {
+				currentRetailViewMode = mode === "table" ? "table" : "cards";
+				const cardsBtn = document.getElementById("rtlViewCardsBtn");
+				const tableBtn = document.getElementById("rtlViewTableBtn");
+				const cardsEl = document.getElementById("rtlCardsContainer");
+				const tableEl = document.getElementById("rtlTableWrap");
+				if (cardsBtn) {
+					cardsBtn.style.background = currentRetailViewMode === "cards" ? "#0f766e" : "#fff";
+					cardsBtn.style.color = currentRetailViewMode === "cards" ? "#fff" : "#334155";
+				}
+				if (tableBtn) {
+					tableBtn.style.background = currentRetailViewMode === "table" ? "#0f766e" : "#fff";
+					tableBtn.style.color = currentRetailViewMode === "table" ? "#fff" : "#334155";
+				}
+				if (cardsEl) cardsEl.style.display = currentRetailViewMode === "cards" ? "grid" : "none";
+				if (tableEl) tableEl.style.display = currentRetailViewMode === "table" ? "block" : "none";
+			}
+
+			function renderRetailRegister() {
+				const cardsEl = document.getElementById("rtlCardsContainer");
+				const tbodyEl = document.getElementById("rtlTableBody");
+				if (!cardsEl && !tbodyEl) return;
+
+				const q = String(document.getElementById("rtlSearch")?.value || "").trim().toLowerCase();
+				const statusFilter = document.getElementById("rtlStatusFilter")?.value || "ALL";
+				const dateFilter = document.getElementById("rtlDateFilter")?.value || "ALL";
+				const todayStr = getLocalTodayStr();
+				const monthPrefix = todayStr.slice(0, 7);
+
+				let retailOrders = (state.orders || []).filter((o) => o && o.isRetail === true);
+				if (dateFilter === "TODAY") {
+					retailOrders = retailOrders.filter((o) => String(o.date || "") === todayStr);
+				} else if (dateFilter === "MONTH") {
+					retailOrders = retailOrders.filter((o) => String(o.date || "").startsWith(monthPrefix));
+				}
+
+				const enriched = retailOrders
+					.map((o) => ({ o, pay: getRetailBillPaymentSummary(o) }))
+					.filter(({ o, pay }) => {
+						if (statusFilter === "PAID" && pay.status !== "PAID") return false;
+						if (statusFilter === "DUE" && pay.status === "PAID") return false;
+						if (q) {
+							const hay = `${o.retailBillNo || ""} ${o.memoNo || ""} ${o.orderNo || ""} ${o.partyName || ""} ${o.retailCustomerName || ""} ${o.retailCustomerMobile || ""} ${o.productName || ""} ${o.salespersonName || ""}`.toLowerCase();
+							if (!hay.includes(q)) return false;
+						}
+						return true;
+					})
+					.sort((a, b) => String(b.o.date || "").localeCompare(String(a.o.date || "")) || String(b.o.id || "").localeCompare(String(a.o.id || "")));
+
+				let kpiSales = 0, kpiCash = 0, kpiBank = 0, kpiDue = 0;
+				enriched.forEach(({ pay }) => {
+					kpiSales += pay.billTotal;
+					kpiCash += pay.cashPaid;
+					kpiBank += pay.bankPaid;
+					kpiDue += pay.dueAmt;
+				});
+				if (document.getElementById("rtlKpiSales")) document.getElementById("rtlKpiSales").textContent = fmtINR(kpiSales);
+				if (document.getElementById("rtlKpiCash")) document.getElementById("rtlKpiCash").textContent = fmtINR(kpiCash);
+				if (document.getElementById("rtlKpiBank")) document.getElementById("rtlKpiBank").textContent = fmtINR(kpiBank);
+				if (document.getElementById("rtlKpiDue")) document.getElementById("rtlKpiDue").textContent = fmtINR(kpiDue);
+
+				if (enriched.length === 0) {
+					const emptyMsg = "No retail bills found matching selected filters.";
+					if (cardsEl) cardsEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:28px;color:#64748b;font-weight:600;">${emptyMsg}</div>`;
+					if (tbodyEl) tbodyEl.innerHTML = `<tr><td colspan="8" class="text-center" style="padding:22px;color:#64748b;font-weight:600;">${emptyMsg}</td></tr>`;
+					return;
+				}
+
+				if (cardsEl) {
+					cardsEl.innerHTML = enriched
+						.map(({ o, pay }) => {
+							const billNo = o.retailBillNo || o.memoNo || `OB-${o.orderNo}`;
+							const cust = o.retailCustomerName || o.partyName || "Walk-in Customer";
+							const mob = o.retailCustomerMobile || "";
+							const statusBadge =
+								pay.status === "PAID"
+									? `<span class="pill pill-green" style="font-size:0.72rem;font-weight:800;">🟢 Paid</span>`
+									: pay.status === "PARTIAL"
+										? `<span class="pill pill-yellow" style="font-size:0.72rem;font-weight:800;">🌗 Partial • Due ${fmtINR(pay.dueAmt)}</span>`
+										: `<span class="pill pill-red" style="font-size:0.72rem;font-weight:800;">🔴 Due ${fmtINR(pay.dueAmt)}</span>`;
+							const typeBadge =
+								o.retailBillType === "SIMPLE_MEMO"
+									? `<span style="font-size:0.65rem;background:#f1f5f9;color:#475569;padding:1px 6px;border-radius:999px;font-weight:700;">Simple Memo</span>`
+									: `<span style="font-size:0.65rem;background:#e0f2fe;color:#0369a1;padding:1px 6px;border-radius:999px;font-weight:700;">B2C GST</span>`;
+							return `
+								<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+									<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+										<div>
+											<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+												<strong style="font-size:0.95rem;color:#0f172a;">${escapeHtml(cust)}</strong>
+												${typeBadge}
+											</div>
+											<div style="font-size:0.76rem;color:#64748b;margin-top:2px;">📅 ${fmtDate(o.date)} ${mob ? `• 📱 ${escapeHtml(mob)}` : ""}</div>
+										</div>
+										<div style="text-align:right;">
+											<div style="font-size:0.74rem;font-weight:800;color:#0f766e;background:#f0fdfa;border:1px solid #99f6e4;padding:2px 8px;border-radius:8px;">${escapeHtml(billNo)}</div>
+											<div style="font-size:1.05rem;font-weight:800;color:#0f172a;margin-top:4px;">${fmtINR(pay.billTotal)}</div>
+										</div>
+									</div>
+									<div style="font-size:0.8rem;color:#334155;background:#f8fafc;padding:7px 9px;border-radius:8px;">
+										${escapeHtml(o.productName || "Item")}
+									</div>
+									<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+										<div>${statusBadge}</div>
+										<div style="font-size:0.74rem;color:#64748b;">👤 ${escapeHtml(o.salespersonName || "Admin")}</div>
+									</div>
+									<div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px dashed #e2e8f0;">
+										${pay.dueAmt > 0.01 ? `<button type="button" class="btn btn-xs" style="background:#fef3c7;color:#b45309;border:1px solid #fde68a;font-weight:800;flex:1;" onclick="openRetailCollectModal('${escapeHtml(o.id)}')">💵 Collect (${fmtINR(pay.dueAmt)})</button>` : ""}
+										<button type="button" class="btn btn-xs" style="background:#0f766e;color:#fff;font-weight:700;" onclick="printRetailBillPdf('${escapeHtml(o.id)}')">🧾 Bill PDF</button>
+										<button type="button" class="btn btn-xs" style="background:#16a34a;color:#fff;font-weight:700;" onclick="shareRetailBillWhatsApp('${escapeHtml(o.id)}')">💬 Send</button>
+										${isAdminLoggedIn ? `<button type="button" class="btn btn-xs" style="background:#e2e8f0;color:#0f172a;" onclick="openRetailEditModal('${escapeHtml(o.id)}')" title="Edit Bill">✏️</button><button type="button" class="btn btn-xs" style="background:#fee2e2;color:#b91c1c;" onclick="deleteRetailBill('${escapeHtml(o.id)}')" title="Delete Bill">🗑️</button>` : ""}
+									</div>
+								</div>`;
+						})
+						.join("");
+				}
+
+				if (tbodyEl) {
+					tbodyEl.innerHTML = enriched
+						.map(({ o, pay }) => {
+							const billNo = o.retailBillNo || o.memoNo || `OB-${o.orderNo}`;
+							const cust = o.retailCustomerName || o.partyName || "Walk-in Customer";
+							const mob = o.retailCustomerMobile || "-";
+							const statusHtml =
+								pay.status === "PAID"
+									? `<span class="pill pill-green" style="font-size:0.72rem;">🟢 Paid</span>`
+									: `<span class="pill pill-red" style="font-size:0.72rem;">🔴 Due ${fmtINR(pay.dueAmt)}</span>`;
+							return `<tr>
+								<td><strong>${escapeHtml(billNo)}</strong><br><small style="color:#64748b;">${fmtDate(o.date)}</small></td>
+								<td><strong>${escapeHtml(cust)}</strong><br><small style="color:#64748b;">${escapeHtml(mob)}</small></td>
+								<td style="max-width:220px;">${escapeHtml(o.productName || "-")}</td>
+								<td class="text-right font-bold">${fmtINR(pay.billTotal)}</td>
+								<td class="text-right">${fmtINR(pay.paidAmt)}</td>
+								<td class="text-right">${statusHtml}</td>
+								<td>${escapeHtml(o.salespersonName || "Admin")}</td>
+								<td class="text-center" style="white-space:nowrap;">
+									${pay.dueAmt > 0.01 ? `<button type="button" class="btn btn-xs" style="background:#fef3c7;color:#b45309;border:1px solid #fde68a;font-weight:800;" onclick="openRetailCollectModal('${escapeHtml(o.id)}')">💵 Collect</button>` : ""}
+									<button type="button" class="btn btn-xs" style="background:#0f766e;color:#fff;" onclick="printRetailBillPdf('${escapeHtml(o.id)}')">🧾</button>
+									<button type="button" class="btn btn-xs" style="background:#16a34a;color:#fff;" onclick="shareRetailBillWhatsApp('${escapeHtml(o.id)}')">💬</button>
+									${isAdminLoggedIn ? `<button type="button" class="btn btn-xs" style="background:#e2e8f0;color:#0f172a;" onclick="openRetailEditModal('${escapeHtml(o.id)}')">✏️</button> <button type="button" class="btn btn-xs" style="background:#fee2e2;color:#b91c1c;" onclick="deleteRetailBill('${escapeHtml(o.id)}')">🗑️</button>` : ""}
+								</td>
+							</tr>`;
+						})
+						.join("");
+				}
+			}
+
+			function openRetailCollectModal(orderId) {
+				const ord = (state.orders || []).find((o) => o.id === orderId);
+				if (!ord) return;
+				currentRetailCollectOrderId = orderId;
+				const pay = getRetailBillPaymentSummary(ord);
+				const billNo = ord.retailBillNo || ord.memoNo || `OB-${ord.orderNo}`;
+				const cust = ord.retailCustomerName || ord.partyName || "Customer";
+
+				document.getElementById("rtlColInfoBanner").innerHTML = `
+					<div><strong>Bill:</strong> ${escapeHtml(billNo)} | <strong>Customer:</strong> ${escapeHtml(cust)}</div>
+					<div style="margin-top:4px;">Bill Total: <strong>${fmtINR(pay.billTotal)}</strong> • Paid: <strong>${fmtINR(pay.paidAmt)}</strong> • <span style="color:#b91c1c;font-weight:800;">Due: ${fmtINR(pay.dueAmt)}</span></div>
+				`;
+				document.getElementById("rtlColDate").value = getLocalTodayStr();
+				document.getElementById("rtlColAmount").value = pay.dueAmt.toFixed(2);
+				document.getElementById("rtlColBankRef").value = "";
+				clearRetailProof("collect");
+				populateRetailStaffSelect("rtlColSalesperson");
+				populateRetailDepositAccounts("rtlColDepositAccount");
+				enforceRetailCashPermission("rtlColMode", "rtlColSalesperson");
+				onRetailCollectModeChange();
+				openModal("retailCollectModal");
+			}
+
+			function onRetailCollectModeChange() {
+				const mode = document.getElementById("rtlColMode")?.value || "Cash";
+				const isBank = mode === "Bank";
+				document.getElementById("rtlColDepositAccountGroup").style.display = isBank ? "" : "none";
+				document.getElementById("rtlColBankRefGroup").style.display = isBank ? "" : "none";
+				document.getElementById("rtlColProofWrap").style.display = isBank ? "block" : "none";
+			}
+
+			async function submitRetailCollect() {
+				const ord = (state.orders || []).find((o) => o.id === currentRetailCollectOrderId);
+				if (!ord) return;
+				const pay = getRetailBillPaymentSummary(ord);
+				const amt = Number(document.getElementById("rtlColAmount")?.value || 0);
+				if (isNaN(amt) || amt <= 0 || amt > pay.dueAmt + 0.01) {
+					alert(`Please enter a valid amount between ₹1 and ${fmtINR(pay.dueAmt)}.`);
+					return;
+				}
+				const mode = document.getElementById("rtlColMode")?.value || "Cash";
+				const sp = document.getElementById("rtlColSalesperson")?.value || (currentStaff ? currentStaff.name : "Admin");
+				if (mode === "Cash" && isCashCollectionRestricted(sp, currentStaff)) {
+					alert(`⚠️ Security Rule: ${sp} is not authorized to accept Cash. Please use UPI / Bank.`);
+					return;
+				}
+				if (mode === "Bank" && !rtlColProofBase64) {
+					alert("⚠️ Mandatory Proof Required: Please upload the UPI / Bank payment screenshot.");
+					return;
+				}
+
+				const btn = document.getElementById("rtlColSubmitBtn");
+				if (btn) {
+					btn.disabled = true;
+					btn.textContent = "⏳ Saving...";
+				}
+				try {
+					const party = await ensureRetailPartyAccount();
+					const colId = "COL_" + Date.now();
+					const billNo = ord.retailBillNo || ord.memoNo || `OB-${ord.orderNo}`;
+					const cust = ord.retailCustomerName || ord.partyName || "Customer";
+					const depositAccount =
+						mode === "Bank"
+							? document.getElementById("rtlColDepositAccount")?.value || (activeCompany === "MADHAV" ? "MADHAV_QR" : "SAVITA")
+							: null;
+					const bankRef = mode === "Bank" ? String(document.getElementById("rtlColBankRef")?.value || "").trim() : "";
+					let proofUrl = null;
+					let proofImg = null;
+					if (mode === "Bank" && rtlColProofBase64) {
+						const mediaUrl = await uploadProofToCloudflare(rtlColProofBase64, colId);
+						if (mediaUrl) proofUrl = mediaUrl;
+						else proofImg = rtlColProofBase64;
+					}
+					const newCol = {
+						id: colId,
+						receiptNo: getNextReceiptNumber(),
+						date: document.getElementById("rtlColDate")?.value || getLocalTodayStr(),
+						partyId: party.id,
+						partyName: party.name,
+						isRetail: true,
+						retailOrderId: ord.id,
+						retailBillNo: billNo,
+						retailCustomerName: cust,
+						retailCustomerMobile: ord.retailCustomerMobile || "",
+						salespersonName: sp,
+						amount: Number(amt.toFixed(2)),
+						mode,
+						depositAccount,
+						bankRef: bankRef || `${billNo} (${cust})`,
+						proofUrl,
+						proofImg,
+					};
+					await saveRecord("collections", newCol);
+					closeModal("retailCollectModal");
+					renderRetailRegister();
+					if (typeof renderCollectionTable === "function") renderCollectionTable();
+					showToast(`✅ Collected ${fmtINR(amt)} for ${billNo} (${cust})!`);
+				} catch (err) {
+					alert("Error saving payment: " + (err?.message || err));
+				} finally {
+					if (btn) {
+						btn.disabled = false;
+						btn.textContent = "✅ Save Payment";
+					}
+				}
+			}
+
+			function openRetailEditModal(orderId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can edit Retail bills.");
+					return;
+				}
+				const ord = (state.orders || []).find((o) => o.id === orderId);
+				if (!ord) return;
+				currentRetailEditOrderId = orderId;
+				document.getElementById("rtlEditBillNoLabel").textContent = ord.retailBillNo || ord.memoNo || `OB-${ord.orderNo}`;
+				document.getElementById("rtlEditDate").value = ord.date || getLocalTodayStr();
+				document.getElementById("rtlEditBillType").value = ord.retailBillType === "SIMPLE_MEMO" ? "SIMPLE_MEMO" : "GST_INCLUSIVE";
+				document.getElementById("rtlEditCustomerName").value = ord.retailCustomerName || ord.partyName || "";
+				document.getElementById("rtlEditCustomerMobile").value = ord.retailCustomerMobile || "";
+
+				const items = Array.isArray(ord.items) && ord.items.length > 0 ? ord.items : [{ productName: ord.productName || "Item", qty: ord.orderQty || 1, rate: ord.rate || 0 }];
+				document.getElementById("rtlEditItemsWrap").innerHTML = items
+					.map(
+						(it, idx) => `
+						<div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:6px;align-items:center;">
+							<div style="font-size:0.82rem;font-weight:700;">${escapeHtml(it.productName)}</div>
+							<input type="number" class="form-control rtl-edit-qty" data-idx="${idx}" value="${Number(it.qty || 1)}" min="1" step="1" />
+							<input type="number" class="form-control rtl-edit-rate" data-idx="${idx}" value="${Number(it.rate || 0)}" min="0" step="0.01" />
+						</div>`,
+					)
+					.join("");
+				openModal("retailEditModal");
+			}
+
+			async function saveRetailEdit() {
+				if (!isAdminLoggedIn) return;
+				const ord = (state.orders || []).find((o) => o.id === currentRetailEditOrderId);
+				if (!ord) return;
+				const cust = String(document.getElementById("rtlEditCustomerName")?.value || "").trim();
+				if (!cust) {
+					alert("Customer Name is required.");
+					return;
+				}
+				const mob = String(document.getElementById("rtlEditCustomerMobile")?.value || "").replace(/\D/g, "").slice(-10);
+				const billType = document.getElementById("rtlEditBillType")?.value || "GST_INCLUSIVE";
+				const dateVal = document.getElementById("rtlEditDate")?.value || ord.date;
+
+				const baseItems = Array.isArray(ord.items) && ord.items.length > 0 ? ord.items : [{ productId: ord.productId, productName: ord.productName, qty: ord.orderQty || 1, rate: ord.rate || 0 }];
+				const qtyEls = document.querySelectorAll(".rtl-edit-qty");
+				const rateEls = document.querySelectorAll(".rtl-edit-rate");
+				const updatedItems = baseItems.map((it, idx) => {
+					const q = Number(qtyEls[idx]?.value || it.qty || 1);
+					const r = Number(rateEls[idx]?.value || it.rate || 0);
+					return { ...it, qty: q, dispatchedQty: q, rate: r, total: Number((q * r).toFixed(2)) };
+				});
+				const totalQty = updatedItems.reduce((s, it) => s + Number(it.qty || 0), 0);
+				const totalAmt = Number(updatedItems.reduce((s, it) => s + Number(it.total || 0), 0).toFixed(2));
+
+				const updated = {
+					...ord,
+					date: dateVal,
+					dispatchDate: dateVal,
+					partyName: cust,
+					retailCustomerName: cust,
+					retailCustomerMobile: mob,
+					retailBillType: billType,
+					isGstExcluded: billType === "SIMPLE_MEMO",
+					items: updatedItems,
+					orderQty: totalQty,
+					dispatchedQty: totalQty,
+					totalAmt,
+					productName: updatedItems.map((it) => `${it.productName} (${it.qty})`).join(", "),
+				};
+				await saveRecord("orders", updated);
+				closeModal("retailEditModal");
+				renderRetailRegister();
+				if (typeof renderStockTable === "function") renderStockTable();
+				showToast("✅ Retail Bill updated!");
+			}
+
+			async function deleteRetailBill(orderId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can delete Retail bills.");
+					return;
+				}
+				const ord = (state.orders || []).find((o) => o.id === orderId);
+				if (!ord) return;
+				const billNo = ord.retailBillNo || ord.memoNo || `OB-${ord.orderNo}`;
+				if (!confirm(`Delete Retail Bill ${billNo} (${ord.retailCustomerName || ord.partyName})? Stock & linked payments will be reversed.`)) return;
+
+				const linkedCols = getRetailLinkedCollections(ord);
+				for (const c of linkedCols) {
+					await deleteRecord("collections", c.id);
+				}
+				await deleteRecord("orders", ord.id);
+				renderRetailRegister();
+				if (typeof renderStockTable === "function") renderStockTable();
+				if (typeof renderCollectionTable === "function") renderCollectionTable();
+				showToast(`🗑️ Retail Bill ${billNo} deleted & reversed.`);
+			}
+
+			function printRetailBillPdf(orderId) {
+				const ord = (state.orders || []).find((o) => o.id === orderId);
+				if (!ord) return;
+				if (ord.retailBillType !== "SIMPLE_MEMO" && typeof openInvoicePreview === "function") {
+					openInvoicePreview(orderId);
+				} else if (typeof openOrderBookingMemo === "function") {
+					openOrderBookingMemo(orderId);
+				}
+			}
+
+			function shareRetailBillWhatsApp(orderId) {
+				const ord = (state.orders || []).find((o) => o.id === orderId);
+				if (!ord) return;
+				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
+				const pay = getRetailBillPaymentSummary(ord);
+				const billNo = ord.retailBillNo || ord.memoNo || `OB-${ord.orderNo}`;
+				const cust = ord.retailCustomerName || ord.partyName || "Customer";
+				const upiId = state.settings?.upiId || co.upiId || "";
+				const docType = ord.retailBillType === "SIMPLE_MEMO" ? "memo" : "invoice";
+				const msg = [
+					`*${co.name}*`,
+					`🛍️ *Retail Bill: ${billNo}* | Date: ${fmtDate(ord.date)}`,
+					`Customer: *${cust}*`,
+					`Items: ${ord.productName || "-"}`,
+					`*Bill Total: ${fmtINR(pay.billTotal)}*`,
+					`Paid: ${fmtINR(pay.paidAmt)} | *Balance Due: ${fmtINR(pay.dueAmt)}*`,
+					`\n🧾 *Download Bill PDF:*\n${getPublicDocUrl(docType, ord.id, activeCompany)}`,
+					pay.dueAmt > 0.01 && upiId ? `\n*Pay via UPI:* ${upiId}` : "",
+					`\nThank you!`,
+				]
+					.filter(Boolean)
+					.join("\n");
+				const cleanPhone = String(ord.retailCustomerMobile || "").replace(/\D/g, "");
+				const waUrl = cleanPhone.length >= 10 ? `https://wa.me/91${cleanPhone.slice(-10)}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+				window.open(waUrl, "_blank");
 			}
 		</script>
 
