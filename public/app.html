@@ -8544,10 +8544,16 @@
 									<div>
 										<label class="form-label">Salary Advance Deduction (₹)</label>
 										<input type="number" id="salAdvanceInput" class="form-control" min="0" step="1" value="0" oninput="recalcSalarySlipNetOnly()" />
+										<div id="salAdvanceHint" style="font-size: 0.72rem; color: #0284c7; margin-top: 2px;"></div>
 									</div>
 								</div>
 
 								<div class="grid-4" style="gap: 12px; margin-bottom: 12px;">
+									<div>
+										<label class="form-label">Petrol Advance Deduction (₹)</label>
+										<input type="number" id="salPetrolAdvInput" class="form-control" min="0" step="1" value="0" oninput="recalcSalarySlipNetOnly()" />
+										<div id="salPetrolAdvHint" style="font-size: 0.72rem; color: #0284c7; margin-top: 2px;"></div>
+									</div>
 									<div>
 										<label class="form-label">Other Deduction (₹)</label>
 										<input type="number" id="salOtherDedInput" class="form-control" min="0" step="1" value="0" oninput="recalcSalarySlipNetOnly()" />
@@ -9424,6 +9430,7 @@
 							<option value="PettyCash" selected>💼 Expense Account (Petty Cash)</option>
 							<option value="Cash">💵 Cash (Counter)</option>
 							<option value="Bank">🏦 Bank / Online UPI</option>
+							<option value="ViaSalary" id="ownerPayModeViaSalaryOpt" style="display: none;">💼 Pay with Salary (Salary Slip)</option>
 							<option value="PetrolAdvance" id="ownerPayModePetrolAdvOpt" style="display: none;">⛽ Adjust from Petrol Advance</option>
 						</select>
 					</div>
@@ -33397,6 +33404,8 @@ ${closingNote}`;
 				ownerPayCurrentTotAmt = 0;
 				ownerPayCurrentAdvBal = 0;
 				const isPetrolType = type === "petrol_single" || type === "petrol_staff_all";
+				const viaSalaryOpt = document.getElementById("ownerPayModeViaSalaryOpt");
+				if (viaSalaryOpt) viaSalaryOpt.style.display = isPetrolType ? "" : "none";
 				if (advOpt) advOpt.style.display = type === "petrol_single" ? "" : "none";
 				if (modeEl) modeEl.value = "PettyCash";
 				toggleOwnerPayBankGroup();
@@ -33534,7 +33543,13 @@ ${closingNote}`;
 					km.paidAt = new Date().toISOString();
 					km.paidBy = "Owner (Admin)";
 					await saveRecord("pettyCashKmLogs", km);
-					showToast(mode === "PetrolAdvance" ? `⛽ Adjusted ${fmtINR(km.amount)} from ${km.staff}'s Petrol Advance!` : `✅ Petrol Paid: ${fmtINR(km.amount)} to ${km.staff}!`);
+					showToast(
+						mode === "PetrolAdvance"
+							? `⛽ Adjusted ${fmtINR(km.amount)} from ${km.staff}'s Petrol Advance!`
+							: (mode === "ViaSalary"
+								? `💼 Petrol marked Paid via Salary Slip (${fmtINR(km.amount)} for ${km.staff})!`
+								: `✅ Petrol Paid: ${fmtINR(km.amount)} to ${km.staff}!`),
+					);
 				} else if (type === "petrol_staff_all") {
 					const pending = (state.pettyCashKmLogs || [])
 						.filter((k) => k.entryType !== "advance" && k.staff === targetId && !isPetrolKmOpen(k) && k.status === "Pending")
@@ -33588,9 +33603,15 @@ ${closingNote}`;
 						await saveRecord("pettyCashKmLogs", km);
 					}
 					if (adjAmt > 0 && netPayable > 0) {
-						showToast(`⛽ Adjusted ${fmtINR(adjAmt)} from Advance + Paid ${fmtINR(netPayable)} via ${mode}!`);
+						showToast(
+							mode === "ViaSalary"
+								? `💼 Marked ${pending.length} petrol entries: ${fmtINR(adjAmt)} Advance + ${fmtINR(netPayable)} via Salary Slip!`
+								: `⛽ Adjusted ${fmtINR(adjAmt)} from Advance + Paid ${fmtINR(netPayable)} via ${mode}!`,
+						);
 					} else if (adjAmt > 0) {
 						showToast(`⛽ Adjusted all ${pending.length} entries (${fmtINR(totAmt)}) from ${targetId}'s Petrol Advance!`);
+					} else if (mode === "ViaSalary") {
+						showToast(`💼 Marked ${pending.length} petrol entries (${fmtINR(totAmt)}) for ${targetId} as Paid via Salary Slip!`);
 					} else {
 						showToast(`✅ Paid all ${pending.length} petrol entries (${fmtINR(totAmt)}) to ${targetId}!`);
 					}
@@ -35045,7 +35066,7 @@ ${closingNote}`;
 						const stBadge = isOpen
 							? `<span class="badge" style="background:#fef3c7;color:#92400e;font-weight:700;">🌅 Morning Open</span>`
 							: (k.status === "Paid"
-								? `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:700;">🟢 Paid${k.mode === "PetrolAdvance" ? " (Adv)" : (Number(k.advanceAdjusted || 0) > 0 ? " (Part Adv)" : "")}</span>`
+								? `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:700;">🟢 Paid${k.mode === "PetrolAdvance" ? " (Adv)" : (k.mode === "ViaSalary" ? (Number(k.advanceAdjusted || 0) > 0 ? " (Salary + Adv)" : " (Salary)") : (Number(k.advanceAdjusted || 0) > 0 ? " (Part Adv)" : ""))}</span>`
 								: `<span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:700;">🔴 Pending</span>`);
 						const startBtn = k.startPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.startPhoto)}', 'Start Meter (${k.startKm} km)')">📷</button>` : "";
 						const endBtn = k.endPhoto ? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(k.endPhoto)}', 'End Meter (${k.endKm} km)')">📷</button>` : "";
@@ -43848,7 +43869,7 @@ ${closingNote}`;
 			}
 
 			function getMonthAutoIncentiveAndPetrol(profile, ym) {
-				if (!profile || !ym) return { collectionTotal: 0, incentiveAmt: 0, petrolAmt: 0 };
+				if (!profile || !ym) return { collectionTotal: 0, incentiveAmt: 0, petrolAmt: 0, salaryAdvAmt: 0, petrolAdvAmt: 0 };
 				const staffId = String(profile.staffId || "");
 				const staffName = String(profile.name || "").trim().toUpperCase();
 				const firstWord = staffName.split(" ")[0] || "";
@@ -43865,7 +43886,7 @@ ${closingNote}`;
 					(state.collections || []).forEach((c) => {
 						if (!c || String(c.date || "").slice(0, 7) !== ym) return;
 						if (String(c.status || "").toLowerCase() === "rejected") return;
-						if (matchesStaff(c.salespersonId || c.staffId, c.salesperson || c.staffName || c.collectedBy)) {
+						if (matchesStaff(c.salespersonId || c.staffId, c.salespersonName || c.salesperson || c.staffName || c.collectedBy)) {
 							collectionTotal += Number(c.amount || 0);
 						}
 					});
@@ -43873,17 +43894,49 @@ ${closingNote}`;
 				const incentiveAmt = pct > 0 ? Math.round((collectionTotal * pct) / 100) : 0;
 
 				let petrolAmt = 0;
+				let viaSalaryAdvAdjusted = 0;
 				if (profile.petrolEligible) {
 					(state.pettyCashKmLogs || []).forEach((k) => {
 						if (!k || String(k.date || "").slice(0, 7) !== ym) return;
 						if (k.entryType === "advance") return;
+						if (typeof isPetrolKmOpen === "function" && isPetrolKmOpen(k)) return;
 						if (String(k.status || "").toLowerCase() === "rejected") return;
-						if (matchesStaff(k.staffId, k.staffName)) {
+						const isSalaryEligible = k.status === "Pending" || k.mode === "ViaSalary";
+						if (!isSalaryEligible) return;
+						if (matchesStaff(k.staffId, k.staff || k.staffName)) {
 							petrolAmt += Number(k.amount || k.petrolAmount || 0);
+							if (k.mode === "ViaSalary") {
+								viaSalaryAdvAdjusted += Number(k.advanceAdjusted || 0);
+							}
 						}
 					});
 				}
-				return { collectionTotal, incentiveAmt, petrolAmt };
+
+				let salaryAdvAmt = 0;
+				(state.expenses || []).forEach((x) => {
+					if (!x || String(x.date || "").slice(0, 7) !== ym) return;
+					const isAdv = x.category === "Staff Salary / Advance" || x.status === "Salary Advance";
+					if (!isAdv) return;
+					if (matchesStaff(x.staffId, x.staff || x.staffName)) {
+						salaryAdvAmt += Number(x.amount || 0);
+					}
+				});
+
+				let totalPetrolAdvGiven = 0;
+				let totalPetrolAdvAdjusted = 0;
+				(state.pettyCashKmLogs || []).forEach((k) => {
+					if (!k || !matchesStaff(k.staffId, k.staff || k.staffName)) return;
+					if (k.entryType === "advance") {
+						totalPetrolAdvGiven += Number(k.amount || 0);
+					} else if (k.status === "Paid") {
+						if (k.mode === "PetrolAdvance") totalPetrolAdvAdjusted += Number(k.amount || 0);
+						else totalPetrolAdvAdjusted += Number(k.advanceAdjusted || 0);
+					}
+				});
+				const unadjustedPetrolAdv = Math.max(0, totalPetrolAdvGiven - totalPetrolAdvAdjusted);
+				const petrolAdvAmt = Math.round(viaSalaryAdvAdjusted + unadjustedPetrolAdv);
+
+				return { collectionTotal, incentiveAmt, petrolAmt, salaryAdvAmt, petrolAdvAmt };
 			}
 
 			function onSalaryEmployeeOrMonthChange() {
@@ -43898,6 +43951,10 @@ ${closingNote}`;
 				if (!profile) {
 					document.getElementById("salIncentiveHint").textContent = "";
 					document.getElementById("salPetrolHint").textContent = "";
+					const advHint = document.getElementById("salAdvanceHint");
+					if (advHint) advHint.textContent = "";
+					const pAdvHint = document.getElementById("salPetrolAdvHint");
+					if (pAdvHint) pAdvHint.textContent = "";
 					recalcSalarySlipAmounts();
 					return;
 				}
@@ -43906,15 +43963,31 @@ ${closingNote}`;
 				const auto = getMonthAutoIncentiveAndPetrol(profile, ym);
 				const incInput = document.getElementById("salIncentiveInput");
 				const petInput = document.getElementById("salPetrolInput");
+				const advInput = document.getElementById("salAdvanceInput");
+				const pAdvInput = document.getElementById("salPetrolAdvInput");
 				if (!document.getElementById("salEditSlipId").value) {
 					incInput.value = auto.incentiveAmt;
 					petInput.value = Math.round(auto.petrolAmt);
+					if (advInput) advInput.value = Math.round(auto.salaryAdvAmt);
+					if (pAdvInput) pAdvInput.value = Math.round(auto.petrolAdvAmt);
 				}
 				const pct = Number(profile.collectionIncentivePct || 0);
 				document.getElementById("salIncentiveHint").textContent =
 					pct > 0 ? `${pct}% of ₹${auto.collectionTotal.toLocaleString("en-IN")} collections` : "";
 				document.getElementById("salPetrolHint").textContent =
 					profile.petrolEligible ? `Auto from KM logs: ₹${Math.round(auto.petrolAmt).toLocaleString("en-IN")}` : "Not applicable";
+				const advHint = document.getElementById("salAdvanceHint");
+				if (advHint) {
+					advHint.textContent = auto.salaryAdvAmt > 0
+						? `Auto from Staff Advances: ₹${Math.round(auto.salaryAdvAmt).toLocaleString("en-IN")}`
+						: "No advance in this month";
+				}
+				const pAdvHint = document.getElementById("salPetrolAdvHint");
+				if (pAdvHint) {
+					pAdvHint.textContent = auto.petrolAdvAmt > 0
+						? `Auto from Petrol Advance: ₹${Math.round(auto.petrolAdvAmt).toLocaleString("en-IN")}`
+						: "No pending petrol advance";
+				}
 
 				const slipNoEl = document.getElementById("salSlipNoInput");
 				if (slipNoEl && !document.getElementById("salEditSlipId").value && ym) {
@@ -43940,9 +44013,11 @@ ${closingNote}`;
 				const incentive = Math.max(0, Number(document.getElementById("salIncentiveInput").value || 0));
 				const petrol = Math.max(0, Number(document.getElementById("salPetrolInput").value || 0));
 				const advance = Math.max(0, Number(document.getElementById("salAdvanceInput").value || 0));
+				const petrolAdvEl = document.getElementById("salPetrolAdvInput");
+				const petrolAdv = Math.max(0, Number((petrolAdvEl && petrolAdvEl.value) || 0));
 				const otherDed = Math.max(0, Number(document.getElementById("salOtherDedInput").value || 0));
 				const gross = Math.round(earned + incentive + petrol);
-				const ded = Math.round(advance + otherDed);
+				const ded = Math.round(advance + petrolAdv + otherDed);
 				const net = Math.max(0, gross - ded);
 				document.getElementById("salSummaryGross").textContent = "₹" + gross.toLocaleString("en-IN");
 				document.getElementById("salSummaryDed").textContent = "₹" + ded.toLocaleString("en-IN");
@@ -43963,9 +44038,11 @@ ${closingNote}`;
 				const collectionIncentive = Math.max(0, Number(document.getElementById("salIncentiveInput").value || 0));
 				const petrolAllowance = Math.max(0, Number(document.getElementById("salPetrolInput").value || 0));
 				const advanceDeduction = Math.max(0, Number(document.getElementById("salAdvanceInput").value || 0));
+				const petrolAdvEl = document.getElementById("salPetrolAdvInput");
+				const petrolAdvanceDeduction = Math.max(0, Number((petrolAdvEl && petrolAdvEl.value) || 0));
 				const otherDeduction = Math.max(0, Number(document.getElementById("salOtherDedInput").value || 0));
 				const grossEarnings = Math.round(earnedBasic + collectionIncentive + petrolAllowance);
-				const totalDeductions = Math.round(advanceDeduction + otherDeduction);
+				const totalDeductions = Math.round(advanceDeduction + petrolAdvanceDeduction + otherDeduction);
 				const netSalary = Math.max(0, grossEarnings - totalDeductions);
 				const editId = document.getElementById("salEditSlipId").value;
 				const slipNo = (document.getElementById("salSlipNoInput").value || "").trim() || `SLIP-${ym}-001`;
@@ -43989,6 +44066,7 @@ ${closingNote}`;
 					collectionIncentive,
 					petrolAllowance,
 					advanceDeduction,
+					petrolAdvanceDeduction,
 					otherDeduction,
 					grossEarnings,
 					totalDeductions,
@@ -44043,12 +44121,18 @@ ${closingNote}`;
 				document.getElementById("salIncentiveInput").value = 0;
 				document.getElementById("salPetrolInput").value = 0;
 				document.getElementById("salAdvanceInput").value = 0;
+				const pAdvInput = document.getElementById("salPetrolAdvInput");
+				if (pAdvInput) pAdvInput.value = 0;
 				document.getElementById("salOtherDedInput").value = 0;
 				document.getElementById("salUtrInput").value = "";
 				document.getElementById("salRemarksInput").value = "";
 				document.getElementById("salRecordExpenseChk").checked = false;
 				document.getElementById("salIncentiveHint").textContent = "";
 				document.getElementById("salPetrolHint").textContent = "";
+				const advHint = document.getElementById("salAdvanceHint");
+				if (advHint) advHint.textContent = "";
+				const pAdvHint = document.getElementById("salPetrolAdvHint");
+				if (pAdvHint) pAdvHint.textContent = "";
 				const ym = document.getElementById("salMonthInput").value;
 				const td = getDaysInMonthStr(ym);
 				document.getElementById("salTotalDaysInput").value = td;
@@ -44072,6 +44156,8 @@ ${closingNote}`;
 				document.getElementById("salIncentiveInput").value = slip.collectionIncentive || 0;
 				document.getElementById("salPetrolInput").value = slip.petrolAllowance || 0;
 				document.getElementById("salAdvanceInput").value = slip.advanceDeduction || 0;
+				const pAdvInput = document.getElementById("salPetrolAdvInput");
+				if (pAdvInput) pAdvInput.value = slip.petrolAdvanceDeduction || 0;
 				document.getElementById("salOtherDedInput").value = slip.otherDeduction || 0;
 				document.getElementById("salPayModeInput").value = slip.paymentMode || "Bank Transfer (Direct A/c)";
 				document.getElementById("salPaidFromInput").value = slip.paidFrom || "Madhav Enterprises Bank A/c";
@@ -44188,8 +44274,8 @@ ${closingNote}`;
 							<tr>
 								<td style="padding:6px 8px; border:1px solid #cbd5e1;">Petrol Allowance</td>
 								<td style="padding:6px 8px; border:1px solid #cbd5e1; text-align:right;">${Number(s.petrolAllowance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
-								<td style="padding:6px 8px; border:1px solid #cbd5e1;"></td>
-								<td style="padding:6px 8px; border:1px solid #cbd5e1;"></td>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1;">Petrol Advance</td>
+								<td style="padding:6px 8px; border:1px solid #cbd5e1; text-align:right;">${Number(s.petrolAdvanceDeduction || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
 							</tr>
 							<tr style="background:#f8fafc; font-weight:700;">
 								<td style="padding:7px 8px; border:1px solid #cbd5e1;">Total Earnings (A)</td>
