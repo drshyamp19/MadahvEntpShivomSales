@@ -18319,6 +18319,7 @@
 				renderDashboard();
 				renderStockTable();
 				renderOrdersTable();
+				if (typeof renderRetailRegister === "function") renderRetailRegister();
 				renderCollectionTable();
 				renderChequeRegister();
 				renderMasterSalespersons();
@@ -45365,6 +45366,8 @@ ${closingNote}`;
 			}
 
 			function renderRetailRegister() {
+				const nextBadge = document.getElementById("rtlNextBillNoBadge");
+				if (nextBadge) nextBadge.textContent = getNextRetailBillNumber();
 				const cardsEl = document.getElementById("rtlCardsContainer");
 				const tbodyEl = document.getElementById("rtlTableBody");
 				if (!cardsEl && !tbodyEl) return;
