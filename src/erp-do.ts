@@ -412,6 +412,11 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		}
 	}
 
+	async getCurrentRev(company: CompanyKey): Promise<number> {
+		this.ensureSeeded(company);
+		return this.getRev();
+	}
+
 	async getSnapshot(company: CompanyKey): Promise<ErpStateSnapshot> {
 		this.ensureSeeded(company);
 		const staffRaw = this.readCollection<StaffMember>("salespersons");

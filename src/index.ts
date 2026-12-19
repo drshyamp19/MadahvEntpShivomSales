@@ -1063,6 +1063,14 @@ export default {
 			}
 
 			// 8. Authenticated State & CRUD APIs
+			if (pathname === "/api/rev" && request.method === "GET") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				const rev = await getLedgerStub(co).getCurrentRev(co);
+				return jsonNoStore({ ok: true, company: co, rev });
+			}
+
 			if (pathname === "/api/state" && request.method === "GET") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);

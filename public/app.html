@@ -14574,7 +14574,10 @@
 			let erpWebSocket = null;
 			let wsReconnectTimer = null;
 			let wsPingTimer = null;
+			let wsPongTimer = null;
 			let wsCompany = null;
+			let cloudStateFetchPromise = null;
+			let cloudStateFetchCo = null;
 
 			const COMPANIES = {
 				MADHAV: {
@@ -16954,6 +16957,10 @@
 					clearInterval(wsPingTimer);
 					wsPingTimer = null;
 				}
+				if (wsPongTimer) {
+					clearTimeout(wsPongTimer);
+					wsPongTimer = null;
+				}
 				if (erpWebSocket) {
 					try {
 						erpWebSocket.close(1000, "Switch/Logout");
@@ -16965,49 +16972,63 @@
 			}
 
 			async function fetchCompanyStateFromCloud(companyKey) {
-				const res = await apiFetch(`/api/state?co=${encodeURIComponent(companyKey)}`);
-				if (res.status === 401) {
-					await handleUnauthorizedResponse();
-					return null;
+				if (cloudStateFetchPromise && cloudStateFetchCo === companyKey) {
+					return cloudStateFetchPromise;
 				}
-				if (!res.ok) throw new Error("Failed to load live state (" + res.status + ")");
-				const snap = await res.json();
-				if (snap && snap.ok && activeCompany === companyKey) {
-					state = {
-						company: snap.company,
-						rev: snap.rev || 1,
-						products: snap.products || [],
-						parties: snap.parties || [],
-						salespersons: snap.salespersons || [],
-						orders: snap.orders || [],
-						collections: snap.collections || [],
-						cashHandovers: snap.cashHandovers || [],
-						bankDeposits: snap.bankDeposits || [],
-						purchaseBills: snap.purchaseBills || [],
-						salesReturns: snap.salesReturns || [],
-						returnRequests: snap.returnRequests || [],
-						partyEditRequests: snap.partyEditRequests || [],
-						replacements: snap.replacements || [],
-						expenses: snap.expenses || [],
-						pettyCashTopups: snap.pettyCashTopups || [],
-						pettyCashKmLogs: snap.pettyCashKmLogs || [],
-						suppliers: snap.suppliers || [],
-						supplierPayments: snap.supplierPayments || [],
-						debitNotes: snap.debitNotes || [],
-						contraEntries: snap.contraEntries || [],
-						auditLogs: snap.auditLogs || [],
-						chatMessages: snap.chatMessages || [],
-						salaryProfiles: snap.salaryProfiles || [],
-						salarySlips: snap.salarySlips || [],
-						trash: snap.trash || [],
-						settings: snap.settings || {},
-						system: snap.system || {},
-					};
-					purgeTrialCashRecords();
-					persistLocal();
-					refreshAll();
+				cloudStateFetchCo = companyKey;
+				cloudStateFetchPromise = (async () => {
+					const res = await apiFetch(`/api/state?co=${encodeURIComponent(companyKey)}`);
+					if (res.status === 401) {
+						await handleUnauthorizedResponse();
+						return null;
+					}
+					if (!res.ok) throw new Error("Failed to load live state (" + res.status + ")");
+					const snap = await res.json();
+					if (snap && snap.ok && activeCompany === companyKey) {
+						state = {
+							company: snap.company,
+							rev: snap.rev || 1,
+							products: snap.products || [],
+							parties: snap.parties || [],
+							salespersons: snap.salespersons || [],
+							orders: snap.orders || [],
+							collections: snap.collections || [],
+							cashHandovers: snap.cashHandovers || [],
+							bankDeposits: snap.bankDeposits || [],
+							purchaseBills: snap.purchaseBills || [],
+							salesReturns: snap.salesReturns || [],
+							returnRequests: snap.returnRequests || [],
+							partyEditRequests: snap.partyEditRequests || [],
+							replacements: snap.replacements || [],
+							expenses: snap.expenses || [],
+							pettyCashTopups: snap.pettyCashTopups || [],
+							pettyCashKmLogs: snap.pettyCashKmLogs || [],
+							suppliers: snap.suppliers || [],
+							supplierPayments: snap.supplierPayments || [],
+							debitNotes: snap.debitNotes || [],
+							contraEntries: snap.contraEntries || [],
+							auditLogs: snap.auditLogs || [],
+							chatMessages: snap.chatMessages || [],
+							salaryProfiles: snap.salaryProfiles || [],
+							salarySlips: snap.salarySlips || [],
+							trash: snap.trash || [],
+							settings: snap.settings || {},
+							system: snap.system || {},
+						};
+						purgeTrialCashRecords();
+						persistLocal();
+						refreshAll();
+					}
+					return snap;
+				})();
+				try {
+					return await cloudStateFetchPromise;
+				} finally {
+					if (cloudStateFetchCo === companyKey) {
+						cloudStateFetchPromise = null;
+						cloudStateFetchCo = null;
+					}
 				}
-				return snap;
 			}
 
 			function applySyncEvent(ev) {
@@ -17081,8 +17102,7 @@
 				} else if (ev.type === "settings" && ev.settings) {
 					state.settings = { ...(state.settings || {}), ...ev.settings };
 					persistLocal();
-					if (typeof syncMasterUpiInput === "function") syncMasterUpiInput();
-					if (typeof renderAccountingHub === "function") renderAccountingHub();
+					refreshAll();
 				} else if (ev.type === "clear") {
 					const colsToClear =
 						ev.scope === "all"
@@ -17148,6 +17168,10 @@
 					clearInterval(wsPingTimer);
 					wsPingTimer = null;
 				}
+				if (wsPongTimer) {
+					clearTimeout(wsPongTimer);
+					wsPongTimer = null;
+				}
 				if (erpWebSocket) {
 					try {
 						erpWebSocket.close(1000, "Reconnect");
@@ -17173,17 +17197,34 @@
 						if (ws.readyState === WebSocket.OPEN) {
 							try {
 								ws.send("ping");
+								if (wsPongTimer) clearTimeout(wsPongTimer);
+								wsPongTimer = setTimeout(() => {
+									if (erpWebSocket !== ws) return;
+									isCloudLive = false;
+									updateSyncIndicator(false, "Reconnecting...");
+									try {
+										ws.close(4000, "Pong timeout");
+									} catch (e) {}
+									if ((isAdminLoggedIn || currentStaff) && activeCompany === companyKey) {
+										openCompanyWebSocket(companyKey);
+										fetchCompanyStateFromCloud(companyKey).catch(() => {});
+									}
+								}, 7000);
 							} catch (e) {}
 						}
 					}, 25000);
 				});
 
 				ws.addEventListener("message", (msgEv) => {
+					if (wsPongTimer) {
+						clearTimeout(wsPongTimer);
+						wsPongTimer = null;
+					}
 					if (msgEv.data === "pong") return;
 					try {
 						const payload = JSON.parse(msgEv.data);
 						if (payload.type === "connected") {
-							if (payload.rev && state.rev && payload.rev > state.rev) {
+							if (payload.rev && Number(payload.rev) > Number(state.rev || 0)) {
 								fetchCompanyStateFromCloud(companyKey).catch(() => {});
 							}
 							return;
@@ -17198,6 +17239,10 @@
 					if (wsPingTimer) {
 						clearInterval(wsPingTimer);
 						wsPingTimer = null;
+					}
+					if (wsPongTimer) {
+						clearTimeout(wsPongTimer);
+						wsPongTimer = null;
 					}
 					updateSyncIndicator(false, "Reconnecting...");
 					if ((isAdminLoggedIn || currentStaff) && activeCompany === companyKey) {
@@ -18377,16 +18422,24 @@
 						colSp.disabled = true;
 					}
 				} else {
+					const prevOrdSp = ordSp ? ordSp.value : "";
+					const prevColSp = colSp ? colSp.value : "";
 					const spHtml = state.salespersons
 						.map((s) => `<option value="${s.name}">${s.name} (${s.role})</option>`)
 						.join("");
 					if (ordSp) {
 						ordSp.innerHTML = spHtml;
 						ordSp.disabled = false;
+						if (prevOrdSp && Array.from(ordSp.options).some((o) => o.value === prevOrdSp)) {
+							ordSp.value = prevOrdSp;
+						}
 					}
 					if (colSp) {
 						colSp.innerHTML = spHtml;
 						colSp.disabled = false;
+						if (prevColSp && Array.from(colSp.options).some((o) => o.value === prevColSp)) {
+							colSp.value = prevColSp;
+						}
 					}
 				}
 				if (typeof populateOrderSalespersonFilter === "function") populateOrderSalespersonFilter();
@@ -37784,7 +37837,29 @@ ${closingNote}`;
 			window.addEventListener("online", () => {
 				syncCloudOnResume();
 			});
+			async function checkCloudRevFallback() {
+				if (document.hidden || !navigator.onLine || isResetInProgress) return;
+				if ((!isAdminLoggedIn && !currentStaff) || !activeCompany) return;
+				const coKey = activeCompany;
+				if (!erpWebSocket || erpWebSocket.readyState !== WebSocket.OPEN) {
+					openCompanyWebSocket(coKey);
+				}
+				try {
+					const res = await apiFetch(`/api/rev?co=${encodeURIComponent(coKey)}`);
+					if (res.status === 401) {
+						await handleUnauthorizedResponse();
+						return;
+					}
+					if (!res.ok) return;
+					const data = await res.json().catch(() => null);
+					if (data && data.ok && data.company === activeCompany && Number(data.rev || 0) > Number(state.rev || 0)) {
+						await fetchCompanyStateFromCloud(coKey);
+					}
+				} catch (e) {}
+			}
+
 			setInterval(checkServerForAppUpdates, 60000);
+			setInterval(checkCloudRevFallback, 20000);
 
 			// Register Service Worker for PWA installability & offline shell
 			if ("serviceWorker" in navigator && !window.AndroidApp) {
