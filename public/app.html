@@ -24781,7 +24781,13 @@ Thank you!`;
 					}
 
 					if (isAccepted) {
-						if (to.includes("SHYAM")) {
+						const isBankDep =
+							h.handoverType === "BANK_DEPOSIT" ||
+							to.startsWith("BANK:") ||
+							to.includes("DIRECT BANK DEPOSIT");
+						if (isBankDep) {
+							// Direct bank deposit goes straight to bankDeposits ledger upon acceptance, not to Prashik/Shyam/Roshan cash box
+						} else if (to.includes("SHYAM")) {
 							toShyamAccepted += amt;
 							if (from.includes("ROSHAN")) handoverRoshanOut += amt;
 							else if (!from.includes("GOPAL") && !from.includes("VIKRAM") && !from.includes("VIKARAM") && !from.includes("SHYAM")) handoverPrashikOut += amt;
@@ -24862,6 +24868,7 @@ Thank you!`;
 				let shyamOut = handoverShyamOut;
 				const addOutBySource = (src, amt) => {
 					const s = String(src || "PRASHIK").trim().toUpperCase();
+					if (s.includes("GOPAL")) return;
 					if (s.includes("ROSHAN")) roshanOut += amt;
 					else if (s.includes("SHYAM")) shyamOut += amt;
 					else prashikOut += amt;
@@ -25338,9 +25345,9 @@ Thank you!`;
 							`);
 						}
 
-						// A: Pending Cash Handover Requests
+						// A: Pending Cash Handover Requests (scoped strictly to target recipient / owners for direct bank deposits)
 						const pendingHandovers = (state.cashHandovers || []).filter(
-							(h) => h.status === "Pending",
+							(h) => h.status === "Pending" && (canApproveCashHandover(h) || isAccountant),
 						);
 						if (pendingHandovers.length > 0) {
 							pCards.push(`
@@ -25348,38 +25355,49 @@ Thank you!`;
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
                   <span style="font-size:1.6rem;">🔔</span>
                   <div>
-                    <h4 style="margin:0;color:#b45309;font-size:1.05rem;">Pending Cash Handover Requests (${pendingHandovers.length})</h4>
+                    <h4 style="margin:0;color:#b45309;font-size:1.05rem;">Pending Cash Handover &amp; Direct Bank Deposit Requests (${pendingHandovers.length})</h4>
                     <div style="font-size:0.8rem;color:#78350f;">
-                      Verify physical cash received from salesperson. Click 'Accept' once verified to add it to your office cash box.
+                      Verify physical cash or bank deposit slip received from salesperson. Click 'Accept' once verified.
                     </div>
                   </div>
                 </div>
                 <div style="display:grid;gap:10px;">
                   ${pendingHandovers
 										.map(
-											(h) => `
-                    <div style="background:#ffffff;border:1px solid #fde68a;border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+											(h) => {
+												const isBankDep = isDirectBankDepositHandover(h);
+												const canAct = canApproveCashHandover(h);
+												const hasProof = Boolean(h.proofUrl || h.proofImg);
+												const awaitingText = isBankDep
+													? "⏳ Awaiting Shyam / Roshan Approval"
+													: `⏳ Awaiting ${(h.toStaffName || "Prashik").split(" ")[0]} Verification`;
+												return `
+                    <div style="background:#ffffff;border:1px solid ${isBankDep ? "#99f6e4" : "#fde68a"};border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
                       <div>
-                        <div style="font-size:0.95rem;font-weight:800;color:#1e293b;">${h.fromStaffName} <span style="font-size:0.8rem;font-weight:700;color:#0f766e;">→ ${h.toStaffName || "PRASHIK HAJARE"}</span></div>
-                        <div style="font-size:0.78rem;color:#64748b;">${fmtDate(h.date)} ${h.time || ""} | Handover Request</div>
+                        <div style="font-size:0.95rem;font-weight:800;color:#1e293b;">${h.fromStaffName} <span style="font-size:0.8rem;font-weight:700;color:${isBankDep ? "#0d9488" : "#0f766e"};">→ ${isBankDep ? "🏦 Direct Bank: " + (h.bankName || h.depositAccount || "Company A/c") : (h.toStaffName || "PRASHIK HAJARE")}</span></div>
+                        <div style="font-size:0.78rem;color:#64748b;">
+                          ${fmtDate(h.date)} ${h.time || ""} | ${isBankDep ? `Challan/Ref: <strong>#${h.challanNo || "N/A"}</strong>` : "Handover Request"}
+                          ${hasProof ? ` • <a href="javascript:void(0)" onclick="openHandoverProofModal('${h.id}')" style="color:#0284c7;font-weight:700;text-decoration:underline;">📸 View Deposit Slip</a>` : ""}
+                        </div>
                       </div>
                       <div style="display:flex;align-items:center;gap:14px;">
-                        <span style="font-size:1.25rem;font-weight:900;color:#ea580c;">${fmtINR(h.amount)}</span>
-                        ${(isPrashik || isAdmin) ? `
+                        <span style="font-size:1.25rem;font-weight:900;color:${isBankDep ? "#0f766e" : "#ea580c"};">${fmtINR(h.amount)}</span>
+                        ${canAct ? `
                         <div style="display:flex;gap:6px;">
                           <button class="btn btn-sm btn-success" onclick="acceptCashHandover('${h.id}')" style="font-weight:700;padding:6px 14px;">
-                            ✓ Accept Cash
+                            ✓ ${isBankDep ? "Accept Deposit" : "Accept Cash"}
                           </button>
                           <button class="btn btn-sm btn-danger" onclick="rejectCashHandover('${h.id}')" style="font-weight:700;padding:6px 12px;">
                             ✕ Reject
                           </button>
                         </div>
                         ` : `
-                        <span class="pill pill-yellow" style="font-weight:700;">⏳ Awaiting Prashik Verification</span>
+                        <span class="pill pill-yellow" style="font-weight:700;">${awaitingText}</span>
                         `}
                       </div>
                     </div>
-                  `,
+                  `;
+											},
 										)
 										.join("")}
                 </div>
@@ -25728,12 +25746,12 @@ Thank you!`;
             <div class="kpi-sub">${isGopal ? "Physical Cash Pending Handover" : "Cash Collection Prohibited"}</div>
           </div>
           <div class="kpi-card" style="border-top:4px solid #f59e0b;">
-            <div class="kpi-label">Pending Approval (Prashik)</div>
+            <div class="kpi-label">Pending Approval</div>
             <div class="kpi-val" style="color:#d97706;">${fmtINR(myPending)}</div>
-            <div class="kpi-sub">🟡 Awaiting Prashik's Acceptance</div>
+            <div class="kpi-sub">🟡 Awaiting Recipient / Owner Approval</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Approved &amp; Cleared (Prashik)</div>
+            <div class="kpi-label">Approved &amp; Cleared</div>
             <div class="kpi-val" style="color:#15803d;">${fmtINR(myAccepted)}</div>
             <div class="kpi-sub">🟢 Approved &amp; Cleared</div>
           </div>
@@ -25752,40 +25770,83 @@ Thank you!`;
 					if (isGopal) {
 						actionCard.style.display = "block";
 						if (myPocket > 0) {
+							const coBankAccs = getLedgerBankAccounts(activeCompany);
+							const bankOptionsHtml = coBankAccs
+								.map((a) => `<option value="${a.id}">${a.name}</option>`)
+								.join("");
 							actionCard.innerHTML = `
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
                 <div>
-                  <h4 style="color:#ea580c;margin-bottom:4px;font-size:1.02rem;">🤝 Handover Cash to Office / Owner</h4>
+                  <h4 style="color:#ea580c;margin-bottom:4px;font-size:1.02rem;">🤝 Handover Cash / Direct Bank Deposit</h4>
                   <p style="color:var(--muted);font-size:0.83rem;">
-                    You have <strong>${fmtINR(myPocket)}</strong> cash in hand. Select recipient (Prashik by default, or Shyam / Roshan) and record below.
+                    You have <strong>${fmtINR(myPocket)}</strong> cash in hand. Handover to Prashik / Shyam / Roshan, or deposit directly into Company Bank Account.
                   </p>
                 </div>
                 <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
                   <div style="display:flex;align-items:center;gap:6px;">
                     <label style="font-weight:600;font-size:0.82rem;">Handed To:</label>
-                    <select id="customHandoverTo" class="form-control font-bold" style="width:230px;font-size:0.9rem;">
+                    <select id="customHandoverTo" class="form-control font-bold" onchange="onCustomHandoverToChange()" style="width:255px;font-size:0.9rem;">
                       <option value="PRASHIK HAJARE" selected>🏢 PRASHIK HAJARE (Office Box)</option>
                       <option value="SHYAM PIMPLKAR">👑 SHYAM PIMPLKAR (Owner)</option>
                       <option value="ROSHAN THAKRE">👑 ROSHAN THAKRE (Owner)</option>
+                      <option value="DIRECT_BANK_DEPOSIT">🏦 DIRECT BANK DEPOSIT (Company A/c)</option>
                     </select>
                   </div>
                   <div style="display:flex;align-items:center;gap:6px;">
-                    <label style="font-weight:600;font-size:0.82rem;">Handover Amount (₹):</label>
+                    <label style="font-weight:600;font-size:0.82rem;">Amount (₹):</label>
                     <input type="number" id="customHandoverAmt" class="form-control font-bold" value="${myPocket}" max="${myPocket}" min="1" step="0.01" style="width:130px;font-size:1rem;color:#ea580c;" />
                   </div>
-                  <button class="btn btn-primary" onclick="handleCustomStaffHandover()" style="font-weight:700;padding:10px 18px;font-size:0.9rem;">
+                  <button id="customHandoverSubmitBtn" class="btn btn-primary" onclick="handleCustomStaffHandover()" style="font-weight:700;padding:10px 18px;font-size:0.9rem;">
                     🤝 Submit Handover
                   </button>
                 </div>
               </div>
+              <div id="gopalDirectBankFields" style="display:none;margin-top:14px;padding:14px;background:#f0fdfa;border:1.5px solid #5eead4;border-radius:10px;">
+                <div style="font-weight:800;color:#0f766e;font-size:0.92rem;margin-bottom:10px;">
+                  🏦 Direct Bank Deposit Details (Approval: Shyam or Roshan — Any 1)
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                  <div>
+                    <label style="font-size:0.78rem;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Deposit Into Bank Account *</label>
+                    <select id="customHandoverBankAcc" class="form-control font-bold" onchange="onCustomHandoverBankAccChange()">
+                      ${bankOptionsHtml}
+                    </select>
+                    <div id="customHandoverBankHint" style="font-size:0.74rem;color:#0f766e;margin-top:4px;font-weight:600;"></div>
+                  </div>
+                  <div>
+                    <label style="font-size:0.78rem;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Bank Challan / Slip No / UTR *</label>
+                    <input type="text" id="customHandoverChallan" class="form-control" placeholder="e.g. Challan #1042 / Cash Slip" />
+                  </div>
+                </div>
+                <div style="margin-top:12px;">
+                  <label style="font-size:0.78rem;font-weight:700;color:#b91c1c;display:block;margin-bottom:6px;">
+                    📸 Deposit Slip / Receipt Photo Proof (Mandatory *)
+                  </label>
+                  <input type="file" id="gopalBankDepProofFile" accept="image/*" onchange="handleGopalBankDepProofSelect(event)" style="position:fixed;top:-1000px;left:-1000px;width:1px;height:1px;opacity:0;" />
+                  <input type="file" id="gopalBankDepProofCameraFile" accept="image/*" capture="environment" onchange="handleGopalBankDepProofSelect(event)" style="position:fixed;top:-1000px;left:-1000px;width:1px;height:1px;opacity:0;" />
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;max-width:380px;">
+                    <button type="button" class="btn btn-sm" onclick="startCameraCapture('gopalBankDep')" style="background:#ecfdf5;border:1.5px solid #10b981;color:#047857;font-weight:700;flex:1;min-width:130px;padding:8px 12px;justify-content:center;gap:6px;display:inline-flex;align-items:center;">
+                      📸 Open Camera
+                    </button>
+                    <label for="gopalBankDepProofFile" class="btn btn-sm" onclick="triggerNativeGallery('gopalBankDep', event)" style="background:#ffffff;border:1.5px solid #94a3b8;color:#1e293b;font-weight:700;flex:1;min-width:120px;padding:8px 12px;justify-content:center;gap:6px;display:inline-flex;align-items:center;cursor:pointer;">
+                      <span id="gopalBankDepProofBtnText">🖼️ Gallery</span>
+                    </label>
+                  </div>
+                  <div id="gopalBankDepProofPreview" style="display:none;margin-top:8px;">
+                    <img id="gopalBankDepProofImgTag" src="" alt="Deposit Slip Proof" style="max-height:110px;border-radius:8px;border:1.5px solid #10b981;" />
+                    <button type="button" class="btn btn-sm btn-danger" onclick="clearGopalBankDepProof()" style="margin-left:8px;padding:4px 8px;font-size:0.72rem;">✕ Remove</button>
+                  </div>
+                </div>
+              </div>
             `;
+							onCustomHandoverBankAccChange();
 						} else {
 							actionCard.innerHTML = `
               <div style="text-align:center;padding:10px;color:#15803d;font-weight:700;">
                 ${
 									myPending > 0
-										? "⏳ Your cash handover request is pending approval from Manager Prashik. Please wait until approved."
-										: "✓ All cash is cleared (₹0.00). All collected cash has been handed over to Manager Prashik Hajare."
+										? "⏳ Your cash handover / bank deposit request is pending approval. Please wait until approved."
+										: "✓ All cash is cleared (₹0.00). All collected cash has been handed over / deposited."
 								}
               </div>
             `;
@@ -25897,8 +25958,9 @@ Thank you!`;
 										: '<span class="pill pill-red">🔴 Rejected</span>';
 
 								let actionHtml = "";
+								const isBankDep = isDirectBankDepositHandover(h);
 								if (isPending) {
-									if (isPrashik || isAdmin) {
+									if (canApproveCashHandover(h)) {
 										actionHtml = `
                   <div style="display:flex;gap:4px;justify-content:center;">
                     <button class="btn btn-sm btn-success" onclick="acceptCashHandover('${h.id}')" style="padding:4px 8px;font-size:0.75rem;font-weight:700;">✓ Accept</button>
@@ -25906,8 +25968,11 @@ Thank you!`;
                   </div>
                 `;
 									} else {
+										const awaitingWho = isBankDep
+											? "Shyam / Roshan"
+											: (h.toStaffName || "Prashik").split(" ")[0];
 										actionHtml =
-											'<span style="font-size:0.75rem;color:#b45309;font-weight:600;">⏳ Pending Approval</span>';
+											`<span style="font-size:0.75rem;color:#b45309;font-weight:600;">⏳ Awaiting ${awaitingWho}</span>`;
 									}
 								} else if (isAccepted) {
 									actionHtml = `<span style="font-size:0.75rem;color:#15803d;font-weight:600;">✓ Cleared ${h.acceptedBy ? "(" + h.acceptedBy + ")" : ""}</span>`;
@@ -25921,12 +25986,19 @@ Thank you!`;
 									}
 								}
 
+								const proofLinkHtml = (h.proofUrl || h.proofImg)
+									? `<br/><a href="javascript:void(0)" onclick="openHandoverProofModal('${h.id}')" style="font-size:0.72rem;color:#0284c7;font-weight:700;text-decoration:underline;">📸 Slip Proof</a>`
+									: "";
+								const handedToLabel = isBankDep
+									? `<span style="color:#0f766e;font-weight:700;">🏦 ${h.bankName || h.depositAccount || "Bank Deposit"}</span>${h.challanNo ? `<br/><small style="color:#64748b;">Ref: #${h.challanNo}</small>` : ""}${proofLinkHtml}`
+									: `${h.toStaffName || "PRASHIK HAJARE"}${proofLinkHtml}`;
+
 								return `
               <tr>
                 <td>${fmtDate(h.date)} <span style="font-size:0.75rem;color:var(--muted);">${h.time || ""}</span><br/><small style="font-family:monospace;color:#0284c7;font-weight:700;">#${h.receiptNo || h.id}</small></td>
                 <td class="font-bold">${h.fromStaffName}</td>
                 <td class="text-right font-bold" style="color:#15803d;">${fmtINR(h.amount)}</td>
-                <td>${h.toStaffName || "PRASHIK HAJARE"}</td>
+                <td>${handedToLabel}</td>
                 <td class="text-center">${statusBadge}</td>
                 <td class="text-center">${actionHtml}</td>
               </tr>
@@ -26218,6 +26290,101 @@ Thank you!`;
 				}
 			}
 
+			let gopalBankDepProofBase64 = "";
+
+			function isDirectBankDepositHandover(h) {
+				if (!h) return false;
+				const to = String(h.toStaffName || "").trim().toUpperCase();
+				return (
+					h.handoverType === "BANK_DEPOSIT" ||
+					to.startsWith("BANK:") ||
+					to.includes("DIRECT BANK DEPOSIT")
+				);
+			}
+
+			function getLoggedInActorKey() {
+				const name = String((currentStaff && currentStaff.name) || "").trim().toUpperCase();
+				if (name.includes("SHYAM")) return "SHYAM";
+				if (name.includes("ROSHAN")) return "ROSHAN";
+				if (name.includes("PRASHIK") || (currentStaff && currentStaff.role === "Manager")) return "PRASHIK";
+				if (isAdminLoggedIn) return "ADMIN";
+				return name;
+			}
+
+			function canApproveCashHandover(h) {
+				if (!h) return false;
+				const actor = getLoggedInActorKey();
+				const isShyam = actor === "SHYAM";
+				const isRoshan = actor === "ROSHAN";
+				const isPrashik = actor === "PRASHIK";
+				const isGenericAdmin = actor === "ADMIN";
+
+				if (isDirectBankDepositHandover(h)) {
+					// Direct Bank Deposit by Gopal: ONLY Shyam or Roshan (any 1 of them) can approve, never Prashik
+					return isShyam || isRoshan || isGenericAdmin;
+				}
+
+				const target = String(h.toStaffName || "PRASHIK HAJARE").trim().toUpperCase();
+				if (target.includes("SHYAM")) {
+					// Cash handed to Shyam: ONLY Shyam (or generic Admin fallback) can approve, never Prashik or Roshan
+					return isShyam || isGenericAdmin;
+				}
+				if (target.includes("ROSHAN")) {
+					// Cash handed to Roshan: ONLY Roshan (or generic Admin fallback) can approve, never Prashik or Shyam
+					return isRoshan || isGenericAdmin;
+				}
+				// Cash handed to Prashik (Office Box): Prashik or Owners (Shyam/Roshan)
+				return isPrashik || isShyam || isRoshan || isGenericAdmin;
+			}
+
+			function onCustomHandoverToChange() {
+				const toSel = document.getElementById("customHandoverTo");
+				const bankFields = document.getElementById("gopalDirectBankFields");
+				const submitBtn = document.getElementById("customHandoverSubmitBtn");
+				const isBank = toSel && toSel.value === "DIRECT_BANK_DEPOSIT";
+				if (bankFields) bankFields.style.display = isBank ? "block" : "none";
+				if (submitBtn) {
+					submitBtn.innerHTML = isBank ? "🏦 Submit Bank Deposit" : "🤝 Submit Handover";
+				}
+				if (isBank) onCustomHandoverBankAccChange();
+			}
+
+			function onCustomHandoverBankAccChange() {
+				const sel = document.getElementById("customHandoverBankAcc");
+				const hint = document.getElementById("customHandoverBankHint");
+				if (!sel || !hint) return;
+				const acc = COMPANY_BANK_ACCOUNTS.find((a) => a.id === sel.value);
+				hint.textContent = acc ? acc.details : "";
+			}
+
+			function handleGopalBankDepProofSelect(e) {
+				const file = e.target.files && e.target.files[0];
+				if (!file) return;
+				if (typeof showToast === "function") showToast("⏳ Loading deposit slip photo...");
+				const reader = new FileReader();
+				reader.onload = function (evt) {
+					processImageDataUrl(evt.target.result, "gopalBankDep");
+				};
+				reader.onerror = function () {
+					alert("Could not read selected photo file. Please try again.");
+				};
+				reader.readAsDataURL(file);
+			}
+
+			function clearGopalBankDepProof() {
+				gopalBankDepProofBase64 = "";
+				const fileInp = document.getElementById("gopalBankDepProofFile");
+				if (fileInp) fileInp.value = "";
+				const camInp = document.getElementById("gopalBankDepProofCameraFile");
+				if (camInp) camInp.value = "";
+				const prevWrap = document.getElementById("gopalBankDepProofPreview");
+				const imgTag = document.getElementById("gopalBankDepProofImgTag");
+				const btnText = document.getElementById("gopalBankDepProofBtnText");
+				if (imgTag) imgTag.src = "";
+				if (prevWrap) prevWrap.style.display = "none";
+				if (btnText) btnText.innerHTML = "🖼️ Gallery";
+			}
+
 			async function handleCustomStaffHandover() {
 				if (!currentStaff) {
 					alert("Please login first.");
@@ -26242,10 +26409,86 @@ Thank you!`;
 
 				const toSelect = document.getElementById("customHandoverTo");
 				const toStaffName = (toSelect && toSelect.value ? toSelect.value : "PRASHIK HAJARE").trim();
+				const isDirectBank = toStaffName === "DIRECT_BANK_DEPOSIT";
+
+				if (isDirectBank) {
+					const bankAccId = document.getElementById("customHandoverBankAcc")?.value || "";
+					const challanNo = (document.getElementById("customHandoverChallan")?.value || "").trim();
+					const accObj =
+						COMPANY_BANK_ACCOUNTS.find((a) => a.id === bankAccId) ||
+						getLedgerBankAccounts(activeCompany)[0] ||
+						COMPANY_BANK_ACCOUNTS[0];
+
+					if (!challanNo) {
+						alert("Please enter Bank Challan / Slip No / UTR Reference.");
+						document.getElementById("customHandoverChallan")?.focus();
+						return;
+					}
+					if (!gopalBankDepProofBase64) {
+						alert("📸 Deposit Slip / Receipt Photo Proof is mandatory for Direct Bank Deposit.");
+						return;
+					}
+					if (
+						!confirm(
+							`Confirm Direct Bank Deposit request of ${fmtINR(amt)} into ${accObj.shortName} (Challan #${challanNo})?\n\n(This will remain Pending until approved by Shyam Pimplkar or Roshan Thakre — any 1 approval will accept it)`,
+						)
+					) {
+						return;
+					}
+
+					const submitBtn = document.getElementById("customHandoverSubmitBtn");
+					const origBtnHtml = submitBtn ? submitBtn.innerHTML : "";
+					if (submitBtn) {
+						submitBtn.disabled = true;
+						submitBtn.innerHTML = "⏳ Uploading Slip...";
+					}
+
+					try {
+						const recordId = "HO_" + Date.now();
+						const record = {
+							id: recordId,
+							date: getLocalTodayStr(),
+							time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+							fromStaffName: currentStaff.name,
+							toStaffName: "BANK: " + accObj.shortName,
+							handoverType: "BANK_DEPOSIT",
+							depositAccount: accObj.id,
+							bankName: accObj.shortName,
+							challanNo: challanNo,
+							amount: Number(amt),
+							status: "Pending",
+							proofUrl: null,
+							acceptedAt: null,
+							acceptedBy: null,
+						};
+
+						const mediaUrl = await uploadProofToCloudflare(gopalBankDepProofBase64, recordId);
+						if (mediaUrl) record.proofUrl = mediaUrl;
+						else record.proofImg = gopalBankDepProofBase64;
+
+						if (!state.cashHandovers) state.cashHandovers = [];
+						await saveRecord("cashHandovers", record);
+						clearGopalBankDepProof();
+						if (typeof notifyHandoverBot === "function") {
+							notifyHandoverBot(record, "Pending");
+						}
+						playSuccessFeedback("handover");
+						showToast(
+							`🏦 Direct Bank Deposit submitted: ${fmtINR(amt)} → ${accObj.shortName} (awaiting Shyam / Roshan approval)!`,
+						);
+						renderStaffCashTab();
+					} finally {
+						if (submitBtn) {
+							submitBtn.disabled = false;
+							submitBtn.innerHTML = origBtnHtml || "🏦 Submit Bank Deposit";
+						}
+					}
+					return;
+				}
 
 				if (
 					!confirm(
-						`Confirm cash handover request of ${fmtINR(amt)} to ${toStaffName}?\n\n(This amount will remain Pending until accepted by ${toStaffName} / Admin)`,
+						`Confirm cash handover request of ${fmtINR(amt)} to ${toStaffName}?\n\n(This amount will remain Pending until accepted by ${toStaffName})`,
 					)
 				) {
 					return;
@@ -26276,24 +26519,27 @@ Thank you!`;
 			}
 
 			async function acceptCashHandover(id) {
-				const isPrashik = currentStaff && currentStaff.role === "Manager";
-				const isAdmin = !!isAdminLoggedIn;
-				if (!isPrashik && !isAdmin) {
-					alert("Only Manager (Prashik Hajare) or Owner can accept cash.");
-					return;
-				}
 				const h = (state.cashHandovers || []).find((x) => x.id === id);
 				if (!h) return;
+				if (!canApproveCashHandover(h)) {
+					const isBankDep = isDirectBankDepositHandover(h);
+					alert(
+						isBankDep
+							? "Only Owner (Shyam Pimplkar or Roshan Thakre) can approve Direct Bank Deposits."
+							: `Only ${h.toStaffName || "Manager (Prashik Hajare)"} can accept this cash handover.`,
+					);
+					return;
+				}
 				if (h.status !== "Pending") {
 					alert("This handover request has already been " + h.status + ".");
 					return;
 				}
+				const isBankDep = isDirectBankDepositHandover(h);
 				const targetHolder = h.toStaffName || "PRASHIK HAJARE";
-				if (
-					!confirm(
-						`Confirm receiving ${fmtINR(h.amount)} cash from ${h.fromStaffName} (Handed To: ${targetHolder})?\n\n(This amount will be added to ${targetHolder}'s cash balance)`,
-					)
-				) {
+				const confirmMsg = isBankDep
+					? `Confirm Direct Bank Deposit of ${fmtINR(h.amount)} by ${h.fromStaffName} into ${h.bankName || h.depositAccount} (Challan #${h.challanNo || "---"})?\n\n(This will mark the deposit Accepted and credit the Bank Account)`
+					: `Confirm receiving ${fmtINR(h.amount)} cash from ${h.fromStaffName} (Handed To: ${targetHolder})?\n\n(This amount will be added to ${targetHolder}'s cash balance)`;
+				if (!confirm(confirmMsg)) {
 					return;
 				}
 
@@ -26303,23 +26549,51 @@ Thank you!`;
 				h.receiptNo = h.receiptNo || ("HO-REC-" + Date.now().toString().slice(-6));
 
 				await saveRecord("cashHandovers", h);
-				if (typeof notifyHandoverBot === "function") {
-					notifyHandoverBot(h, "Accepted");
+
+				if (isBankDep) {
+					const depRecord = {
+						id: "DEP_" + Date.now(),
+						date: h.date || getLocalTodayStr(),
+						challanNo: h.challanNo || h.receiptNo || "",
+						depositAccount: h.depositAccount || "IOB",
+						cashSource: "GOPAL",
+						bankName: h.bankName || getAccShortName(h.depositAccount || "IOB"),
+						amount: Number(h.amount || 0),
+						depositedBy: h.fromStaffName || "GOPAL AMBAGADE",
+						approvedBy: h.acceptedBy,
+						proofUrl: h.proofUrl || null,
+						...(h.proofImg ? { proofImg: h.proofImg } : {}),
+						linkedHandoverId: h.id,
+					};
+					if (!state.bankDeposits) state.bankDeposits = [];
+					await saveRecord("bankDeposits", depRecord);
+					if (typeof notifyBankDepositBot === "function") {
+						notifyBankDepositBot(depRecord, 0);
+					}
+					playSuccessFeedback("deposit");
+					showToast(`✅ Approved: Direct Bank Deposit of ${fmtINR(h.amount)} into ${depRecord.bankName} (Approved by ${h.acceptedBy})!`);
+				} else {
+					if (typeof notifyHandoverBot === "function") {
+						notifyHandoverBot(h, "Accepted");
+					}
+					playSuccessFeedback("handover");
+					showToast(`✅ Accepted: Received ${fmtINR(h.amount)} cash from ${h.fromStaffName}! Receipt: #${h.receiptNo}`);
 				}
-				playSuccessFeedback("handover");
-				showToast(`✅ Accepted: Received ${fmtINR(h.amount)} cash from ${h.fromStaffName}! Receipt: #${h.receiptNo}`);
 				renderStaffCashTab();
 			}
 
 			async function rejectCashHandover(id) {
-				const isPrashik = currentStaff && currentStaff.role === "Manager";
-				const isAdmin = !!isAdminLoggedIn;
-				if (!isPrashik && !isAdmin) {
-					alert("Only Manager (Prashik Hajare) or Owner can reject cash.");
-					return;
-				}
 				const h = (state.cashHandovers || []).find((x) => x.id === id);
 				if (!h) return;
+				if (!canApproveCashHandover(h)) {
+					const isBankDep = isDirectBankDepositHandover(h);
+					alert(
+						isBankDep
+							? "Only Owner (Shyam Pimplkar or Roshan Thakre) can reject Direct Bank Deposits."
+							: `Only ${h.toStaffName || "Manager (Prashik Hajare)"} can reject this cash handover.`,
+					);
+					return;
+				}
 				if (h.status !== "Pending") {
 					alert("This handover request has already been " + h.status + ".");
 					return;
@@ -38847,6 +39121,7 @@ ${closingNote}`;
 			function getProofInputIds(target) {
 				if (target === "rc") return { file: "rcProofFile", cam: "rcProofCameraFile" };
 				if (target === "bankDep") return { file: "bankDepProofFile", cam: "bankDepProofCameraFile" };
+				if (target === "gopalBankDep") return { file: "gopalBankDepProofFile", cam: "gopalBankDepProofCameraFile" };
 				if (target === "rep") return { file: "repProofFile", cam: "repProofCameraFile" };
 				return { file: "colProofFile", cam: "colProofCameraFile" };
 			}
@@ -38888,6 +39163,14 @@ ${closingNote}`;
 							const imgTag = document.getElementById("bankDepProofImgTag");
 							const btnText = document.getElementById("bankDepProofBtnText");
 							if (imgTag) imgTag.src = bankDepProofBase64;
+							if (prevWrap) prevWrap.style.display = "block";
+							if (btnText) btnText.innerHTML = "🔄 Change Proof";
+						} else if (target === "gopalBankDep") {
+							gopalBankDepProofBase64 = compressedBase64;
+							const prevWrap = document.getElementById("gopalBankDepProofPreview");
+							const imgTag = document.getElementById("gopalBankDepProofImgTag");
+							const btnText = document.getElementById("gopalBankDepProofBtnText");
+							if (imgTag) imgTag.src = gopalBankDepProofBase64;
 							if (prevWrap) prevWrap.style.display = "block";
 							if (btnText) btnText.innerHTML = "🔄 Change Proof";
 						} else if (target === "rep") {
@@ -39198,6 +39481,23 @@ ${closingNote}`;
 				document.getElementById("proofModalImg").src = proofSrc;
 				document.getElementById("proofModalMeta").textContent =
 					`${fmtDate(col.date)} | ${fmtINR(col.amount)} (${col.mode}) | Collected By: ${col.salespersonName}`;
+				openModal("proofModal");
+			}
+
+			function openHandoverProofModal(hoId) {
+				const h = (state.cashHandovers || []).find((x) => x.id === hoId);
+				if (!h) return;
+				const proofSrc = h.proofUrl || h.proofImg;
+				if (!proofSrc) {
+					showToast("⚠️ No deposit slip photo found for this request.");
+					return;
+				}
+				activeProofColId = hoId;
+				document.getElementById("proofModalTitle").textContent =
+					`Deposit Slip: #${h.challanNo || h.receiptNo || "-"} — ${h.bankName || h.depositAccount || "Bank Deposit"}`;
+				document.getElementById("proofModalImg").src = proofSrc;
+				document.getElementById("proofModalMeta").textContent =
+					`${fmtDate(h.date)} | ${fmtINR(h.amount)} | By: ${h.fromStaffName}`;
 				openModal("proofModal");
 			}
 

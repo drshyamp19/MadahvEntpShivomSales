@@ -493,7 +493,13 @@ export function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndCheque
 		}
 
 		if (isAccepted) {
-			if (to.includes("SHYAM")) {
+			const isBankDep =
+				h.handoverType === "BANK_DEPOSIT" ||
+				to.startsWith("BANK:") ||
+				to.includes("DIRECT BANK DEPOSIT");
+			if (isBankDep) {
+				// Direct bank deposit goes directly into bankDeposits ledger; do not add to Prashik/Shyam/Roshan cash box
+			} else if (to.includes("SHYAM")) {
 				toShyamAccepted += amt;
 				if (from.includes("ROSHAN")) roshanOut += amt;
 				else if (!from.includes("GOPAL") && !from.includes("SHYAM")) prashikOut += amt;
@@ -529,6 +535,7 @@ export function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndCheque
 
 	const addOutBySource = (src: unknown, amt: number) => {
 		const s = asText(src, "PRASHIK").trim().toUpperCase();
+		if (s.includes("GOPAL")) return;
 		if (s.includes("ROSHAN")) roshanOut += amt;
 		else if (s.includes("SHYAM")) shyamOut += amt;
 		else prashikOut += amt;
@@ -1393,10 +1400,16 @@ export function computePrashikCashFlowForDate(
 		}
 
 		if (from.includes("GOPAL")) {
+			const isBankDep =
+				h.handoverType === "BANK_DEPOSIT" ||
+				to.startsWith("BANK:") ||
+				to.includes("DIRECT BANK DEPOSIT");
 			if (isAccepted) {
 				gopalAcceptedAll += amt;
-				if (d && d < istDateStr) prashikBeforeIn += amt;
-				else if (d === istDateStr) gopalAcceptedToday += amt;
+				if (!isBankDep) {
+					if (d && d < istDateStr) prashikBeforeIn += amt;
+					else if (d === istDateStr) gopalAcceptedToday += amt;
+				}
 			} else if (isPending) {
 				gopalPendingAll += amt;
 			}
@@ -1419,6 +1432,14 @@ export function computePrashikCashFlowForDate(
 		}
 		if (src.includes("SHYAM")) {
 			shyamInHand -= amt;
+			continue;
+		}
+		if (src.includes("GOPAL")) {
+			if (d === istDateStr) {
+				bankDepositsToday += amt;
+				const acc = normalizeBankAccountId(b.depositAccount || defaultDepositAcc, co) || defaultDepositAcc;
+				bankDepositsByAcc[acc] = (bankDepositsByAcc[acc] || 0) + amt;
+			}
 			continue;
 		}
 		if (d && d < istDateStr) {
