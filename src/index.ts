@@ -1296,7 +1296,7 @@ export default {
 				if (col === "chatMessages") {
 					if ((item.isBot || item.senderId === "ERP_BOT") && session.isAdmin) {
 						item.senderId = "ERP_BOT";
-						item.senderName = (item.senderName as string) || "🤖 ERP BOT";
+						item.senderName = (item.senderName as string) || session.name;
 						item.senderRole = (item.senderRole as string) || "System Bot";
 					} else {
 						item.isBot = false;
@@ -1415,6 +1415,10 @@ export default {
 							]);
 							const uniqueTokens = Array.from(new Set([...mTokens, ...sTokens]));
 							if (uniqueTokens.length > 0) {
+								const meta =
+									item.metadata && typeof item.metadata === "object"
+										? (item.metadata as Record<string, unknown>)
+										: {};
 								await sendFcmPushNotification(uniqueTokens, {
 									title: senderLabel,
 									body: preview,
@@ -1422,6 +1426,7 @@ export default {
 										type: "chat",
 										company: co,
 										id: String(item.id || ""),
+										tabCategory: String(meta.tabCategory || "FIELD_WORK"),
 									},
 								});
 							}

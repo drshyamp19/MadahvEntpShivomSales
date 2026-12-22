@@ -4030,7 +4030,7 @@
 							</div>
 						</div>
 
-						<!-- Message Filter Pills: Cash Balance / Bot / Daily Reports / Bank A/c -->
+						<!-- Message Filter Pills: Cash Balance / Field Work / Office / Daily Reports / Bank A/c -->
 						<div class="chat-filter-bar">
 							<button
 								type="button"
@@ -4042,11 +4042,19 @@
 							</button>
 							<button
 								type="button"
-								id="chatFilterBtn_BOT"
+								id="chatFilterBtn_FIELD_WORK"
 								class="chat-filter-pill"
-								onclick="setChatFilter('BOT')"
+								onclick="setChatFilter('FIELD_WORK')"
 							>
-								🤖 Bot
+								📍 Field Work
+							</button>
+							<button
+								type="button"
+								id="chatFilterBtn_OFFICE"
+								class="chat-filter-pill"
+								onclick="setChatFilter('OFFICE')"
+							>
+								🏢 Office
 							</button>
 							<button
 								type="button"
@@ -32449,6 +32457,24 @@ ${closingNote}`;
 						amount: rec.totalAmt,
 						staffName: submitter,
 					});
+					if (typeof postErpBotChatMessage === "function") {
+						const retText = [
+							`↩️ Return Request`,
+							`*${party.name}*`,
+							``,
+							`🛒 ${prod.name}: ${qty} @ ${fmtINR(rate)} = ${fmtINR(rec.totalAmt)}`,
+							condition ? `📦 Condition: ${condition}` : "",
+							reason ? `📝 Reason: ${reason}` : "",
+							`⏳ Status: Pending Approval`
+						].filter(Boolean).join("\n");
+						postErpBotChatMessage({
+							company: activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV",
+							text: retText,
+							partyName: party.name,
+							senderName: submitter,
+							metadata: { type: "RETURN_REQUEST", tabCategory: "FIELD_WORK", returnId: rec.id, amount: rec.totalAmt }
+						});
+					}
 					e.target.reset();
 					const rrDateEl = document.getElementById("rrDate");
 					if (rrDateEl) rrDateEl.value = getLocalTodayStr();
@@ -33027,6 +33053,24 @@ ${closingNote}`;
 
 				if (!state.replacements) state.replacements = [];
 				await saveRecord("replacements", rec);
+				if (typeof postErpBotChatMessage === "function") {
+					const repText = [
+						`🔄 Replacement Request #${repNo}`,
+						`*${party.name}*`,
+						``,
+						`📤 Old: ${oldProd.name} (${qty})`,
+						`📥 New: ${newProd.name} (${qty})`,
+						reason ? `📝 Reason: ${reason}` : "",
+						`⏳ Status: Pending Approval`
+					].filter(Boolean).join("\n");
+					postErpBotChatMessage({
+						company: activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV",
+						text: repText,
+						partyName: party.name,
+						senderName: submitterName,
+						metadata: { type: "REPLACEMENT", tabCategory: "FIELD_WORK", replacementId: rec.id, repNo }
+					});
+				}
 				e.target.reset();
 				const repDateEl = document.getElementById("repDate");
 				if (repDateEl) repDateEl.value = getLocalTodayStr();
@@ -39684,7 +39728,7 @@ ${closingNote}`;
 			}
 
 			function resolveChatFilterForMessage(m) {
-				if (!m) return "BOT";
+				if (!m) return "FIELD_WORK";
 				const meta = m.metadata && typeof m.metadata === "object" ? m.metadata : {};
 				const mType = String(meta.type || "");
 				if (meta.tabCategory === "BANK_PASSBOOK" || mType === "AUTO_BANK_PASSBOOK_EOD") {
@@ -39693,7 +39737,8 @@ ${closingNote}`;
 				if (
 					meta.tabCategory === "CASH_BALANCE" ||
 					mType === "AUTO_MORNING_REPORT" ||
-					mType === "AUTO_EVENING_CASH_BALANCE"
+					mType === "AUTO_EVENING_CASH_BALANCE" ||
+					mType === "BANK_DEPOSIT"
 				) {
 					return "CASH_BALANCE";
 				}
@@ -39701,11 +39746,21 @@ ${closingNote}`;
 					meta.tabCategory === "DAILY_REPORTS" ||
 					mType === "AUTO_CLOSING_REPORT" ||
 					mType === "AUTO_STAFF_EOD" ||
-					mType === "AUTO_DIPALI_OFFICE_EOD"
+					mType === "AUTO_DIPALI_OFFICE_EOD" ||
+					mType === "AUTO_CHEQUE_ALERT"
 				) {
 					return "DAILY_REPORTS";
 				}
-				return "BOT";
+				if (
+					meta.tabCategory === "OFFICE" ||
+					mType === "BILL_GENERATED" ||
+					mType === "DISPATCH" ||
+					mType === "PHYSICAL_DISPATCH" ||
+					mType === "EXPENSE"
+				) {
+					return "OFFICE";
+				}
+				return "FIELD_WORK";
 			}
 
 			function openTeamChat(channel, targetMsgId = null, targetTabCategory = null) {
@@ -39718,7 +39773,8 @@ ${closingNote}`;
 						: null;
 					let resolvedTab = targetMsg
 						? resolveChatFilterForMessage(targetMsg)
-						: targetTabCategory || "BOT";
+						: targetTabCategory || "FIELD_WORK";
+					if (resolvedTab === "BOT") resolvedTab = "FIELD_WORK";
 					if (resolvedTab === "BANK_PASSBOOK" && !isOwnerOrAccountantLoggedIn()) {
 						resolvedTab = "CASH_BALANCE";
 					}
@@ -39779,7 +39835,7 @@ ${closingNote}`;
 				if (bankBtn) {
 					bankBtn.style.display = canSeeBankTab ? "inline-flex" : "none";
 				}
-				["CASH_BALANCE", "BOT", "DAILY_REPORTS", "BANK_PASSBOOK"].forEach((f) => {
+				["CASH_BALANCE", "FIELD_WORK", "OFFICE", "DAILY_REPORTS", "BANK_PASSBOOK"].forEach((f) => {
 					const el = document.getElementById(`chatFilterBtn_${f}`);
 					if (el) {
 						el.classList.toggle("active", currentChatFilter === f);
@@ -40105,7 +40161,11 @@ ${closingNote}`;
 			function formatChatMessageText(text) {
 				const normalized = String(text || "").replace(/₹₹+/g, "₹");
 				const escaped = escapeHtml(normalized);
-				const withSeparators = escaped.replace(
+				const withBold = escaped.replace(
+					/\*([^*\n]+)\*/g,
+					'<strong style="color:#0f172a;font-weight:800;">$1</strong>',
+				);
+				const withSeparators = withBold.replace(
 					/^(?:─{4,}|-{4,}|={4,})$/gm,
 					'<hr style="border:none;border-top:1px dashed #cbd5e1;margin:5px 0;" />',
 				);
@@ -40139,7 +40199,8 @@ ${closingNote}`;
 					if (currentChatFilter === "CASH_BALANCE") return msgTab === "CASH_BALANCE";
 					if (currentChatFilter === "DAILY_REPORTS") return msgTab === "DAILY_REPORTS";
 					if (currentChatFilter === "BANK_PASSBOOK") return msgTab === "BANK_PASSBOOK";
-					if (currentChatFilter === "BOT") return msgTab === "BOT";
+					if (currentChatFilter === "OFFICE") return msgTab === "OFFICE";
+					if (currentChatFilter === "FIELD_WORK" || currentChatFilter === "BOT") return msgTab === "FIELD_WORK";
 					return msgTab === "CASH_BALANCE";
 				});
 
@@ -40177,9 +40238,7 @@ ${closingNote}`;
 						`;
 					}
 
-					const senderRoleLabel = isBot
-						? `<span class="bot-system-badge">System Bot</span>`
-						: (m.senderRole ? `<span style="font-size:0.65rem; background:#edf2f7; color:#4a5568; padding:1px 5px; border-radius:4px; font-weight:600; margin-left:4px;">${escapeHtml(m.senderRole)}</span>` : "");
+					const senderRoleLabel = "";
 					const channelBadge = m.channel === "ALL" && currentChatChannel !== "ALL" 
 						? `<span style="font-size:0.62rem; background:#fef3c7; color:#92400e; padding:1px 5px; border-radius:4px; font-weight:700; margin-left:4px;">All Team</span>` 
 						: "";
@@ -40360,16 +40419,22 @@ ${closingNote}`;
 			// ==================== ERP BOT AUTOMATIC NOTIFICATION ENGINE ====================
 
 			// Core posting helper strictly isolated by company channel
-			async function postErpBotChatMessage({ company, text, orderRef, orderId, partyName, metadata }) {
+			async function postErpBotChatMessage({ company, text, orderRef, orderId, partyName, metadata, senderName }) {
 				try {
 					const targetCo = String(company || activeCompany || "MADHAV").toUpperCase() === "SHIVOM" ? "SHIVOM" : "MADHAV";
 					const newId = `bot_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+					const resolvedSenderName =
+						senderName ||
+						(typeof currentStaff !== "undefined" && currentStaff && currentStaff.name) ||
+						(typeof isAdminLoggedIn !== "undefined" && isAdminLoggedIn
+							? (typeof currentOwnerProfile !== "undefined" && currentOwnerProfile && currentOwnerProfile.name) || "Shyam Pimplkar"
+							: "Staff");
 					const botMsg = {
 						id: newId,
 						channel: targetCo, // Strictly MADHAV or SHIVOM
 						senderId: "ERP_BOT",
-						senderName: "🤖 ERP BOT",
-						senderRole: "System Bot",
+						senderName: resolvedSenderName,
+						senderRole: "Staff",
 						isBot: true,
 						text: text,
 						orderRef: orderRef || undefined,
@@ -40396,7 +40461,7 @@ ${closingNote}`;
 							playChatNotificationSound();
 						}
 						if (typeof showBrowserNotification === "function") {
-							showBrowserNotification(`🤖 ERP Bot (${targetCo})`, text.split("\n")[1] || text.slice(0, 60));
+							showBrowserNotification(`${resolvedSenderName} (${targetCo})`, text.split("\n")[0] || text.slice(0, 60));
 						}
 					}
 
@@ -40449,19 +40514,15 @@ ${closingNote}`;
 					const dateStr = fmtDate(order.date || getLocalTodayStr());
 
 					const text = [
-						`🤖 ERP BOT • Order Booking Alert`,
-						`[📦 Order #${memoDisplayNo}] • ${partyName}`,
-						`────────────────────`,
+						`📦 Order #${memoDisplayNo}`,
+						`*${partyName}*`,
+						``,
 						`🛒 Booked Items:`,
 						itemsLines || `• Products: ${fmtINR(orderAmt)}`,
-						`────────────────────`,
+						``,
 						`🔹 Previous Balance: ${fmtINR(oldBal)}`,
 						`➕ Order Total: ${fmtINR(orderAmt)}`,
-						`🔴 New Outstanding Balance: ${fmtINR(newBal)}`,
-						`────────────────────`,
-						`👤 Booked By: ${bookedBy}`,
-						`🏢 Company: ${coName}`,
-						`🕒 ${dateStr}, ${timeStr}`
+						`🔴 New Outstanding Balance: ${fmtINR(newBal)}`
 					].join("\n");
 
 					postErpBotChatMessage({
@@ -40470,7 +40531,8 @@ ${closingNote}`;
 						orderRef: memoDisplayNo,
 						orderId: order.id,
 						partyName: partyName,
-						metadata: { type: "ORDER_BOOKING", orderId: order.id, amount: orderAmt }
+						senderName: bookedBy,
+						metadata: { type: "ORDER_BOOKING", tabCategory: "FIELD_WORK", orderId: order.id, amount: orderAmt }
 					});
 				} catch (e) {
 					console.error("notifyOrderBookingBot error", e);
@@ -40516,36 +40578,26 @@ ${closingNote}`;
 					const dateStr = fmtDate(order.billDate || order.dispatchDate || getLocalTodayStr());
 
 					const headerTitle = isPhysicalSent
-						? `🤖 ERP BOT • Bill & Dispatch Notification`
-						: `🤖 ERP BOT • Bill Generated (Ready to Dispatch)`;
-					const refLine = isPhysicalSent
-						? `[🚚 Dispatched: Order #${memoDisplayNo}] • ${partyName}`
-						: `[🧾 Bill #${invNo} • Order #${memoDisplayNo}] • ${partyName}`;
-					const itemsHeading = isPhysicalSent ? `📦 Dispatched Items:` : `📦 Billed Items:`;
+						? `🚚 Bill & Dispatch`
+						: `🧾 Bill Generated (Ready to Dispatch)`;
 					const statusLine = isStillPending
 						? `⏳ Status: Partial Bill (Remaining items pending)`
 						: (isPhysicalSent
-							? `🚚 Dispatched By: ${dispatchedBy}`
-							: `⏳ Dispatch Status: Goods Pending Dispatch (Ready to Dispatch)`);
+							? `✅ Status: Dispatched`
+							: `⏳ Status: Ready to Dispatch`);
 
 					const text = [
 						headerTitle,
-						refLine,
-						`────────────────────`,
-						`👤 Order Booked By: ${bookedBy}`,
-						`📄 Tax Invoice No: ${invNo}`,
-						`📑 Delivery Challan (DC): ${dcNo}`,
-						`────────────────────`,
-						itemsHeading,
+						`📄 Invoice: ${invNo} • 📑 DC: ${dcNo}`,
+						`*${partyName}*`,
+						``,
+						isPhysicalSent ? `📦 Dispatched Items:` : `📦 Billed Items:`,
 						itemsLines,
-						`────────────────────`,
+						``,
 						`🔹 Previous Balance: ${fmtINR(oldBal)}`,
 						`➕ Invoice Bill Amount: ${fmtINR(orderAmt)}`,
 						`🔴 Current Balance: ${fmtINR(newBal)}`,
-						`────────────────────`,
-						isPhysicalSent ? statusLine : `🧾 Billed By: ${dispatchedBy}\n${statusLine}`,
-						`🏢 Company: ${coName}`,
-						`🕒 ${dateStr}, ${timeStr}`
+						statusLine
 					].join("\n");
 
 					postErpBotChatMessage({
@@ -40554,7 +40606,8 @@ ${closingNote}`;
 						orderRef: memoDisplayNo,
 						orderId: order.id,
 						partyName: partyName,
-						metadata: { type: isPhysicalSent ? "DISPATCH" : "BILL_GENERATED", orderId: order.id, invoiceNo: invNo, dcNo: dcNo }
+						senderName: dispatchedBy,
+						metadata: { type: isPhysicalSent ? "DISPATCH" : "BILL_GENERATED", tabCategory: "OFFICE", orderId: order.id, invoiceNo: invNo, dcNo: dcNo }
 					});
 				} catch (e) {
 					console.error("notifyOrderDispatchBot error", e);
@@ -40593,20 +40646,13 @@ ${closingNote}`;
 					if (order.dispatchRemarks) extraLines.push(`📝 Remarks: ${order.dispatchRemarks}`);
 
 					const text = [
-						`🤖 ERP BOT • Goods Dispatched Alert`,
-						`[🚚 Dispatched: Order #${memoDisplayNo}] • ${partyName}`,
-						`────────────────────`,
-						`📄 Tax Invoice No: ${invNo} (Billed: ${billDateStr})`,
-						`📑 Delivery Challan (DC): ${dcNo}`,
-						`────────────────────`,
+						`🚚 Goods Dispatched`,
+						`📄 Invoice: ${invNo} • 📑 DC: ${dcNo}`,
+						`*${partyName}*`,
+						``,
 						`📦 Dispatched Items:`,
 						itemsLines,
-						`────────────────────`,
-						`🚚 Dispatched By: ${dispatchedBy}`,
-						`📅 Actual Dispatch Date: ${dispDateStr}`,
-						...extraLines,
-						`🏢 Company: ${coName}`,
-						`🕒 ${dispDateStr}, ${timeStr}`
+						...extraLines
 					].join("\n");
 
 					postErpBotChatMessage({
@@ -40615,7 +40661,8 @@ ${closingNote}`;
 						orderRef: memoDisplayNo,
 						orderId: order.id,
 						partyName: partyName,
-						metadata: { type: "PHYSICAL_DISPATCH", orderId: order.id, invoiceNo: invNo, dcNo: dcNo }
+						senderName: dispatchedBy,
+						metadata: { type: "PHYSICAL_DISPATCH", tabCategory: "OFFICE", orderId: order.id, invoiceNo: invNo, dcNo: dcNo }
 					});
 				} catch (e) {
 					console.error("notifyOrderPhysicalDispatchBot error", e);
@@ -40643,43 +40690,42 @@ ${closingNote}`;
 						const chqNo = col.chequeNo || "Cheque";
 						const chqBank = col.chequeBank || "Bank";
 						const chqDate = col.chequeDate ? fmtDate(col.chequeDate) : dateStr;
-						const withPerson = (col.chequeLocation === "AT_OFFICE" || col.chequeHandedToPrashik) 
-							? "Office / Prashik Hajare (Deposited at Office)" 
-							: `${collectedBy} (In Hand with Salesperson)`;
-						
+
 						text = [
-							`🤖 ERP BOT • Cheque Collection Alert`,
-							`[💰 Receipt #${rcpNo}] • ${partyName}`,
-							`────────────────────`,
+							`Cheque Received`,
+							`💰 Receipt #${rcpNo}`,
+							`*${partyName}*`,
+							``,
 							`🔹 Current Balance: ${fmtINR(beforeBal)}`,
 							`🟢 Cheque Amount: ${fmtINR(amt)}`,
 							`⏳ Expected Balance After Clearance: ${fmtINR(remainingBal)}`,
-							`────────────────────`,
+							``,
 							`📑 Cheque Details: #${chqNo} • ${chqBank}`,
 							`📅 Cheque Date: ${chqDate}`,
-							`📍 Cheque In Hand With: ${withPerson}`,
-							`────────────────────`,
-							`ℹ️ Note: Party ledger balance will be officially updated and deducted upon bank clearance of this cheque.`,
-							`────────────────────`,
-							`👤 Received By: ${collectedBy}`,
-							`🏢 Company: ${coName}`,
-							`🕒 ${dateStr}, ${timeStr}`
+							``,
+							`ℹ️ Note: Party ledger balance will be officially updated and deducted upon bank clearance of this cheque.`
 						].join("\n");
-					} else {
-						const modeDisplay = col.mode === "Bank" ? `Online UPI / Bank (${col.depositAccount || "Official QR"})` : "Cash Payment";
+					} else if (col.mode === "Bank") {
+						const bankLabel = col.depositAccount || "Official QR";
 						text = [
-							`🤖 ERP BOT • Payment Notification`,
-							`[💰 Receipt #${rcpNo}] • ${partyName}`,
-							`────────────────────`,
+							`UPI Payment Received`,
+							`💰 Receipt #${rcpNo}`,
+							`*${partyName}*`,
+							``,
 							`🔹 Previous Balance: ${fmtINR(beforeBal)}`,
 							`🟢 Received Amount: ${fmtINR(amt)}`,
-							`💳 Payment Mode: ${modeDisplay}`,
-							`────────────────────`,
-							`🔴 Remaining Balance: ${fmtINR(remainingBal)}`,
-							`────────────────────`,
-							`👤 Collected By: ${collectedBy}`,
-							`🏢 Company: ${coName}`,
-							`🕒 ${dateStr}, ${timeStr}`
+							`💳 Bank - ${bankLabel}`,
+							`🔴 Remaining Balance: ${fmtINR(remainingBal)}`
+						].join("\n");
+					} else {
+						text = [
+							`Cash Payment Received`,
+							`💰 Receipt #${rcpNo}`,
+							`*${partyName}*`,
+							``,
+							`🔹 Previous Balance: ${fmtINR(beforeBal)}`,
+							`🟢 Received Amount: ${fmtINR(amt)}`,
+							`🔴 Remaining Balance: ${fmtINR(remainingBal)}`
 						].join("\n");
 					}
 
@@ -40687,7 +40733,8 @@ ${closingNote}`;
 						company: co,
 						text: text,
 						partyName: partyName,
-						metadata: { type: "COLLECTION", receiptNo: rcpNo, amount: amt, mode: col.mode }
+						senderName: collectedBy,
+						metadata: { type: "COLLECTION", tabCategory: "FIELD_WORK", receiptNo: rcpNo, amount: amt, mode: col.mode }
 					});
 				} catch (e) {
 					console.error("notifyPaymentCollectionBot error", e);
@@ -40821,48 +40868,34 @@ ${closingNote}`;
 					let text = "";
 					if (statusType === "Accepted") {
 						text = [
-							`🤖 ERP BOT • Market Handover Confirmed`,
-							`🤝 [OFFICE HANDOVER: Verified & Accepted ✅]`,
-							`────────────────────`,
+							`🤝 Market Handover Confirmed ✅`,
 							`🧾 Receipt No: #${h.receiptNo || "HO-REC"}`,
-							`👤 Handed Over By (Salesperson): ${fromStaff}`,
-							`👤 Accepted By (Manager): ${h.acceptedBy || toStaff}`,
-							`🏢 Company: ${coName}`,
-							`=========================================`,
-							`💵 1. Cash Handed Over: ${fmtINR(cashAmt)}`,
-							`• Salesperson Pocket Cash Remaining: ₹0 (Zero) ✅`,
-							`────────────────────`,
-							`📑 2. Cheques Handed Over (${todayChqs.length} Cheques):`,
+							`👤 From: ${fromStaff} → To: ${h.acceptedBy || toStaff}`,
+							``,
+							`💵 Cash Handed Over: ${fmtINR(cashAmt)}`,
+							`📑 Cheques Handed Over (${todayChqs.length} Cheques):`,
 							chqLines,
-							`=========================================`,
+							``,
 							`🏆 Total Handover Value: ${fmtINR(totalHandoverVal)}`,
-							`(Cash: ${fmtINR(cashAmt)} + Cheques: ${fmtINR(totalChqAmt)})`,
-							`────────────────────`,
-							`📌 Status: ✅ Safely Received & Verified in Office`,
-							`🕒 ${dateStr}, ${timeStr}`
+							`(Cash: ${fmtINR(cashAmt)} + Cheques: ${fmtINR(totalChqAmt)})`
 						].join("\n");
 					} else {
 						text = [
-							`🤖 ERP BOT • Cash Handover Alert`,
-							`🤝 [HANDOVER REQUEST: Pending Manager Approval]`,
-							`────────────────────`,
-							`👤 Handed Over By (Salesperson): ${fromStaff}`,
-							`🎯 Handed Over To (Manager): ${toStaff}`,
+							`🤝 Cash Handover Request`,
+							`🎯 To: ${toStaff}`,
+							``,
 							`💵 Cash Amount: ${fmtINR(cashAmt)}`,
-							`────────────────────`,
 							`📑 Cheques Included: ${todayChqs.length} Cheques (${fmtINR(totalChqAmt)})`,
 							`🏆 Total Handover Value: ${fmtINR(totalHandoverVal)}`,
-							`────────────────────`,
-							`📌 Status: ⏳ Pending Manager Acceptance`,
-							`🏢 Company: ${coName}`,
-							`🕒 ${dateStr}, ${timeStr}`
+							`⏳ Status: Pending Acceptance`
 						].join("\n");
 					}
 
 					postErpBotChatMessage({
 						company: co,
 						text: text,
-						metadata: { type: "HANDOVER", fromStaff, toStaff, amount: cashAmt, status: statusType }
+						senderName: statusType === "Accepted" ? (h.acceptedBy || toStaff) : fromStaff,
+						metadata: { type: "HANDOVER", tabCategory: "FIELD_WORK", fromStaff, toStaff, amount: cashAmt, status: statusType }
 					});
 				} catch (e) {
 					console.error("notifyHandoverBot error", e);
@@ -40884,27 +40917,20 @@ ${closingNote}`;
 					const dateStr = fmtDate(bankDep.date || getLocalTodayStr());
 
 					const text = [
-						`🤖 ERP BOT • Bank Cash Deposit Alert`,
-						`🏦 [CASH DEPOSITED IN BANK]`,
-						`────────────────────`,
-						`🏛️ Deposit Bank: ${bankName}`,
-						`📑 Bank Challan / Slip No: #${challanNo}`,
-						`────────────────────`,
-						`💵 Cash Deposited: ${fmtINR(amt)}`,
-						`────────────────────`,
-						`🔹 Manager Cash Before Deposit: ${fmtINR(beforeInHand)}`,
+						`🏦 Cash Deposited in Bank`,
+						`🏛️ Bank: ${bankName}`,
+						`📑 Challan / Slip No: #${challanNo}`,
+						``,
+						`🔹 Cash Before Deposit: ${fmtINR(beforeInHand)}`,
 						`➖ Deposited into Bank: ${fmtINR(amt)}`,
-						`💼 Manager Cash in Hand Remaining: ${fmtINR(remInHand)}`,
-						`────────────────────`,
-						`👤 Deposited By: ${depositedBy}`,
-						`🏢 Company: ${coName}`,
-						`🕒 ${dateStr}, ${timeStr}`
+						`💼 Cash in Hand Remaining: ${fmtINR(remInHand)}`
 					].join("\n");
 
 					postErpBotChatMessage({
 						company: co,
 						text: text,
-						metadata: { type: "BANK_DEPOSIT", amount: amt, bankName, challanNo }
+						senderName: depositedBy,
+						metadata: { type: "BANK_DEPOSIT", tabCategory: "CASH_BALANCE", amount: amt, bankName, challanNo }
 					});
 				} catch (e) {
 					console.error("notifyBankDepositBot error", e);
@@ -40935,42 +40961,32 @@ ${closingNote}`;
 					const dateStr = fmtDate(exp.date || getLocalTodayStr());
 
 					let text = "";
+					let senderForMsg = staff;
 					if (isApproval || exp.status === "Paid") {
-						const approvedBy = exp.paidBy || (isAdminLoggedIn ? "Shyam Pimplkar (Owner)" : (currentStaff ? currentStaff.name : "Manager"));
+						const approvedBy = exp.paidBy || (isAdminLoggedIn ? "Shyam Pimplkar" : (currentStaff ? currentStaff.name : "Manager"));
+						senderForMsg = approvedBy;
 						text = [
-							`🤖 ERP BOT • Expense Approved & Reimbursed`,
-							`✅ [EXPENSE APPROVED & PAID]`,
-							`────────────────────`,
-							`🏷️ Expense Category: ${category}`,
-							`💵 Approved Amount: ${fmtINR(amt)} (${exp.mode || "Cash"})`,
-							`👤 Staff Member: ${staff}`,
-							note ? `📝 ${note}` : "",
-							`────────────────────`,
-							`👤 Approved By: ${approvedBy}`,
-							`📌 Status: 🟢 ✅ Approved & Paid`,
-							`🏢 Company: ${coName}`,
-							`🕒 ${dateStr}, ${timeStr}`
+							`✅ Expense Approved & Paid`,
+							`🏷️ Category: ${category}`,
+							`💵 Amount: ${fmtINR(amt)} (${exp.mode || "Cash"})`,
+							`👤 Staff: ${staff}`,
+							note ? `📝 ${note}` : ""
 						].filter(Boolean).join("\n");
 					} else {
 						text = [
-							`🤖 ERP BOT • Expense Claim Submitted`,
-							`💸 [NEW EXPENSE CLAIM: Pending Approval]`,
-							`────────────────────`,
-							`🏷️ Expense Category: ${category}`,
+							`💸 Expense Claim Submitted`,
+							`🏷️ Category: ${category}`,
 							`💵 Claimed Amount: ${fmtINR(amt)}`,
-							`👤 Staff Member: ${staff}`,
 							note ? `📝 ${note}` : "",
-							`────────────────────`,
-							`⏳ Status: 🟡 Pending (Awaiting Approval)`,
-							`🏢 Company: ${coName}`,
-							`🕒 ${dateStr}, ${timeStr}`
+							`⏳ Status: Pending Approval`
 						].filter(Boolean).join("\n");
 					}
 
 					postErpBotChatMessage({
 						company: co,
 						text: text,
-						metadata: { type: "EXPENSE", category, amount: amt, status: exp.status }
+						senderName: senderForMsg,
+						metadata: { type: "EXPENSE", tabCategory: "OFFICE", category, amount: amt, status: exp.status }
 					});
 				} catch (e) {
 					console.error("notifyExpenseBot error", e);

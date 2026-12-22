@@ -976,16 +976,12 @@ function _buildPendingChequesLines(
 }
 
 export function buildMorningOpeningReport(snapshot: ErpStateSnapshot, istDateStr: string): string {
-	const co = snapshot.company;
-	const coName = co === "SHIVOM" ? "Shivom Sales & Services" : "Madhav Enterprises";
-
 	const pettyCashBal = computePettyCashBalance(snapshot);
 	const cash = computeCashAndCheques(snapshot);
 
 	return [
-		`🤖 ERP BOT • Morning Opening Balance (7:00 AM)`,
-		`🏢 ${coName} • 📅 ${fmtDateDisplay(istDateStr)}`,
-		``,
+		`Morning Opening Balance`,
+		`📅 ${fmtDateDisplay(istDateStr)}`,
 		`💼 Expense Account (Petty Cash): ${fmtINR(pettyCashBal)}`,
 		...buildCashLines(cash, "opening"),
 	].join("\n");
@@ -995,16 +991,12 @@ export function buildEveningCashBalanceReport(
 	snapshot: ErpStateSnapshot,
 	istDateStr: string,
 ): string {
-	const co = snapshot.company;
-	const coName = co === "SHIVOM" ? "Shivom Sales & Services" : "Madhav Enterprises";
-
 	const pettyCashBal = computePettyCashBalance(snapshot);
 	const cash = computeCashAndCheques(snapshot);
 
 	return [
-		`🤖 ERP BOT • Evening Closing Balance (7:30 PM)`,
-		`🏢 ${coName} • 📅 ${fmtDateDisplay(istDateStr)}`,
-		``,
+		`Evening Closing Balance`,
+		`📅 ${fmtDateDisplay(istDateStr)}`,
 		`💼 Expense Account (Petty Cash): ${fmtINR(pettyCashBal)}`,
 		...buildCashLines(cash, "closing"),
 	].join("\n");
@@ -2182,7 +2174,7 @@ export function buildNightClosingBotChatRecords(
 			id: `bot_auto_eod_staff_${co}_${st.key}_${istDateStr}`,
 			channel: co,
 			senderId: "ERP_BOT",
-			senderName: "🤖 ERP BOT",
+			senderName: st.fullName,
 			senderRole: "System Bot",
 			isBot: true,
 			text: buildStaffIndividualEodReport(snapshot, istDateStr, st),
@@ -2209,7 +2201,7 @@ export function buildNightClosingBotChatRecords(
 			id: `bot_auto_eod_dipali_${co}_${istDateStr}`,
 			channel: co,
 			senderId: "ERP_BOT",
-			senderName: "🤖 ERP BOT",
+			senderName: "DIPALI",
 			senderRole: "System Bot",
 			isBot: true,
 			text: buildDipaliOfficeEodReport(snapshot, istDateStr),
@@ -2236,7 +2228,7 @@ export function buildNightClosingBotChatRecords(
 			id: `bot_auto_bank_passbook_${co}_${acc.id}_${istDateStr}`,
 			channel: co,
 			senderId: "ERP_BOT",
-			senderName: "🤖 ERP BOT",
+			senderName: acc.shortName,
 			senderRole: "System Bot",
 			isBot: true,
 			text: buildBankPassbookEodReport(snapshot, istDateStr, acc.id),
@@ -2283,11 +2275,12 @@ export function buildDailyBotChatRecord(
 	const tabCategory =
 		reportType === "morning" || reportType === "evening_cash" ? "CASH_BALANCE" : "DAILY_REPORTS";
 
+	const coLabel = co === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
 	return {
 		id: buildAutoDailyReportId(reportType, co, istDateStr),
 		channel: co,
 		senderId: "ERP_BOT",
-		senderName: "🤖 ERP BOT",
+		senderName: coLabel,
 		senderRole: "System Bot",
 		isBot: true,
 		text,
@@ -2444,16 +2437,18 @@ export function buildChequeAlertChatRecord(
 	const report = buildMorningChequeAlertReport(snapshot, istDateStr);
 	if (!report) return null;
 	const co = snapshot.company;
+	const coLabel = co === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
 	return {
 		id: buildAutoChequeAlertId(co, istDateStr),
 		channel: co,
 		senderId: "ERP_BOT",
-		senderName: "🤖 ERP BOT",
+		senderName: coLabel,
 		senderRole: "System Bot",
 		isBot: true,
 		text: report.text,
 		metadata: {
 			type: "AUTO_CHEQUE_ALERT",
+			tabCategory: "DAILY_REPORTS",
 			date: istDateStr,
 			scheduled: true,
 			company: co,

@@ -242,8 +242,8 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		const snap = createSampleSnapshot("MADHAV");
 		const text = buildMorningOpeningReport(snap, "2026-12-09");
 
-		expect(text).toContain("Morning Opening Balance (7:00 AM)");
-		expect(text).toContain("🏢 Madhav Enterprises • 📅 09 Dec 2026");
+		expect(text).toContain("Morning Opening Balance");
+		expect(text).toContain("📅 09 Dec 2026");
 		expect(text).not.toContain("Operations & Alerts");
 		expect(text).not.toContain("Total Market Dues");
 		expect(text).not.toContain("Monthly Collection");
@@ -255,7 +255,7 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		expect(text).not.toContain("Vikram Singh Chouhan (In Hand)");
 
 		const eveText = buildEveningCashBalanceReport(snap, "2026-12-09");
-		expect(eveText).toContain("Evening Closing Balance (7:30 PM)");
+		expect(eveText).toContain("Evening Closing Balance");
 		expect(eveText).toContain("💵 Closing Cash in Hand:");
 		expect(eveText).toContain("💼 Total Cash in Hand: ₹2,300.00");
 
