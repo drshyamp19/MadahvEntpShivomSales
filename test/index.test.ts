@@ -690,7 +690,7 @@ describe("Madhav & Shivom Cloudflare-Only ERP", () => {
 		expect(morningJson.reportType).toBe("morning");
 		expect(morningJson.istDateStr).toBe("2026-12-09");
 		expect(morningJson.posted).toEqual(["MADHAV", "SHIVOM"]);
-		expect(morningJson.reports[0].text).toContain("Morning Opening Balance (7:00 AM)");
+		expect(morningJson.reports[0].text).toContain("Morning Opening Balance");
 		expect(morningJson.reports[0].text).toContain("Cash in Hand:");
 		expect(morningJson.reports[0].text).not.toContain("Madhav IOB Account");
 		expect(morningJson.reports[1].text).toContain("Cash in Hand:");

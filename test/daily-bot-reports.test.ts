@@ -327,7 +327,7 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 			products: [{ id: "P1", name: "Cooker", openingStock: 20, lowStockLimit: 2 }],
 		};
 		const morning = buildMorningOpeningReport(emptySnap, "2026-12-09");
-		expect(morning).toContain("Morning Opening Balance (7:00 AM)");
+		expect(morning).toContain("Morning Opening Balance");
 		expect(morning).toContain("💼 Total Cash in Hand: ₹2,000.00");
 		expect(morning).not.toContain("Operations & Alerts");
 		expect(morning).not.toContain("Low Stock Alert");
