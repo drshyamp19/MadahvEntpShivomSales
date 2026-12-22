@@ -4522,6 +4522,11 @@
 							<div class="kpi-val" id="kpiBank">₹0</div>
 							<div class="kpi-sub" id="kpiBankSub">Bank Deposits / UPI</div>
 						</div>
+						<div class="kpi-card" style="border-top-color: #3b82f6">
+							<div class="kpi-label">Cheque Collection</div>
+							<div class="kpi-val" id="kpiCheque" style="color: #1d4ed8">₹0</div>
+							<div class="kpi-sub" id="kpiChequeSub">Cleared: ₹0 | Pending: ₹0</div>
+						</div>
 						<div class="kpi-card red">
 							<div class="kpi-label">Net Party Receivable</div>
 							<div class="kpi-val" id="kpiReceivable">₹0</div>
@@ -19314,10 +19319,21 @@
 						(c) =>
 							c.mode === "Bank" ||
 							c.mode === "Online" ||
-							c.mode === "UPI" ||
-							(c.mode === "Cheque" && c.chequeStatus === "Cleared"),
+							c.mode === "UPI",
 					)
 					.reduce((s, c) => s + Number(c.amount || 0), 0);
+				const chequeClearedCols = filtCols.filter(
+					(c) => c.mode === "Cheque" && c.chequeStatus === "Cleared",
+				);
+				const chequePendingCols = filtCols.filter(
+					(c) =>
+						c.mode === "Cheque" &&
+						c.chequeStatus !== "Cleared" &&
+						c.chequeStatus !== "Bounced",
+				);
+				const chequeClearedAmt = chequeClearedCols.reduce((s, c) => s + Number(c.amount || 0), 0);
+				const chequePendingAmt = chequePendingCols.reduce((s, c) => s + Number(c.amount || 0), 0);
+				const chequeTotalAmt = chequeClearedAmt + chequePendingAmt;
 
 				const parties = getComputedParties();
 				const totalReceivable = parties.reduce((s, p) => s + Math.max(0, p.netBalance), 0);
@@ -19355,11 +19371,18 @@
 						: `Bank Deposits / UPI`;
 				}
 
+				const kpiChequeEl = document.getElementById("kpiCheque");
+				if (kpiChequeEl) kpiChequeEl.textContent = fmtINR(chequeTotalAmt);
+				const kpiChequeSubEl = document.getElementById("kpiChequeSub");
+				if (kpiChequeSubEl) {
+					kpiChequeSubEl.textContent = `Cleared: ${fmtINR(chequeClearedAmt)} (${chequeClearedCols.length}) | Pending: ${fmtINR(chequePendingAmt)} (${chequePendingCols.length})`;
+				}
+
 				const kpiReceivableEl = document.getElementById("kpiReceivable");
 				if (kpiReceivableEl) kpiReceivableEl.textContent = fmtINR(totalReceivable);
 				const kpiReceivableSubEl = document.getElementById("kpiReceivableSub");
 				if (kpiReceivableSubEl) {
-					const periodTotalRecovery = cashCol + bankCol;
+					const periodTotalRecovery = cashCol + bankCol + chequeClearedAmt;
 					kpiReceivableSubEl.textContent = dateRange.from
 						? `Across ${parties.length} Parties | Recovery: ${fmtINR(periodTotalRecovery)}`
 						: `Across ${parties.length} Registered Parties`;
