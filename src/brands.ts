@@ -29,7 +29,7 @@ export const BRANDS: Record<CompanyKey, BrandMetadata> = {
 		description:
 			"MADHAV ENTERPRISES (Indora, Nagpur) — Greenchef Cookware & Appliances Stock, Orders, GST Invoices, Dealer Statements & Payment Recovery Portal",
 		addressLine: "Plot No 408, Besan Bag, Indora, Nagpur - 440014",
-		phone: "7499477581",
+		phone: "9309543825",
 		gstin: "27BQIPP3836Q1ZZ",
 		themeColor: "#1e3a5f",
 		backgroundColor: "#0f172a",
@@ -48,7 +48,7 @@ export const BRANDS: Record<CompanyKey, BrandMetadata> = {
 		description:
 			"SHIVOM SALES & SERVICES (Indora, Nagpur) — Electrical, Fans, Gas Pipes, Mixers & Appliances Stock, Orders, Bills & Payment Recovery Portal",
 		addressLine: "10 No Puliya, Near Samadhan Decoration, Indora Bazonbagh, Nagpur - 440014",
-		phone: "7499477581",
+		phone: "9309543825",
 		gstin: "",
 		themeColor: "#0f766e",
 		backgroundColor: "#042f2e",
