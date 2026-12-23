@@ -26593,6 +26593,9 @@ Thank you!`;
 					if (typeof notifyBankDepositBot === "function") {
 						notifyBankDepositBot(depRecord, 0);
 					}
+					if (typeof notifyHandoverBot === "function") {
+						notifyHandoverBot(h, "Accepted");
+					}
 					playSuccessFeedback("deposit");
 					showToast(`✅ Approved: Direct Bank Deposit of ${fmtINR(h.amount)} into ${depRecord.bankName} (Approved by ${h.acceptedBy})!`);
 				} else {
@@ -40049,6 +40052,7 @@ ${closingNote}`;
 				}
 				if (
 					meta.tabCategory === "DAILY_REPORTS" ||
+					mType === "DAILY_REPORT" ||
 					mType === "AUTO_CLOSING_REPORT" ||
 					mType === "AUTO_STAFF_EOD" ||
 					mType === "AUTO_DIPALI_OFFICE_EOD" ||
@@ -40210,10 +40214,11 @@ ${closingNote}`;
 								id: rep.id,
 								channel: rep.company,
 								senderId: "ERP_BOT",
-								senderName: "🤖 ERP BOT",
-								senderRole: "System Bot",
+								senderName: rep.senderName || coLabel,
+								senderRole: rep.senderRole || "System Bot",
 								isBot: true,
 								text: rep.text,
+								...(rep.metadata ? { metadata: rep.metadata } : {}),
 								createdAt: new Date(nowTs + idx).toISOString(),
 								timestamp: nowTs + idx,
 							};
@@ -41066,7 +41071,7 @@ ${closingNote}`;
 					let ordListStr = "";
 					if (staffOrders.length > 0) {
 						ordListStr = staffOrders
-							.map((o, idx) => `${idx + 1}. ${o.partyName || "Party"} — ${fmtINR(getOrderTotalAmount(o))}`)
+							.map((o, idx) => `${idx + 1}. *${o.partyName || "Party"}* — ${fmtINR(getOrderTotalAmount(o))}`)
 							.join("\n");
 					} else {
 						ordListStr = `• No orders booked today`;
@@ -41075,59 +41080,45 @@ ${closingNote}`;
 					let colListStr = "";
 					if (staffCols.length > 0) {
 						colListStr = staffCols
-							.map((c, idx) => `${idx + 1}. ${c.partyName || "Party"} — ${fmtINR(c.amount)} (${formatDailyColModeLabel(c)})`)
+							.map((c, idx) => `${idx + 1}. *${c.partyName || "Party"}* — ${fmtINR(c.amount)} (${formatDailyColModeLabel(c)})`)
 							.join("\n");
 					} else {
 						colListStr = `• No collections received today`;
 					}
-
-					const timeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 
 					const activeRole = isAdminLoggedIn
 						? "Owner"
 						: (currentStaff && currentStaff.role) || "Salesperson";
 					const botReportHeader =
 						activeRole === "Accountant"
-							? "🤖 ERP BOT • Daily Accounts & Closing Report"
+							? "Daily Accounts & Closing Report"
 							: activeRole === "Manager"
-								? "🤖 ERP BOT • Daily Office & Closing Report"
+								? "Daily Office & Closing Report"
 								: activeRole === "Owner" || activeRole === "Admin"
-									? "🤖 ERP BOT • Daily Business Closing Report"
-									: "🤖 ERP BOT • Daily Market Closing Report";
-					const botRoleLine =
-						activeRole === "Admin"
-							? `Admin: ${targetStaff}`
-							: activeRole === "Owner"
-								? `👑 Owner: ${targetStaff}`
-								: activeRole === "Accountant"
-									? `📊 Accountant: ${targetStaff}`
-									: activeRole === "Manager"
-										? `👔 Manager: ${targetStaff}`
-										: `👤 Salesperson: ${targetStaff}`;
+									? "Daily Business Closing Report"
+									: "Daily Market Closing Report";
 
 					const text = [
 						botReportHeader,
-						botRoleLine,
-						`🏢 Company: ${coName} • 📅 Date: ${fmtDate(dateStr)}`,
-						`=========================================`,
+						`📅 ${fmtDate(dateStr)}`,
+						``,
 						`🛒 Orders Booked Today (${staffOrders.length} Bills):`,
 						ordListStr,
 						`📦 Total Orders Booked: ${fmtINR(totalOrderAmt)}`,
-						`────────────────────`,
+						``,
 						`💰 Collections Received Today (${staffCols.length} Receipts):`,
 						colListStr,
 						`💵 Realized Collection: ${fmtINR(totalCol)}`,
 						`(Cash: ${fmtINR(cashCol)} | Bank/UPI/Clr Chq: ${fmtINR(onlineCol)}${chqCol > 0 ? ` | Pending Chq: ${fmtINR(chqCol)}` : ""})`,
-						`────────────────────`,
-						`📌 Market Status: Market Completed & Day Closed ✅`,
-						`🕒 Report Submitted at: ${timeStr}`,
-						`=========================================`
+						``,
+						`📌 Market Status: Day Closed ✅`
 					].join("\n");
 
 					postErpBotChatMessage({
 						company: co,
 						text: text,
-						metadata: { type: "DAILY_REPORT", staff: targetStaff, date: dateStr, ordersAmt: totalOrderAmt, colAmt: totalCol }
+						senderName: targetStaff,
+						metadata: { type: "DAILY_REPORT", tabCategory: "DAILY_REPORTS", staff: targetStaff, date: dateStr, ordersAmt: totalOrderAmt, colAmt: totalCol }
 					});
 				} catch (e) {
 					console.error("notifySalespersonDailyReportBot error", e);
@@ -41170,8 +41161,32 @@ ${closingNote}`;
 						chqLines = `• No Cheques (Cash only)`;
 					}
 
+					const isBankDep = typeof isDirectBankDepositHandover === "function" && isDirectBankDepositHandover(h);
 					let text = "";
-					if (statusType === "Accepted") {
+					if (isBankDep) {
+						const bankLabel = h.bankName || h.depositAccount || "Bank";
+						const challanLabel = h.challanNo ? `#${h.challanNo}` : "---";
+						if (statusType === "Accepted") {
+							text = [
+								`🏦 Direct Bank Deposit Approved ✅`,
+								`🧾 Receipt No: #${h.receiptNo || "HO-REC"}`,
+								`👤 From: ${fromStaff} • Approved By: ${h.acceptedBy || "Owner"}`,
+								``,
+								`🏛️ Bank: ${bankLabel}`,
+								`📑 Challan / Slip No: ${challanLabel}`,
+								`💵 Amount: ${fmtINR(cashAmt)}`
+							].join("\n");
+						} else {
+							text = [
+								`🏦 Direct Bank Deposit Request`,
+								`🏛️ Bank: ${bankLabel}`,
+								`📑 Challan / Slip No: ${challanLabel}`,
+								``,
+								`💵 Amount: ${fmtINR(cashAmt)}`,
+								`⏳ Status: Pending Owner Approval`
+							].join("\n");
+						}
+					} else if (statusType === "Accepted") {
 						text = [
 							`🤝 Market Handover Confirmed ✅`,
 							`🧾 Receipt No: #${h.receiptNo || "HO-REC"}`,

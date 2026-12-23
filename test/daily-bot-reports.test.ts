@@ -248,11 +248,11 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		expect(text).not.toContain("Total Market Dues");
 		expect(text).not.toContain("Monthly Collection");
 		expect(text).not.toContain("Dispatch Pending");
-		expect(text).toContain("💼 Expense Account (Petty Cash): ₹1,745.00");
-		expect(text).toContain("• Prashik Hajare (Office Cash Box): ₹1,500.00");
-		expect(text).toContain("• Gopal Ambagade (In Hand • ₹300.00 Accept Pending): ₹800.00");
+		expect(text).toContain("💼 Expense Account : ₹1,745.00");
+		expect(text).toContain("• Prashik Hajare : ₹1,500.00");
+		expect(text).toContain("• Gopal Ambagade (₹300.00 Accept Pending) : ₹800.00");
 		expect(text).toContain("💼 Total Cash in Hand: ₹2,300.00");
-		expect(text).not.toContain("Vikram Singh Chouhan (In Hand)");
+		expect(text).not.toContain("Vikram Singh Chouhan");
 
 		const eveText = buildEveningCashBalanceReport(snap, "2026-12-09");
 		expect(eveText).toContain("Evening Closing Balance");
@@ -281,7 +281,7 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 
 		const text = buildNightClosingReport(snap, "2026-12-09");
 		expect(text).toContain("Daily Closing Report (9:30 PM)");
-		expect(text).toContain("🏢 Shivom Sales & Services • 📅 09 Dec 2026");
+		expect(text).toContain("📅 09 Dec 2026");
 		// Staff-wise with Month Col and next-line breakup
 		expect(text).toContain("1. 👔 Prashik Hajare (Month Col: ₹1,500.00):");
 		expect(text).toContain("- GANESH TRADERS — ₹1,500.00 (UPI/Bank • Savita A/c)");
@@ -299,8 +299,8 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		expect(text).toContain("• Orders: 2 Bills (₹7,000.00)");
 		expect(text).toContain("• Collection: ₹3,500.00 (Cash: ₹2,000.00 | UPI/Bank: ₹1,500.00) | Chq: ₹500.00");
 		expect(text).toContain("• Expenses: Petty Cash ₹450.00 | Bank ₹400.00 (Roshan A/c) | Petrol: 40 km (₹140.00)");
-		// Cash in hand uses Office Cash Box label; COL3 is AT_OFFICE so pending office submission is Nil
-		expect(text).toContain("• Prashik Hajare (Office Cash Box): ₹1,500.00");
+		// Cash in hand uses clean label; COL3 is AT_OFFICE so pending office submission is Nil
+		expect(text).toContain("• Prashik Hajare : ₹1,500.00");
 		expect(text).toContain("📝 Cheques Pending Office Submission: Nil");
 		expect(text).toContain("🔴 Total Market Dues: ₹4,000.00 (2 Parties)");
 		// Monthly Collection at bottom with Shivom account breakup (no actual bank balances)
@@ -551,7 +551,7 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		expect(gopalMeta?.tabCategory).toBe("DAILY_REPORTS");
 		expect(gopalMeta?.ownerAndAccountantOnly).toBe(false);
 		expect(gopalRec?.text).toContain("Staff Daily EOD (9:30 PM)");
-		expect(gopalRec?.text).toContain("Gopal Ambagade");
+		expect(gopalRec?.senderName).toBe("Gopal Ambagade");
 		expect(gopalRec?.text).toContain("Cash in Hand / Handover Pending: ₹800.00");
 		expect(gopalRec?.text).toContain("Final Month Total: ₹2,000.00");
 
@@ -647,8 +647,8 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 
 		const morning = buildMorningOpeningReport(snap, "2026-12-15");
 		const dipali = buildDipaliOfficeEodReport(snap, "2026-12-15");
-		expect(morning).toContain("Prashik Hajare (Office Cash Box): ₹2,500.00");
-		expect(morning).toContain("Roshan Thakre (Owner Cash): ₹3,800.00");
+		expect(morning).toContain("Prashik Hajare : ₹2,500.00");
+		expect(morning).toContain("Roshan Thakre : ₹3,800.00");
 		expect(dipali).toContain("Closing Cash With Prashik: ₹2,500.00");
 		expect(dipali).toContain("Roshan: ₹3,800.00");
 		expect(dipali).toContain("Total Office Cash (Prashik + Directors): ₹6,300.00");

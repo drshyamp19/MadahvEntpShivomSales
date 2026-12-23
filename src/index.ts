@@ -102,11 +102,19 @@ async function postAutomatedDailyBotReports(options: {
 	const actor = options.actor || "🤖 ERP BOT";
 	const posted: CompanyKey[] = [];
 	const skipped: CompanyKey[] = [];
-	const reports: Array<{ company: CompanyKey; id: string; text: string }> = [];
+	const reports: Array<{
+		company: CompanyKey;
+		id: string;
+		text: string;
+		senderName?: string;
+		senderRole?: string;
+		metadata?: Record<string, unknown>;
+	}> = [];
 	const postedBotMessages: Array<{
 		company: CompanyKey;
 		id: string;
 		text: string;
+		senderName?: string;
 		metadata?: Record<string, unknown>;
 	}> = [];
 
@@ -146,15 +154,26 @@ async function postAutomatedDailyBotReports(options: {
 				});
 
 			companyPostedAny = true;
-			reports.push({ company: co, id: botMsg.id, text: botMsg.text });
+			const msgMeta =
+				botMsg.metadata && typeof botMsg.metadata === "object"
+					? (botMsg.metadata as Record<string, unknown>)
+					: undefined;
+			const msgSenderName = typeof botMsg.senderName === "string" ? botMsg.senderName : undefined;
+			const msgSenderRole = typeof botMsg.senderRole === "string" ? botMsg.senderRole : undefined;
+			reports.push({
+				company: co,
+				id: botMsg.id,
+				text: botMsg.text,
+				senderName: msgSenderName,
+				senderRole: msgSenderRole,
+				metadata: msgMeta,
+			});
 			postedBotMessages.push({
 				company: co,
 				id: botMsg.id,
 				text: botMsg.text,
-				metadata:
-					botMsg.metadata && typeof botMsg.metadata === "object"
-						? (botMsg.metadata as Record<string, unknown>)
-						: undefined,
+				senderName: msgSenderName,
+				metadata: msgMeta,
 			});
 		}
 
@@ -178,7 +197,7 @@ async function postAutomatedDailyBotReports(options: {
 							const preview =
 								previewLines.length > 140 ? `${previewLines.slice(0, 137)}...` : previewLines;
 							return sendFcmPushNotification(uniqueTokens, {
-								title: `🤖 ERP BOT • ${coLabel}`,
+								title: msg.senderName || coLabel,
 								body: preview,
 								data: {
 									type: "chat",
@@ -221,7 +240,7 @@ async function postAutomatedDailyBotReports(options: {
 							const preview =
 								previewLines.length > 140 ? `${previewLines.slice(0, 137)}...` : previewLines;
 							return sendFcmPushNotification(uniqueTargets, {
-								title: `🤖 ERP BOT • ${coLabel}`,
+								title: msg.senderName || coLabel,
 								body: preview,
 								data: {
 									type: "chat",
@@ -1402,7 +1421,7 @@ export default {
 				if (col === "chatMessages") {
 					const isBot = Boolean(item.isBot || item.senderId === "ERP_BOT");
 					const senderLabel = isBot
-						? asText(item.senderName, "🤖 ERP BOT") || "🤖 ERP BOT"
+						? asText(item.senderName, "Staff") || "Staff"
 						: `💬 ${asText(item.senderName || session.name, "Team Member") || "Team Member"}`;
 					const msgText = asText(item.text || item.message, "New message received") || "New message received";
 					const preview = msgText.length > 120 ? `${msgText.slice(0, 117)}...` : msgText;

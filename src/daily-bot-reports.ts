@@ -944,15 +944,15 @@ function buildCashLines(cash: CashAndChequesResult, mode: "opening" | "closing")
 	const header = mode === "opening" ? "💵 Cash in Hand:" : "💵 Closing Cash in Hand:";
 	const gopalLabel =
 		cash.gopalPendingApprovalAmt > 0
-			? `Gopal Ambagade (In Hand • ${fmtINR(cash.gopalPendingApprovalAmt)} Accept Pending)`
-			: "Gopal Ambagade (In Hand)";
+			? `Gopal Ambagade (${fmtINR(cash.gopalPendingApprovalAmt)} Accept Pending)`
+			: "Gopal Ambagade";
 	return [
 		header,
-		`• Prashik Hajare (Office Cash Box): ${fmtINR(cash.prashikInHand)}`,
-		...(cash.roshanInHand > 0 ? [`• Roshan Thakre (Owner Cash): ${fmtINR(cash.roshanInHand)}`] : []),
-		...(cash.shyamInHand > 0 ? [`• Shyam Pimplkar (Owner Cash): ${fmtINR(cash.shyamInHand)}`] : []),
-		`• ${gopalLabel}: ${fmtINR(cash.gopalInHand)}`,
-		...cash.otherCashHolders.map((h) => `• ${h.name} (In Hand): ${fmtINR(h.amount)}`),
+		`• Prashik Hajare : ${fmtINR(cash.prashikInHand)}`,
+		...(cash.roshanInHand > 0 ? [`• Roshan Thakre : ${fmtINR(cash.roshanInHand)}`] : []),
+		...(cash.shyamInHand > 0 ? [`• Shyam Pimplkar : ${fmtINR(cash.shyamInHand)}`] : []),
+		`• ${gopalLabel} : ${fmtINR(cash.gopalInHand)}`,
+		...cash.otherCashHolders.map((h) => `• ${h.name} : ${fmtINR(h.amount)}`),
 		`💼 Total Cash in Hand: ${fmtINR(cash.totalCashInHand)}`,
 	];
 }
@@ -989,7 +989,7 @@ export function buildMorningOpeningReport(snapshot: ErpStateSnapshot, istDateStr
 	return [
 		`Morning Opening Balance`,
 		`📅 ${fmtDateDisplay(istDateStr)}`,
-		`💼 Expense Account (Petty Cash): ${fmtINR(pettyCashBal)}`,
+		`💼 Expense Account : ${fmtINR(pettyCashBal)}`,
 		...buildCashLines(cash, "opening"),
 	].join("\n");
 }
@@ -1004,7 +1004,7 @@ export function buildEveningCashBalanceReport(
 	return [
 		`Evening Closing Balance`,
 		`📅 ${fmtDateDisplay(istDateStr)}`,
-		`💼 Expense Account (Petty Cash): ${fmtINR(pettyCashBal)}`,
+		`💼 Expense Account : ${fmtINR(pettyCashBal)}`,
 		...buildCashLines(cash, "closing"),
 	].join("\n");
 }
@@ -1230,9 +1230,9 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 			: [`📝 Cheques Pending Office Submission: Nil`];
 
 	return [
-		`🤖 ERP BOT • Daily Closing Report (9:30 PM)`,
-		`🏢 ${coName} • 📅 ${fmtDateDisplay(istDateStr)}`,
-		`=========================================`,
+		`Daily Closing Report (9:30 PM)`,
+		`📅 ${fmtDateDisplay(istDateStr)}`,
+		``,
 		`👥 Staff-wise Today's Work:`,
 		...staffSectionLines,
 		``,
@@ -1242,7 +1242,7 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 		`• Collection: ${fmtINR(realizedColAmt)} (Cash: ${fmtINR(cashColsAmt)} | UPI/Bank: ${fmtINR(bankColsAmt)})${pendingChqCols.length > 0 ? ` | Chq: ${fmtINR(pendingChqAmt)}` : ""}`,
 		`• Expenses: Petty Cash ${pettyExpStr} | Bank ${bankExpStr} | Petrol: ${kmStr}`,
 		``,
-		`💼 Expense Account (Petty Cash): ${fmtINR(pettyCashBal)}`,
+		`💼 Expense Account : ${fmtINR(pettyCashBal)}`,
 		...buildCashLines(cash, "closing"),
 		``,
 		...unsubmittedChequesLines,
@@ -1718,10 +1718,9 @@ export function buildStaffIndividualEodReport(
 	];
 
 	return [
-		`🤖 ERP BOT • Staff Daily EOD (9:30 PM)`,
-		`👤 ${staffDef.fullName} • 📅 ${fmtDateDisplay(istDateStr)}`,
-		`🏢 ${coName}`,
-		`=========================================`,
+		`Staff Daily EOD (9:30 PM)`,
+		`📅 ${fmtDateDisplay(istDateStr)}`,
+		``,
 		...orderLines,
 		``,
 		...colLines,
@@ -1729,7 +1728,6 @@ export function buildStaffIndividualEodReport(
 		...pendingLines,
 		``,
 		...monthLines,
-		`=========================================`,
 	].join("\n");
 }
 
@@ -1955,10 +1953,9 @@ export function buildDipaliOfficeEodReport(snapshot: ErpStateSnapshot, istDateSt
 	];
 
 	return [
-		`🤖 ERP BOT • Daily Accounts & Office EOD (9:30 PM)`,
-		`📊 Dipali (Accountant) • 📅 ${fmtDateDisplay(istDateStr)}`,
-		`🏢 ${coName}`,
-		`=========================================`,
+		`Daily Accounts & Office EOD (9:30 PM)`,
+		`📅 ${fmtDateDisplay(istDateStr)}`,
+		``,
 		...cashBoxLines,
 		``,
 		...directorLines,
@@ -1970,7 +1967,6 @@ export function buildDipaliOfficeEodReport(snapshot: ErpStateSnapshot, istDateSt
 		...billingLines,
 		``,
 		...expenseLines,
-		`=========================================`,
 	].join("\n");
 }
 
@@ -2143,10 +2139,9 @@ export function buildBankPassbookEodReport(
 				: `-${fmtINR(Math.abs(todayNet))}`;
 
 	return [
-		`🤖 ERP BOT • ${accLabel} Passbook EOD (9:30 PM)`,
-		`🏦 ${accLabel} • ${coName}`,
+		`${accLabel} Passbook EOD (9:30 PM)`,
 		`📅 Period: ${fmtDateDisplay(monthStartStr)} to ${fmtDateDisplay(istDateStr)} • 🔒 Owner & Dipali Only`,
-		`=========================================`,
+		``,
 		`💰 Month Opening Balance (${fmtDateDisplay(monthStartStr)}): ${fmtINR(monthOpening)}`,
 		``,
 		`📆 Date-wise Credits (${shortDateLabel(monthStartStr)} – ${fmtDateDisplay(istDateStr)}):`,
@@ -2421,11 +2416,9 @@ export function buildMorningChequeAlertReport(
 	};
 
 	const lines: string[] = [
-		`=========================================`,
-		`🏦 ERP BOT • Cheque Due & Overdue Alert (8:40 AM)`,
-		`🏢 ${coName}`,
-		`📅 Date: ${fmtDateDisplay(istDateStr)}`,
-		`=========================================`,
+		`🏦 Cheque Due & Overdue Alert (8:40 AM)`,
+		`📅 ${fmtDateDisplay(istDateStr)}`,
+		``,
 	];
 
 	if (dueToday.length > 0) {
