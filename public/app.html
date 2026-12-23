@@ -2400,29 +2400,85 @@
 			.chat-filter-bar {
 				display: flex;
 				align-items: center;
-				flex-wrap: wrap;
-				gap: 6px;
-				padding: 6px 8px;
+				flex-wrap: nowrap;
+				overflow-x: auto;
+				scrollbar-width: none;
+				gap: 5px;
+				padding: 5px 8px;
 				background: #e9edef;
 				border-bottom: 1px solid #d1d7db;
 				flex-shrink: 0;
+			}
+			.chat-filter-bar::-webkit-scrollbar {
+				display: none;
 			}
 			.chat-filter-pill {
 				border: 1px solid #cbd5e1;
 				background: #ffffff;
 				color: #475569;
-				padding: 4px 10px;
+				padding: 4px 9px;
 				border-radius: 999px;
-				font-size: 0.74rem;
+				font-size: 0.73rem;
 				font-weight: 700;
 				cursor: pointer;
 				white-space: nowrap;
+				flex: 1 0 auto;
+				text-align: center;
 				transition: all 0.15s;
 			}
 			.chat-filter-pill.active {
 				background: #075e54;
 				color: #ffffff;
 				border-color: #075e54;
+			}
+			.chat-more-wrap {
+				position: relative;
+				display: inline-flex;
+				align-items: center;
+			}
+			.chat-more-menu {
+				position: absolute;
+				top: calc(100% + 6px);
+				right: 0;
+				min-width: 205px;
+				background: #ffffff;
+				border: 1px solid #cbd5e1;
+				border-radius: 10px;
+				box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
+				padding: 6px;
+				z-index: 1200;
+				display: flex;
+				flex-direction: column;
+				gap: 4px;
+			}
+			.chat-more-item {
+				width: 100%;
+				border: none;
+				background: transparent;
+				color: #1e293b;
+				padding: 8px 10px;
+				border-radius: 7px;
+				font-size: 0.8rem;
+				font-weight: 700;
+				text-align: left;
+				cursor: pointer;
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				white-space: nowrap;
+				transition: background 0.15s;
+			}
+			.chat-more-item:hover {
+				background: #f1f5f9;
+			}
+			.chat-more-item.active {
+				background: #075e54;
+				color: #ffffff;
+			}
+			.chat-more-divider {
+				height: 1px;
+				background: #e2e8f0;
+				margin: 2px 4px;
 			}
 			.chat-header {
 				background: #075e54;
@@ -2555,6 +2611,8 @@
 				display: inline-flex;
 				align-items: center;
 				gap: 2px;
+				white-space: nowrap;
+				flex-shrink: 0;
 				transition: background 0.15s;
 			}
 			.chat-action-btn:hover {
@@ -4055,23 +4113,68 @@
 								</button>
 							</div>
 							<div class="chat-topbar-actions">
-								<button
-									type="button"
-									id="chatSoundToggleBtn"
-									class="chat-header-btn"
-									onclick="toggleChatSound()"
-									title="Toggle Sound Alert"
-								>
-									🔔
-								</button>
-								<button
-									type="button"
-									class="chat-header-btn"
-									onclick="requestChatNotificationPermission()"
-									title="Enable Push Notifications"
-								>
-									📲
-								</button>
+								<div class="chat-more-wrap">
+									<button
+										type="button"
+										id="chatMoreMenuBtn"
+										class="chat-header-btn"
+										onclick="toggleChatMoreMenu(event)"
+										title="More Options"
+									>
+										⋮ More
+									</button>
+									<div id="chatMoreMenu" class="chat-more-menu" style="display: none;">
+										<button
+											type="button"
+											id="chatFilterBtn_BANK_PASSBOOK"
+											class="chat-more-item"
+											style="display: none;"
+											onclick="closeChatMoreMenu(); setChatFilter('BANK_PASSBOOK');"
+										>
+											🏦 Bank A/c 🔒
+										</button>
+										<div id="ownerManualBotReportWrap" style="display: none;">
+											<button
+												type="button"
+												id="ownerPostMorningBotBtn"
+												class="chat-more-item"
+												style="color: #92400e;"
+												onclick="closeChatMoreMenu(); triggerOwnerManualDailyBot('morning');"
+												title="Post Morning Opening Brief Now"
+											>
+												🌅 Morning Bot
+											</button>
+											<button
+												type="button"
+												id="ownerPostClosingBotBtn"
+												class="chat-more-item"
+												style="color: #5b21b6;"
+												onclick="closeChatMoreMenu(); triggerOwnerManualDailyBot('closing');"
+												title="Post Daily Business Closing Report Now"
+											>
+												🌙 Closing Bot
+											</button>
+										</div>
+										<div class="chat-more-divider"></div>
+										<button
+											type="button"
+											id="chatSoundToggleBtn"
+											class="chat-more-item"
+											onclick="toggleChatSound(); closeChatMoreMenu();"
+											title="Toggle Sound Alert"
+										>
+											🔔 Sound Alert: ON
+										</button>
+										<button
+											type="button"
+											class="chat-more-item"
+											onclick="closeChatMoreMenu(); requestChatNotificationPermission();"
+											title="Enable Push Notifications"
+										>
+											📲 Push Notifications
+										</button>
+									</div>
+								</div>
 								<button
 									type="button"
 									class="chat-close-btn"
@@ -4084,7 +4187,7 @@
 							</div>
 						</div>
 
-						<!-- Message Filter Pills: Cash Balance / Field Work / Office / Daily Reports / Bank A/c -->
+						<!-- Message Filter Pills: Single Clean Row (Cash / Field / Office / Reports) -->
 						<div class="chat-filter-bar">
 							<button
 								type="button"
@@ -4092,7 +4195,7 @@
 								class="chat-filter-pill active"
 								onclick="setChatFilter('CASH_BALANCE')"
 							>
-								💵 Cash Balance
+								💵 Cash
 							</button>
 							<button
 								type="button"
@@ -4100,7 +4203,7 @@
 								class="chat-filter-pill"
 								onclick="setChatFilter('FIELD_WORK')"
 							>
-								📍 Field Work
+								📍 Field
 							</button>
 							<button
 								type="button"
@@ -4116,42 +4219,8 @@
 								class="chat-filter-pill"
 								onclick="setChatFilter('DAILY_REPORTS')"
 							>
-								📋 Daily Reports
+								📋 Reports
 							</button>
-							<button
-								type="button"
-								id="chatFilterBtn_BANK_PASSBOOK"
-								class="chat-filter-pill"
-								style="display: none;"
-								onclick="setChatFilter('BANK_PASSBOOK')"
-							>
-								🏦 Bank A/c 🔒
-							</button>
-							<div
-								id="ownerManualBotReportWrap"
-								style="display: none; margin-left: auto; gap: 6px; align-items: center; flex-wrap: wrap;"
-							>
-								<button
-									type="button"
-									id="ownerPostMorningBotBtn"
-									class="chat-filter-pill"
-									style="background: #fef3c7; color: #92400e; border-color: #fde68a; font-weight: 700;"
-									onclick="triggerOwnerManualDailyBot('morning')"
-									title="Post Morning Opening Brief Now"
-								>
-									🌅 Morning Bot
-								</button>
-								<button
-									type="button"
-									id="ownerPostClosingBotBtn"
-									class="chat-filter-pill"
-									style="background: #ede9fe; color: #5b21b6; border-color: #ddd6fe; font-weight: 700;"
-									onclick="triggerOwnerManualDailyBot('closing')"
-									title="Post Daily Business Closing Report Now"
-								>
-									🌙 Closing Bot
-								</button>
-							</div>
 						</div>
 
 						<!-- Chat Message Scrollable Body -->
@@ -39867,10 +39936,32 @@ ${closingNote}`;
 				chatNotificationSoundEnabled = !chatNotificationSoundEnabled;
 				const btn = document.getElementById("chatSoundToggleBtn");
 				if (btn) {
-					btn.textContent = chatNotificationSoundEnabled ? "🔔" : "🔕";
+					btn.textContent = chatNotificationSoundEnabled ? "🔔 Sound Alert: ON" : "🔕 Sound Alert: OFF";
 				}
 				showToast(chatNotificationSoundEnabled ? "🔔 Chat sound alert turned ON" : "🔕 Chat sound alert MUTED");
 			}
+
+			function toggleChatMoreMenu(event) {
+				if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+				const menu = document.getElementById("chatMoreMenu");
+				if (!menu) return;
+				const isOpen = menu.style.display === "flex";
+				menu.style.display = isOpen ? "none" : "flex";
+			}
+
+			function closeChatMoreMenu() {
+				const menu = document.getElementById("chatMoreMenu");
+				if (menu) menu.style.display = "none";
+			}
+
+			document.addEventListener("click", (e) => {
+				const menu = document.getElementById("chatMoreMenu");
+				if (!menu || menu.style.display === "none") return;
+				const wrap = menu.closest(".chat-more-wrap");
+				if (wrap && !wrap.contains(e.target)) {
+					menu.style.display = "none";
+				}
+			});
 
 			function playChatNotificationSound() {
 				if (!chatNotificationSoundEnabled) return;
@@ -40142,7 +40233,7 @@ ${closingNote}`;
 				}
 				const bankBtn = document.getElementById("chatFilterBtn_BANK_PASSBOOK");
 				if (bankBtn) {
-					bankBtn.style.display = canSeeBankTab ? "inline-flex" : "none";
+					bankBtn.style.display = canSeeBankTab ? "flex" : "none";
 				}
 				["CASH_BALANCE", "FIELD_WORK", "OFFICE", "DAILY_REPORTS", "BANK_PASSBOOK"].forEach((f) => {
 					const el = document.getElementById(`chatFilterBtn_${f}`);
@@ -40150,9 +40241,17 @@ ${closingNote}`;
 						el.classList.toggle("active", currentChatFilter === f);
 					}
 				});
+				const moreBtn = document.getElementById("chatMoreMenuBtn");
+				if (moreBtn) {
+					moreBtn.style.outline = currentChatFilter === "BANK_PASSBOOK" ? "2px solid #fde68a" : "none";
+				}
+				const soundBtn = document.getElementById("chatSoundToggleBtn");
+				if (soundBtn) {
+					soundBtn.textContent = chatNotificationSoundEnabled ? "🔔 Sound Alert: ON" : "🔕 Sound Alert: OFF";
+				}
 				const ownerBotWrap = document.getElementById("ownerManualBotReportWrap");
 				if (ownerBotWrap) {
-					ownerBotWrap.style.display = isAdminLoggedIn ? "inline-flex" : "none";
+					ownerBotWrap.style.display = isAdminLoggedIn ? "block" : "none";
 				}
 			}
 
