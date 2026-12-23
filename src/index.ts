@@ -971,9 +971,9 @@ export default {
 					return jsonNoStore({ ok: false, error: "Invalid data URL format" }, 400);
 				}
 				const rawMime = (body.mimeType || match[1] || "image/jpeg").toLowerCase().trim();
-				const allowedMimes = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+				const allowedMimes = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"]);
 				if (!allowedMimes.has(rawMime)) {
-					return jsonNoStore({ ok: false, error: "Unsupported media type. Only JPEG, PNG, and WebP images are allowed." }, 400);
+					return jsonNoStore({ ok: false, error: "Unsupported media type. Only JPEG, PNG, WebP images and PDF files are allowed." }, 400);
 				}
 				const mimeType = rawMime === "image/jpg" ? "image/jpeg" : rawMime;
 				let bytes: Uint8Array;
