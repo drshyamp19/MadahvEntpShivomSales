@@ -11222,7 +11222,7 @@
 								align-items: center;
 								gap: 6px;
 							"
-							onclick="triggerDocumentPrint(lastActiveCreditReturnId ? 'Credit_Adjustment_Receipt' : 'Payment_Receipt')"
+							onclick="triggerDocumentPrint('Payment_Receipt')"
 						>
 							🖨️ Print
 						</button>
@@ -25049,7 +25049,6 @@ Thank you!`;
 				const col = state.collections.find((c) => c.id === colId || c.receiptNo === colId);
 				if (!col) return;
 				lastActiveColId = col.id;
-				lastActiveCreditReturnId = null;
 				const titleEl = document.getElementById("paymentReceiptModalTitle");
 				if (titleEl) titleEl.textContent = "Official Payment Receipt Preview";
 
@@ -27362,7 +27361,6 @@ Thank you!`;
 			// Legacy single-item showOrderSuccessModal removed; handled by multi-item modal above
 
 			let lastActiveColId = null;
-			let lastActiveCreditReturnId = null;
 
 			function buildPaymentReceiptWhatsAppText(col) {
 				if (!col) return "";
@@ -32018,7 +32016,6 @@ ${closingNote}`;
               <td class="text-right font-bold" style="color:#5b21b6;">${fmtINR(r.totalCreditAmt || 0)}</td>
               <td class="text-center" style="white-space:nowrap;">
                 <button type="button" class="btn btn-primary btn-sm" style="background:#6d28d9;" onclick="openCreditNote('${r.id}')">🧾 Credit Note</button>
-                <button type="button" class="btn btn-sm" style="background:#059669;color:#fff;font-weight:700;" onclick="openCreditAdjustmentReceipt('${r.id}')" title="Official Bill Adjustment Receipt (PDF / WhatsApp)">📄 Adj. Receipt</button>
                 <button type="button" class="btn btn-danger btn-sm" onclick="deleteSalesReturn('${r.id}')" title="Delete">🗑️</button>
               </td>
             </tr>
@@ -33350,7 +33347,6 @@ ${closingNote}`;
 							actions += `<span class="pill pill-green" style="margin-right:4px;">✅ Approved</span>`;
 							if (r.creditNoteId) {
 								actions += `<button type="button" class="btn btn-primary btn-sm" style="background:#6d28d9;" onclick="openCreditNote('${r.creditNoteId}')">🧾 CN</button> `;
-								actions += `<button type="button" class="btn btn-sm" style="background:#059669;color:#fff;font-weight:700;" onclick="openCreditAdjustmentReceipt('${r.creditNoteId}')" title="Official Bill Adjustment Receipt">📄 Adj. Receipt</button> `;
 							}
 						}
 						if (isAdminLoggedIn) {
@@ -34197,17 +34193,32 @@ ${closingNote}`;
 				showToast(`🗑️ Deleted Credit Note ${r.cnNo}`);
 			}
 
+			let currentPreviewCreditNoteId = null;
+
 			function openCreditNote(returnId) {
 				const r = (state.salesReturns || []).find((x) => x.id === returnId);
 				if (!r) return;
 				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
-				const party = state.parties.find((p) => p.id === r.partyId) || {
+				const isShivom = activeCompany === "SHIVOM";
+				const party = state.parties.find(
+					(p) =>
+						p.id === r.partyId ||
+						(p.name && r.partyName && p.name.trim().toUpperCase() === r.partyName.trim().toUpperCase()),
+				) || {
 					name: r.partyName,
 					area: "Nagpur",
 					mobile: "",
 					gstin: "",
 				};
+				const computedParty = (typeof getComputedParties === "function" ? getComputedParties() : []).find(
+					(p) =>
+						p.id === r.partyId ||
+						(p.name && r.partyName && p.name.trim().toUpperCase() === r.partyName.trim().toUpperCase()),
+				);
+				const netBal = computedParty ? Number(computedParty.netBalance || 0) : 0;
+				const creditAmt = Number(r.totalCreditAmt || 0);
 				const supply = getPartySupplyInfo(party);
+				const qrImg = getCompanyQrImage(activeCompany);
 				const logoHtml = co.hasLogo
 					? '<img src="' +
 						getCompanyLogo(activeCompany) +
@@ -34262,46 +34273,60 @@ ${closingNote}`;
               <td class="text-right">${Number(r.taxableAmt || 0).toFixed(2)}</td>
               <td class="text-center">${r.gstPct || 0}%</td>
               <td class="text-right">${supply.isInterState ? Number(r.igstAmt || 0).toFixed(2) : `${Number(r.cgstAmt || 0).toFixed(2)} + ${Number(r.sgstAmt || 0).toFixed(2)}`}</td>
-              <td class="text-right"><strong>₹${Number(r.totalCreditAmt || 0).toFixed(2)}</strong></td>
+              <td class="text-right"><strong>₹${creditAmt.toFixed(2)}</strong></td>
             </tr>
           </tbody>
         </table>
         <div style="border:1px solid #94a3b8;padding:7px 10px;margin-bottom:8px;font-size:11.5px;">
-          <strong>Credit Amount In Words:</strong> ${numberToWordsINR(r.totalCreditAmt || 0)}
+          <strong>Credit Amount In Words:</strong> ${numberToWordsINR(creditAmt)}
         </div>
-        <div class="inv-footer-grid">
-          <div class="inv-footer-box">
-            <strong>Adjustment Note:</strong><br/>
-            This Credit Note amount has been credited to the party's account ledger with ${co.name}.
+        <div class="inv-footer-grid" style="display:grid;grid-template-columns:1.25fr 0.75fr;gap:12px;margin-top:8px;">
+          <div class="inv-footer-box" style="display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;background:#f8fafc;">
+            <div>
+              <strong style="color:#5b21b6;">Account Status &amp; Ledger Balance:</strong><br/>
+              <div style="font-size:11px;color:#334155;margin-top:3px;">
+                Credit Note Adjusted: <strong style="color:#5b21b6;">-${fmtINR(creditAmt)}</strong>
+              </div>
+              <div style="font-size:12.5px;margin-top:3px;font-weight:700;color:#0f172a;">
+                Current Net Balance Due: <strong style="color:${netBal > 0 ? "#dc2626" : "#16a34a"};font-size:14px;">${fmtINR(netBal)}</strong>
+              </div>
+              <div style="font-size:10px;color:#475569;margin-top:4px;">
+                UPI ID: <strong>${isShivom ? "savitachaudhari43@okicici" : "madhaventerprises19@iob"}</strong>
+              </div>
+              <span style="font-size:9.5px;color:#64748b;">This Credit Note amount has been credited to the party's account ledger with ${co.name}.</span>
+            </div>
+            <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:4px 6px;border-radius:6px;background:#fff;">
+              <div style="font-size:9px;font-weight:800;color:#5b21b6;margin-bottom:2px;line-height:1.1;">Payment QR</div>
+              <img src="${qrImg}" alt="Verified UPI QR" style="width:110px;height:110px;object-fit:contain;display:block;margin:0 auto;" />
+              <div style="font-size:8.5px;font-weight:800;color:#0f172a;margin-top:2px;line-height:1.1;">Scan &amp; Pay Balance (UPI)</div>
+            </div>
           </div>
-          <div class="inv-footer-box" style="text-align:right;">
-            <strong>Total Credit: ₹${Number(r.totalCreditAmt || 0).toFixed(2)}</strong>
-            <div style="margin-top:24px;"><strong>For ${co.name}</strong><br/><span style="font-size:10px;color:#475569;">Authorized Signatory</span></div>
+          <div class="inv-footer-box" style="display:flex;flex-direction:column;justify-content:space-between;text-align:right;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;background:#f8fafc;">
+            <div>
+              <div style="font-size:10.5px;color:#475569;">Taxable: ₹${Number(r.taxableAmt || 0).toFixed(2)} | GST: ₹${Number(r.totalGst || 0).toFixed(2)}</div>
+              <strong style="font-size:13.5px;color:#5b21b6;">Total Credit: ₹${creditAmt.toFixed(2)}</strong>
+            </div>
+            <div style="margin-top:12px;">
+              <div style="margin-bottom:3px;">${renderVerifiedBadgeHtml("DIGITALLY VERIFIED CREDIT NOTE")}</div>
+              <div style="font-size:8.5px;color:#64748b;margin-bottom:4px;">This is a computer-generated Credit Note as per Rule 53 of CGST Rules, 2017.<br/>Valid without physical signature.</div>
+              <strong>For ${co.name}</strong><br/>
+              <span style="font-size:10px;color:#475569;">Authorized Signatory</span>
+            </div>
           </div>
         </div>
       `;
 				currentPreviewInvoiceOrderId = null;
+				lastActiveMemoOrderId = null;
+				currentPreviewCreditNoteId = r.id;
+				currentPreviewDocType = "CREDIT_NOTE";
+				const titleEl = document.getElementById("invoiceModalTitle");
+				if (titleEl) titleEl.textContent = "🧾 Official GST Credit Note Preview";
 				const waBtn = document.getElementById("invoiceWaShareBtn");
-				if (waBtn) waBtn.style.display = "none";
+				if (waBtn) waBtn.style.display = "inline-flex";
 				openModal("invoiceModal");
 			}
 
-			function findMatchingOrderForCreditNote(r) {
-				if (!r || !r.origInvNo) return null;
-				const ref = String(r.origInvNo).trim().toUpperCase();
-				if (!ref) return null;
-				return (state.orders || []).find((o) => {
-					const invNo = (typeof formatOfficialGstInvoiceNo === "function"
-						? formatOfficialGstInvoiceNo(o, activeCompany)
-						: ""
-					).trim().toUpperCase();
-					const memo = String(o.memoNo || "").trim().toUpperCase();
-					const ordNo = String(o.orderNo || "").trim().toUpperCase();
-					return (invNo && invNo === ref) || (memo && memo === ref) || (ordNo && ordNo === ref);
-				}) || null;
-			}
-
-			function buildCreditAdjustmentWhatsAppText(r) {
+			function buildCreditNoteWhatsAppText(r) {
 				if (!r) return "";
 				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
 				const computedParty = (
@@ -34313,160 +34338,40 @@ ${closingNote}`;
 				);
 				const netBal = computedParty ? Number(computedParty.netBalance || 0) : 0;
 				const creditAmt = Number(r.totalCreditAmt || 0);
-				const adjRef = r.origInvNo ? `Bill #${r.origInvNo}` : "Party Account Ledger";
+				const adjRef = r.origInvNo ? `Invoice #${r.origInvNo}` : "Party Account Ledger";
 
 				return `*${co.name}*
-📄 *Official Credit / Bill Adjustment Receipt*
+🧾 *Official GST Credit Note*
 -----------------------------
-*Receipt No:* #ADJ-${r.cnNo}
-*Credit Note Ref:* ${r.cnNo}
+*Credit Note No:* ${r.cnNo}
 *Date:* ${fmtDate(r.date)}
 *Dealer / Party:* ${r.partyName}
-*Adjusted Against:* ${adjRef}
+*Original Invoice Ref:* ${adjRef}
 *Returned Item:* ${r.productName || "-"} (${Number(r.qty || 0)} pcs - ${r.returnCondition || "Good"})
 ${r.reason ? `*Reason:* ${r.reason}\n` : ""}-----------------------------
-💰 *ADJUSTMENT SUMMARY:*
-• *Credit Adjusted:* -${fmtINR(creditAmt)}
+💰 *CREDIT & BALANCE SUMMARY:*
+• *Total Credit Adjusted:* -${fmtINR(creditAmt)}
 • *Current Net Balance Due:* ${fmtINR(netBal)}
 -----------------------------
-✅ This Credit Note amount has been officially adjusted in your account ledger.
+✅ This GST Credit Note has been officially credited to your account ledger.
 Thank you for your business!`;
 			}
 
-			function openCreditAdjustmentReceipt(returnId, silent = false) {
+			function shareCreditNoteWhatsApp(returnId) {
 				const r = (state.salesReturns || []).find((x) => x.id === returnId || x.cnNo === returnId);
-				if (!r) {
-					showToast("⚠️ Credit Note record not found.");
-					return;
-				}
-				lastActiveColId = null;
-				lastActiveCreditReturnId = r.id;
-
-				const titleEl = document.getElementById("paymentReceiptModalTitle");
-				if (titleEl) titleEl.textContent = "Official Credit / Bill Adjustment Receipt Preview";
-
+				if (!r) return;
 				const party = state.parties.find(
-					(p) => p.id === r.partyId || (p.name && r.partyName && p.name.trim().toUpperCase() === r.partyName.trim().toUpperCase()),
-				) || { name: r.partyName, area: "Nagpur", mobile: "", gstin: "" };
-
-				const computed = (typeof getComputedParties === "function" ? getComputedParties() : []).find(
-					(p) => p.id === r.partyId || (p.name && r.partyName && p.name.trim().toUpperCase() === r.partyName.trim().toUpperCase()),
-				);
-				const netBal = computed ? Number(computed.netBalance || 0) : 0;
-				const creditAmt = Number(r.totalCreditAmt || 0);
-				const matchedOrd = findMatchingOrderForCreditNote(r);
-				const origBillAmt = matchedOrd && typeof getOrderDispatchedAmount === "function"
-					? Number(getOrderDispatchedAmount(matchedOrd) || 0)
-					: 0;
-				const supply = typeof getPartySupplyInfo === "function" ? getPartySupplyInfo(party) : { gstin: party.gstin || "" };
-
-				const co = COMPANIES[activeCompany] || {
-					name: "MADHAV ENTERPRISES",
-					sub: "Wholesale Home & Kitchen Appliances",
-				};
-				const isShivom = activeCompany === "SHIVOM";
-				const themeColor = "#6d28d9";
-
-				const logoSrc = getCompanyLogo(activeCompany);
-				const logoHtml = co.hasLogo
-					? `<div style="display:flex;align-items:center;justify-content:center;min-width:130px;height:90px;padding:4px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
-             <img src="${logoSrc}" alt="Logo" style="max-height:82px;max-width:150px;object-fit:contain;display:block;" />
-           </div>`
-					: `<div style="font-size:2.4rem;">${isShivom ? "⚡" : "🏢"}</div>`;
-
-				const qrImg = getCompanyQrImage(activeCompany);
-				const adjTargetText = r.origInvNo
-					? `Invoice #${escapeHtml(r.origInvNo)}${origBillAmt > 0 ? ` (Bill Amt: ${fmtINR(origBillAmt)})` : ""}`
-					: "Party Account Ledger (Running Account)";
-
-				document.getElementById("receiptPrintArea").innerHTML = `
-        <div style="border:2px solid ${themeColor};padding:16px;border-radius:10px;background:#ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.06);box-sizing:border-box;width:100%;">
-          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid ${themeColor};padding-bottom:12px;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
-            <div style="display:flex;align-items:center;gap:12px;">
-              ${logoHtml}
-              <div>
-                <h2 style="margin:0;color:${themeColor};font-size:1.3rem;letter-spacing:0.5px;">${escapeHtml(co.name)}</h2>
-                <div style="font-size:0.8rem;color:#64748b;font-weight:600;">${escapeHtml(co.sub)}</div>
-                <div style="font-size:0.75rem;color:#64748b;">${co.gstin ? `State: 27-Maharashtra | <strong>GSTIN: ${escapeHtml(co.gstin)}</strong>` : "Nagpur, Maharashtra | Ph: 7499477581"}</div>
-              </div>
-            </div>
-            <div style="text-align:right;flex-shrink:0;">
-              <span style="background:${themeColor};color:#fff;font-size:0.74rem;font-weight:800;padding:4px 10px;border-radius:20px;display:inline-block;letter-spacing:0.5px;">
-                CREDIT / BILL ADJUSTMENT RECEIPT
-              </span>
-              <div style="font-size:1.05rem;font-weight:800;color:#0f172a;margin-top:4px;">Receipt #ADJ-${escapeHtml(r.cnNo)}</div>
-              <div style="font-size:0.78rem;color:#475569;">Credit Note Ref: <strong>${escapeHtml(r.cnNo)}</strong> | Date: <strong>${fmtDate(r.date)}</strong></div>
-            </div>
-          </div>
-
-          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:12px;background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:16px;">
-            <div>
-              <div style="font-size:0.72rem;color:#64748b;text-transform:uppercase;font-weight:700;">Credited To (Dealer / Party):</div>
-              <div style="font-size:1.05rem;font-weight:800;color:#0f172a;margin-top:2px;">${escapeHtml(party.name || r.partyName)}</div>
-              <div style="font-size:0.8rem;color:#475569;">📍 Area: <strong>${escapeHtml(party.area || "Nagpur")}</strong></div>
-              <div style="font-size:0.8rem;color:#475569;">📞 Mobile: <strong>${escapeHtml(party.mobile || "-")}</strong></div>
-              <div style="font-size:0.78rem;color:#475569;">GSTIN: <strong>${escapeHtml(supply.gstin || "Unregistered (B2C)")}</strong></div>
-            </div>
-            <div style="border-left:1px solid #cbd5e1;padding-left:12px;">
-              <div style="font-size:0.72rem;color:#64748b;text-transform:uppercase;font-weight:700;">Bill Adjustment &amp; Return Details:</div>
-              <div style="font-size:0.82rem;color:#0f172a;margin-top:4px;">Adjusted Against: <strong style="color:${themeColor};">${adjTargetText}</strong></div>
-              <div style="font-size:0.82rem;color:#0f172a;">Item: <strong>${escapeHtml(r.productName || "-")}</strong> (${Number(r.qty || 0)} pcs)</div>
-              <div style="font-size:0.82rem;color:#0f172a;">Condition: <strong>${escapeHtml(r.returnCondition || "Good")}</strong></div>
-              <div style="font-size:0.82rem;color:#475569;">Reason / Remark: <strong>${escapeHtml(r.reason || "Sales Return / Credit Adjustment")}</strong></div>
-            </div>
-          </div>
-
-          <div style="background:#f5f3ff;border:2px dashed #c4b5fd;border-radius:8px;padding:16px;text-align:center;margin-bottom:16px;">
-            <div style="font-size:0.8rem;color:#5b21b6;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Credit Amount Adjusted Against Account / Bill:</div>
-            <div style="font-size:2.2rem;font-weight:900;color:#6d28d9;margin:4px 0;">${fmtINR(creditAmt)}</div>
-            <div style="font-size:0.88rem;font-weight:700;color:#334155;font-style:italic;">"${numberToWordsINR(creditAmt)}"</div>
-            <div style="font-size:0.75rem;color:#475569;margin-top:6px;">
-              (Taxable: ${fmtINR(r.taxableAmt || 0)} + GST Reversed: ${fmtINR(r.totalGst || 0)} @ ${Number(r.gstPct || 0)}%)
-            </div>
-          </div>
-
-          <div style="display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:12px 14px;border-radius:6px;border:1px solid #cbd5e1;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
-            <div>
-              <div style="font-size:0.75rem;color:#64748b;font-weight:700;text-transform:uppercase;">Account Status &amp; Ledger Balance:</div>
-              <div style="margin-top:4px;font-size:0.85rem;color:#334155;">
-                Credit Note Adjustment Applied: <strong style="color:#6d28d9;">-${fmtINR(creditAmt)}</strong>
-              </div>
-              <div style="margin-top:3px;">
-                Current Net Balance Due: <strong style="font-size:1.15rem;color:${netBal > 0 ? "#dc2626" : "#16a34a"};">${fmtINR(netBal)}</strong>
-              </div>
-              <div style="font-size:0.73rem;color:#64748b;margin-top:3px;">
-                This Credit Note is officially settled in ${escapeHtml(co.name)} party ledger.
-              </div>
-            </div>
-            <div style="text-align:center;padding:4px 8px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;display:flex;align-items:center;gap:8px;">
-              <img src="${qrImg}" alt="QR Code" style="width:115px;height:115px;object-fit:contain;display:block;" />
-              <div style="text-align:left;font-size:0.72rem;line-height:1.2;">
-                <strong style="color:${themeColor};">Scan to Pay Balance</strong><br/>
-                <span style="font-size:0.68rem;color:#475569;">${isShivom ? "UPI: savitachaudhari43@okicici" : "UPI: madhaventerprises19@iob"}</span><br/>
-                <span style="font-size:0.68rem;color:#64748b;">GPay / PhonePe / Paytm</span>
-              </div>
-            </div>
-          </div>
-
-          <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:20px;padding-top:14px;border-top:1px solid #cbd5e1;">
-            <div style="font-size:0.75rem;color:#64748b;line-height:1.5;">
-              <div>${renderVerifiedBadgeHtml("DIGITALLY VERIFIED CREDIT ADJUSTMENT RECEIPT")}</div>
-              <div>• Official proof of bill/account adjustment against Credit Note <strong>${escapeHtml(r.cnNo)}</strong>.</div>
-              <div>• Computer-generated receipt, valid without physical signature.</div>
-            </div>
-            <div style="text-align:center;">
-              <div style="font-size:0.85rem;font-weight:700;color:#0f172a;">For ${escapeHtml(co.name)}</div>
-              <div style="margin-top:4px;font-size:0.75rem;font-weight:700;color:${themeColor};border:1px solid ${themeColor};padding:2px 8px;border-radius:4px;background:#f5f3ff;">
-                DIGITALLY AUTHORIZED
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-
-				if (!silent) {
-					openModal("paymentReceiptModal");
-				}
+					(p) =>
+						p.id === r.partyId ||
+						(p.name && r.partyName && p.name.trim().toUpperCase() === r.partyName.trim().toUpperCase()),
+				) || { name: r.partyName, area: "Nagpur", mobile: "" };
+				const cleanPhone = (party.mobile || "").replace(/\D/g, "");
+				const msg = buildCreditNoteWhatsAppText(r);
+				const waUrl =
+					cleanPhone.length >= 10
+						? `https://wa.me/91${cleanPhone.slice(-10)}?text=${encodeURIComponent(msg)}`
+						: `https://wa.me/?text=${encodeURIComponent(msg)}`;
+				window.open(waUrl, "_blank");
 			}
 
 			// ==================== DAILY EXPENSES, REIMBURSEMENTS, ADVANCES & PROFIT TRACKER ====================
@@ -39209,6 +39114,8 @@ Thank you for your business!`;
 						currentPreviewInvoiceOrderId ||
 						(lastActiveOrd && lastActiveOrd.id);
 					if (targetId) shareDeliveryChallanWhatsApp(targetId);
+				} else if (currentPreviewDocType === "CREDIT_NOTE") {
+					if (currentPreviewCreditNoteId) shareCreditNoteWhatsApp(currentPreviewCreditNoteId);
 				} else {
 					shareCurrentInvoiceWhatsApp();
 				}
@@ -39332,23 +39239,6 @@ Thank you for your business!`;
 			}
 
 			async function shareCurrentReceiptWhatsApp(colId) {
-				if (!colId && lastActiveCreditReturnId) {
-					const r = (state.salesReturns || []).find(
-						(x) => x.id === lastActiveCreditReturnId || x.cnNo === lastActiveCreditReturnId,
-					);
-					if (!r) return;
-					const party = state.parties.find(
-						(p) => p.id === r.partyId || (p.name && r.partyName && p.name.trim().toUpperCase() === r.partyName.trim().toUpperCase()),
-					) || { name: r.partyName, area: "Nagpur", mobile: "" };
-					const cleanPhone = (party.mobile || "").replace(/\D/g, "");
-					const msg = buildCreditAdjustmentWhatsAppText(r);
-					const waUrl =
-						cleanPhone.length >= 10
-							? `https://wa.me/91${cleanPhone.slice(-10)}?text=${encodeURIComponent(msg)}`
-							: `https://wa.me/?text=${encodeURIComponent(msg)}`;
-					window.open(waUrl, "_blank");
-					return;
-				}
 				const targetId = colId || lastActiveColId;
 				if (!targetId) return;
 				const col = state.collections.find((c) => c.id === targetId || c.receiptNo === targetId);
@@ -39439,6 +39329,18 @@ Thank you for your business!`;
 			}
 
 			async function openInvoicePdfBlob(orderId) {
+				if (!orderId && currentPreviewDocType === "CREDIT_NOTE" && currentPreviewCreditNoteId) {
+					const r = (state.salesReturns || []).find((x) => x.id === currentPreviewCreditNoteId);
+					if (!r) {
+						showToast("⚠️ Credit Note not found.");
+						return;
+					}
+					const element = document.getElementById("invoicePrintArea");
+					if (!element) return;
+					const safeCn = String(r.cnNo || r.id).replace(/[^a-zA-Z0-9_-]/g, "_");
+					await downloadCleanPdfWithStatus(element, `Credit_Note_${safeCn}.pdf`, "invoiceViewPdfBtn");
+					return;
+				}
 				const targetId =
 					orderId ||
 					currentPreviewInvoiceOrderId ||
@@ -39467,21 +39369,6 @@ Thank you for your business!`;
 			}
 
 			async function openReceiptPdfBlob(colId) {
-				if (!colId && lastActiveCreditReturnId) {
-					const r = (state.salesReturns || []).find(
-						(x) => x.id === lastActiveCreditReturnId || x.cnNo === lastActiveCreditReturnId,
-					);
-					if (!r) {
-						showToast("⚠️ Credit adjustment receipt not found.");
-						return;
-					}
-					openCreditAdjustmentReceipt(r.id, true);
-					const element = document.getElementById("receiptPrintArea");
-					if (!element) return;
-					const safeCn = String(r.cnNo || r.id).replace(/[^a-zA-Z0-9_-]/g, "_");
-					await downloadCleanPdfWithStatus(element, `Credit_Adjustment_Receipt_${safeCn}.pdf`, "receiptViewPdfBtn");
-					return;
-				}
 				const targetId = colId || lastActiveColId;
 				if (!targetId) {
 					showToast("⚠️ Receipt not found.");
