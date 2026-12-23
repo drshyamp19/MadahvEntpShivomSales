@@ -4980,16 +4980,175 @@
 				<!-- ==================== ADMIN TAB 2: INWARD STOCK ==================== -->
 				<section id="tab-admin-stock" class="tab-panel">
 					<div class="card">
-						<div class="card-header">
+						<div class="card-header" style="flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;">
 							<div>
 								<span class="card-title">Add New Purchase / Inward Stock Entry (with GST ITC)</span>
 								<div style="font-size: 0.75rem; color: var(--muted); margin-top: 2px">
-									Adds inward stock and optionally records Supplier Purchase Bill for Monthly Input
-									Tax Credit (ITC)
+									Adds inward stock and records Supplier Purchase Bill for Monthly Input Tax Credit (ITC) &amp; Supplier Ledger
 								</div>
 							</div>
+							<div style="display: flex; gap: 6px; flex-wrap: wrap;">
+								<button
+									type="button"
+									id="btnPurchaseModeMulti"
+									class="btn btn-primary btn-sm"
+									style="font-weight: 700;"
+									onclick="switchPurchaseEntryMode('multi')"
+								>
+									🧾 Multi-Item Purchase Bill
+								</button>
+								<button
+									type="button"
+									id="btnPurchaseModeSingle"
+									class="btn btn-outline btn-sm"
+									style="font-weight: 700;"
+									onclick="switchPurchaseEntryMode('single')"
+								>
+									📥 Single Item Entry
+								</button>
+							</div>
 						</div>
-						<form class="form-grid" onsubmit="handleInwardStock(event)">
+
+						<!-- MULTI-ITEM PURCHASE BILL FORM -->
+						<form id="multiPurchaseBillForm" onsubmit="handleSaveMultiPurchaseBill(event)">
+							<div class="form-grid" style="margin-bottom: 12px;">
+								<div class="form-group">
+									<label>Purchase Bill Date *</label>
+									<input type="date" id="mpBillDate" class="form-control" required />
+								</div>
+								<div class="form-group">
+									<label>Supplier Name *</label>
+									<input
+										type="text"
+										id="mpSupplierName"
+										list="supplierDatalist"
+										autocomplete="off"
+										class="form-control"
+										placeholder="Select or type supplier..."
+										onfocus="populateSupplierDatalist()"
+										oninput="onMultiPurSupplierInput()"
+										required
+									/>
+								</div>
+								<div class="form-group">
+									<label>Supplier GSTIN (15-Char, Optional)</label>
+									<input
+										type="text"
+										id="mpSupplierGstin"
+										class="form-control"
+										maxlength="15"
+										placeholder="e.g. 06AADCS9633D1ZE"
+										style="text-transform: uppercase"
+										oninput="recalcMultiPurchaseTotals()"
+									/>
+								</div>
+								<div class="form-group">
+									<label>Purchase Bill / Invoice No.</label>
+									<input
+										type="text"
+										id="mpBillNo"
+										class="form-control"
+										placeholder="e.g. RASOI/26-27/2007"
+									/>
+								</div>
+								<div class="form-group">
+									<label>Round Off (₹)</label>
+									<input
+										type="number"
+										id="mpRoundOff"
+										class="form-control"
+										step="0.01"
+										value="0"
+										placeholder="e.g. -0.12"
+										oninput="recalcMultiPurchaseTotals()"
+									/>
+								</div>
+							</div>
+
+							<div class="table-wrap" style="border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">
+								<table style="min-width: 820px;">
+									<thead>
+										<tr>
+											<th style="width: 36px;">#</th>
+											<th style="min-width: 220px;">Product Name *</th>
+											<th style="width: 110px;">SKU Code</th>
+											<th style="width: 105px;">HSN</th>
+											<th style="width: 85px;">Qty *</th>
+											<th style="width: 110px;">Rate (₹)</th>
+											<th style="width: 90px;">GST %</th>
+											<th class="text-right" style="width: 120px;">Line Total</th>
+											<th style="width: 44px;"></th>
+										</tr>
+									</thead>
+									<tbody id="mpItemsTableBody"></tbody>
+								</table>
+							</div>
+
+							<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+								<div style="display: flex; gap: 8px; flex-wrap: wrap;">
+									<button
+										type="button"
+										class="btn btn-outline btn-sm"
+										style="font-weight: 700; color: #0f766e; border-color: #99f6e4; background: #f0fdfa;"
+										onclick="addMultiPurchaseRow(1)"
+									>
+										+ Add Row
+									</button>
+									<button
+										type="button"
+										class="btn btn-outline btn-sm"
+										style="font-weight: 700;"
+										onclick="addMultiPurchaseRow(5)"
+									>
+										+ Add 5 Rows
+									</button>
+								</div>
+								<div style="font-size: 0.76rem; color: var(--muted);">
+									Tip: For free/scheme items (e.g. 9+3), add a separate row with Rate = <strong>0</strong>.
+								</div>
+							</div>
+
+							<div
+								id="mpBillSummaryBox"
+								style="
+									font-size: 0.82rem;
+									color: #0f766e;
+									background: #f0fdfa;
+									border: 1px solid #99f6e4;
+									border-radius: 8px;
+									padding: 10px 14px;
+									margin-bottom: 12px;
+									display: flex;
+									justify-content: space-between;
+									align-items: center;
+									flex-wrap: wrap;
+									gap: 10px;
+								"
+							>
+								<div id="mpSummaryLeft">Items: <strong>0</strong> | Total Qty: <strong>0</strong></div>
+								<div id="mpSummaryRight">Taxable: <strong>₹0.00</strong> | GST: <strong>₹0.00</strong> | Round Off: <strong>₹0.00</strong> | <strong>Grand Total: ₹0.00</strong></div>
+							</div>
+
+							<div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+								<button
+									type="button"
+									class="btn btn-outline"
+									onclick="resetMultiPurchaseForm()"
+								>
+									Clear Form
+								</button>
+								<button
+									type="submit"
+									class="btn btn-success"
+									style="font-weight: 700; padding: 10px 22px;"
+								>
+									💾 Save Multi-Item Purchase Bill (Stock + ITC + Ledger)
+								</button>
+							</div>
+						</form>
+
+						<!-- SINGLE ITEM INWARD FORM (LEGACY / QUICK ENTRY) -->
+						<form id="singlePurchaseInwardForm" class="form-grid" style="display: none;" onsubmit="handleInwardStock(event)">
 							<div class="form-group custom-autocomplete-wrap" style="grid-column: span 2">
 								<label>Select Product *</label>
 								<input
@@ -16317,6 +16476,7 @@
 					if (typeof renderReplacementsTab === "function") renderReplacementsTab();
 				} else if (tabId === "admin-stock") {
 					if (typeof renderStockTable === "function") renderStockTable();
+					if (typeof initMultiPurchaseForm === "function") initMultiPurchaseForm();
 				} else if (tabId === "admin-expenses") {
 					if (typeof renderExpensesTab === "function") renderExpensesTab();
 				} else if (tabId === "admin-gst") {
@@ -28274,6 +28434,388 @@ ${closingNote}`;
 					itcSaved
 						? `✅ Added +${qty} units to ${rawProd.name} & recorded Purchase ITC bill!`
 						: `✅ Added +${qty} units to ${rawProd.name}`,
+				);
+			}
+
+			// ==================== MULTI-ITEM PURCHASE BILL ENTRY ====================
+			function switchPurchaseEntryMode(mode) {
+				const multiForm = document.getElementById("multiPurchaseBillForm");
+				const singleForm = document.getElementById("singlePurchaseInwardForm");
+				const btnMulti = document.getElementById("btnPurchaseModeMulti");
+				const btnSingle = document.getElementById("btnPurchaseModeSingle");
+				const isMulti = mode !== "single";
+				if (multiForm) multiForm.style.display = isMulti ? "block" : "none";
+				if (singleForm) singleForm.style.display = isMulti ? "none" : "grid";
+				if (btnMulti) {
+					btnMulti.className = isMulti ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+				}
+				if (btnSingle) {
+					btnSingle.className = !isMulti ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+				}
+				if (isMulti) initMultiPurchaseForm();
+			}
+
+			function initMultiPurchaseForm() {
+				const dateEl = document.getElementById("mpBillDate");
+				if (dateEl && !dateEl.value) dateEl.value = getLocalTodayStr();
+				const tbody = document.getElementById("mpItemsTableBody");
+				if (tbody && tbody.children.length === 0) {
+					addMultiPurchaseRow(1);
+				}
+				if (typeof populateSupplierDatalist === "function") populateSupplierDatalist();
+				recalcMultiPurchaseTotals();
+			}
+
+			function resetMultiPurchaseForm() {
+				const form = document.getElementById("multiPurchaseBillForm");
+				if (form) form.reset();
+				const dateEl = document.getElementById("mpBillDate");
+				if (dateEl) dateEl.value = getLocalTodayStr();
+				const roEl = document.getElementById("mpRoundOff");
+				if (roEl) roEl.value = "0";
+				const tbody = document.getElementById("mpItemsTableBody");
+				if (tbody) tbody.innerHTML = "";
+				addMultiPurchaseRow(1);
+				recalcMultiPurchaseTotals();
+			}
+
+			function onMultiPurSupplierInput() {
+				const val = (document.getElementById("mpSupplierName")?.value || "").trim().toLowerCase();
+				if (!val || typeof computeSupplierSummaries !== "function") return;
+				const match = computeSupplierSummaries().find((r) => r.name.toLowerCase() === val);
+				const gstInp = document.getElementById("mpSupplierGstin");
+				if (match && match.gstin && gstInp && !gstInp.value.trim()) {
+					gstInp.value = match.gstin;
+				}
+				recalcMultiPurchaseTotals();
+			}
+
+			function addMultiPurchaseRow(count = 1) {
+				const tbody = document.getElementById("mpItemsTableBody");
+				if (!tbody) return;
+				const n = Math.max(1, Number(count) || 1);
+				for (let i = 0; i < n; i++) {
+					const tr = document.createElement("tr");
+					tr.className = "mp-item-row";
+					tr.innerHTML = `
+						<td class="mp-row-num" style="font-weight:700;color:var(--muted);text-align:center;"></td>
+						<td>
+							<input type="text" class="form-control mp-prod-name" list="productDatalist" placeholder="Type product or SKU..." autocomplete="off" oninput="onMultiPurProdInput(this)" onchange="onMultiPurProdInput(this)" />
+						</td>
+						<td>
+							<input type="text" class="form-control mp-sku" maxlength="32" placeholder="SKU" />
+						</td>
+						<td>
+							<input type="text" class="form-control mp-hsn" maxlength="12" placeholder="HSN" />
+						</td>
+						<td>
+							<input type="number" class="form-control font-bold mp-qty" min="1" step="1" placeholder="Qty" oninput="recalcMultiPurchaseTotals()" />
+						</td>
+						<td>
+							<input type="number" class="form-control mp-rate" min="0" step="0.01" placeholder="Rate" oninput="recalcMultiPurchaseTotals()" />
+						</td>
+						<td>
+							<select class="form-control mp-gst" onchange="recalcMultiPurchaseTotals()">
+								<option value="5">5%</option>
+								<option value="12">12%</option>
+								<option value="18" selected>18%</option>
+								<option value="28">28%</option>
+								<option value="0">0%</option>
+							</select>
+						</td>
+						<td class="text-right mp-line-total" style="font-weight:700;color:#0f172a;">₹0.00</td>
+						<td style="text-align:center;">
+							<button type="button" class="btn btn-outline btn-sm" style="padding:3px 8px;color:#dc2626;border-color:#fecaca;" onclick="removeMultiPurchaseRow(this)" title="Remove row">✕</button>
+						</td>
+					`;
+					tbody.appendChild(tr);
+				}
+				renumberMultiPurchaseRows();
+			}
+
+			function removeMultiPurchaseRow(btn) {
+				const tbody = document.getElementById("mpItemsTableBody");
+				if (!tbody) return;
+				const tr = btn && btn.closest("tr");
+				if (!tr) return;
+				if (tbody.querySelectorAll("tr.mp-item-row").length <= 1) {
+					tr.querySelectorAll("input").forEach((inp) => {
+						inp.value = "";
+					});
+					const gstSel = tr.querySelector(".mp-gst");
+					if (gstSel) gstSel.value = "18";
+				} else {
+					tr.remove();
+				}
+				renumberMultiPurchaseRows();
+				recalcMultiPurchaseTotals();
+			}
+
+			function renumberMultiPurchaseRows() {
+				const rows = document.querySelectorAll("#mpItemsTableBody tr.mp-item-row");
+				rows.forEach((tr, idx) => {
+					const numCell = tr.querySelector(".mp-row-num");
+					if (numCell) numCell.textContent = String(idx + 1);
+				});
+			}
+
+			function findProductByNameOrSku(val) {
+				const clean = String(val || "").trim();
+				if (!clean) return null;
+				const byName = findProductByName(clean);
+				if (byName) return byName;
+				const low = clean.toLowerCase();
+				return (state.products || []).find((p) => p && p.code && String(p.code).trim().toLowerCase() === low) || null;
+			}
+
+			function onMultiPurProdInput(inp) {
+				const tr = inp && inp.closest("tr");
+				if (!tr) return;
+				const prod = findProductByNameOrSku(inp.value);
+				if (prod) {
+					const skuInp = tr.querySelector(".mp-sku");
+					const hsnInp = tr.querySelector(".mp-hsn");
+					const gstSel = tr.querySelector(".mp-gst");
+					if (skuInp && prod.code) skuInp.value = String(prod.code);
+					if (hsnInp && prod.hsn) hsnInp.value = String(prod.hsn);
+					if (gstSel && prod.gst != null) {
+						const hasOpt = Array.from(gstSel.options).some((o) => Number(o.value) === Number(prod.gst));
+						if (hasOpt) gstSel.value = String(prod.gst);
+					}
+				}
+				recalcMultiPurchaseTotals();
+			}
+
+			function recalcMultiPurchaseTotals() {
+				const rows = document.querySelectorAll("#mpItemsTableBody tr.mp-item-row");
+				let activeItems = 0;
+				let totalQty = 0;
+				let totalTaxable = 0;
+				let totalGst = 0;
+
+				rows.forEach((tr) => {
+					const name = (tr.querySelector(".mp-prod-name")?.value || "").trim();
+					const qty = Number(tr.querySelector(".mp-qty")?.value || 0);
+					const rate = Number(tr.querySelector(".mp-rate")?.value || 0);
+					const gstPct = Number(tr.querySelector(".mp-gst")?.value || 0);
+					const lineTaxable = qty > 0 && rate >= 0 ? Number((qty * rate).toFixed(2)) : 0;
+					const lineGst = Number((lineTaxable * (gstPct / 100)).toFixed(2));
+					const lineTotal = Number((lineTaxable + lineGst).toFixed(2));
+
+					const totalCell = tr.querySelector(".mp-line-total");
+					if (totalCell) totalCell.textContent = fmtINR(lineTotal);
+
+					if (name || qty > 0) {
+						if (qty > 0) activeItems++;
+						totalQty += qty > 0 ? qty : 0;
+						totalTaxable += lineTaxable;
+						totalGst += lineGst;
+					}
+				});
+
+				const roundOff = Number(document.getElementById("mpRoundOff")?.value || 0);
+				const supGstin = (document.getElementById("mpSupplierGstin")?.value || "").trim().toUpperCase();
+				const isInter = isValidGstin(supGstin) ? supGstin.slice(0, 2) !== "27" : false;
+				const grandTotal = Number((totalTaxable + totalGst + roundOff).toFixed(2));
+
+				const leftEl = document.getElementById("mpSummaryLeft");
+				const rightEl = document.getElementById("mpSummaryRight");
+				if (leftEl) {
+					leftEl.innerHTML = `Items: <strong>${activeItems}</strong> | Total Qty: <strong>${totalQty}</strong>`;
+				}
+				if (rightEl) {
+					const gstLabel = isInter
+						? `IGST: <strong>${fmtINR(totalGst)}</strong>`
+						: `CGST+SGST: <strong>${fmtINR(totalGst)}</strong>`;
+					rightEl.innerHTML = `Taxable: <strong>${fmtINR(totalTaxable)}</strong> | ${gstLabel} | Round Off: <strong>${fmtINR(roundOff)}</strong> | <strong style="font-size:0.92rem;">Grand Total: ${fmtINR(grandTotal)}</strong>`;
+				}
+			}
+
+			async function handleSaveMultiPurchaseBill(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("Only Owner can add stock & purchase bills.");
+					return;
+				}
+				const billDate = (document.getElementById("mpBillDate")?.value || "").trim() || getLocalTodayStr();
+				const supplierName = (document.getElementById("mpSupplierName")?.value || "").trim();
+				const supplierGstin = (document.getElementById("mpSupplierGstin")?.value || "").trim().toUpperCase();
+				let billNo = (document.getElementById("mpBillNo")?.value || "").trim();
+				const roundOff = Number(document.getElementById("mpRoundOff")?.value || 0);
+
+				if (!supplierName) {
+					alert("Please enter Supplier Name.");
+					document.getElementById("mpSupplierName")?.focus();
+					return;
+				}
+				if (supplierGstin && !isValidGstin(supplierGstin)) {
+					alert("Invalid 15-character Supplier GSTIN format! Example: 06AADCS9633D1ZE (or leave blank).");
+					document.getElementById("mpSupplierGstin")?.focus();
+					return;
+				}
+
+				const rowEls = Array.from(document.querySelectorAll("#mpItemsTableBody tr.mp-item-row"));
+				const parsedRows = [];
+				for (let i = 0; i < rowEls.length; i++) {
+					const tr = rowEls[i];
+					const prodInput = (tr.querySelector(".mp-prod-name")?.value || "").trim();
+					const skuVal = (tr.querySelector(".mp-sku")?.value || "").trim();
+					const hsnVal = (tr.querySelector(".mp-hsn")?.value || "").trim();
+					const qty = Number(tr.querySelector(".mp-qty")?.value || 0);
+					const rateRaw = tr.querySelector(".mp-rate")?.value;
+					const rate = rateRaw === "" || rateRaw == null ? 0 : Number(rateRaw);
+					const gstPct = Number(tr.querySelector(".mp-gst")?.value || 0);
+
+					if (!prodInput && !qty) continue;
+					if (!prodInput) {
+						alert(`Row ${i + 1}: Please enter Product Name.`);
+						tr.querySelector(".mp-prod-name")?.focus();
+						return;
+					}
+					if (!qty || qty <= 0) {
+						alert(`Row ${i + 1} (${prodInput}): Please enter a valid Qty > 0.`);
+						tr.querySelector(".mp-qty")?.focus();
+						return;
+					}
+					if (rate < 0 || isNaN(rate)) {
+						alert(`Row ${i + 1} (${prodInput}): Rate cannot be negative.`);
+						tr.querySelector(".mp-rate")?.focus();
+						return;
+					}
+					parsedRows.push({ prodInput, skuVal, hsnVal, qty, rate, gstPct });
+				}
+
+				if (parsedRows.length === 0) {
+					alert("Please add at least 1 item row with Product Name and Qty.");
+					return;
+				}
+
+				const newItemsToCreate = [];
+				parsedRows.forEach((r) => {
+					const existing = findProductByNameOrSku(r.prodInput);
+					if (!existing && !newItemsToCreate.some((x) => x.prodInput.toLowerCase() === r.prodInput.toLowerCase())) {
+						newItemsToCreate.push(r);
+					}
+				});
+
+				if (newItemsToCreate.length > 0) {
+					const previewNames = newItemsToCreate.slice(0, 6).map((x) => `• ${x.prodInput}`).join("\n");
+					const moreTxt = newItemsToCreate.length > 6 ? `\n...and ${newItemsToCreate.length - 6} more` : "";
+					const okCreate = confirm(
+						`${newItemsToCreate.length} product(s) were not found in Product Master:\n${previewNames}${moreTxt}\n\nCreate them automatically as new SKUs and save this Purchase Bill?`,
+					);
+					if (!okCreate) return;
+				}
+
+				if (!billNo) {
+					let maxPurNum = 99;
+					const scanPur = (val) => {
+						const s = String(val || "").trim();
+						if (!/^PUR-\d+$/i.test(s)) return;
+						const m = s.match(/(\d+)$/);
+						if (m) {
+							const num = parseInt(m[1], 10);
+							if (!isNaN(num) && num > maxPurNum) maxPurNum = num;
+						}
+					};
+					(state.purchaseBills || []).forEach((b) => scanPur(b && b.billNo));
+					(state.trash || []).forEach((t) => {
+						if (t && t.originalCollection === "purchaseBills" && t.data) scanPur(t.data.billNo);
+					});
+					const hwPur = Number(state.settings?.numberHighWater?.purNo || 0);
+					if (hwPur > maxPurNum) maxPurNum = hwPur;
+					billNo = "PUR-" + String(maxPurNum + 1);
+				}
+
+				const supStateCode = isValidGstin(supplierGstin) ? supplierGstin.slice(0, 2) : "27";
+				const isInterState = supStateCode !== "27";
+				const supplyType = isInterState ? "Inter-State (IGST)" : "Intra-State (CGST+SGST)";
+				const baseTs = Date.now();
+				const updatedProductsMap = {};
+				const billRecords = [];
+
+				for (let i = 0; i < parsedRows.length; i++) {
+					const r = parsedRows[i];
+					let rawProd = findProductByNameOrSku(r.prodInput);
+					if (rawProd) {
+						rawProd = state.products.find((p) => p.id === rawProd.id) || rawProd;
+						rawProd.inwardStock = Number(rawProd.inwardStock || 0) + r.qty;
+						if (r.skuVal && r.skuVal !== rawProd.code) rawProd.code = r.skuVal;
+						if (r.hsnVal && r.hsnVal !== rawProd.hsn) rawProd.hsn = r.hsnVal;
+						updatedProductsMap[rawProd.id] = rawProd;
+					} else {
+						const effectiveHsn = r.hsnVal || "85166000";
+						const effectiveSku = r.skuVal || "PR" + String(baseTs + i).slice(-4);
+						rawProd = {
+							id: generateNextProductId(),
+							code: effectiveSku,
+							group: "Kitchen Appliances",
+							name: r.prodInput,
+							hsn: effectiveHsn,
+							mrp: r.rate || 0,
+							rate: r.rate || 0,
+							gst: r.gstPct,
+							scheme: "Nett Billing !!!",
+							lowStockLimit: 3,
+							openingStock: 0,
+							inwardStock: r.qty,
+						};
+						state.products.push(rawProd);
+						updatedProductsMap[rawProd.id] = rawProd;
+					}
+
+					const taxableAmt = Number((r.qty * r.rate).toFixed(2));
+					const totalGst = Number((taxableAmt * (r.gstPct / 100)).toFixed(2));
+					const igstAmt = isInterState ? totalGst : 0;
+					const cgstAmt = isInterState ? 0 : Number((totalGst / 2).toFixed(2));
+					const sgstAmt = isInterState ? 0 : Number((totalGst - cgstAmt).toFixed(2));
+					const lineTotalAmt = Number((taxableAmt + totalGst).toFixed(2));
+
+					billRecords.push({
+						id: `PB_${baseTs}_${i}`,
+						date: billDate,
+						billNo,
+						supplierName,
+						supplierGstin,
+						supplyType,
+						productId: rawProd.id,
+						productCode: rawProd.code || "",
+						productName: rawProd.name,
+						hsn: r.hsnVal || rawProd.hsn || "85166000",
+						qty: r.qty,
+						rate: r.rate,
+						taxableAmt,
+						gstPct: r.gstPct,
+						cgstAmt,
+						sgstAmt,
+						igstAmt,
+						totalGst,
+						totalAmt: lineTotalAmt,
+					});
+				}
+
+				if (roundOff !== 0 && billRecords.length > 0) {
+					const targetIdx = billRecords.findIndex((b) => b.totalAmt > 0);
+					const idxToAdjust = targetIdx >= 0 ? targetIdx : billRecords.length - 1;
+					billRecords[idxToAdjust].roundOff = roundOff;
+					billRecords[idxToAdjust].totalAmt = Number((billRecords[idxToAdjust].totalAmt + roundOff).toFixed(2));
+				}
+
+				for (const prodObj of Object.values(updatedProductsMap)) {
+					await saveRecord("products", prodObj);
+				}
+				if (!state.purchaseBills) state.purchaseBills = [];
+				for (const rec of billRecords) {
+					await saveRecord("purchaseBills", rec);
+				}
+
+				const totalUnits = parsedRows.reduce((s, r) => s + r.qty, 0);
+				const grandTotal = billRecords.reduce((s, b) => s + Number(b.totalAmt || 0), 0);
+				resetMultiPurchaseForm();
+				if (typeof populateSupplierDatalist === "function") populateSupplierDatalist();
+				if (typeof renderStockTable === "function") renderStockTable();
+				showToast(
+					`✅ Saved Bill #${billNo} (${parsedRows.length} items, ${totalUnits} units, ${fmtINR(grandTotal)}) — Stock, GST ITC & Supplier Ledger updated!`,
 				);
 			}
 
