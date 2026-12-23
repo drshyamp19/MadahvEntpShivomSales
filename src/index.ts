@@ -924,19 +924,22 @@ export default {
 					result = await getLedgerStub(co).getPublicDocument(co, viewType, id, null, null);
 				}
 
-				if (result && result.found && (result.order || result.collection)) {
+				if (result && result.found && (result.order || result.collection || result.creditNote)) {
 					const ord = result.order;
 					const col = result.collection;
+					const cn = result.creditNote;
 					const docNo = ord
 						? asText(ord.memoNo || ord.orderNo || ord.id || id, id)
-						: asText(col?.receiptNo || col?.id || id, id);
-					const docDate = asText(ord?.date || col?.date || "-", "-");
+						: cn
+							? asText(cn.cnNo || cn.id || id, id)
+							: asText(col?.receiptNo || col?.id || id, id);
+					const docDate = asText(ord?.date || cn?.date || col?.date || "-", "-");
 					const partyName = asText(
-						result.party?.name || ord?.partyName || col?.partyName || "Customer",
+						result.party?.name || ord?.partyName || cn?.partyName || col?.partyName || "Customer",
 						"Customer",
 					);
 					let amountVal = Number(
-						ord?.roundedGrandTotal || ord?.grandTotal || ord?.totalAmt || col?.amount || 0,
+						ord?.roundedGrandTotal || ord?.grandTotal || ord?.totalAmt || cn?.totalCreditAmt || col?.amount || 0,
 					);
 					if (ord && Array.isArray(ord.items) && ord.items.length > 0 && !ord.roundedGrandTotal && !ord.grandTotal) {
 						const hasDispatch =
@@ -952,14 +955,20 @@ export default {
 						if (sum > 0) amountVal = sum;
 					}
 					const formattedAmt = `₹${amountVal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-					const docStatus = asText(ord?.status || col?.status || "Verified", "Verified");
+					const docStatus = cn
+						? asText(cn.returnCondition ? `Verified (${cn.returnCondition})` : "Verified", "Verified")
+						: asText(ord?.status || col?.status || "Verified", "Verified");
+					const docTitle = cn ? "Verified Official Credit Note" : "Verified Official Bill";
+					const badgeText = cn ? "VERIFIED OFFICIAL CREDIT NOTE" : "VERIFIED OFFICIAL BILL";
+					const dateLabel = cn ? "Credit Note Date" : "Bill Date";
+					const amountLabel = cn ? "Credit Amount" : "Bill Amount";
 
 					const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Verified Official Bill — ${escapeHtmlAttr(companyName)}</title>
+<title>${docTitle} — ${escapeHtmlAttr(companyName)}</title>
 <style>
   body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:#f1f5f9; color:#0f172a; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px; box-sizing:border-box; }
   .card { background:#fff; max-width:440px; width:100%; border-radius:14px; box-shadow:0 10px 28px rgba(15,23,42,0.10); overflow:hidden; border:1px solid #e2e8f0; }
@@ -983,12 +992,12 @@ export default {
       <h1>${escapeHtmlAttr(companyName)}</h1>
       <p>${escapeHtmlAttr(companySub)}</p>
     </div>
-    <div class="badge"><span class="tick">✓</span> VERIFIED OFFICIAL BILL</div>
+    <div class="badge"><span class="tick">✓</span> ${badgeText}</div>
     <div class="rows">
       <div class="row"><span class="lbl">Document No.</span><span class="val">${escapeHtmlAttr(docNo)}</span></div>
-      <div class="row"><span class="lbl">Bill Date</span><span class="val">${escapeHtmlAttr(docDate)}</span></div>
+      <div class="row"><span class="lbl">${dateLabel}</span><span class="val">${escapeHtmlAttr(docDate)}</span></div>
       <div class="row"><span class="lbl">Party / Dealer</span><span class="val">${escapeHtmlAttr(partyName)}</span></div>
-      <div class="row"><span class="lbl">Bill Amount</span><span class="val amt">${escapeHtmlAttr(formattedAmt)}</span></div>
+      <div class="row"><span class="lbl">${amountLabel}</span><span class="val amt">${escapeHtmlAttr(formattedAmt)}</span></div>
       <div class="row"><span class="lbl">Record Status</span><span class="val" style="color:#16a34a;">${escapeHtmlAttr(docStatus)}</span></div>
     </div>
     <div class="foot">Authenticated live from ${escapeHtmlAttr(coBrand.shortName)} ERP Ledger.</div>

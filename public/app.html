@@ -34219,6 +34219,7 @@ ${closingNote}`;
 				const creditAmt = Number(r.totalCreditAmt || 0);
 				const supply = getPartySupplyInfo(party);
 				const qrImg = getCompanyQrImage(activeCompany);
+				const verifyQrUrl = generateBillVerifyQrDataUrl(r.cnNo || r.id, activeCompany, "credit_note");
 				const logoHtml = co.hasLogo
 					? '<img src="' +
 						getCompanyLogo(activeCompany) +
@@ -34228,10 +34229,15 @@ ${closingNote}`;
 				document.getElementById("invoicePrintArea").innerHTML = `
         <div class="inv-top">
           ${logoHtml}
-          <div class="inv-company">
+          <div class="inv-company" style="text-align:center;flex:1;">
             <h2>${co.name}</h2>
             <div>${co.sub}</div>
             <div>State: ${co.stateCode || "27"}-${co.stateName || "Maharashtra"}${co.gstin ? ` | <strong>GSTIN: ${co.gstin}</strong>` : ""}</div>
+          </div>
+          <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:4px 6px;border-radius:6px;background:#fff;">
+            <div style="font-size:8.5px;font-weight:800;color:#5b21b6;margin-bottom:2px;line-height:1.1;white-space:nowrap;">Bill Verification QR</div>
+            <img src="${verifyQrUrl}" alt="Credit Note Verification QR" style="width:82px;height:82px;object-fit:contain;display:block;margin:0 auto;" />
+            <div style="font-size:8.5px;font-weight:800;color:#0f172a;margin-top:2px;line-height:1.1;white-space:nowrap;">Scan this QR</div>
           </div>
         </div>
         <div class="inv-title-bar" style="background:#5b21b6;color:#fff;">GST CREDIT NOTE / SALES RETURN (${supply.isB2B ? "B2B" : "B2C"})</div>

@@ -2543,6 +2543,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		settings: CompanySettings;
 		order?: ErpRecord;
 		collection?: ErpRecord;
+		creditNote?: ErpRecord;
 		party?: ErpRecord;
 		partyOrders?: ErpRecord[];
 		partyCollections?: ErpRecord[];
@@ -2595,6 +2596,25 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				) || undefined;
 			const ledgerData = party ? getPartyLedgerRecords(party) : {};
 			return { found: true, company, viewType, settings, order: ord, party, ...ledgerData };
+		}
+
+		if (viewType === "credit_note") {
+			const salesReturns = this.readCollection("salesReturns");
+			const sr = salesReturns.find((x) => x.id === id || x.cnNo === id);
+			if (!sr) {
+				return { found: false, company, viewType, settings };
+			}
+			const party =
+				parties.find(
+					(p) =>
+						p.id === sr.partyId ||
+						(sr.partyName &&
+							asText(p.name)
+								.trim()
+								.toUpperCase() === asText(sr.partyName).trim().toUpperCase()),
+				) || undefined;
+			const ledgerData = party ? getPartyLedgerRecords(party) : {};
+			return { found: true, company, viewType, settings, creditNote: sr, party, ...ledgerData };
 		}
 
 		if (viewType === "receipt") {
