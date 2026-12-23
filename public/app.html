@@ -2757,11 +2757,44 @@
 			.chat-meta {
 				display: flex;
 				align-items: center;
-				justify-content: flex-end;
-				gap: 6px;
-				font-size: 0.68rem;
+				justify-content: space-between;
+				gap: 8px;
+				font-size: 0.67rem;
 				color: #667781;
-				margin-top: 4px;
+				margin-top: 5px;
+				padding-top: 4px;
+				border-top: 1px solid rgba(15, 23, 42, 0.06);
+			}
+			.chat-meta-time {
+				margin-left: auto;
+				white-space: nowrap;
+				flex-shrink: 0;
+				display: inline-flex;
+				align-items: center;
+				gap: 3px;
+				font-size: 0.66rem;
+				color: #667781;
+			}
+			.chat-bubble {
+				transition: transform 0.15s ease, background 0.15s ease;
+			}
+			.chat-bubble-row.selected {
+				background: rgba(7, 94, 84, 0.09);
+				border-radius: 10px;
+			}
+			.chat-bubble-row.selected .chat-bubble {
+				background: #d1f4cc !important;
+				box-shadow: 0 0 0 2px #075e54;
+			}
+			.chat-selection-bar {
+				background: #075e54;
+				color: #fff;
+				padding: max(8px, env(safe-area-inset-top, 8px)) 10px 8px;
+				display: none;
+				align-items: center;
+				justify-content: space-between;
+				gap: 6px;
+				flex-shrink: 0;
 			}
 			.chat-input-bar {
 				background: #f0f2f5;
@@ -4092,8 +4125,8 @@
 				<!-- ==================== TEAM CHAT & ERP BOT TAB ==================== -->
 				<section id="tab-team-chat" class="tab-panel">
 					<div class="chat-tab-shell">
-						<!-- Slim Top Bar: Madhav / Shivom + Sound / Push + Close -->
-						<div class="chat-topbar">
+						<!-- Slim Top Bar: Madhav / Shivom + More + Close -->
+						<div class="chat-topbar" id="chatNormalTopbar">
 							<div class="chat-topbar-channels">
 								<button
 									type="button"
@@ -4184,6 +4217,20 @@
 									<span>✕</span>
 									<span class="chat-close-label">Close</span>
 								</button>
+							</div>
+						</div>
+
+						<!-- WhatsApp-Style Selection Action Bar (shown on long-press / double-tap / right-click) -->
+						<div class="chat-selection-bar" id="chatSelectionTopbar" style="display: none;">
+							<div style="display: flex; align-items: center; gap: 8px;">
+								<button type="button" class="chat-header-btn" onclick="clearChatSelection()" title="Cancel Selection">✕</button>
+								<span style="font-size: 0.85rem; font-weight: 700;">1 selected</span>
+							</div>
+							<div style="display: flex; align-items: center; gap: 5px;">
+								<button type="button" class="chat-header-btn" onclick="runSelectedChatAction('reply')" title="Reply">↩️ Reply</button>
+								<button type="button" class="chat-header-btn" onclick="runSelectedChatAction('copy')" title="Copy">📋 Copy</button>
+								<button type="button" class="chat-header-btn" onclick="runSelectedChatAction('whatsapp')" title="Share on WhatsApp">💬 WhatsApp</button>
+								<button type="button" id="chatSelDeleteBtn" class="chat-header-btn" style="background: rgba(239,68,68,0.88); display: none;" onclick="runSelectedChatAction('delete')" title="Delete">🗑️</button>
 							</div>
 						</div>
 
@@ -40634,6 +40681,7 @@ ${closingNote}`;
 					const isMe = !isBot && (m.senderId === curUser.id || (m.senderName && curUser.name && m.senderName.toUpperCase() === curUser.name.toUpperCase()));
 					const msgDate = new Date(m.timestamp || m.createdAt || Date.now());
 					const dateStr = msgDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+					const shortDateStr = msgDate.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 					const timeStr = msgDate.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 
 					if (dateStr !== lastDateStr) {
@@ -40665,11 +40713,6 @@ ${closingNote}`;
 					const isOwner = isRealOwnerLoggedIn();
 					// System Bot messages can strictly ONLY be deleted by Owner (Shyam or Roshan)
 					const canDelete = isBot ? isOwner : (isMe || isOwner);
-					const deleteBtn = canDelete ? `
-						<button type="button" class="chat-action-btn" onclick="deleteChatMessage('${escapeHtml(m.id)}')" title="Delete Message" style="color:#dc2626;">
-							🗑️
-						</button>
-					` : "";
 					const replyQuoteHtml = m.replyToText ? `
 						<div class="chat-reply-quote" onclick="scrollToChatMessage('${escapeHtml(m.replyToId || "")}')">
 							<div class="chat-reply-quote-sender">↩️ ${escapeHtml(m.replyToSender || "Message")}</div>
@@ -40678,8 +40721,9 @@ ${closingNote}`;
 					` : "";
 
 					const bubbleClass = isMe ? "me" : (isBot ? "bot" : "other");
+					const isSelectedRow = selectedChatMsgId === m.id ? " selected" : "";
 					html += `
-						<div id="chatMsgRow_${escapeHtml(m.id)}" class="chat-bubble-row ${isMe ? "me" : "other"}">
+						<div id="chatMsgRow_${escapeHtml(m.id)}" data-msg-id="${escapeHtml(m.id)}" data-can-delete="${canDelete ? "1" : "0"}" class="chat-bubble-row ${isMe ? "me" : "other"}${isSelectedRow}">
 							<div class="chat-bubble ${bubbleClass}">
 								${replyQuoteHtml}
 								${!isMe ? `
@@ -40694,18 +40738,13 @@ ${closingNote}`;
 								${orderTagHtml}
 								<div class="chat-bubble-text">${formatChatMessageText(m.text || "")}</div>
 								<div class="chat-meta">
-									<button type="button" class="chat-action-btn" onclick="replyToChatMessage('${escapeHtml(m.id)}')" title="Reply / Mark">
-										↩️ Reply
-									</button>
-									<button type="button" class="chat-action-btn" onclick="copyChatMessage('${escapeHtml(m.id)}')" title="Copy Message">
-										📋 Copy
-									</button>
-									<button type="button" class="chat-action-btn" onclick="shareChatMessageWhatsApp('${escapeHtml(m.id)}')" title="Share on WhatsApp" style="color:#15803d;">
+									<button type="button" class="chat-action-btn" onclick="event.stopPropagation(); shareChatMessageWhatsApp('${escapeHtml(m.id)}')" title="Share on WhatsApp" style="color:#15803d;">
 										💬 WhatsApp
 									</button>
-									${deleteBtn}
-									<span style="margin-left:auto;">${timeStr}</span>
-									${isMe ? `<span style="color:#53bdeb; font-size:0.75rem;">✓✓</span>` : ""}
+									<span class="chat-meta-time">
+										<span>${shortDateStr} • ${timeStr}</span>
+										${isMe ? `<span style="color:#53bdeb; font-size:0.75rem;">✓✓</span>` : ""}
+									</span>
 								</div>
 							</div>
 						</div>
@@ -40713,6 +40752,149 @@ ${closingNote}`;
 				});
 
 				container.innerHTML = html;
+				initChatGestureHandlers();
+			}
+
+			let selectedChatMsgId = null;
+			let chatGestureBound = false;
+
+			function selectChatMessage(msgId, canDelete) {
+				if (!msgId) return;
+				selectedChatMsgId = msgId;
+				document.querySelectorAll(".chat-bubble-row.selected").forEach((el) => el.classList.remove("selected"));
+				const row = document.getElementById(`chatMsgRow_${msgId}`);
+				if (row) row.classList.add("selected");
+				const normalBar = document.getElementById("chatNormalTopbar");
+				const selBar = document.getElementById("chatSelectionTopbar");
+				const delBtn = document.getElementById("chatSelDeleteBtn");
+				if (normalBar) normalBar.style.display = "none";
+				if (selBar) selBar.style.display = "flex";
+				if (delBtn) delBtn.style.display = canDelete ? "inline-flex" : "none";
+				if (navigator && typeof navigator.vibrate === "function") {
+					try { navigator.vibrate(15); } catch (_) {}
+				}
+			}
+
+			function clearChatSelection() {
+				selectedChatMsgId = null;
+				document.querySelectorAll(".chat-bubble-row.selected").forEach((el) => el.classList.remove("selected"));
+				const normalBar = document.getElementById("chatNormalTopbar");
+				const selBar = document.getElementById("chatSelectionTopbar");
+				if (selBar) selBar.style.display = "none";
+				if (normalBar) normalBar.style.display = "flex";
+			}
+
+			function runSelectedChatAction(action) {
+				const msgId = selectedChatMsgId;
+				if (!msgId) return;
+				clearChatSelection();
+				if (action === "reply") replyToChatMessage(msgId);
+				else if (action === "copy") copyChatMessage(msgId);
+				else if (action === "whatsapp") shareChatMessageWhatsApp(msgId);
+				else if (action === "delete") deleteChatMessage(msgId);
+			}
+
+			function initChatGestureHandlers() {
+				if (chatGestureBound) return;
+				const container = document.getElementById("chatBodyScroll");
+				if (!container) return;
+				chatGestureBound = true;
+
+				let longPressTimer = null;
+				let startX = 0;
+				let startY = 0;
+				let activeRow = null;
+				let activeBubble = null;
+				let swiping = false;
+
+				const cancelPress = () => {
+					if (longPressTimer) {
+						clearTimeout(longPressTimer);
+						longPressTimer = null;
+					}
+				};
+
+				container.addEventListener("touchstart", (e) => {
+					if (!e.touches || e.touches.length !== 1) return;
+					if (e.target.closest("button, a, .chat-reply-quote, .chat-order-tag")) return;
+					const row = e.target.closest(".chat-bubble-row");
+					if (!row) return;
+					activeRow = row;
+					activeBubble = row.querySelector(".chat-bubble");
+					startX = e.touches[0].clientX;
+					startY = e.touches[0].clientY;
+					swiping = false;
+					const msgId = row.getAttribute("data-msg-id");
+					const canDel = row.getAttribute("data-can-delete") === "1";
+					longPressTimer = setTimeout(() => {
+						longPressTimer = null;
+						selectChatMessage(msgId, canDel);
+					}, 420);
+				}, { passive: true });
+
+				container.addEventListener("touchmove", (e) => {
+					if (!activeRow || !e.touches || e.touches.length !== 1) return;
+					const dx = e.touches[0].clientX - startX;
+					const dy = e.touches[0].clientY - startY;
+					if (Math.abs(dx) > 10 || Math.abs(dy) > 10) cancelPress();
+					if (dx > 12 && Math.abs(dy) < 35) {
+						swiping = true;
+						if (activeBubble) {
+							const shift = Math.min(dx, 64);
+							activeBubble.style.transform = `translateX(${shift}px)`;
+						}
+					}
+				}, { passive: true });
+
+				container.addEventListener("touchend", (e) => {
+					cancelPress();
+					if (activeBubble) activeBubble.style.transform = "";
+					if (swiping && activeRow && e.changedTouches && e.changedTouches.length > 0) {
+						const dx = e.changedTouches[0].clientX - startX;
+						const dy = e.changedTouches[0].clientY - startY;
+						const msgId = activeRow.getAttribute("data-msg-id");
+						if (dx > 55 && Math.abs(dy) < 40 && msgId) {
+							if (navigator && typeof navigator.vibrate === "function") {
+								try { navigator.vibrate(12); } catch (_) {}
+							}
+							replyToChatMessage(msgId);
+						}
+					}
+					activeRow = null;
+					activeBubble = null;
+					swiping = false;
+				}, { passive: true });
+
+				container.addEventListener("touchcancel", () => {
+					cancelPress();
+					if (activeBubble) activeBubble.style.transform = "";
+					activeRow = null;
+					activeBubble = null;
+					swiping = false;
+				}, { passive: true });
+
+				container.addEventListener("contextmenu", (e) => {
+					const row = e.target.closest(".chat-bubble-row");
+					if (!row) return;
+					e.preventDefault();
+					selectChatMessage(row.getAttribute("data-msg-id"), row.getAttribute("data-can-delete") === "1");
+				});
+
+				container.addEventListener("dblclick", (e) => {
+					if (e.target.closest("button, a, .chat-reply-quote, .chat-order-tag")) return;
+					const row = e.target.closest(".chat-bubble-row");
+					if (!row) return;
+					selectChatMessage(row.getAttribute("data-msg-id"), row.getAttribute("data-can-delete") === "1");
+				});
+
+				container.addEventListener("click", (e) => {
+					if (!selectedChatMsgId) return;
+					if (e.target.closest("button")) return;
+					const row = e.target.closest(".chat-bubble-row");
+					if (!row || row.getAttribute("data-msg-id") !== selectedChatMsgId) {
+						clearChatSelection();
+					}
+				});
 			}
 
 			async function sendChatMessage() {
