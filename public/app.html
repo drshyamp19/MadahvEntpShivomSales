@@ -34220,22 +34220,23 @@ ${closingNote}`;
 				const supply = getPartySupplyInfo(party);
 				const qrImg = getCompanyQrImage(activeCompany);
 				const verifyQrUrl = generateBillVerifyQrDataUrl(r.cnNo || r.id, activeCompany, "credit_note");
+				const logoSrc = getCompanyLogo(activeCompany);
 				const logoHtml = co.hasLogo
-					? '<img src="' +
-						getCompanyLogo(activeCompany) +
-						'" alt="Logo" style="height:55px;object-fit:contain;border-radius:6px;" />'
-					: '<div style="font-size:2.4rem;">⚡</div>';
+					? `<div style="display:flex;align-items:center;justify-content:center;min-width:130px;height:90px;padding:4px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
+             <img src="${logoSrc}" alt="Logo" style="max-height:82px;max-width:150px;object-fit:contain;display:block;" />
+           </div>`
+					: `<div style="font-size:2.4rem;">${isShivom ? "⚡" : "🏢"}</div>`;
 
 				document.getElementById("invoicePrintArea").innerHTML = `
         <div class="inv-top">
           ${logoHtml}
           <div class="inv-company" style="text-align:center;flex:1;">
-            <h2>${co.name}</h2>
+            <h2 style="font-size:29px !important;font-weight:900 !important;margin:0 0 3px 0;letter-spacing:0.5px;line-height:1.15;">${co.name}</h2>
             <div>${co.sub}</div>
             <div>State: ${co.stateCode || "27"}-${co.stateName || "Maharashtra"}${co.gstin ? ` | <strong>GSTIN: ${co.gstin}</strong>` : ""}</div>
           </div>
           <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:4px 6px;border-radius:6px;background:#fff;">
-            <div style="font-size:8.5px;font-weight:800;color:#5b21b6;margin-bottom:2px;line-height:1.1;white-space:nowrap;">Bill Verification QR</div>
+            <div style="font-size:8.5px;font-weight:800;color:#5b21b6;margin-bottom:2px;line-height:1.1;white-space:nowrap;">CN Verification QR</div>
             <img src="${verifyQrUrl}" alt="Credit Note Verification QR" style="width:82px;height:82px;object-fit:contain;display:block;margin:0 auto;" />
             <div style="font-size:8.5px;font-weight:800;color:#0f172a;margin-top:2px;line-height:1.1;white-space:nowrap;">Scan this QR</div>
           </div>
@@ -34244,7 +34245,7 @@ ${closingNote}`;
         <div class="inv-meta-grid">
           <div class="inv-meta-box">
             <strong>Credit Issued To:</strong><br/>
-            <span style="font-size:13px;font-weight:700;">${party.name}</span><br/>
+            <span style="font-size:13px;font-weight:700;color:#5b21b6;">${party.name}</span><br/>
             Address: ${party.area || "Nagpur"} | Ph: ${party.mobile || "-"}<br/>
             Party GSTIN: <strong>${supply.gstin || "Unregistered (B2C)"}</strong><br/>
             Place of Supply: <strong>${supply.placeOfSupply}</strong>
@@ -34276,10 +34277,10 @@ ${closingNote}`;
               <td><strong>${r.productName}</strong>${r.reason ? `<div style="font-size:10px;color:#475569;">Reason: ${r.reason}</div>` : ""}</td>
               <td>${r.hsn || "85166000"}</td>
               <td class="text-center">${r.qty}</td>
-              <td class="text-right">${Number(r.taxableAmt || 0).toFixed(2)}</td>
+              <td class="text-right">${fmtINR(r.taxableAmt || 0)}</td>
               <td class="text-center">${r.gstPct || 0}%</td>
-              <td class="text-right">${supply.isInterState ? Number(r.igstAmt || 0).toFixed(2) : `${Number(r.cgstAmt || 0).toFixed(2)} + ${Number(r.sgstAmt || 0).toFixed(2)}`}</td>
-              <td class="text-right"><strong>₹${creditAmt.toFixed(2)}</strong></td>
+              <td class="text-right">${supply.isInterState ? fmtINR(r.igstAmt || 0) : `${fmtINR(r.cgstAmt || 0)} + ${fmtINR(r.sgstAmt || 0)}`}</td>
+              <td class="text-right"><strong>${fmtINR(creditAmt)}</strong></td>
             </tr>
           </tbody>
         </table>
@@ -34309,8 +34310,8 @@ ${closingNote}`;
           </div>
           <div class="inv-footer-box" style="display:flex;flex-direction:column;justify-content:space-between;text-align:right;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;background:#f8fafc;">
             <div>
-              <div style="font-size:10.5px;color:#475569;">Taxable: ₹${Number(r.taxableAmt || 0).toFixed(2)} | GST: ₹${Number(r.totalGst || 0).toFixed(2)}</div>
-              <strong style="font-size:13.5px;color:#5b21b6;">Total Credit: ₹${creditAmt.toFixed(2)}</strong>
+              <div style="font-size:10.5px;color:#475569;">Taxable: ${fmtINR(r.taxableAmt || 0)} | GST: ${fmtINR(r.totalGst || 0)}</div>
+              <strong style="font-size:13.5px;color:#5b21b6;">Total Credit: ${fmtINR(creditAmt)}</strong>
             </div>
             <div style="margin-top:12px;">
               <div style="margin-bottom:3px;">${renderVerifiedBadgeHtml("DIGITALLY VERIFIED CREDIT NOTE")}</div>
