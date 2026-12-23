@@ -22890,6 +22890,7 @@ Thank you!`;
       const pending = Number(ord.orderQty || 0) - Number(ord.dispatchedQty || 0);
       const isDispatched = Number(ord.dispatchedQty || 0) > 0;
       const regStatus = getOrderRegisterStatus(ord);
+      const isCancelled = (regStatus === "Cancelled");
       const isBilledReady = (regStatus === "ReadyToDispatch");
       const isCompleted = (regStatus === "Completed");
       const lineTotal = Number(ord.totalAmt || (Number(ord.orderQty || 0) * Number(ord.rate || 0)) || 0);
@@ -22899,8 +22900,8 @@ Thank you!`;
       
       if (badgeEl) {
         if (isCancelled) {
-          primaryBtn1 = `<button class="btn btn-sm" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;" onclick="openTaxInvoice('${o.id}')" title="View Cancelled Bill PDF">🧾 Cancelled PDF</button>`;
-          primaryBtn2 = `<button class="btn btn-sm" style="background:#f8fafc;color:#475569;border:1px solid #e2e8f0;" onclick="openQuickOrderPreviewModal('${o.id}')" title="Quick Preview">👁️ Preview</button>`;
+          badgeEl.className = "pill pill-red";
+          badgeEl.textContent = "Cancelled";
         } else if (isCompleted) {
           badgeEl.className = "pill pill-green";
           badgeEl.textContent = "Dispatched";
