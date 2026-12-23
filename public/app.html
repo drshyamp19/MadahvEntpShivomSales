@@ -161,8 +161,8 @@
 				box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.45);
 				border: 1px solid rgba(255, 255, 255, 0.35);
 				box-sizing: border-box;
-				backdrop-filter: blur(16px);
-				-webkit-backdrop-filter: blur(16px);
+				backdrop-filter: none;
+				-webkit-backdrop-filter: none;
 			}
 			@keyframes loginShake {
 				0%,
@@ -2020,8 +2020,7 @@
       .mobile-more-overlay {
         position: fixed;
         inset: 0;
-        background: rgba(15, 23, 42, 0.52);
-        backdrop-filter: blur(2px);
+        background: rgba(15, 23, 42, 0.58);
         z-index: 10000 !important;
         display: none;
         align-items: flex-end;
@@ -19956,6 +19955,64 @@
 				showToast(`🎯 Monthly target for ${sp.name} set to ${fmtINR(num)}`);
 			}
 
+			const erpPageLimits = {
+				chat: 50,
+				orders: 50,
+				collections: 50,
+				parties: 50,
+				stock: 50,
+			};
+			const erpLastFilterKeys = {};
+
+			function resolveErpPageLimit(key, filterSig) {
+				if (erpLastFilterKeys[key] !== filterSig) {
+					erpLastFilterKeys[key] = filterSig;
+					erpPageLimits[key] = 50;
+				}
+				return erpPageLimits[key] || 50;
+			}
+
+			function showMoreErpItems(key, step = 50) {
+				erpPageLimits[key] = (erpPageLimits[key] || 50) + step;
+				if (key === "orders" && typeof renderOrdersTable === "function") renderOrdersTable();
+				else if (key === "collections" && typeof renderCollectionTable === "function") renderCollectionTable();
+				else if (key === "parties" && typeof renderMasterPartiesTable === "function") renderMasterPartiesTable();
+				else if (key === "stock" && typeof renderStockTable === "function") renderStockTable();
+			}
+
+			function showAllErpItems(key, totalCount) {
+				erpPageLimits[key] = Math.max(50, Number(totalCount || 50));
+				if (key === "orders" && typeof renderOrdersTable === "function") renderOrdersTable();
+				else if (key === "collections" && typeof renderCollectionTable === "function") renderCollectionTable();
+				else if (key === "parties" && typeof renderMasterPartiesTable === "function") renderMasterPartiesTable();
+				else if (key === "stock" && typeof renderStockTable === "function") renderStockTable();
+			}
+
+			function buildPaginationBarHtml(key, visibleCount, totalCount, label) {
+				if (totalCount <= visibleCount) return "";
+				const remaining = totalCount - visibleCount;
+				const nextStep = Math.min(50, remaining);
+				return `
+					<div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;margin:6px 0;">
+						<span style="font-size:0.78rem;color:#475569;font-weight:600;">Showing ${visibleCount} of ${totalCount} ${label}</span>
+						<button type="button" class="btn btn-sm btn-primary" onclick="showMoreErpItems('${key}', 50)" style="font-weight:700;">Load More (+${nextStep})</button>
+						<button type="button" class="btn btn-sm btn-outline" onclick="showAllErpItems('${key}', ${totalCount})" style="font-weight:700;">Show All (${totalCount})</button>
+					</div>
+				`;
+			}
+
+			function loadOlderChatMessages() {
+				const container = document.getElementById("chatBodyScroll");
+				const prevScrollHeight = container ? container.scrollHeight : 0;
+				const prevScrollTop = container ? container.scrollTop : 0;
+				erpPageLimits.chat = (erpPageLimits.chat || 50) + 50;
+				if (typeof renderChatMessages === "function") renderChatMessages();
+				if (container) {
+					const newScrollHeight = container.scrollHeight;
+					container.scrollTop = prevScrollTop + Math.max(0, newScrollHeight - prevScrollHeight);
+				}
+			}
+
 			function renderStockTable() {
 				const syncBtn = document.getElementById("btnSyncOldReturnSkus");
 				if (syncBtn) {
@@ -19976,7 +20033,12 @@
 					if (filter === "HIDDEN") return p.hideFromSales === true;
 					return true;
 				});
-				document.getElementById("stockTableBody").innerHTML = list
+				const stockLimit = resolveErpPageLimit("stock", `${activeCompany}|${q}|${filter}`);
+				const visibleStockList = list.slice(0, stockLimit);
+				const stockPaginationRow = list.length > visibleStockList.length
+					? `<tr><td colspan="13" style="padding:8px;">${buildPaginationBarHtml("stock", visibleStockList.length, list.length, "items")}</td></tr>`
+					: "";
+				document.getElementById("stockTableBody").innerHTML = visibleStockList
 					.map((p) => {
 						const isLow = p.available <= p.lowStockLimit;
 						const isHidden = p.hideFromSales === true;
@@ -20004,7 +20066,7 @@
           </tr>
         `;
 					})
-					.join("");
+					.join("") + stockPaginationRow;
 			}
 
 			async function toggleProductHideFromSales(prodId) {
@@ -22603,8 +22665,8 @@ Thank you!`;
       const cardsCont = document.getElementById("ordersCardsContainer");
       if (!tbody && !cardsCont) return;
 
+      const colSpan = isSalesperson ? (currentOrderRegisterTab === "Pending" ? 8 : 9) : 12;
       if (list.length === 0) {
-        const colSpan = isSalesperson ? (currentOrderRegisterTab === "Pending" ? 8 : 9) : 12;
         if (tbody) tbody.innerHTML = `<tr><td colspan="${colSpan}" class="text-center" style="padding:24px;color:var(--muted);font-weight:600;">No orders found matching selected filters.</td></tr>`;
         if (cardsCont) cardsCont.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:32px;color:var(--muted);font-weight:600;">No orders found matching selected filters.</div>`;
         updateSelectedOrdersBar();
@@ -22612,10 +22674,20 @@ Thank you!`;
         return;
       }
 
+      const orderFilterSig = [
+        activeCompany,
+        currentOrderRegisterTab,
+        document.getElementById("orderSearch")?.value || "",
+        document.getElementById("orderSalespersonFilter")?.value || "",
+        document.getElementById("orderDateFilter")?.value || "",
+      ].join("|");
+      const orderLimit = resolveErpPageLimit("orders", orderFilterSig);
+      const visibleOrders = list.slice(0, orderLimit);
+
       let tableRowsHtml = "";
       let cardsHtml = "";
 
-      list.forEach(o => {
+      visibleOrders.forEach(o => {
         const pending = Number(o.orderQty || 0) - Number(o.dispatchedQty || 0);
         const regStatus = getOrderRegisterStatus(o);
         const isCancelled = (regStatus === "Cancelled");
@@ -22866,8 +22938,9 @@ Thank you!`;
         `;
       });
 
-      if (tbody) tbody.innerHTML = tableRowsHtml;
-      if (cardsCont) cardsCont.innerHTML = cardsHtml;
+      const orderPaginationHtml = buildPaginationBarHtml("orders", visibleOrders.length, list.length, "orders");
+      if (tbody) tbody.innerHTML = tableRowsHtml + (orderPaginationHtml ? `<tr><td colspan="${colSpan}" style="padding:8px;">${orderPaginationHtml}</td></tr>` : "");
+      if (cardsCont) cardsCont.innerHTML = cardsHtml + (orderPaginationHtml ? `<div style="grid-column:1/-1;">${orderPaginationHtml}</div>` : "");
 
       updateSelectedOrdersBar();
       updateOrderViewModeUI();
@@ -24491,9 +24564,13 @@ Thank you!`;
 					return;
 				}
 
+				const colLimit = resolveErpPageLimit("collections", `${activeCompany}|${dateFilterType}|${selectedSp}|${q}`);
+				const visibleCols = list.slice(0, colLimit);
+				const colPaginationHtml = buildPaginationBarHtml("collections", visibleCols.length, list.length, "receipts");
+
 				// Render Collection Cards Grid View
 				if (cardsGridEl) {
-					cardsGridEl.innerHTML = list.map((c) => {
+					cardsGridEl.innerHTML = visibleCols.map((c) => {
 						let modePill = "";
 						if (c.mode === "Cash") {
 							modePill = `<span class="pill pill-green">Cash</span>`;
@@ -24568,10 +24645,10 @@ Thank you!`;
 							</div>
 						</div>
 						`;
-					}).join("");
+					}).join("") + (colPaginationHtml ? `<div style="grid-column:1/-1;">${colPaginationHtml}</div>` : "");
 				}
 
-				tbody.innerHTML = list
+				tbody.innerHTML = visibleCols
 					.map((c) => {
 						let modePill = "";
 						if (c.mode === "Cash") {
@@ -24616,7 +24693,7 @@ Thank you!`;
           </tr>
         `;
 					})
-					.join("");
+					.join("") + (colPaginationHtml ? `<tr><td colspan="8" style="padding:8px;">${colPaginationHtml}</td></tr>` : "");
 			}
 
 			// ==================== RECORD COLLECTION ADVANCED FUNCTIONS ====================
@@ -29769,7 +29846,13 @@ ${closingNote}`;
 					return;
 				}
 
-				body.innerHTML = list.map((p) => {
+				const partyLimit = resolveErpPageLimit("parties", `${activeCompany}|${q}`);
+				const visibleParties = list.slice(0, partyLimit);
+				const partyPaginationRow = list.length > visibleParties.length
+					? `<tr><td colspan="7" style="padding:8px;">${buildPaginationBarHtml("parties", visibleParties.length, list.length, "parties")}</td></tr>`
+					: "";
+
+				body.innerHTML = visibleParties.map((p) => {
 					const cleanPhone = (p.mobile || "").replace(/\D/g, "");
 					return `
 						<tr>
@@ -29801,7 +29884,7 @@ ${closingNote}`;
 							</td>
 						</tr>
 					`;
-				}).join("");
+				}).join("") + partyPaginationRow;
 			}
 
 			async function editPartyCreditLimit(partyId) {
@@ -40947,11 +41030,27 @@ ${closingNote}`;
 					return;
 				}
 
+				const chatFilterSig = `${activeCompany}|${currentChatChannel}|${currentChatFilter}`;
+				const chatLimit = resolveErpPageLimit("chat", chatFilterSig);
+				const startIdx = Math.max(0, filtered.length - chatLimit);
+				const visibleMsgs = filtered.slice(startIdx);
+				const olderCount = startIdx;
+
 				const curUser = getChatCurrentUser();
 				let html = "";
+				if (olderCount > 0) {
+					const stepCount = Math.min(50, olderCount);
+					html += `
+						<div style="display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 12px 0;">
+							<button type="button" onclick="loadOlderChatMessages()" style="background:rgba(255,255,255,0.92);color:#075e54;border:1px solid #cbd5e1;border-radius:999px;padding:6px 14px;font-size:0.76rem;font-weight:700;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,0.08);">
+								⬆️ Load Older Messages (+${stepCount} of ${olderCount} older)
+							</button>
+						</div>
+					`;
+				}
 				let lastDateStr = "";
 
-				filtered.forEach((m) => {
+				visibleMsgs.forEach((m) => {
 					const isBot = Boolean(m.isBot || m.senderId === "ERP_BOT");
 					const isMe = !isBot && (m.senderId === curUser.id || (m.senderName && curUser.name && m.senderName.toUpperCase() === curUser.name.toUpperCase()));
 					const msgDate = new Date(m.timestamp || m.createdAt || Date.now());
