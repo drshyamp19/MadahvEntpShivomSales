@@ -157,6 +157,16 @@ export class ErpLedgerDO extends DurableObject<Env> {
 					sent_at INTEGER
 				);
 				CREATE INDEX IF NOT EXISTS idx_sms_status ON sms_messages(status, created_at);
+
+				CREATE TABLE IF NOT EXISTS password_reset_otps (
+					mobile TEXT PRIMARY KEY,
+					otp_hash TEXT NOT NULL,
+					expires_at INTEGER NOT NULL,
+					attempts INTEGER NOT NULL DEFAULT 0,
+					last_sent_at INTEGER NOT NULL,
+					hourly_count INTEGER NOT NULL DEFAULT 1,
+					window_start INTEGER NOT NULL
+				);
 			`);
 		});
 		this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -693,6 +703,283 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				: await verifyStaffPin(target, curClean);
 		if (!isOwnerMatch) {
 			return { ok: false, error: "Current password or PIN is incorrect." };
+		}
+
+		const updated: StaffMember = {
+			...target,
+			sha: (await sha256Hex(newClean)).toLowerCase(),
+			simple: simpleHash(newClean),
+		};
+		delete updated.pin;
+
+		const now = Date.now();
+		this.ctx.storage.sql.exec(
+			`INSERT INTO records (collection, id, data, updated_at)
+			 VALUES ('salespersons', ?, ?, ?)
+			 ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+			updated.id,
+			JSON.stringify(updated),
+			now,
+		);
+		this.bumpRev();
+		return { ok: true };
+	}
+
+	async resolveStaffForReset(
+		company: CompanyKey,
+		identifier: string,
+	): Promise<{ ok: true; user: { id: string; name: string; mobile: string } } | { ok: false; error: string }> {
+		this.ensureSeeded(company);
+		const rawId = String(identifier || "").trim();
+		if (!rawId) {
+			return { ok: false, error: "Please enter your registered Mobile Number or Username." };
+		}
+		const idLower = rawId.toLowerCase();
+		const normalizedDigits = rawId.replace(/\D/g, "");
+		const staffRaw = this.readCollection<StaffMember>("salespersons");
+		const allStaff = mergeStaffDirectory(staffRaw);
+		const dynamicOwner = allStaff.find((m) => m.id === "SP00") || null;
+
+		if (
+			rawId === "9309543825" ||
+			normalizedDigits === "9309543825" ||
+			normalizedDigits === "919309543825" ||
+			idLower === "madhaventerprises.care@gmail.com"
+		) {
+			const mob = normalizeIndianMobile(dynamicOwner?.mobile || "9309543825") || "9309543825";
+			return {
+				ok: true,
+				user: {
+					id: dynamicOwner?.id || "SP00",
+					name: dynamicOwner?.name || "SHYAM PIMPLKAR",
+					mobile: mob,
+				},
+			};
+		}
+
+		const roshanOwner =
+			allStaff.find(
+				(m) =>
+					m.id === "SP04" ||
+					m.mobile === "9372376310" ||
+					String(m.name || "")
+						.toUpperCase()
+						.includes("ROSHAN"),
+			) || null;
+		if (
+			roshanOwner &&
+			(rawId === "9372376310" ||
+				normalizedDigits === "9372376310" ||
+				normalizedDigits === "919372376310" ||
+				idLower === "roshan" ||
+				idLower === "roshan thakre")
+		) {
+			const mob = normalizeIndianMobile(roshanOwner.mobile || "9372376310") || "9372376310";
+			return {
+				ok: true,
+				user: {
+					id: roshanOwner.id || "SP04",
+					name: roshanOwner.name || "ROSHAN THAKRE",
+					mobile: mob,
+				},
+			};
+		}
+
+		const member = allStaff.find((u) => {
+			if (u.id === "SP00" || u.id === "SP04") return false;
+			const upName = String(u.name || "").toUpperCase();
+			const uNorm = normalizeIndianMobile(u.mobile);
+			const idNorm = normalizeIndianMobile(rawId);
+			if (u.mobile === rawId || (uNorm && idNorm && uNorm === idNorm)) return true;
+			if (upName.includes("PRASHIK") && idLower === "prashik") return true;
+			return (
+				String(u.name || "").toLowerCase() === idLower ||
+				(idLower === "gopal" && upName.includes("GOPAL")) ||
+				((idLower === "vikram" || idLower === "vikaram") &&
+					(upName.includes("VIKRAM") || upName.includes("VIKARAM"))) ||
+				((idLower === "dipali" || idLower === "dhanshyam") &&
+					(upName.includes("DIPALI") || upName.includes("DHANSHYAM")))
+			);
+		});
+
+		if (!member) {
+			return { ok: false, error: "Account not found for this Mobile Number or Username." };
+		}
+		const mob = normalizeIndianMobile(member.mobile);
+		if (!mob) {
+			return { ok: false, error: "No valid 10-digit mobile number registered on this account." };
+		}
+		return {
+			ok: true,
+			user: {
+				id: member.id,
+				name: member.name,
+				mobile: mob,
+			},
+		};
+	}
+
+	async issuePasswordResetOtp(
+		mobile: string,
+		userName: string,
+	): Promise<{ ok: boolean; error?: string; maskedMobile?: string; retryAfterSec?: number; smsId?: string }> {
+		const normMob = normalizeIndianMobile(mobile);
+		if (!normMob) {
+			return { ok: false, error: "Invalid mobile number." };
+		}
+
+		const now = Date.now();
+		const existing = this.ctx.storage.sql
+			.exec<{
+				mobile: string;
+				otp_hash: string;
+				expires_at: number;
+				attempts: number;
+				last_sent_at: number;
+				hourly_count: number;
+				window_start: number;
+			}>("SELECT * FROM password_reset_otps WHERE mobile = ?", normMob)
+			.toArray()[0];
+
+		let hourlyCount = 1;
+		let windowStart = now;
+		if (existing) {
+			const sinceLast = now - Number(existing.last_sent_at || 0);
+			if (sinceLast < 60_000) {
+				const retryAfterSec = Math.max(1, Math.ceil((60_000 - sinceLast) / 1000));
+				return {
+					ok: false,
+					error: `Please wait ${retryAfterSec}s before requesting another OTP.`,
+					retryAfterSec,
+				};
+			}
+			const inWindow = now - Number(existing.window_start || 0) < 3_600_000;
+			if (inWindow) {
+				if (Number(existing.hourly_count || 0) >= 3) {
+					return {
+						ok: false,
+						error: "Maximum 3 OTP requests per hour reached. Please try again later.",
+					};
+				}
+				hourlyCount = Number(existing.hourly_count || 0) + 1;
+				windowStart = Number(existing.window_start || now);
+			}
+		}
+
+		const buf = new Uint32Array(1);
+		crypto.getRandomValues(buf);
+		const otp = String(100000 + (buf[0] % 900000));
+		const otpHash = (await sha256Hex(`${normMob}:${otp}`)).toLowerCase();
+		const expiresAt = now + 10 * 60_000;
+
+		const smsRes = await this.enqueueSms("MADHAV", {
+			company: "MADHAV",
+			eventType: "otp_reset",
+			partyName: userName || "Staff",
+			mobile: normMob,
+			otp,
+		});
+		if (!smsRes.ok) {
+			return {
+				ok: false,
+				error: smsRes.skippedReason || "Could not queue OTP SMS. Please contact Owner Admin.",
+			};
+		}
+
+		this.ctx.storage.sql.exec(
+			`INSERT INTO password_reset_otps (mobile, otp_hash, expires_at, attempts, last_sent_at, hourly_count, window_start)
+			 VALUES (?, ?, ?, 0, ?, ?, ?)
+			 ON CONFLICT(mobile) DO UPDATE SET
+				otp_hash = excluded.otp_hash,
+				expires_at = excluded.expires_at,
+				attempts = 0,
+				last_sent_at = excluded.last_sent_at,
+				hourly_count = excluded.hourly_count,
+				window_start = excluded.window_start`,
+			normMob,
+			otpHash,
+			expiresAt,
+			now,
+			hourlyCount,
+			windowStart,
+		);
+
+		const maskedMobile = `${normMob.slice(0, 2)}******${normMob.slice(-2)}`;
+		return { ok: true, maskedMobile, smsId: smsRes.id };
+	}
+
+	async verifyPasswordResetOtp(
+		mobile: string,
+		otp: string,
+	): Promise<{ ok: boolean; error?: string }> {
+		const normMob = normalizeIndianMobile(mobile);
+		const cleanOtp = String(otp || "").replace(/\D/g, "");
+		if (!normMob || cleanOtp.length !== 6) {
+			return { ok: false, error: "Please enter the 6-digit OTP." };
+		}
+
+		const row = this.ctx.storage.sql
+			.exec<{
+				mobile: string;
+				otp_hash: string;
+				expires_at: number;
+				attempts: number;
+			}>("SELECT mobile, otp_hash, expires_at, attempts FROM password_reset_otps WHERE mobile = ?", normMob)
+			.toArray()[0];
+
+		if (!row) {
+			return { ok: false, error: "No active OTP found. Please request a new OTP." };
+		}
+
+		const now = Date.now();
+		if (now > Number(row.expires_at || 0)) {
+			this.ctx.storage.sql.exec("DELETE FROM password_reset_otps WHERE mobile = ?", normMob);
+			return { ok: false, error: "OTP has expired. Please request a new OTP." };
+		}
+
+		if (Number(row.attempts || 0) >= 5) {
+			this.ctx.storage.sql.exec("DELETE FROM password_reset_otps WHERE mobile = ?", normMob);
+			return { ok: false, error: "Too many incorrect OTP attempts. Please request a new OTP." };
+		}
+
+		const expectedHash = (await sha256Hex(`${normMob}:${cleanOtp}`)).toLowerCase();
+		if (expectedHash !== row.otp_hash) {
+			const nextAttempts = Number(row.attempts || 0) + 1;
+			if (nextAttempts >= 5) {
+				this.ctx.storage.sql.exec("DELETE FROM password_reset_otps WHERE mobile = ?", normMob);
+				return { ok: false, error: "Too many incorrect OTP attempts. Please request a new OTP." };
+			}
+			this.ctx.storage.sql.exec(
+				"UPDATE password_reset_otps SET attempts = ? WHERE mobile = ?",
+				nextAttempts,
+				normMob,
+			);
+			return { ok: false, error: `Invalid OTP. ${5 - nextAttempts} attempt(s) remaining.` };
+		}
+
+		this.ctx.storage.sql.exec("DELETE FROM password_reset_otps WHERE mobile = ?", normMob);
+		return { ok: true };
+	}
+
+	async applyPasswordReset(
+		userId: string,
+		mobile: string,
+		newPassword: string,
+	): Promise<{ ok: boolean; error?: string }> {
+		const newClean = String(newPassword || "").trim();
+		if (newClean.length < 4) {
+			return { ok: false, error: "New password/PIN must be at least 4 characters." };
+		}
+		const normMob = normalizeIndianMobile(mobile);
+		const staffRaw = this.readCollection<StaffMember>("salespersons");
+		const allStaff = mergeStaffDirectory(staffRaw);
+		const target = allStaff.find((u) => {
+			if (u.id === userId) return true;
+			const uNorm = normalizeIndianMobile(u.mobile);
+			return Boolean(normMob && uNorm && uNorm === normMob);
+		});
+		if (!target) {
+			return { ok: false, error: "User record not found." };
 		}
 
 		const updated: StaffMember = {
@@ -2737,7 +3024,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		if (!config.enabled && input.eventType !== "test") {
 			return { ok: false, skippedReason: "SMS Gateway disabled for this shop" };
 		}
-		if (input.eventType !== "test") {
+		if (input.eventType !== "test" && input.eventType !== "otp_reset") {
 			const toggleKey = input.eventType as keyof typeof config.events;
 			if (config.events[toggleKey] === false) {
 				return { ok: false, skippedReason: `Event ${input.eventType} disabled` };
@@ -2752,7 +3039,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		const { message, segments } = buildSmsMessage({ ...input, company });
 		const now = Date.now();
 		let initialStatus: SmsStatus = "pending";
-		if (input.eventType !== "test") {
+		if (input.eventType !== "test" && input.eventType !== "otp_reset") {
 			if (config.quietHoursEnabled && isWithinQuietHoursIst(now)) {
 				initialStatus = "queued_quiet";
 			} else if (config.dailyLimit > 0 && daily.sentCount >= config.dailyLimit) {
@@ -2827,13 +3114,13 @@ export class ErpLedgerDO extends DurableObject<Env> {
 
 		if (limitReached) {
 			this.ctx.storage.sql.exec(
-				"UPDATE sms_messages SET status = 'queued_limit', updated_at = ? WHERE status = 'pending' AND event_type != 'test'",
+				"UPDATE sms_messages SET status = 'queued_limit', updated_at = ? WHERE status = 'pending' AND event_type NOT IN ('test', 'otp_reset')",
 				now,
 			);
 		}
 		if (inQuiet) {
 			this.ctx.storage.sql.exec(
-				"UPDATE sms_messages SET status = 'queued_quiet', updated_at = ? WHERE status = 'pending' AND event_type != 'test'",
+				"UPDATE sms_messages SET status = 'queued_quiet', updated_at = ? WHERE status = 'pending' AND event_type NOT IN ('test', 'otp_reset')",
 				now,
 			);
 		}
@@ -2858,7 +3145,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		const inFlightCount = Number(
 			this.ctx.storage.sql
 				.exec<{ cnt: number }>(
-					"SELECT COUNT(*) as cnt FROM sms_messages WHERE status = 'sending' AND event_type != 'test'",
+					"SELECT COUNT(*) as cnt FROM sms_messages WHERE status = 'sending' AND event_type NOT IN ('test', 'otp_reset')",
 				)
 				.toArray()[0]?.cnt || 0,
 		);
@@ -2868,7 +3155,12 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				: rows.length;
 		const selected: SmsRow[] = [];
 		for (const row of rows) {
-			if (row.event_type === "test" || config.dailyLimit === 0 || selected.length < remaining) {
+			if (
+				row.event_type === "test" ||
+				row.event_type === "otp_reset" ||
+				config.dailyLimit === 0 ||
+				selected.length < remaining
+			) {
 				selected.push(row);
 			}
 		}

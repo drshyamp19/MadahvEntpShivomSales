@@ -11,6 +11,7 @@ export type SmsEventType =
 	| "return_pickup"
 	| "sales_return"
 	| "due_reminder"
+	| "otp_reset"
 	| "test";
 
 export type SmsStatus =
@@ -173,6 +174,7 @@ export interface BuildSmsInput {
 	date?: string;
 	staffName?: string;
 	customMessage?: string;
+	otp?: string;
 }
 
 export function buildSmsMessage(input: BuildSmsInput): { message: string; segments: number } {
@@ -210,6 +212,10 @@ export function buildSmsMessage(input: BuildSmsInput): { message: string; segmen
 				return `${firm}: Dear ${party}, Sales Return of Rs.${amt} credited to your account. ${balClause}. Thank you!`;
 			case "due_reminder":
 				return `${firm}: Dear ${party}, Payment reminder - Your pending balance is Rs.${amt}. Please arrange payment. Thank you!`;
+			case "otp_reset": {
+				const otpCode = sanitizeAscii(input.otp || "000000");
+				return `Madhav Enterprises ERP: Your Password/PIN reset OTP is ${otpCode}. Valid for 10 mins. Do not share with anyone.`;
+			}
 			case "test":
 				return sanitizeAscii(
 					input.customMessage || `${firm}: Test SMS from ERP SMS Gateway. Everything is working fine!`,

@@ -727,6 +727,113 @@ export default {
 				return jsonNoStore({ ok: true });
 			}
 
+			if (pathname === "/api/auth/forgot-password" && request.method === "POST") {
+				const body = (await request.json().catch(() => ({}))) as { identifier?: string };
+				const identifier = String(body.identifier || "").trim();
+				if (!identifier) {
+					return jsonNoStore({ ok: false, error: "Please enter your registered Mobile Number or Username." }, 400);
+				}
+
+				let resolved = await getLedgerStub("MADHAV").resolveStaffForReset("MADHAV", identifier);
+				if (!resolved.ok) {
+					resolved = await getLedgerStub("SHIVOM").resolveStaffForReset("SHIVOM", identifier);
+				}
+				if (!resolved.ok) {
+					return jsonNoStore({ ok: false, error: resolved.error }, 404);
+				}
+
+				const otpRes = await getLedgerStub("MADHAV").issuePasswordResetOtp(
+					resolved.user.mobile,
+					resolved.user.name,
+				);
+				if (!otpRes.ok) {
+					return jsonNoStore(
+						{
+							ok: false,
+							error: otpRes.error || "Failed to send OTP.",
+							retryAfterSec: otpRes.retryAfterSec,
+						},
+						otpRes.retryAfterSec ? 429 : 400,
+					);
+				}
+
+				const wakePromise = getMergedFcmTokenEntries()
+					.then((entries) => {
+						const tokens = Array.from(new Set(entries.map((e) => e.token)));
+						return sendFcmDataSignal(tokens, { type: "sms_wake", company: "MADHAV" });
+					})
+					.catch(() => {});
+				if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(wakePromise);
+
+				return jsonNoStore({
+					ok: true,
+					maskedMobile: otpRes.maskedMobile,
+					message: `OTP sent to ${otpRes.maskedMobile} via Madhav SMS Gateway.`,
+				});
+			}
+
+			if (pathname === "/api/auth/reset-password" && request.method === "POST") {
+				const body = (await request.json().catch(() => ({}))) as {
+					identifier?: string;
+					otp?: string;
+					newPassword?: string;
+				};
+				const identifier = String(body.identifier || "").trim();
+				const otp = String(body.otp || "").replace(/\D/g, "");
+				const newPassword = String(body.newPassword || "").trim();
+
+				if (!identifier) {
+					return jsonNoStore({ ok: false, error: "Mobile Number or Username is required." }, 400);
+				}
+				if (otp.length !== 6) {
+					return jsonNoStore({ ok: false, error: "Please enter the 6-digit OTP." }, 400);
+				}
+				if (newPassword.length < 4) {
+					return jsonNoStore({ ok: false, error: "New password/PIN must be at least 4 characters." }, 400);
+				}
+
+				const madhavRes = await getLedgerStub("MADHAV").resolveStaffForReset("MADHAV", identifier);
+				const shivomRes = await getLedgerStub("SHIVOM").resolveStaffForReset("SHIVOM", identifier);
+				const primaryUser = madhavRes.ok ? madhavRes.user : shivomRes.ok ? shivomRes.user : null;
+				if (!primaryUser) {
+					return jsonNoStore({ ok: false, error: "Account not found." }, 404);
+				}
+
+				const verifyRes = await getLedgerStub("MADHAV").verifyPasswordResetOtp(
+					primaryUser.mobile,
+					otp,
+				);
+				if (!verifyRes.ok) {
+					return jsonNoStore({ ok: false, error: verifyRes.error || "Invalid OTP." }, 400);
+				}
+
+				const updates: Promise<{ ok: boolean; error?: string }>[] = [];
+				if (madhavRes.ok) {
+					updates.push(
+						getLedgerStub("MADHAV").applyPasswordReset(
+							madhavRes.user.id,
+							madhavRes.user.mobile,
+							newPassword,
+						),
+					);
+				}
+				if (shivomRes.ok) {
+					updates.push(
+						getLedgerStub("SHIVOM").applyPasswordReset(
+							shivomRes.user.id,
+							shivomRes.user.mobile,
+							newPassword,
+						),
+					);
+				}
+				const results = await Promise.all(updates);
+				if (!results.some((r) => r.ok)) {
+					return jsonNoStore({ ok: false, error: "Failed to update password." }, 500);
+				}
+
+				return jsonNoStore({ ok: true, message: "Password/PIN reset successfully. You can now sign in." });
+			}
+
 			if (pathname === "/api/auth/me" && request.method === "GET") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);

@@ -16413,10 +16413,189 @@
 				}
 			}
 
+			let forgotOtpCountdownTimer = null;
+
+			function setForgotStatus(msg, isSuccess = false) {
+				const el = document.getElementById("forgotPassStatus");
+				if (!el) return;
+				if (!msg) {
+					el.style.display = "none";
+					el.textContent = "";
+					return;
+				}
+				el.style.display = "block";
+				el.style.background = isSuccess ? "#dcfce7" : "#fef2f2";
+				el.style.color = isSuccess ? "#166534" : "#991b1b";
+				el.style.border = isSuccess ? "1px solid #bbf7d0" : "1px solid #fecaca";
+				el.textContent = msg;
+			}
+
+			function startForgotOtpTimer(seconds = 60) {
+				if (forgotOtpCountdownTimer) clearInterval(forgotOtpCountdownTimer);
+				const btn = document.getElementById("forgotResendOtpBtn");
+				if (!btn) return;
+				let rem = seconds;
+				btn.disabled = true;
+				btn.textContent = `Resend OTP (${rem}s)`;
+				forgotOtpCountdownTimer = setInterval(() => {
+					rem -= 1;
+					if (rem <= 0) {
+						clearInterval(forgotOtpCountdownTimer);
+						forgotOtpCountdownTimer = null;
+						btn.disabled = false;
+						btn.textContent = "Resend OTP";
+					} else {
+						btn.textContent = `Resend OTP (${rem}s)`;
+					}
+				}, 1000);
+			}
+
+			function closeForgotPasswordModal() {
+				if (forgotOtpCountdownTimer) {
+					clearInterval(forgotOtpCountdownTimer);
+					forgotOtpCountdownTimer = null;
+				}
+				const modal = document.getElementById("forgotPasswordModal");
+				if (modal) modal.style.display = "none";
+			}
+
 			async function handleForgotPassword() {
-				alert(
-					"For password or PIN reset, please contact Owner Admin (Shyam Pimplkar - 9309543825) or update your Team PIN inside Masters & Team after signing in.",
-				);
+				const modal = document.getElementById("forgotPasswordModal");
+				if (!modal) return;
+				const loginIdEl = document.getElementById("unifiedLoginIdentifier");
+				const forgotIdEl = document.getElementById("forgotIdentifierInput");
+				if (forgotIdEl) {
+					forgotIdEl.value = loginIdEl ? loginIdEl.value.trim() : "";
+				}
+				const otpEl = document.getElementById("forgotOtpInput");
+				const newPassEl = document.getElementById("forgotNewPassInput");
+				const confPassEl = document.getElementById("forgotConfirmPassInput");
+				if (otpEl) otpEl.value = "";
+				if (newPassEl) newPassEl.value = "";
+				if (confPassEl) confPassEl.value = "";
+				const step1 = document.getElementById("forgotStep1");
+				const step2 = document.getElementById("forgotStep2");
+				if (step1) step1.style.display = "block";
+				if (step2) step2.style.display = "none";
+				setForgotStatus("");
+				modal.style.display = "flex";
+				if (forgotIdEl) setTimeout(() => forgotIdEl.focus(), 100);
+			}
+
+			async function sendForgotPasswordOtp(e, isResend = false) {
+				if (e) e.preventDefault();
+				const idEl = document.getElementById("forgotIdentifierInput");
+				const identifier = idEl ? idEl.value.trim() : "";
+				if (!identifier) {
+					setForgotStatus("Please enter your registered Mobile Number or Username.");
+					return;
+				}
+				const btn = document.getElementById(isResend ? "forgotResendOtpBtn" : "forgotSendOtpBtn");
+				const origText = btn ? btn.textContent : "";
+				if (btn) {
+					btn.disabled = true;
+					btn.textContent = "Sending OTP...";
+				}
+				setForgotStatus("");
+				try {
+					const res = await fetch("/api/auth/forgot-password", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						credentials: "same-origin",
+						body: JSON.stringify({ identifier }),
+					});
+					const data = await res.json().catch(() => ({}));
+					if (!res.ok || !data.ok) {
+						setForgotStatus(data.error || "Could not send OTP. Please try again.");
+						if (data.retryAfterSec) startForgotOtpTimer(Number(data.retryAfterSec));
+						else if (btn) {
+							btn.disabled = false;
+							btn.textContent = origText;
+						}
+						return;
+					}
+					const step1 = document.getElementById("forgotStep1");
+					const step2 = document.getElementById("forgotStep2");
+					if (step1) step1.style.display = "none";
+					if (step2) step2.style.display = "block";
+					setForgotStatus(
+						`OTP sent to ${data.maskedMobile || "your registered mobile"}. Please wait 10-30 seconds for SMS.`,
+						true,
+					);
+					startForgotOtpTimer(60);
+					const otpEl = document.getElementById("forgotOtpInput");
+					if (otpEl) setTimeout(() => otpEl.focus(), 100);
+				} catch (err) {
+					setForgotStatus("Network error while sending OTP. Please try again.");
+					if (btn) {
+						btn.disabled = false;
+						btn.textContent = origText;
+					}
+				} finally {
+					if (!isResend && btn) {
+						btn.disabled = false;
+						btn.textContent = origText;
+					}
+				}
+			}
+
+			async function submitForgotPasswordReset(e) {
+				if (e) e.preventDefault();
+				const identifier = (document.getElementById("forgotIdentifierInput")?.value || "").trim();
+				const otp = (document.getElementById("forgotOtpInput")?.value || "").replace(/\D/g, "");
+				const newPassword = (document.getElementById("forgotNewPassInput")?.value || "").trim();
+				const confirmPassword = (document.getElementById("forgotConfirmPassInput")?.value || "").trim();
+
+				if (otp.length !== 6) {
+					setForgotStatus("Please enter the 6-digit OTP.");
+					return;
+				}
+				if (newPassword.length < 4) {
+					setForgotStatus("New Password / PIN must be at least 4 characters.");
+					return;
+				}
+				if (newPassword !== confirmPassword) {
+					setForgotStatus("New Password and Confirm Password do not match.");
+					return;
+				}
+
+				const btn = document.getElementById("forgotResetSubmitBtn");
+				const origText = btn ? btn.textContent : "";
+				if (btn) {
+					btn.disabled = true;
+					btn.textContent = "Resetting...";
+				}
+				setForgotStatus("");
+				try {
+					const res = await fetch("/api/auth/reset-password", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						credentials: "same-origin",
+						body: JSON.stringify({ identifier, otp, newPassword }),
+					});
+					const data = await res.json().catch(() => ({}));
+					if (!res.ok || !data.ok) {
+						setForgotStatus(data.error || "Failed to reset password.");
+						return;
+					}
+					const loginIdEl = document.getElementById("unifiedLoginIdentifier");
+					const loginPassEl = document.getElementById("unifiedLoginPassword");
+					if (loginIdEl && !loginIdEl.value.trim()) loginIdEl.value = identifier;
+					if (loginPassEl) loginPassEl.value = "";
+					closeForgotPasswordModal();
+					if (typeof showToast === "function") {
+						showToast("Password/PIN reset successfully! Please sign in with your new password.");
+					} else {
+						alert("Password/PIN reset successfully! Please sign in with your new password.");
+					}
+				} catch (err) {
+					setForgotStatus("Network error while resetting password. Please try again.");
+				} finally {
+					if (btn) {
+						btn.disabled = false;
+						btn.textContent = origText;
+					}
+				}
 			}
 
 			async function completeAuthenticatedLogin(data, rememberMe) {
@@ -47158,6 +47337,123 @@ ${closingNote}`;
 						</button>
 					</form>
 				</div>
+			</div>
+		</div>
+
+		<!-- Forgot Password (SMS OTP) Modal -->
+		<div
+			id="forgotPasswordModal"
+			class="modal-overlay"
+			style="display: none; z-index: 10050"
+			onclick="if (event.target === this) closeForgotPasswordModal();"
+		>
+			<div class="modal-card" style="max-width: 410px; width: 92%; padding: 20px; border-radius: 14px">
+				<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px">
+					<h3 style="margin: 0; font-size: 1.05rem; color: #0f172a">🔑 Reset Password / PIN</h3>
+					<button
+						type="button"
+						class="btn btn-sm"
+						style="background: #f1f5f9; color: #334155"
+						onclick="closeForgotPasswordModal()"
+					>
+						✕
+					</button>
+				</div>
+
+				<div
+					id="forgotPassStatus"
+					style="display: none; font-size: 0.8rem; font-weight: 600; padding: 9px 12px; border-radius: 8px; margin-bottom: 12px"
+				></div>
+
+				<form id="forgotStep1" onsubmit="sendForgotPasswordOtp(event, false)">
+					<p style="font-size: 0.8rem; color: #475569; margin: 0 0 12px 0">
+						Enter your registered Mobile Number or Username. A 6-digit OTP will be sent to your mobile via Madhav SMS Gateway.
+					</p>
+					<div class="form-group" style="margin-bottom: 14px">
+						<label>Registered Mobile Number / Username</label>
+						<input
+							type="text"
+							id="forgotIdentifierInput"
+							class="form-control order-type-highlight"
+							placeholder="e.g. 9876543210 or Name"
+							required
+						/>
+					</div>
+					<button
+						type="submit"
+						id="forgotSendOtpBtn"
+						class="btn btn-primary"
+						style="width: 100%; justify-content: center; padding: 11px"
+					>
+						📩 Send OTP
+					</button>
+				</form>
+
+				<form id="forgotStep2" style="display: none" onsubmit="submitForgotPasswordReset(event)">
+					<div class="form-group" style="margin-bottom: 10px">
+						<label>6-Digit OTP</label>
+						<input
+							type="text"
+							id="forgotOtpInput"
+							class="form-control order-type-highlight"
+							inputmode="numeric"
+							maxlength="6"
+							placeholder="Enter 6-digit OTP"
+							required
+						/>
+					</div>
+					<div class="form-group" style="margin-bottom: 10px">
+						<label>New Password / PIN (min 4 characters)</label>
+						<input
+							type="password"
+							id="forgotNewPassInput"
+							class="form-control order-type-highlight"
+							minlength="4"
+							placeholder="Enter new password or PIN"
+							required
+							autocomplete="new-password"
+						/>
+					</div>
+					<div class="form-group" style="margin-bottom: 14px">
+						<label>Confirm New Password / PIN</label>
+						<input
+							type="password"
+							id="forgotConfirmPassInput"
+							class="form-control order-type-highlight"
+							minlength="4"
+							placeholder="Re-enter new password or PIN"
+							required
+							autocomplete="new-password"
+						/>
+					</div>
+					<button
+						type="submit"
+						id="forgotResetSubmitBtn"
+						class="btn btn-primary"
+						style="width: 100%; justify-content: center; padding: 11px; margin-bottom: 10px"
+					>
+						✅ Reset Password / PIN
+					</button>
+					<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+						<button
+							type="button"
+							class="btn btn-sm"
+							style="background: #f1f5f9; color: #334155"
+							onclick="document.getElementById('forgotStep2').style.display='none'; document.getElementById('forgotStep1').style.display='block'; setForgotStatus('');"
+						>
+							← Change Mobile
+						</button>
+						<button
+							type="button"
+							id="forgotResendOtpBtn"
+							class="btn btn-sm"
+							style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd"
+							onclick="sendForgotPasswordOtp(null, true)"
+						>
+							Resend OTP
+						</button>
+					</div>
+				</form>
 			</div>
 		</div>
 
