@@ -14515,14 +14515,37 @@
 
 				const staffBookedBy =
 					ord.salespersonName || (isShivom ? "Roshan Thakre" : "Vikram Singh Chouhan");
+				const verifyQrUrl = generateBillVerifyQrDataUrl(ord.orderNo || ord.memoNo || ord.id, activeCompany, "memo");
+				const computedParty = (typeof getComputedParties === "function" ? getComputedParties() : []).find(
+					(p) =>
+						p.id === (party && party.id) ||
+						p.id === ord.partyId ||
+						(p.name && (party?.name || ord.partyName) && p.name.trim().toUpperCase() === String(party?.name || ord.partyName).trim().toUpperCase()),
+				);
+				const currentLedgerBal = computedParty ? Number(computedParty.netBalance || 0) : 0;
+				const isOrdDispatched = Number(ord.dispatchedQty || 0) > 0;
+				const dispOrdAmt = isOrdDispatched && typeof getOrderDispatchedAmount === "function"
+					? Number(getOrderDispatchedAmount(ord) || 0)
+					: 0;
+				const prevBal = isOrdDispatched
+					? Number((currentLedgerBal - dispOrdAmt).toFixed(2))
+					: currentLedgerBal;
+				const afterOrderBal = isOrdDispatched
+					? currentLedgerBal
+					: Number((prevBal + totalValue).toFixed(2));
 
 				return `
         <div class="inv-top">
           ${logoHtml}
           <div class="inv-company" style="text-align:center;flex:1;">
-            <h2>${co.name}</h2>
+            <h2 style="font-size:29px !important;font-weight:900 !important;margin:0 0 3px 0;letter-spacing:0.5px;line-height:1.15;">${co.name}</h2>
             <div>${co.sub}</div>
             <div>${co.gstin ? `State: ${co.stateCode || "27"}-${co.stateName || "Maharashtra"} | <strong>GSTIN: ${co.gstin}</strong>` : "Nagpur, Maharashtra | Ph: 7499477581"}</div>
+          </div>
+          <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:4px 6px;border-radius:6px;background:#fff;">
+            <div style="font-size:8.5px;font-weight:800;color:${themeColor};margin-bottom:2px;line-height:1.1;white-space:nowrap;">Memo Verification QR</div>
+            <img src="${verifyQrUrl}" alt="Memo Verification QR" style="width:82px;height:82px;object-fit:contain;display:block;margin:0 auto;" />
+            <div style="font-size:8.5px;font-weight:800;color:#0f172a;margin-top:2px;line-height:1.1;white-space:nowrap;">Scan this QR</div>
           </div>
         </div>
         <div class="inv-title-bar" style="background:${themeColor};color:#fff;text-align:center;padding:7px;font-weight:800;font-size:13px;letter-spacing:1px;margin:10px 0;">
@@ -14569,7 +14592,21 @@
           </tbody>
         </table>
         </div>
-        <div style="margin-top:14px;padding:8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;font-size:10px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));gap:10px;margin-top:10px;padding:8px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;">
+          <div>
+            <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;">Previous Balance</div>
+            <div style="font-size:13px;font-weight:800;color:#0f172a;margin-top:2px;">${fmtINR(prevBal)}</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;">This Order Value</div>
+            <div style="font-size:13px;font-weight:800;color:${themeColor};margin-top:2px;">+${fmtINR(totalValue)}</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;">${isOrdDispatched ? "Balance After Order" : "Estimated Balance After Order"}</div>
+            <div style="font-size:14px;font-weight:900;color:${afterOrderBal > 0 ? "#dc2626" : "#16a34a"};margin-top:2px;">${fmtINR(afterOrderBal)}</div>
+          </div>
+        </div>
+        <div style="margin-top:10px;padding:8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;font-size:10px;">
           <strong>Notes:</strong><br/>
           1. Rates are agreed as per booking memo. Goods will be dispatched as per warehouse stock availability.<br/>
           ${isShivom ? "2. Final Commercial Bill / Delivery Challan will accompany goods at the time of delivery." : "2. Final GST Tax Invoice and Delivery Challan will accompany goods at the time of delivery."}
@@ -25085,33 +25122,36 @@ Thank you!`;
 					: `<div style="font-size:2.4rem;">${isShivom ? "⚡" : "🏢"}</div>`;
 
 				const qrImg = getCompanyQrImage(activeCompany);
+				const verifyQrUrl = generateBillVerifyQrDataUrl(col.receiptNo || col.id, activeCompany, "receipt");
 				const staffName =
 					col.salespersonName || (isShivom ? "Roshan Thakre" : "Vikram Singh Chouhan");
+				const prevBalBeforePay = (!isPendingCheque && !isBouncedCheque)
+					? Number((remBal + paidAmt).toFixed(2))
+					: remBal;
 
 				document.getElementById("receiptPrintArea").innerHTML = `
         <div style="border:2px solid ${themeColor};padding:16px;border-radius:10px;background:#ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.06);box-sizing:border-box;width:100%;">
-          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid ${themeColor};padding-bottom:12px;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
-            <div style="display:flex;align-items:center;gap:12px;">
-              ${logoHtml}
-              <div>
-                <h2 style="margin:0;color:${themeColor};font-size:1.3rem;letter-spacing:0.5px;">${co.name}</h2>
-                <div style="font-size:0.8rem;color:#64748b;font-weight:600;">${co.sub}</div>
-                <div style="font-size:0.75rem;color:#64748b;">${co.gstin ? `State: 27-Maharashtra | <strong>GSTIN: ${co.gstin}</strong>` : "Nagpur, Maharashtra | Ph: 7499477581"}</div>
-              </div>
+          <div class="inv-top" style="border-bottom:none;padding-bottom:0;margin-bottom:0;">
+            ${logoHtml}
+            <div class="inv-company" style="text-align:center;flex:1;">
+              <h2 style="font-size:29px !important;font-weight:900 !important;margin:0 0 3px 0;letter-spacing:0.5px;line-height:1.15;color:#0f172a;">${co.name}</h2>
+              <div>${co.sub}</div>
+              <div>${co.gstin ? `State: ${co.stateCode || "27"}-${co.stateName || "Maharashtra"} | <strong>GSTIN: ${co.gstin}</strong>` : "Nagpur, Maharashtra | Ph: 7499477581"}</div>
             </div>
-            <div style="text-align:right;flex-shrink:0;">
-              <span style="background:${themeColor};color:#fff;font-size:0.75rem;font-weight:800;padding:4px 10px;border-radius:20px;display:inline-block;letter-spacing:0.5px;">
-                OFFICIAL PAYMENT RECEIPT
-              </span>
-              <div style="font-size:1.05rem;font-weight:800;color:#0f172a;margin-top:4px;">Receipt #${col.receiptNo}</div>
-              <div style="font-size:0.78rem;color:#475569;">Date: <strong>${fmtDate(col.date)}</strong></div>
+            <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:4px 6px;border-radius:6px;background:#fff;">
+              <div style="font-size:8.5px;font-weight:800;color:${themeColor};margin-bottom:2px;line-height:1.1;white-space:nowrap;">Receipt Verification QR</div>
+              <img src="${verifyQrUrl}" alt="Receipt Verification QR" style="width:82px;height:82px;object-fit:contain;display:block;margin:0 auto;" />
+              <div style="font-size:8.5px;font-weight:800;color:#0f172a;margin-top:2px;line-height:1.1;white-space:nowrap;">Scan this QR</div>
             </div>
+          </div>
+          <div class="inv-title-bar" style="background:${themeColor};color:#fff;text-align:center;padding:7px;font-weight:800;font-size:13px;letter-spacing:1px;margin:10px 0 14px;">
+            OFFICIAL PAYMENT RECEIPT — #${escapeHtml(col.receiptNo)} (Date: ${fmtDate(col.date)})
           </div>
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px;background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:16px;">
             <div>
               <div style="font-size:0.72rem;color:#64748b;text-transform:uppercase;font-weight:700;">Received From (Dealer / Party):</div>
-              <div style="font-size:1.05rem;font-weight:800;color:#0f172a;margin-top:2px;">${party.name}</div>
+              <div style="font-size:1.05rem;font-weight:800;color:${themeColor};margin-top:2px;">${party.name}</div>
               <div style="font-size:0.8rem;color:#475569;">📍 Area: <strong>${party.area || "Nagpur"}</strong></div>
               <div style="font-size:0.8rem;color:#475569;">📞 Mobile: <strong>${party.mobile || "-"}</strong></div>
             </div>
@@ -25132,7 +25172,10 @@ Thank you!`;
           <div style="display:flex;justify-content:space-between;align-items:center;background:#f8fafc;padding:12px 14px;border-radius:6px;border:1px solid #cbd5e1;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
             <div>
               <div style="font-size:0.75rem;color:#64748b;font-weight:700;text-transform:uppercase;">Account Status &amp; Ledger Balance:</div>
-              <div style="margin-top:2px;">
+              <div style="margin-top:4px;font-size:0.85rem;color:#334155;">
+                Previous Balance: <strong>${fmtINR(prevBalBeforePay)}</strong>${!isPendingCheque && !isBouncedCheque ? ` | Paid: <strong style="color:#15803d;">-${fmtINR(paidAmt)}</strong>` : ""}
+              </div>
+              <div style="margin-top:3px;">
                 Remaining Balance Due: <strong style="font-size:1.15rem;color:${remBal > 0 ? "#dc2626" : "#16a34a"};">${fmtINR(remBal)}</strong>
               </div>
               ${isPendingCheque ? `<div style="margin-top:3px;font-size:0.82rem;">Expected Balance After Clearance: <strong style="color:#b45309;">${fmtINR(expectedBal)}</strong> <span style="font-size:0.72rem;color:#64748b;">(Deducted after clearance)</span></div>` : ""}
