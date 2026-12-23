@@ -14505,17 +14505,37 @@
         `;
 				}
 
-				const memoTitle = isShivom
-					? `COMMERCIAL ORDER BOOKING MEMO ${isCorrection ? "(REVISED / UPDATED)" : ""}`
-					: `ORDER BOOKING MEMO ${isCorrection ? "(REVISED / UPDATED)" : ""}`;
+				const isRetail = Boolean(
+					ord.isRetailSale ||
+					ord.retailBillNo ||
+					String(ord.memoNo || "").toUpperCase().startsWith("RTL-"),
+				);
+				const retailPay =
+					isRetail && typeof getRetailBillPaymentSummary === "function"
+						? getRetailBillPaymentSummary(ord)
+						: { billTotal: totalValue, paidAmt: 0, dueAmt: totalValue, status: "DUE" };
+				const displayPartyName = isRetail && ord.retailCustomerName ? ord.retailCustomerName : party.name;
+				const displayPartyMobile = isRetail && ord.retailCustomerMobile ? ord.retailCustomerMobile : (party.mobile || "-");
 
-				const memoSubtitle = isShivom
-					? `(Commercial order booking memo for dealer confirmation — Commercial bill will be issued upon dispatch)`
-					: `(Order booking memo for dealer confirmation — Official Tax Invoice will be issued upon dispatch)`;
+				const memoTitle = isRetail
+					? `RETAIL SALES MEMO / BILL ${isCorrection ? "(REVISED / UPDATED)" : ""}`
+					: isShivom
+						? `COMMERCIAL ORDER BOOKING MEMO ${isCorrection ? "(REVISED / UPDATED)" : ""}`
+						: `ORDER BOOKING MEMO ${isCorrection ? "(REVISED / UPDATED)" : ""}`;
+
+				const memoSubtitle = isRetail
+					? `(Official retail counter sales memo / bill — Issued by ${co.name})`
+					: isShivom
+						? `(Commercial order booking memo for dealer confirmation — Commercial bill will be issued upon dispatch)`
+						: `(Order booking memo for dealer confirmation — Official Tax Invoice will be issued upon dispatch)`;
 
 				const staffBookedBy =
 					ord.salespersonName || (isShivom ? "Roshan Thakre" : "Vikram Singh Chouhan");
-				const verifyQrUrl = generateBillVerifyQrDataUrl(ord.orderNo || ord.memoNo || ord.id, activeCompany, "memo");
+				const verifyQrUrl = generateBillVerifyQrDataUrl(
+					ord.orderNo || ord.memoNo || ord.id,
+					activeCompany,
+					"memo",
+				);
 				const computedParty = (typeof getComputedParties === "function" ? getComputedParties() : []).find(
 					(p) =>
 						p.id === (party && party.id) ||
@@ -14527,12 +14547,18 @@
 				const dispOrdAmt = isOrdDispatched && typeof getOrderDispatchedAmount === "function"
 					? Number(getOrderDispatchedAmount(ord) || 0)
 					: 0;
+				const ordPaidAmt = Math.max(0, Number(ord.receivedAmount || ord.paidAmount || 0));
 				const prevBal = isOrdDispatched
-					? Number((currentLedgerBal - dispOrdAmt).toFixed(2))
+					? Number((currentLedgerBal - dispOrdAmt + ordPaidAmt).toFixed(2))
 					: currentLedgerBal;
 				const afterOrderBal = isOrdDispatched
 					? currentLedgerBal
 					: Number((prevBal + totalValue).toFixed(2));
+				const statusBadgeHtml = isRetail
+					? (retailPay.status === "PAID"
+						? `<span class="pill pill-green">Paid</span>`
+						: `<span class="pill pill-red">Balance Due</span>`)
+					: `<span class="pill pill-yellow">${isCorrection ? "Order Updated" : "Order Booked (Pending Dispatch)"}</span>`;
 
 				return `
         <div class="inv-top">
@@ -14556,18 +14582,18 @@
         </div>
         <div class="inv-meta-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;font-size:11.5px;">
           <div class="inv-meta-box" style="border:1px solid #cbd5e1;padding:8px;border-radius:6px;background:#f8fafc;">
-            <strong>Dealer / Party Details:</strong><br/>
-            <span style="font-size:13px;font-weight:700;color:${themeColor};">${escapeHtml(party.name)}</span><br/>
+            <strong>${isRetail ? "Customer / Buyer Details:" : "Dealer / Party Details:"}</strong><br/>
+            <span style="font-size:13px;font-weight:700;color:${themeColor};">${escapeHtml(displayPartyName)}</span><br/>
             Area / Town: ${escapeHtml(party.area || "Nagpur")}<br/>
-            Contact No: ${escapeHtml(party.mobile || "-")}<br/>
-            ${isShivom ? "Dealer Category: <strong>Commercial Trade</strong>" : `GSTIN: <strong>${escapeHtml(party.gstin || "Unregistered (B2C)")}</strong>`}
+            Contact No: ${escapeHtml(displayPartyMobile)}<br/>
+            ${isRetail ? "Sale Type: <strong>Retail / Counter Sale</strong>" : isShivom ? "Dealer Category: <strong>Commercial Trade</strong>" : `GSTIN: <strong>${escapeHtml(party.gstin || "Unregistered (B2C)")}</strong>`}
           </div>
           <div class="inv-meta-box" style="border:1px solid #cbd5e1;padding:8px;border-radius:6px;background:#f8fafc;">
-            <strong>Memo Information:</strong><br/>
-            Memo No: <strong>#${escapeHtml(memoDisplayNo)}</strong><br/>
+            <strong>${isRetail ? "Bill / Memo Information:" : "Memo Information:"}</strong><br/>
+            ${isRetail ? "Bill No:" : "Memo No:"} <strong>#${escapeHtml(memoDisplayNo)}</strong><br/>
             Date: <strong>${fmtDate(ord.date)}</strong><br/>
-            Booked By: <strong>${escapeHtml(staffBookedBy)}</strong><br/>
-            Status: <span class="pill pill-yellow">${isCorrection ? "Order Updated" : "Order Booked (Pending Dispatch)"}</span>
+            ${isRetail ? "Billed By:" : "Booked By:"} <strong>${escapeHtml(staffBookedBy)}</strong><br/>
+            Status: ${statusBadgeHtml}
           </div>
         </div>
         <div class="inv-table-wrap">
@@ -14593,6 +14619,20 @@
         </table>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));gap:10px;margin-top:10px;padding:8px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;">
+          ${isRetail ? `
+          <div>
+            <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;">Bill Total</div>
+            <div style="font-size:13px;font-weight:800;color:#0f172a;margin-top:2px;">${fmtINR(retailPay.billTotal)}</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;">Amount Paid</div>
+            <div style="font-size:13px;font-weight:800;color:#15803d;margin-top:2px;">${fmtINR(retailPay.paidAmt)}</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;">Balance Due</div>
+            <div style="font-size:14px;font-weight:900;color:${retailPay.dueAmt > 0.01 ? "#dc2626" : "#16a34a"};margin-top:2px;">${fmtINR(retailPay.dueAmt)}</div>
+          </div>
+          ` : `
           <div>
             <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;">Previous Balance</div>
             <div style="font-size:13px;font-weight:800;color:#0f172a;margin-top:2px;">${fmtINR(prevBal)}</div>
@@ -14605,6 +14645,7 @@
             <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;">${isOrdDispatched ? "Balance After Order" : "Estimated Balance After Order"}</div>
             <div style="font-size:14px;font-weight:900;color:${afterOrderBal > 0 ? "#dc2626" : "#16a34a"};margin-top:2px;">${fmtINR(afterOrderBal)}</div>
           </div>
+          `}
         </div>
         <div style="margin-top:10px;padding:8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;font-size:10px;">
           <strong>Notes:</strong><br/>
@@ -39008,8 +39049,17 @@ Thank you for your business!`;
 				};
 				const memoDisplayNo = ord.memoNo ? ord.memoNo : `OB-${ord.orderNo}`;
 
+				const isRetailMemo = Boolean(
+					ord.isRetailSale ||
+					ord.retailBillNo ||
+					String(ord.memoNo || "").toUpperCase().startsWith("RTL-"),
+				);
 				const titleEl = document.getElementById("invoiceModalTitle");
-				if (titleEl) titleEl.textContent = "📝 Order Booking Memo Preview";
+				if (titleEl) {
+					titleEl.textContent = isRetailMemo
+						? "🛍️ Retail Sales Memo / Bill Preview"
+						: "📝 Order Booking Memo Preview";
+				}
 				const waBtn = document.getElementById("invoiceWaShareBtn");
 				if (waBtn) waBtn.style.display = "inline-flex";
 
