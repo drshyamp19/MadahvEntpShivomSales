@@ -14531,6 +14531,7 @@
 
 				const staffBookedBy =
 					ord.salespersonName || (isShivom ? "Roshan Thakre" : "Vikram Singh Chouhan");
+				const qrImg = getCompanyQrImage(activeCompany);
 				const verifyQrUrl = generateBillVerifyQrDataUrl(
 					ord.orderNo || ord.memoNo || ord.id,
 					activeCompany,
@@ -14602,21 +14603,24 @@
             <tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;">
               <th class="text-center" style="padding:6px;width:35px;border:1px solid #cbd5e1;">#</th>
               <th style="padding:6px;border:1px solid #cbd5e1;">Product Description</th>
-              <th class="text-center" style="padding:6px;width:90px;border:1px solid #cbd5e1;">Qty Booked</th>
-              <th class="text-right" style="padding:6px;width:110px;border:1px solid #cbd5e1;">Agreed Rate (₹)</th>
+              <th class="text-center" style="padding:6px;width:90px;border:1px solid #cbd5e1;">${isRetail ? "Qty" : "Qty Booked"}</th>
+              <th class="text-right" style="padding:6px;width:110px;border:1px solid #cbd5e1;">${isRetail ? "Rate (₹)" : "Agreed Rate (₹)"}</th>
               <th class="text-right" style="padding:6px;width:120px;border:1px solid #cbd5e1;">Total (₹)</th>
             </tr>
           </thead>
           <tbody>
             ${itemsRowsHtml}
             <tr style="background:#ecfdf5;font-weight:800;border-top:2px solid #cbd5e1;font-size:12px;">
-              <td colspan="2" class="text-right" style="padding:8px;border:1px solid #cbd5e1;">TOTAL ESTIMATED ORDER VALUE:</td>
+              <td colspan="2" class="text-right" style="padding:8px;border:1px solid #cbd5e1;">${isRetail ? "TOTAL BILL VALUE:" : "TOTAL ESTIMATED ORDER VALUE:"}</td>
               <td class="text-center" style="padding:8px;border:1px solid #cbd5e1;">${totalQty} ${totalQty === 1 ? "Unit" : "Units"}</td>
               <td style="border:1px solid #cbd5e1;"></td>
               <td class="text-right" style="padding:8px;color:${themeColor};font-size:13px;border:1px solid #cbd5e1;">${fmtINR(totalValue)}</td>
             </tr>
           </tbody>
         </table>
+        </div>
+        <div style="border:1px solid #cbd5e1;background:#f8fafc;padding:7px 10px;margin:10px 0;font-size:11.5px;border-radius:4px;">
+          <strong>Amount In Words:</strong> ${numberToWordsINR(totalValue)}
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));gap:10px;margin-top:10px;padding:8px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;">
           ${isRetail ? `
@@ -14647,22 +14651,50 @@
           </div>
           `}
         </div>
-        <div style="margin-top:10px;padding:8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;font-size:10px;">
-          <strong>Notes:</strong><br/>
-          1. Rates are agreed as per booking memo. Goods will be dispatched as per warehouse stock availability.<br/>
-          ${isShivom ? "2. Final Commercial Bill / Delivery Challan will accompany goods at the time of delivery." : "2. Final GST Tax Invoice and Delivery Challan will accompany goods at the time of delivery."}
-          <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:16px;">
-            <div style="border:1px dashed #94a3b8;padding:6px 12px;border-radius:4px;background:#fff;font-size:10px;">
-              Dealer / Receiver's Acknowledgment<br/><br/>
-              <strong style="color:#64748b;">(Sign / Stamp)</strong>
+        <div class="inv-footer-grid" style="display:grid;grid-template-columns:1.25fr 0.75fr;gap:12px;margin-top:10px;">
+          <div class="inv-footer-box" style="display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #cbd5e1;padding:10px;border-radius:6px;background:#f8fafc;">
+            <div>
+              ${isShivom ? `
+              <strong style="color:${themeColor};">Payment Information:</strong><br/>
+              UPI / Google Pay: <strong>savitachaudhari43@okicici</strong><br/>
+              A/c Name: <strong>SAVITA CHAUDHARI</strong><br/>
+              Payment Mode: <strong>Google Pay / PhonePe / Paytm / Cash</strong><br/>
+              Helpline / Office: <strong>7499477581</strong><br/>
+              <span style="font-size:9.5px;color:#64748b;">Terms: Goods once sold will be serviced under warranty. Nagpur jurisdiction.</span>
+              ` : `
+              <strong style="color:${themeColor};">Bank Details (UPI / NEFT / RTGS):</strong><br/>
+              Bank Name: <strong>INDIAN OVERSEAS BANK, BHADRAVATI</strong><br/>
+              Account No.: <strong>308202000000378</strong><br/>
+              IFSC Code: <strong>IOBA0003082</strong><br/>
+              UPI ID: <strong>madhaventerprises19@iob</strong><br/>
+              <span style="font-size:9.5px;color:#64748b;">Terms: Subject to Nagpur Jurisdiction. Thanks for doing business with ${co.name}!</span>
+              `}
             </div>
-            <div style="text-align:center;font-size:9.5px;color:#64748b;">
-              <div>${renderVerifiedBadgeHtml("DIGITALLY VERIFIED BOOKING")}</div>
-              This is a computer-generated memo, valid without physical signature.
+            <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:4px 6px;border-radius:6px;background:#fff;">
+              <div style="font-size:9px;font-weight:800;color:${themeColor};margin-bottom:2px;line-height:1.1;">Payment QR</div>
+              <img src="${qrImg}" alt="Payment QR" style="width:115px;height:115px;object-fit:contain;display:block;margin:0 auto;" />
+              <div style="font-size:8.5px;font-weight:800;color:#0f172a;margin-top:2px;line-height:1.1;">${isShivom ? "Scan &amp; Pay (GPay / UPI)" : "Scan &amp; Pay (IOB / UPI)"}</div>
             </div>
-            <div style="text-align:right;">
-              Booked by: <strong>${staffBookedBy}</strong><br/>
-              <span style="font-size:9.5px;color:#64748b;">Authorized Sales Representative</span>
+          </div>
+          <div class="inv-footer-box" style="display:flex;flex-direction:column;justify-content:space-between;text-align:right;border:1px solid #cbd5e1;padding:10px;border-radius:6px;background:#f8fafc;">
+            <div>
+              ${isRetail ? `
+              <div style="font-size:11px;color:#64748b;">Retail Bill Total</div>
+              <strong style="font-size:15px;color:${themeColor};">${fmtINR(retailPay.billTotal)}</strong>
+              <div style="font-size:10.5px;color:#475569;margin-top:4px;">Paid: ${fmtINR(retailPay.paidAmt)}</div>
+              <div style="font-size:11.5px;font-weight:700;color:${retailPay.dueAmt > 0.01 ? "#dc2626" : "#16a34a"};">Balance Due: ${fmtINR(retailPay.dueAmt)}</div>
+              ` : `
+              <div style="font-size:11px;color:#64748b;">Estimated Order Total</div>
+              <strong style="font-size:15px;color:${themeColor};">${fmtINR(totalValue)}</strong>
+              <div style="font-size:10.5px;color:#475569;margin-top:4px;">Prev. Balance: ${fmtINR(prevBal)}</div>
+              <div style="font-size:11.5px;font-weight:700;color:${afterOrderBal > 0 ? "#dc2626" : "#16a34a"};">${isOrdDispatched ? "Balance:" : "Est. Balance:"} ${fmtINR(afterOrderBal)}</div>
+              `}
+            </div>
+            <div style="margin-top:14px;">
+              <div style="margin-bottom:4px;">${renderVerifiedBadgeHtml(isRetail ? "DIGITALLY VERIFIED RETAIL BILL" : "DIGITALLY VERIFIED BOOKING")}</div>
+              <div style="font-size:8.5px;color:#64748b;margin-bottom:5px;">This is a computer-generated commercial document.<br/>Valid without physical signature.</div>
+              <strong>For ${co.name}</strong><br/>
+              <span style="font-size:10px;color:#475569;">Authorized Signatory (${escapeHtml(staffBookedBy)})</span>
             </div>
           </div>
         </div>
