@@ -40773,7 +40773,6 @@ ${closingNote}`;
 					const isMe = !isBot && (m.senderId === curUser.id || (m.senderName && curUser.name && m.senderName.toUpperCase() === curUser.name.toUpperCase()));
 					const msgDate = new Date(m.timestamp || m.createdAt || Date.now());
 					const dateStr = msgDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-					const shortDateStr = msgDate.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 					const timeStr = msgDate.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 
 					if (dateStr !== lastDateStr) {
@@ -40855,7 +40854,7 @@ ${closingNote}`;
 										💬 WhatsApp
 									</button>
 									<span class="chat-meta-time">
-										<span>${shortDateStr} • ${timeStr}</span>
+										<span>${dateStr} • ${timeStr}</span>
 										${isMe ? `<span style="color:#53bdeb; font-size:0.75rem;">✓✓</span>` : ""}
 									</span>
 								</div>
