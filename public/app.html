@@ -682,6 +682,14 @@
 				background: var(--red-bg);
 				color: var(--red-txt);
 			}
+			.pill-orange {
+				background: #ffedd5;
+				color: #c2410c;
+			}
+			.pill-aging {
+				background: #f3e8ff;
+				color: #7e22ce;
+			}
 			.pill-yellow {
 				background: var(--yellow-bg);
 				color: var(--yellow-txt);
@@ -1057,6 +1065,28 @@
       color: #b91c1c !important;
       font-size: 1.35rem;
       font-weight: 900;
+    }
+
+    .dealer-card.card-alert-orange {
+      border: 2.5px solid #ea580c !important;
+      background: #fff7ed !important;
+      box-shadow: 0 4px 14px rgba(234, 88, 12, 0.12) !important;
+    }
+    .dealer-card.card-alert-orange .dealer-bal-num {
+      color: #c2410c !important;
+      font-size: 1.32rem;
+      font-weight: 800;
+    }
+
+    .dealer-card.card-alert-aging {
+      border: 2px solid #9333ea !important;
+      background: #faf5ff !important;
+      box-shadow: 0 4px 12px rgba(147, 51, 234, 0.10) !important;
+    }
+    .dealer-card.card-alert-aging .dealer-bal-num {
+      color: #7e22ce !important;
+      font-size: 1.25rem;
+      font-weight: 800;
     }
 
     .dealer-card.card-alert-yellow {
@@ -4541,7 +4571,7 @@
 									id="openDueFilter"
 									class="form-control"
 									style="
-										width: 215px;
+										width: 245px;
 										font-weight: 700;
 										border: 2px solid var(--primary);
 										background: #f0f9ff;
@@ -4551,12 +4581,28 @@
 									onchange="renderOpenDealers()"
 								>
 									<option value="ALL" selected>📋 All Parties</option>
-									<option value="DUE_ONLY">⏳ Pending Dues (> ₹0)</option>
-									<option value="Red">🔴 Red Alert (≥60 Days / > ₹20k)</option>
-									<option value="Yellow">🟡 Yellow Alert (30-60 Days / ₹10-20k)</option>
-									<option value="Green">🟢 Safe / Active (&lt; 30 Days / &lt; ₹10k)</option>
-									<option value="Settled">⚪ Settled Balances (₹0)</option>
-									<option value="Advance">🔵 Advance / Credit</option>
+									<option value="DUE_ONLY">⏳ Pending Dues (&gt; ₹0)</option>
+									<optgroup label="By Balance Amount">
+										<option value="AMT_10K">💰 Balance &gt; ₹10,000</option>
+										<option value="AMT_20K">💰 Balance &gt; ₹20,000</option>
+										<option value="AMT_25K">💰 Balance &gt; ₹25,000</option>
+									</optgroup>
+									<optgroup label="Amount + Overdue Days">
+										<option value="Yellow">🟡 &gt; ₹10,000 &amp; ≥ 30 Days</option>
+										<option value="Orange">🟠 &gt; ₹20,000 &amp; ≥ 60 Days</option>
+										<option value="Red">🔴 &gt; ₹25,000 &amp; ≥ 90 Days</option>
+									</optgroup>
+									<optgroup label="No Payment Received Since">
+										<option value="NOPAY_30">🔕 No Payment ≥ 30 Days</option>
+										<option value="NOPAY_60">🔕 No Payment ≥ 60 Days</option>
+										<option value="NOPAY_90">🔕 No Payment ≥ 90 Days</option>
+									</optgroup>
+									<optgroup label="Other Status">
+										<option value="Aging">🟤 Aging Alert (90+ Days)</option>
+										<option value="Green">🟢 Safe / Active</option>
+										<option value="Settled">⚪ Settled Balances (₹0)</option>
+										<option value="Advance">🔵 Advance / Credit</option>
+									</optgroup>
 								</select>
 								<input
 									type="text"
@@ -8503,16 +8549,32 @@
 										<select
 											id="repOutstandingRuleFilter"
 											class="form-control"
-											style="width: 195px; font-size: 0.82rem; font-weight: 600"
+											style="width: 230px; font-size: 0.82rem; font-weight: 600"
 											onchange="handleReportOutstandingRuleChange()"
 										>
 											<option value="ALL">📋 All Parties</option>
 											<option value="DUE_ONLY">⏳ Pending Dues (&gt; ₹0)</option>
-											<option value="Red">🔴 Red Alert (≥60d / ≥₹20k)</option>
-											<option value="Yellow">🟡 Yellow Alert (30-60d / ₹10-20k)</option>
-											<option value="Green">🟢 Safe / Active (&lt;30d / &lt;₹10k)</option>
-											<option value="Settled">⚪ Settled (₹0)</option>
-											<option value="Advance">🔵 Advance / Credit</option>
+											<optgroup label="By Balance Amount">
+												<option value="AMT_10K">💰 Balance &gt; ₹10,000</option>
+												<option value="AMT_20K">💰 Balance &gt; ₹20,000</option>
+												<option value="AMT_25K">💰 Balance &gt; ₹25,000</option>
+											</optgroup>
+											<optgroup label="Amount + Overdue Days">
+												<option value="Yellow">🟡 &gt; ₹10,000 &amp; ≥ 30 Days</option>
+												<option value="Orange">🟠 &gt; ₹20,000 &amp; ≥ 60 Days</option>
+												<option value="Red">🔴 &gt; ₹25,000 &amp; ≥ 90 Days</option>
+											</optgroup>
+											<optgroup label="No Payment Received Since">
+												<option value="NOPAY_30">🔕 No Payment ≥ 30 Days</option>
+												<option value="NOPAY_60">🔕 No Payment ≥ 60 Days</option>
+												<option value="NOPAY_90">🔕 No Payment ≥ 90 Days</option>
+											</optgroup>
+											<optgroup label="Other Status">
+												<option value="Aging">🟤 Aging Alert (90+ Days)</option>
+												<option value="Green">🟢 Safe / Active</option>
+												<option value="Settled">⚪ Settled (₹0)</option>
+												<option value="Advance">🔵 Advance / Credit</option>
+											</optgroup>
 										</select>
 									</div>
 									<div>
@@ -18172,14 +18234,14 @@
 					const isOverCreditLimit = creditLimit > 0 && netBalance > creditLimit;
 
 					let lastDateStr = party.lastPaymentDate || "";
+					let lastPayDateStr = party.lastPaymentDate || "";
 					partyCols.forEach((c) => {
 						if (c.date && c.date > lastDateStr) lastDateStr = c.date;
+						if (c.date && Number(c.amount || 0) > 0 && c.date > lastPayDateStr) lastPayDateStr = c.date;
 					});
-					if (!lastDateStr) {
-						partyOrders.forEach((o) => {
-							if (o.date && o.date > lastDateStr) lastDateStr = o.date;
-						});
-					}
+					partyOrders.forEach((o) => {
+						if (o.date && o.date > lastDateStr) lastDateStr = o.date;
+					});
 
 					// FIFO Unpaid-Invoice Aging: find the oldest unpaid dispatched invoice date
 					let oldestUnpaidDateStr = "";
@@ -18218,6 +18280,17 @@
 						}
 					}
 
+					let noPayDays = 0;
+					if (netBalance > 0) {
+						const payRefStr = lastPayDateStr || agingDateStr;
+						if (payRefStr) {
+							const dPay = new Date(payRefStr + "T00:00:00");
+							if (!isNaN(dPay.getTime())) {
+								noPayDays = Math.max(0, Math.floor((refDate - dPay) / (1000 * 60 * 60 * 24)));
+							}
+						}
+					}
+
 					let agingBucket = "Settled";
 					if (netBalance > 0) {
 						if (pendingDays > 90) agingBucket = "90+";
@@ -18238,19 +18311,28 @@
 						category = "Settled";
 						alertBadge = "✓ Settled (₹0 Balance)";
 						alertClass = "card-settled";
-					} else if (pendingDays >= 60 || netBalance >= 20000 || isOverCreditLimit) {
+					} else if (netBalance <= 10) {
+						category = "Green";
+						alertBadge = "🟢 Safe / Rounding (" + fmtINR(netBalance) + ")";
+						alertClass = "card-alert-green";
+					} else if (isOverCreditLimit || (netBalance > 25000 && pendingDays >= 90)) {
 						category = "Red";
 						alertBadge = isOverCreditLimit
 							? `🔴 Credit Limit Exceeded (${pendingDays}d | Limit ${fmtINR(creditLimit)})`
-							: "🔴 Red Alert (" + pendingDays + " Days Overdue | Urgent)";
+							: "🔴 Critical Red (" + pendingDays + " Days Overdue)";
 						alertClass = "card-alert-red";
-					} else if (
-						(pendingDays >= 30 && pendingDays < 60) ||
-						(netBalance >= 10000 && netBalance < 20000)
-					) {
+					} else if (netBalance > 20000 && pendingDays >= 60) {
+						category = "Orange";
+						alertBadge = "🟠 Urgent Orange (" + pendingDays + " Days Overdue)";
+						alertClass = "card-alert-orange";
+					} else if (netBalance > 10000 && pendingDays >= 30) {
 						category = "Yellow";
 						alertBadge = "🟡 Yellow Alert (" + pendingDays + " Days Overdue)";
 						alertClass = "card-alert-yellow";
+					} else if (pendingDays >= 90) {
+						category = "Aging";
+						alertBadge = "🟤 Aging Alert (" + pendingDays + " Days Overdue)";
+						alertClass = "card-alert-aging";
 					} else {
 						category = "Green";
 						alertBadge = "🟢 Safe / Active (" + pendingDays + " Days)";
@@ -18272,6 +18354,8 @@
 						isOverCreditLimit,
 						agingBucket,
 						lastDateStr,
+						lastPayDateStr,
+						noPayDays,
 						pendingDays,
 						category,
 						alertBadge,
@@ -19197,6 +19281,29 @@
 			}
 
 			// ==================== OPEN PORTAL: OUTSTANDING DUES ====================
+			function matchesOutstandingRule(p, rule) {
+				if (!rule || rule === "ALL") return true;
+				if (!p) return false;
+				const bal = Number(p.netBalance || 0);
+				const days = Number(p.pendingDays || 0);
+				const noPay = Number(p.noPayDays || 0);
+				if (rule === "DUE_ONLY") return bal > 0;
+				if (rule === "AMT_10K") return bal > 10000;
+				if (rule === "AMT_20K") return bal > 20000;
+				if (rule === "AMT_25K") return bal > 25000;
+				if (rule === "NOPAY_30") return bal > 10 && noPay >= 30;
+				if (rule === "NOPAY_60") return bal > 10 && noPay >= 60;
+				if (rule === "NOPAY_90") return bal > 10 && noPay >= 90;
+				if (rule === "Red") return p.category === "Red";
+				if (rule === "Orange") return p.category === "Orange";
+				if (rule === "Yellow") return p.category === "Yellow";
+				if (rule === "Aging") return p.category === "Aging";
+				if (rule === "Green") return p.category === "Green";
+				if (rule === "Settled") return p.category === "Settled";
+				if (rule === "Advance") return p.category === "Advance";
+				return p.category === rule;
+			}
+
 			function renderOpenDealers() {
 				const parties = getComputedParties();
 				const totalDue = parties.reduce((s, p) => s + Math.max(0, p.netBalance), 0);
@@ -19204,7 +19311,40 @@
 				if (duePill) duePill.textContent = "Total Due: " + fmtINR(totalDue);
 
 				const q = (document.getElementById("openDealerSearch").value || "").toLowerCase().trim();
-				const filterMode = document.getElementById("openDueFilter").value;
+				const filterEl = document.getElementById("openDueFilter");
+				const filterMode = filterEl ? filterEl.value : "ALL";
+
+				// Update filter option labels with live counts for the selected area
+				if (filterEl) {
+					const areaParties =
+						activeArea === "ALL"
+							? parties
+							: parties.filter((p) => (p.area || "").trim() === activeArea);
+					const baseLabels = {
+						ALL: "📋 All Parties",
+						DUE_ONLY: "⏳ Pending Dues (> ₹0)",
+						AMT_10K: "💰 Balance > ₹10,000",
+						AMT_20K: "💰 Balance > ₹20,000",
+						AMT_25K: "💰 Balance > ₹25,000",
+						Yellow: "🟡 > ₹10,000 & ≥ 30 Days",
+						Orange: "🟠 > ₹20,000 & ≥ 60 Days",
+						Red: "🔴 > ₹25,000 & ≥ 90 Days",
+						NOPAY_30: "🔕 No Payment ≥ 30 Days",
+						NOPAY_60: "🔕 No Payment ≥ 60 Days",
+						NOPAY_90: "🔕 No Payment ≥ 90 Days",
+						Aging: "🟤 Aging Alert (90+ Days)",
+						Green: "🟢 Safe / Active",
+						Settled: "⚪ Settled Balances (₹0)",
+						Advance: "🔵 Advance / Credit",
+					};
+					Array.from(filterEl.options).forEach((opt) => {
+						const base = baseLabels[opt.value];
+						if (base) {
+							const cnt = areaParties.filter((p) => matchesOutstandingRule(p, opt.value)).length;
+							opt.textContent = `${base} (${cnt})`;
+						}
+					});
+				}
 
 				// Area chips
 				const areaMap = {};
@@ -19227,12 +19367,7 @@
 
 				const filtered = parties.filter((p) => {
 					if (activeArea !== "ALL" && (p.area || "").trim() !== activeArea) return false;
-					if (filterMode === "DUE_ONLY" && p.netBalance <= 0) return false;
-					if (filterMode === "Red" && p.category !== "Red") return false;
-					if (filterMode === "Yellow" && p.category !== "Yellow") return false;
-					if (filterMode === "Green" && p.category !== "Green") return false;
-					if (filterMode === "Settled" && p.category !== "Settled") return false;
-					if (filterMode === "Advance" && p.category !== "Advance") return false;
+					if (!matchesOutstandingRule(p, filterMode)) return false;
 
 					if (q) {
 						const matchText =
@@ -19251,9 +19386,9 @@
 					return;
 				}
 
-				// Sort: Red first (highest days / balance), then Yellow, then Green, then Settled
+				// Sort: Red -> Orange -> Yellow -> Aging -> Green -> Settled -> Advance
 				filtered.sort((a, b) => {
-					const order = { Red: 1, Yellow: 2, Green: 3, Settled: 4 };
+					const order = { Red: 1, Orange: 2, Yellow: 3, Aging: 4, Green: 5, Settled: 6, Advance: 7 };
 					if (order[a.category] !== order[b.category]) {
 						return (order[a.category] || 9) - (order[b.category] || 9);
 					}
@@ -19296,11 +19431,15 @@
 						const badgeClass =
 							p.category === "Red"
 								? "pill-red"
-								: p.category === "Yellow"
-									? "pill-yellow"
-									: p.category === "Green"
-										? "pill-green"
-										: "pill-gray";
+								: p.category === "Orange"
+									? "pill-orange"
+									: p.category === "Yellow"
+										? "pill-yellow"
+										: p.category === "Aging"
+											? "pill-aging"
+											: p.category === "Green"
+												? "pill-green"
+												: "pill-gray";
 						const isZero = p.netBalance <= 0;
 
 						return `
@@ -37599,14 +37738,14 @@ Thank you for your business!`;
 					const creditLimit = Number(party.creditLimit || 0);
 
 					let lastDateStr = party.lastPaymentDate || "";
+					let lastPayDateStr = party.lastPaymentDate || "";
 					partyCols.forEach((c) => {
 						if (c.date && c.date > lastDateStr) lastDateStr = c.date;
+						if (c.date && Number(c.amount || 0) > 0 && c.date > lastPayDateStr) lastPayDateStr = c.date;
 					});
-					if (!lastDateStr) {
-						partyOrders.forEach((o) => {
-							if (o.date && o.date > lastDateStr) lastDateStr = o.date;
-						});
-					}
+					partyOrders.forEach((o) => {
+						if (o.date && o.date > lastDateStr) lastDateStr = o.date;
+					});
 
 					// FIFO Unpaid-Invoice Aging (matches getComputedParties)
 					let oldestUnpaidDateStr = "";
@@ -37644,15 +37783,33 @@ Thank you for your business!`;
 							pendingDays = Math.max(0, Math.floor((refDate - d1) / 86400000));
 					}
 
+					let noPayDays = 0;
+					if (netBalance > 0) {
+						const payRefStr = lastPayDateStr || agingDateStr;
+						if (payRefStr) {
+							const dPay = new Date(payRefStr + "T00:00:00");
+							if (!isNaN(dPay.getTime()))
+								noPayDays = Math.max(0, Math.floor((refDate - dPay) / 86400000));
+						}
+					}
+
 					let category = "Settled";
-					if (netBalance <= 0) {
+					if (netBalance < 0) {
+						category = "Advance / Credit";
+					} else if (netBalance === 0) {
 						category = "Settled";
+					} else if (netBalance <= 10) {
+						category = "Green / Active";
 					} else if (creditLimit > 0 && netBalance > creditLimit) {
 						category = "Over Credit Limit";
-					} else if (pendingDays >= 60 || netBalance >= 20000) {
+					} else if (netBalance > 25000 && pendingDays >= 90) {
 						category = "Red Alert";
-					} else if (pendingDays >= 30 || netBalance >= 10000) {
+					} else if (netBalance > 20000 && pendingDays >= 60) {
+						category = "Orange Alert";
+					} else if (netBalance > 10000 && pendingDays >= 30) {
 						category = "Yellow Alert";
+					} else if (pendingDays >= 90) {
+						category = "Aging Alert (90+ Days)";
 					} else {
 						category = "Green / Active";
 					}
@@ -37663,6 +37820,7 @@ Thank you for your business!`;
 						totalPaid,
 						totalReturns,
 						netBalance,
+						noPayDays,
 						pendingDays,
 						category,
 					};
@@ -43287,6 +43445,7 @@ Thank you for your business!`;
 						mobile: p.mobile || "",
 						netBalance: Number(p.netBalance || 0),
 						pendingDays: Number(p.pendingDays || 0),
+						noPayDays: Number(p.noPayDays || 0),
 						category: p.category || "Settled",
 						alertBadge: p.alertBadge || "",
 					});
@@ -43306,6 +43465,7 @@ Thank you for your business!`;
 						mobile: "",
 						netBalance: 0,
 						pendingDays: 0,
+						noPayDays: 0,
 						category: "Settled",
 						alertBadge: "✓ Settled (₹0 Balance)",
 					});
@@ -43322,6 +43482,9 @@ Thank you for your business!`;
 			}
 
 			function matchesReportOutstandingRule(entry, rule) {
+				if (typeof matchesOutstandingRule === "function") {
+					return matchesOutstandingRule(entry, rule);
+				}
 				if (!rule || rule === "ALL") return true;
 				if (!entry) return false;
 				if (rule === "DUE_ONLY") return Number(entry.netBalance || 0) > 0;
@@ -43332,9 +43495,17 @@ Thank you for your business!`;
 				const labels = {
 					ALL: "All Parties",
 					DUE_ONLY: "Pending Dues (> ₹0)",
-					Red: "Red Alert (≥60d / ≥₹20k / Over Limit)",
-					Yellow: "Yellow Alert (30-60d / ₹10k-20k)",
-					Green: "Safe / Active (<30d / <₹10k)",
+					AMT_10K: "Balance > ₹10,000",
+					AMT_20K: "Balance > ₹20,000",
+					AMT_25K: "Balance > ₹25,000",
+					Yellow: "> ₹10,000 & ≥ 30 Days",
+					Orange: "> ₹20,000 & ≥ 60 Days",
+					Red: "> ₹25,000 & ≥ 90 Days / Over Limit",
+					NOPAY_30: "No Payment ≥ 30 Days",
+					NOPAY_60: "No Payment ≥ 60 Days",
+					NOPAY_90: "No Payment ≥ 90 Days",
+					Aging: "Aging Alert (90+ Days)",
+					Green: "Safe / Active",
 					Settled: "Settled (₹0)",
 					Advance: "Advance / Credit",
 				};
@@ -43455,13 +43626,17 @@ Thank you for your business!`;
 						const catPill =
 							e.category === "Red"
 								? `<span class="pill pill-red" style="font-size:0.68rem;">🔴 Red</span>`
-								: e.category === "Yellow"
-									? `<span class="pill pill-yellow" style="font-size:0.68rem;">🟡 Yellow</span>`
-									: e.category === "Green"
-										? `<span class="pill pill-green" style="font-size:0.68rem;">🟢 Green</span>`
-										: e.category === "Advance"
-											? `<span class="pill" style="background:#dbeafe;color:#1d4ed8;font-size:0.68rem;">🔵 Advance</span>`
-											: `<span class="pill" style="background:#f1f5f9;color:#475569;font-size:0.68rem;">⚪ Settled</span>`;
+								: e.category === "Orange"
+									? `<span class="pill pill-orange" style="font-size:0.68rem;">🟠 Orange</span>`
+									: e.category === "Yellow"
+										? `<span class="pill pill-yellow" style="font-size:0.68rem;">🟡 Yellow</span>`
+										: e.category === "Aging"
+											? `<span class="pill pill-aging" style="font-size:0.68rem;">🟤 90+ Days</span>`
+											: e.category === "Green"
+												? `<span class="pill pill-green" style="font-size:0.68rem;">🟢 Green</span>`
+												: e.category === "Advance"
+													? `<span class="pill" style="background:#dbeafe;color:#1d4ed8;font-size:0.68rem;">🔵 Advance</span>`
+													: `<span class="pill" style="background:#f1f5f9;color:#475569;font-size:0.68rem;">⚪ Settled</span>`;
 						return `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;margin-bottom:4px;background:${checked ? "#eff6ff" : "#fff"};border:1px solid ${checked ? "#93c5fd" : "#e2e8f0"};border-radius:6px;cursor:pointer;">
 							<span style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
 								<input type="checkbox" ${checked} onchange="toggleDraftReportParty('${encKey}', this.checked)" style="width:16px;height:16px;accent-color:#2563eb;flex-shrink:0;" />
