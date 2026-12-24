@@ -33920,7 +33920,7 @@ ${closingNote}`;
 						proofUrl = uploaded || rrProofBase64;
 					}
 					const submitter = isAdminLoggedIn
-						? currentOwnerProfile?.name || "Owner"
+						? (typeof currentOwnerProfile !== "undefined" && currentOwnerProfile?.name) || "Owner"
 						: currentStaff?.name || "Staff";
 					const submitterRole = isAdminLoggedIn ? "Owner" : currentStaff?.role || "Salesperson";
 
@@ -34290,7 +34290,7 @@ ${closingNote}`;
 					...req,
 					status: "Rejected",
 					rejectReason: reason.trim() || "Rejected by Admin",
-					rejectedBy: currentOwnerProfile?.name || "Owner",
+					rejectedBy: (typeof currentOwnerProfile !== "undefined" && currentOwnerProfile?.name) || "Owner",
 					rejectedAt: new Date().toISOString(),
 				});
 				showToast(`❌ Return request rejected.`);
@@ -34523,7 +34523,7 @@ ${closingNote}`;
 				const seqNum = (state.replacements || []).length + 1;
 				const repNo = `REP-${String(seqNum).padStart(3, "0")}`;
 				const submitterName = isAdminLoggedIn
-					? currentOwnerProfile?.name || "Owner"
+					? (typeof currentOwnerProfile !== "undefined" && currentOwnerProfile?.name) || "Owner"
 					: currentStaff?.name || "Staff";
 				const submitterRole = isAdminLoggedIn ? "Owner" : currentStaff?.role || "Salesperson";
 
@@ -34764,7 +34764,7 @@ ${closingNote}`;
 					...rep,
 					rateDiffTotal: diffTotal,
 					status: "Approved",
-					approvedBy: currentOwnerProfile?.name || "Owner",
+					approvedBy: (typeof currentOwnerProfile !== "undefined" && currentOwnerProfile?.name) || "Owner",
 					approvedAt: new Date().toISOString(),
 				};
 
@@ -34842,7 +34842,7 @@ ${closingNote}`;
 					...rep,
 					status: "Rejected",
 					rejectReason: reason.trim() || "Rejected by Owner/Admin",
-					rejectedBy: currentOwnerProfile?.name || "Owner",
+					rejectedBy: (typeof currentOwnerProfile !== "undefined" && currentOwnerProfile?.name) || "Owner",
 					rejectedAt: new Date().toISOString(),
 				});
 				showToast("❌ Replacement request rejected.");
