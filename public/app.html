@@ -10041,6 +10041,15 @@
 						<label style="font-weight: 700;">Bank Account *</label>
 						<select id="ownerPayBankAccount" class="form-control"></select>
 					</div>
+					<div class="form-group" id="ownerPayCashSourceGroup" style="display: none; margin-bottom: 10px;">
+						<label style="font-weight: 700;">Cash From (Cash Source) *</label>
+						<select id="ownerPayCashSource" class="form-control font-bold" onchange="updateOwnerPayCashSourceHint()">
+							<option value="PRASHIK" selected>🏢 PRASHIK HAJARE (Office Cash Box)</option>
+							<option value="SHYAM">👑 SHYAM PIMPLKAR (Owner Cash)</option>
+							<option value="ROSHAN">👑 ROSHAN THAKRE (Owner Cash)</option>
+						</select>
+						<div id="ownerPayCashSourceHint" style="font-size: 0.75rem; color: #b45309; margin-top: 4px; font-weight: 600;"></div>
+					</div>
 					<div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px;">
 						<button type="button" class="btn btn-outline" onclick="closeModal('ownerPayExpenseModal')">Cancel</button>
 						<button type="submit" class="btn btn-success" style="font-weight: 700;">✅ Confirm &amp; Mark Paid</button>
@@ -10091,7 +10100,7 @@
 						</div>
 						<div class="form-group">
 							<label style="font-weight: 700;">Advance Amount (₹) *</label>
-							<input type="number" id="petrolAdvAmount" class="form-control font-bold" min="1" step="1" placeholder="e.g. 500" required />
+							<input type="number" id="petrolAdvAmount" class="form-control font-bold" min="1" step="1" placeholder="e.g. 500" oninput="updatePetrolAdvCashSourceHint()" required />
 						</div>
 					</div>
 					<div class="form-group" style="margin-bottom: 10px;">
@@ -10105,6 +10114,15 @@
 					<div class="form-group" id="petrolAdvBankGroup" style="display: none; margin-bottom: 10px;">
 						<label style="font-weight: 700;">Bank Account *</label>
 						<select id="petrolAdvBankAccount" class="form-control"></select>
+					</div>
+					<div class="form-group" id="petrolAdvCashSourceGroup" style="display: none; margin-bottom: 10px;">
+						<label style="font-weight: 700;">Cash From (Cash Source) *</label>
+						<select id="petrolAdvCashSource" class="form-control font-bold" onchange="updatePetrolAdvCashSourceHint()">
+							<option value="PRASHIK" selected>🏢 PRASHIK HAJARE (Office Cash Box)</option>
+							<option value="SHYAM">👑 SHYAM PIMPLKAR (Owner Cash)</option>
+							<option value="ROSHAN">👑 ROSHAN THAKRE (Owner Cash)</option>
+						</select>
+						<div id="petrolAdvCashSourceHint" style="font-size: 0.75rem; color: #b45309; margin-top: 4px; font-weight: 600;"></div>
 					</div>
 					<div class="form-group" style="margin-bottom: 12px;">
 						<label style="font-weight: 700;">Note (Optional)</label>
@@ -25661,6 +25679,13 @@ Thank you!`;
 						addOutBySource(e.cashSource, amt);
 						return s + amt;
 					}, 0);
+				const cashKmExpenses = (state.pettyCashKmLogs || [])
+					.filter((k) => k.mode === "Cash" && k.cashSource && (k.entryType === "advance" || k.status === "Paid"))
+					.reduce((s, k) => {
+						const amt = k.entryType === "advance" ? Number(k.amount || 0) : Number(k.netPaid ?? k.amount ?? 0);
+						addOutBySource(k.cashSource, amt);
+						return s + amt;
+					}, 0);
 				const cashOpening = Number((state.settings && state.settings.cashOpeningBalance) || 0);
 				const cashSupPayments = (state.supplierPayments || [])
 					.filter((p) => p.mode === "Cash")
@@ -25691,7 +25716,7 @@ Thank you!`;
 					otherCash +
 					Object.values(otherStaffCash).reduce((s, v) => s + v, 0);
 				const rawCashBalance =
-					cashOpening + totalMarketCash + contraCashIn - totalBankDeposits - totalCashExpenses - cashSupPayments - contraCashOut;
+					cashOpening + totalMarketCash + contraCashIn - totalBankDeposits - totalCashExpenses - cashKmExpenses - cashSupPayments - contraCashOut;
 
 				return {
 					spCash,
@@ -35302,13 +35327,63 @@ Thank you for your business!`;
 			let ownerPayCurrentTotAmt = 0;
 			let ownerPayCurrentAdvBal = 0;
 
+			function populateCashSourceSelect(selId) {
+				const sel = document.getElementById(selId);
+				if (!sel) return;
+				const prev = sel.value || "PRASHIK";
+				const cs = typeof getCashSummary === "function" ? getCashSummary() : { prashikInHand: 0, shyamInHand: 0, roshanInHand: 0 };
+				sel.innerHTML =
+					`<option value="PRASHIK">🏢 PRASHIK HAJARE (Office Box — Bal: ${fmtINR(cs.prashikInHand || 0)})</option>` +
+					`<option value="SHYAM">👑 SHYAM PIMPLKAR (Owner Cash — Bal: ${fmtINR(cs.shyamInHand || 0)})</option>` +
+					`<option value="ROSHAN">👑 ROSHAN THAKRE (Owner Cash — Bal: ${fmtINR(cs.roshanInHand || 0)})</option>`;
+				sel.value = ["PRASHIK", "SHYAM", "ROSHAN"].includes(prev) ? prev : "PRASHIK";
+			}
+
+			function updateCashSourceHint(selId, hintId, payAmount) {
+				const hintEl = document.getElementById(hintId);
+				if (!hintEl) return;
+				const src = (document.getElementById(selId)?.value || "PRASHIK").trim().toUpperCase();
+				const cs = typeof getCashSummary === "function" ? getCashSummary() : { prashikInHand: 0, shyamInHand: 0, roshanInHand: 0 };
+				const avail = src === "SHYAM" ? (cs.shyamInHand || 0) : (src === "ROSHAN" ? (cs.roshanInHand || 0) : (cs.prashikInHand || 0));
+				const label = src === "SHYAM" ? "Shyam (Owner)" : (src === "ROSHAN" ? "Roshan (Owner)" : "Prashik (Office Box)");
+				const amt = Number(payAmount || 0);
+				if (amt > 0 && amt > avail) {
+					hintEl.style.color = "#dc2626";
+					hintEl.textContent = `⚠️ ${label} available balance is ${fmtINR(avail)} (short by ${fmtINR(amt - avail)}).`;
+				} else {
+					hintEl.style.color = "#0f766e";
+					hintEl.textContent = `Available with ${label}: ${fmtINR(avail)}`;
+				}
+			}
+
+			function updateOwnerPayCashSourceHint() {
+				const type = document.getElementById("ownerPayType")?.value || "expense";
+				let payAmt = ownerPayCurrentTotAmt;
+				if (type === "petrol_staff_all" && ownerPayCurrentAdvBal > 0) {
+					const chk = document.getElementById("ownerPayAdjustAdvanceChk");
+					if (chk && chk.checked) {
+						payAmt = Math.max(0, ownerPayCurrentTotAmt - Math.min(ownerPayCurrentAdvBal, ownerPayCurrentTotAmt));
+					}
+				}
+				updateCashSourceHint("ownerPayCashSource", "ownerPayCashSourceHint", payAmt);
+			}
+
 			function toggleOwnerPayBankGroup() {
 				const modeEl = document.getElementById("ownerPayMode");
 				const mode = modeEl?.value || "PettyCash";
 				const grp = document.getElementById("ownerPayBankGroup");
+				const csGrp = document.getElementById("ownerPayCashSourceGroup");
 				const modeGrp = document.getElementById("ownerPayModeGroup");
 				const showMode = !modeGrp || modeGrp.style.display !== "none";
 				if (grp) grp.style.display = showMode && mode === "Bank" ? "block" : "none";
+				if (csGrp) {
+					const showCs = showMode && mode === "Cash";
+					csGrp.style.display = showCs ? "block" : "none";
+					if (showCs) {
+						populateCashSourceSelect("ownerPayCashSource");
+						updateOwnerPayCashSourceHint();
+					}
+				}
 			}
 
 			function updateOwnerPayAdvancePreview() {
@@ -35424,6 +35499,7 @@ Thank you for your business!`;
 				if (type === "expense") {
 					const ex = (state.expenses || []).find((x) => x.id === targetId);
 					if (!ex) return;
+					ownerPayCurrentTotAmt = Number(ex.amount || 0);
 					if (titleEl) titleEl.textContent = "✅ Verify Proof & Pay Expense";
 					if (sumBox) {
 						sumBox.innerHTML = `
@@ -35442,6 +35518,7 @@ Thank you for your business!`;
 				} else if (type === "petrol_single") {
 					const km = (state.pettyCashKmLogs || []).find((k) => k.id === targetId);
 					if (!km) return;
+					ownerPayCurrentTotAmt = Number(km.amount || 0);
 					const advBal = getStaffPetrolAdvanceSummary(km.staff).balance;
 					if (advOpt) advOpt.textContent = `⛽ Adjust from Petrol Advance (Bal: ${fmtINR(advBal)})`;
 					if (advBal >= Number(km.amount || 0) && modeEl) {
@@ -35514,6 +35591,8 @@ Thank you for your business!`;
 				const targetId = document.getElementById("ownerPayTargetId")?.value || "";
 				const mode = document.getElementById("ownerPayMode")?.value || "PettyCash";
 				const bankAccount = mode === "Bank" ? (document.getElementById("ownerPayBankAccount")?.value || (activeCompany === "SHIVOM" ? "ROSHAN" : "IOB")) : null;
+				const cashSource = mode === "Cash" ? (document.getElementById("ownerPayCashSource")?.value || "PRASHIK").trim().toUpperCase() : null;
+				const cashLabel = cashSource === "SHYAM" ? "Cash (Shyam)" : (cashSource === "ROSHAN" ? "Cash (Roshan)" : "Cash (Prashik)");
 
 				if (type === "expense") {
 					const ex = (state.expenses || []).find((x) => x.id === targetId);
@@ -35525,11 +35604,12 @@ Thank you for your business!`;
 					ex.status = "Paid";
 					ex.mode = mode;
 					ex.bankAccount = bankAccount;
+					ex.cashSource = cashSource;
 					ex.paidAt = new Date().toISOString();
 					ex.paidBy = "Owner (Admin)";
 					await saveRecord("expenses", ex);
 					if (typeof notifyExpenseBot === "function") notifyExpenseBot(ex, true);
-					showToast(`✅ Paid ${fmtINR(ex.amount)} to ${ex.staff} via ${mode === "PettyCash" ? "Expense Account" : mode}!`);
+					showToast(`✅ Paid ${fmtINR(ex.amount)} to ${ex.staff} via ${mode === "PettyCash" ? "Expense Account" : (mode === "Cash" ? cashLabel : mode)}!`);
 				} else if (type === "petrol_single") {
 					const km = (state.pettyCashKmLogs || []).find((k) => k.id === targetId);
 					if (!km) return;
@@ -35546,6 +35626,7 @@ Thank you for your business!`;
 					km.status = "Paid";
 					km.mode = mode;
 					km.bankAccount = bankAccount;
+					km.cashSource = cashSource;
 					km.paidAt = new Date().toISOString();
 					km.paidBy = "Owner (Admin)";
 					await saveRecord("pettyCashKmLogs", km);
@@ -35591,18 +35672,21 @@ Thank you for your business!`;
 						if (remAdv >= entryAmt) {
 							km.mode = "PetrolAdvance";
 							km.bankAccount = null;
+							km.cashSource = null;
 							km.advanceAdjusted = entryAmt;
 							km.netPaid = 0;
 							remAdv = Number((remAdv - entryAmt).toFixed(2));
 						} else if (remAdv > 0) {
 							km.mode = mode === "PetrolAdvance" ? "Bank" : mode;
 							km.bankAccount = km.mode === "Bank" ? bankAccount : null;
+							km.cashSource = km.mode === "Cash" ? cashSource : null;
 							km.advanceAdjusted = remAdv;
 							km.netPaid = Number((entryAmt - remAdv).toFixed(2));
 							remAdv = 0;
 						} else {
 							km.mode = mode;
 							km.bankAccount = bankAccount;
+							km.cashSource = cashSource;
 							km.advanceAdjusted = 0;
 							km.netPaid = entryAmt;
 						}
@@ -36119,7 +36203,10 @@ Thank you for your business!`;
 							}
 
 							const modePillClass = x.mode === "Cash" ? "pill-yellow" : (x.mode === "PettyCash" ? "pill-blue" : "pill-green");
-							const modePillLabel = x.mode === "PettyCash" ? "💼 Expense A/C" : (x.mode === "Bank" ? "🏦 Bank" : "💵 Cash");
+							const cashSrcSuffix = x.mode === "Cash" && x.cashSource
+								? (x.cashSource === "SHYAM" ? " (Shyam)" : (x.cashSource === "ROSHAN" ? " (Roshan)" : " (Prashik)"))
+								: "";
+							const modePillLabel = x.mode === "PettyCash" ? "💼 Expense A/C" : (x.mode === "Bank" ? "🏦 Bank" : `💵 Cash${cashSrcSuffix}`);
 							const proofBtnHtml = x.proofPhoto
 								? `<button type="button" class="btn btn-outline btn-xs" onclick="openExpProofViewer('${escapeHtml(x.proofPhoto)}', 'Expense Proof: ${escapeHtml(x.category || "")}')" title="View Proof">📎 Proof</button>`
 								: `<span style="font-size:0.68rem;color:#94a3b8;">No Proof</span>`;
@@ -36597,10 +36684,23 @@ Thank you for your business!`;
 				}
 			}
 
+			function updatePetrolAdvCashSourceHint() {
+				const amt = Number(document.getElementById("petrolAdvAmount")?.value || 0);
+				updateCashSourceHint("petrolAdvCashSource", "petrolAdvCashSourceHint", amt);
+			}
+
 			function togglePetrolAdvBankGroup() {
 				const mode = document.getElementById("petrolAdvMode")?.value || "Cash";
 				const grp = document.getElementById("petrolAdvBankGroup");
+				const csGrp = document.getElementById("petrolAdvCashSourceGroup");
 				if (grp) grp.style.display = mode === "Bank" ? "block" : "none";
+				if (csGrp) {
+					csGrp.style.display = mode === "Cash" ? "block" : "none";
+					if (mode === "Cash") {
+						populateCashSourceSelect("petrolAdvCashSource");
+						updatePetrolAdvCashSourceHint();
+					}
+				}
 			}
 
 			function openGivePetrolAdvanceModal() {
@@ -36640,6 +36740,7 @@ Thank you for your business!`;
 				const amount = Number(document.getElementById("petrolAdvAmount")?.value || 0);
 				const mode = document.getElementById("petrolAdvMode")?.value || "Cash";
 				const bankAccount = mode === "Bank" ? (document.getElementById("petrolAdvBankAccount")?.value || (activeCompany === "SHIVOM" ? "ROSHAN" : "IOB")) : null;
+				const cashSource = mode === "Cash" ? (document.getElementById("petrolAdvCashSource")?.value || "PRASHIK").trim().toUpperCase() : null;
 				const note = (document.getElementById("petrolAdvNote")?.value || "").trim();
 
 				if (isNaN(amount) || amount <= 0) {
@@ -36661,6 +36762,7 @@ Thank you for your business!`;
 					status: "Advance",
 					mode,
 					bankAccount,
+					cashSource,
 					note,
 					createdAt: new Date().toISOString(),
 					updatedAt: new Date().toISOString(),
