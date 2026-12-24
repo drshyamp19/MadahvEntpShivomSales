@@ -4174,6 +4174,47 @@
 							</table>
 						</div>
 					</div>
+
+					<div class="card" id="defectiveStockRegisterCard">
+						<div class="card-header" style="flex-wrap: wrap; gap: 10px">
+							<div>
+								<span class="card-title">📦 Defective Stock Register (Godown &amp; Company Claims)</span>
+								<div style="font-size: 0.75rem; color: var(--muted)">
+									Live tracking of defective units from Replacements &amp; Damaged Returns — separate from sellable Live Stock.
+								</div>
+							</div>
+							<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+								<input
+									type="text"
+									id="defectiveStockSearch"
+									class="form-control"
+									style="max-width: 240px; padding: 6px 10px; font-size: 0.82rem"
+									placeholder="Search defective product..."
+									oninput="renderDefectiveStockRegister()"
+								/>
+							</div>
+						</div>
+						<div
+							id="defectiveStockSummaryStrip"
+							style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px"
+						></div>
+						<div class="table-wrap">
+							<table>
+								<thead>
+									<tr>
+										<th>Code</th>
+										<th>Product Name</th>
+										<th class="text-right">In Godown (To Send Co.)</th>
+										<th class="text-right">Sent to Company</th>
+										<th class="text-right">Damaged Returns</th>
+										<th class="text-right">Total Active Defective</th>
+										<th class="text-right">Settled</th>
+									</tr>
+								</thead>
+								<tbody id="defectiveStockTbody"></tbody>
+							</table>
+						</div>
+					</div>
 				</section>
 
 				<!-- ==================== TEAM CHAT & ERP BOT TAB ==================== -->
@@ -34645,6 +34686,7 @@ ${closingNote}`;
 						: visibleReps.filter((r) => (r.status || "Pending") === repCurrentFilter);
 
 				const tbody = document.getElementById("replacementsTbody");
+				if (typeof renderDefectiveStockRegister === "function") renderDefectiveStockRegister();
 				if (!tbody) return;
 				if (filtered.length === 0) {
 					tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:20px;">No ${repCurrentFilter === "All" ? "" : repCurrentFilter.toLowerCase() + " "}replacement requests found.</td></tr>`;
@@ -34896,6 +34938,115 @@ ${closingNote}`;
 				await deleteRecord("replacements", repId);
 				showToast("🗑️ Replacement record deleted.");
 				renderReplacementsTab();
+			}
+
+			function renderDefectiveStockRegister() {
+				const tbody = document.getElementById("defectiveStockTbody");
+				const strip = document.getElementById("defectiveStockSummaryStrip");
+				if (!tbody) return;
+
+				const products = state.products || [];
+				const prodMap = {};
+				const ensureEntry = (pid, code, name) => {
+					const key = pid || `NAME:${String(name || "Unknown").trim().toUpperCase()}`;
+					if (!prodMap[key]) {
+						const p = pid ? products.find((x) => x.id === pid) : null;
+						prodMap[key] = {
+							code: (p && p.code) || code || "-",
+							name: (p && p.name) || name || "Unknown Product",
+							inGodown: 0,
+							sentCo: 0,
+							dmgReturns: 0,
+							settled: 0,
+						};
+					}
+					return prodMap[key];
+				};
+
+				(state.replacements || []).forEach((rep) => {
+					const st = rep.status || "Pending";
+					if (st !== "Approved" && st !== "Sent to Company" && st !== "Settled") return;
+					const q = Number(rep.qty || 0);
+					if (q <= 0) return;
+					const pid = typeof resolveStockProductId === "function"
+						? resolveStockProductId(products, rep.defectiveProductId, rep.defectiveProductCode, rep.defectiveProductName)
+						: rep.defectiveProductId;
+					const row = ensureEntry(pid, rep.defectiveProductCode, rep.defectiveProductName);
+					if (st === "Approved") row.inGodown += q;
+					else if (st === "Sent to Company") row.sentCo += q;
+					else if (st === "Settled") row.settled += q;
+				});
+
+				(state.salesReturns || []).forEach((sr) => {
+					if (sr.returnCondition === "Good") return;
+					const q = Number(sr.qty || 0);
+					if (q <= 0) return;
+					const pid = typeof resolveStockProductId === "function"
+						? resolveStockProductId(products, sr.productId, sr.code, sr.productName)
+						: sr.productId;
+					const row = ensureEntry(pid, sr.code, sr.productName);
+					row.dmgReturns += q;
+				});
+
+				const allRows = Object.values(prodMap).map((r) => ({
+					...r,
+					totalActive: r.inGodown + r.sentCo + r.dmgReturns,
+				}));
+
+				const totGodown = allRows.reduce((s, r) => s + r.inGodown, 0);
+				const totSent = allRows.reduce((s, r) => s + r.sentCo, 0);
+				const totDmgRet = allRows.reduce((s, r) => s + r.dmgReturns, 0);
+				const totActive = totGodown + totSent + totDmgRet;
+				const totSettled = allRows.reduce((s, r) => s + r.settled, 0);
+
+				if (strip) {
+					strip.innerHTML = `
+						<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 12px;">
+							<div style="font-size:0.72rem;font-weight:700;color:#92400e;">In Godown (To Send Co.)</div>
+							<div style="font-size:1.25rem;font-weight:800;color:#b45309;">${totGodown}</div>
+						</div>
+						<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 12px;">
+							<div style="font-size:0.72rem;font-weight:700;color:#1e40af;">Sent to Company (Pending)</div>
+							<div style="font-size:1.25rem;font-weight:800;color:#1d4ed8;">${totSent}</div>
+						</div>
+						<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 12px;">
+							<div style="font-size:0.72rem;font-weight:700;color:#9a3412;">Damaged Sales Returns</div>
+							<div style="font-size:1.25rem;font-weight:800;color:#c2410c;">${totDmgRet}</div>
+						</div>
+						<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 12px;">
+							<div style="font-size:0.72rem;font-weight:700;color:#991b1b;">Total Active Defective</div>
+							<div style="font-size:1.25rem;font-weight:800;color:#dc2626;">${totActive}</div>
+						</div>
+						<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 12px;">
+							<div style="font-size:0.72rem;font-weight:700;color:#166534;">Settled / Closed</div>
+							<div style="font-size:1.25rem;font-weight:800;color:#15803d;">${totSettled}</div>
+						</div>
+					`;
+				}
+
+				const q = (document.getElementById("defectiveStockSearch")?.value || "").trim().toLowerCase();
+				const visible = allRows
+					.filter((r) => !q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q))
+					.sort((a, b) => b.totalActive - a.totalActive || b.settled - a.settled || a.name.localeCompare(b.name));
+
+				if (visible.length === 0) {
+					tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No defective stock records found.</td></tr>`;
+					return;
+				}
+
+				tbody.innerHTML = visible
+					.map((r) => `
+						<tr>
+							<td class="font-bold">${escapeHtml(r.code)}</td>
+							<td><strong>${escapeHtml(r.name)}</strong></td>
+							<td class="text-right font-bold" style="color:${r.inGodown > 0 ? "#b45309" : "#94a3b8"};">${r.inGodown}</td>
+							<td class="text-right font-bold" style="color:${r.sentCo > 0 ? "#1d4ed8" : "#94a3b8"};">${r.sentCo}</td>
+							<td class="text-right font-bold" style="color:${r.dmgReturns > 0 ? "#c2410c" : "#94a3b8"};">${r.dmgReturns}</td>
+							<td class="text-right font-bold" style="color:${r.totalActive > 0 ? "#dc2626" : "#64748b"};">${r.totalActive}</td>
+							<td class="text-right font-bold" style="color:${r.settled > 0 ? "#15803d" : "#94a3b8"};">${r.settled}</td>
+						</tr>
+					`)
+					.join("");
 			}
 
 			function openReplacementSlip(repId) {
