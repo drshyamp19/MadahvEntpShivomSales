@@ -3888,6 +3888,12 @@
 									placeholder="e.g. Old Bill / Ref No"
 								/>
 							</div>
+							<div id="rrInvQuickItemsWrap" style="grid-column: 1 / -1; display: none; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 8px 10px;">
+								<div style="font-size: 0.74rem; font-weight: 700; color: #5b21b6; margin-bottom: 6px;">
+									📦 Items in Selected Invoice (Click any item to select):
+								</div>
+								<div id="rrInvQuickItemsList" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
+							</div>
 							<div class="form-group" style="grid-column: span 2">
 								<label>Returned Product *</label>
 								<input
@@ -3897,7 +3903,6 @@
 									list="rrProductDatalist"
 									placeholder="Select returned item..."
 									onchange="handleRrProdSelected()"
-									required
 								/>
 								<datalist id="rrProductDatalist"></datalist>
 							</div>
@@ -3909,7 +3914,6 @@
 									class="form-control font-bold"
 									min="1"
 									value="1"
-									required
 								/>
 							</div>
 							<div class="form-group">
@@ -3921,12 +3925,11 @@
 									min="0"
 									step="0.01"
 									placeholder="e.g. 1589"
-									required
 								/>
 							</div>
 							<div class="form-group">
 								<label>Goods Condition *</label>
-								<select id="rrCondition" class="form-control" required>
+								<select id="rrCondition" class="form-control">
 									<option value="Good">✅ Good (Re-Stockable)</option>
 									<option value="Damaged">⚠️ Damaged / Defective</option>
 								</select>
@@ -3938,8 +3941,24 @@
 									id="rrReason"
 									class="form-control"
 									placeholder="e.g. Transit dent / customer exchange / warranty defect"
-									required
 								/>
+							</div>
+							<div class="form-group" style="display: flex; align-items: flex-end;">
+								<button
+									type="button"
+									class="btn btn-outline"
+									style="width: 100%; font-weight: 700; color: #5b21b6; border-color: #c4b5fd; background: #f5f3ff;"
+									onclick="addRrItemToCart()"
+								>
+									➕ Add Item to Return List
+								</button>
+							</div>
+							<div id="rrCartWrap" style="grid-column: 1 / -1; display: none; background: #faf5ff; border: 1.5px solid #c4b5fd; border-radius: 10px; padding: 10px 12px;">
+								<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+									<strong style="color: #5b21b6; font-size: 0.88rem;">🛒 Return Items List (<span id="rrCartCount">0</span>)</strong>
+									<strong id="rrCartTotalAmt" style="color: #4c1d95; font-size: 0.9rem;">Total: ₹0</strong>
+								</div>
+								<div id="rrCartItemsBody" style="display: flex; flex-direction: column; gap: 6px;"></div>
 							</div>
 							<div class="form-group" style="grid-column: span 2">
 								<label>Photo Proof (Optional)</label>
@@ -34566,11 +34585,13 @@ ${closingNote}`;
 				}
 				if (!val || val === "__MANUAL__") {
 					populateRrProductDatalist(null);
+					renderRrInvQuickItems(null);
 					return;
 				}
 				const ord = (state.orders || []).find((o) => o.id === val);
 				if (!ord) return;
 				populateRrProductDatalist(ord);
+				renderRrInvQuickItems(ord);
 				const items =
 					Array.isArray(ord.items) && ord.items.length > 0
 						? ord.items
@@ -34582,6 +34603,145 @@ ${closingNote}`;
 					prodInp.value = resolved ? resolved.name : (items[0].productName || "");
 					if (rateInp && items[0].rate != null) rateInp.value = items[0].rate;
 				}
+			}
+
+			let rrCartItems = [];
+
+			function renderRrInvQuickItems(ord) {
+				const wrap = document.getElementById("rrInvQuickItemsWrap");
+				const listEl = document.getElementById("rrInvQuickItemsList");
+				if (!wrap || !listEl) return;
+				if (!ord) {
+					wrap.style.display = "none";
+					listEl.innerHTML = "";
+					return;
+				}
+				const items =
+					Array.isArray(ord.items) && ord.items.length > 0
+						? ord.items
+						: ord.productName
+							? [{ productName: ord.productName, qty: ord.orderQty || 1, rate: ord.rate || 0 }]
+							: [];
+				if (items.length <= 1) {
+					wrap.style.display = "none";
+					listEl.innerHTML = "";
+					return;
+				}
+				wrap.style.display = "block";
+				listEl.innerHTML = items
+					.map((it, idx) => {
+						const pName = it.productName || "Item";
+						const pQty = Number(it.qty || it.orderQty || 1);
+						const pRate = Number(it.rate || 0);
+						return `<button type="button" class="btn btn-outline btn-sm" style="background:#fff;border-color:#c4b5fd;color:#4c1d95;font-size:0.76rem;font-weight:600;" onclick="pickRrInvoiceItem(${idx})">
+							➕ ${escapeHtml(pName)} (Qty: ${pQty}${pRate > 0 ? " • ₹" + pRate : ""})
+						</button>`;
+					})
+					.join("");
+			}
+
+			function pickRrInvoiceItem(idx) {
+				const invSel = document.getElementById("rrInvSelect");
+				const ord = invSel && invSel.value ? (state.orders || []).find((o) => o.id === invSel.value) : null;
+				if (!ord) return;
+				const items =
+					Array.isArray(ord.items) && ord.items.length > 0
+						? ord.items
+						: ord.productName
+							? [{ productName: ord.productName, qty: ord.orderQty || 1, rate: ord.rate || 0 }]
+							: [];
+				const it = items[idx];
+				if (!it) return;
+				const prodInp = document.getElementById("rrProductInput");
+				const qtyInp = document.getElementById("rrQty");
+				const rateInp = document.getElementById("rrRate");
+				const resolved = resolveReturnProductByName(it.productName);
+				if (prodInp) prodInp.value = resolved ? resolved.name : (it.productName || "");
+				if (qtyInp) qtyInp.value = Number(it.qty || it.orderQty || 1);
+				if (rateInp && it.rate != null) rateInp.value = it.rate;
+				document.getElementById("rrReason")?.focus();
+			}
+
+			function renderRrCart() {
+				const wrap = document.getElementById("rrCartWrap");
+				const countEl = document.getElementById("rrCartCount");
+				const totalEl = document.getElementById("rrCartTotalAmt");
+				const bodyEl = document.getElementById("rrCartItemsBody");
+				if (!wrap || !bodyEl) return;
+				if (rrCartItems.length === 0) {
+					wrap.style.display = "none";
+					bodyEl.innerHTML = "";
+					return;
+				}
+				wrap.style.display = "block";
+				const grandTotal = rrCartItems.reduce((s, x) => s + Number(x.totalAmt || 0), 0);
+				if (countEl) countEl.textContent = String(rrCartItems.length);
+				if (totalEl) totalEl.textContent = "Total: " + fmtINR(grandTotal);
+				bodyEl.innerHTML = rrCartItems
+					.map(
+						(it, i) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid #e9d5ff;border-radius:8px;padding:7px 10px;">
+							<div style="font-size:0.82rem;">
+								<strong style="color:#0f172a;">${i + 1}. ${escapeHtml(it.productName)}</strong>
+								<span style="color:#475569;margin-left:6px;">${it.qty} × ${fmtINR(it.rate)} = <strong>${fmtINR(it.totalAmt)}</strong></span>
+								<span class="badge" style="margin-left:6px;background:${it.condition === "Good" ? "#dcfce7" : "#fef3c7"};color:${it.condition === "Good" ? "#166534" : "#92400e"};">${escapeHtml(it.condition)}</span>
+								<div style="font-size:0.74rem;color:#64748b;">Reason: ${escapeHtml(it.reason)}</div>
+							</div>
+							<button type="button" class="btn btn-danger btn-sm" onclick="removeRrCartItem(${i})" title="Remove item">✕</button>
+						</div>`
+					)
+					.join("");
+			}
+
+			function removeRrCartItem(idx) {
+				rrCartItems.splice(idx, 1);
+				renderRrCart();
+			}
+
+			function readCurrentRrItemInput(requireAll) {
+				const rawProdInput = (document.getElementById("rrProductInput")?.value || "").trim();
+				if (!rawProdInput && !requireAll) return null;
+				const prod = resolveReturnProductByName(rawProdInput, { allowCustomFallback: true });
+				if (!prod) {
+					alert("Please enter or select a Product name.");
+					document.getElementById("rrProductInput")?.focus();
+					return false;
+				}
+				const qty = Number(document.getElementById("rrQty")?.value || 0);
+				const rate = Number(document.getElementById("rrRate")?.value || 0);
+				if (qty <= 0 || rate < 0) {
+					alert("Please enter valid return quantity and rate.");
+					return false;
+				}
+				const condition = document.getElementById("rrCondition")?.value || "Good";
+				const reason = (document.getElementById("rrReason")?.value || "").trim();
+				if (!reason) {
+					alert("Please enter a return reason.");
+					document.getElementById("rrReason")?.focus();
+					return false;
+				}
+				return {
+					productId: prod.id,
+					productName: prod.name,
+					qty,
+					rate,
+					totalAmt: Number((qty * rate).toFixed(2)),
+					condition,
+					reason,
+				};
+			}
+
+			function addRrItemToCart() {
+				const item = readCurrentRrItemInput(true);
+				if (!item) return;
+				rrCartItems.push(item);
+				renderRrCart();
+				const prodInp = document.getElementById("rrProductInput");
+				const qtyInp = document.getElementById("rrQty");
+				const rateInp = document.getElementById("rrRate");
+				if (prodInp) prodInp.value = "";
+				if (qtyInp) qtyInp.value = "1";
+				if (rateInp) rateInp.value = "";
+				showToast(`➕ Added "${item.productName}" to return list!`);
 			}
 
 			function handleRrProdSelected() {
@@ -34687,19 +34847,15 @@ ${closingNote}`;
 					document.getElementById("rrPartyInput")?.focus();
 					return;
 				}
-				const rawProdInput = (document.getElementById("rrProductInput")?.value || "").trim();
-				const prod = resolveReturnProductByName(rawProdInput, { allowCustomFallback: true });
-				if (!prod) {
-					alert("Please enter or select a Product name.");
-					document.getElementById("rrProductInput")?.focus();
+				const itemsToSubmit = rrCartItems.slice();
+				const pendingItem = readCurrentRrItemInput(itemsToSubmit.length === 0);
+				if (pendingItem === false) return;
+				if (pendingItem) itemsToSubmit.push(pendingItem);
+				if (itemsToSubmit.length === 0) {
+					alert("Please add at least one product to return.");
 					return;
 				}
-				const qty = Number(document.getElementById("rrQty")?.value || 0);
-				const rate = Number(document.getElementById("rrRate")?.value || 0);
-				if (qty <= 0 || rate < 0) {
-					alert("Please enter valid return quantity and rate.");
-					return;
-				}
+
 				const invSelVal = document.getElementById("rrInvSelect")?.value || "";
 				let origInvNo = "";
 				let origOrderId = "";
@@ -34712,27 +34868,19 @@ ${closingNote}`;
 						origInvNo = getOrderInvDisplayNo(ord);
 					}
 				}
-				const condition = document.getElementById("rrCondition")?.value || "Good";
-				const reason = (document.getElementById("rrReason")?.value || "").trim();
-				if (!reason) {
-					alert("Please enter a return reason.");
-					return;
-				}
 
-				const totalReturnAmt = Number((qty * rate).toFixed(2));
+				const totalReturnAmt = Number(itemsToSubmit.reduce((s, it) => s + Number(it.totalAmt || 0), 0).toFixed(2));
+				const itemSummaryText = itemsToSubmit.map((it, i) => `${i + 1}. ${it.productName} (${it.qty} × ${fmtINR(it.rate)})`).join(" | ");
 				const returnConfirmed = await confirmEntrySubmission({
 					icon: "↩️",
-					title: "Confirm Sales Return",
+					title: itemsToSubmit.length > 1 ? `Confirm Sales Return (${itemsToSubmit.length} Items)` : "Confirm Sales Return",
 					amount: totalReturnAmt,
-					amountLabel: "Return Value",
+					amountLabel: "Total Return Value",
 					rows: [
 						{ label: "Party Name", value: party.name, highlight: true },
 						{ label: "Date", value: fmtDate(dateVal) },
-						{ label: "Product", value: prod.name },
-						{ label: "Qty & Rate", value: `${qty} × ${fmtINR(rate)}` },
-						{ label: "Condition", value: condition },
+						{ label: "Items", value: itemSummaryText },
 						{ label: "Invoice Ref", value: origInvNo || "Not linked" },
-						{ label: "Reason", value: reason },
 					],
 					proofImg: rrProofBase64 || "",
 					proofLabel: "Return Proof Photo Attached",
@@ -34747,10 +34895,10 @@ ${closingNote}`;
 					submitBtn.textContent = "⏳ Submitting...";
 				}
 				try {
-					const reqId = "RR_" + Date.now();
+					const baseTs = Date.now();
 					let proofUrl = "";
 					if (rrProofBase64) {
-						const uploaded = await uploadProofToCloudflare(rrProofBase64, reqId);
+						const uploaded = await uploadProofToCloudflare(rrProofBase64, "RR_" + baseTs);
 						proofUrl = uploaded || rrProofBase64;
 					}
 					const submitter = isAdminLoggedIn
@@ -34758,57 +34906,66 @@ ${closingNote}`;
 						: currentStaff?.name || "Staff";
 					const submitterRole = isAdminLoggedIn ? "Owner" : currentStaff?.role || "Salesperson";
 
-					const rec = {
-						id: reqId,
-						date: dateVal,
-						partyId: party.id,
-						partyName: party.name,
-						origOrderId,
-						origInvNo,
-						productId: prod.id,
-						productName: prod.name,
-						qty,
-						rate,
-						totalAmt: Number((qty * rate).toFixed(2)),
-						returnCondition: condition,
-						reason,
-						proofImg: proofUrl,
-						status: "Pending",
-						submittedBy: submitter,
-						submittedById: currentStaff?.id || "ADMIN",
-						submittedRole: submitterRole,
-						createdAt: new Date().toISOString(),
-					};
-
 					if (!state.returnRequests) state.returnRequests = [];
-					const savedOk = await saveRecord("returnRequests", rec);
-					if (!savedOk) return;
+					let savedCount = 0;
+					for (let idx = 0; idx < itemsToSubmit.length; idx++) {
+						const it = itemsToSubmit[idx];
+						const reqId = itemsToSubmit.length === 1 ? `RR_${baseTs}` : `RR_${baseTs}_${idx + 1}`;
+						const rec = {
+							id: reqId,
+							date: dateVal,
+							partyId: party.id,
+							partyName: party.name,
+							origOrderId,
+							origInvNo,
+							productId: it.productId,
+							productName: it.productName,
+							qty: it.qty,
+							rate: it.rate,
+							totalAmt: it.totalAmt,
+							returnCondition: it.condition,
+							reason: it.reason,
+							proofImg: proofUrl,
+							status: "Pending",
+							submittedBy: submitter,
+							submittedById: currentStaff?.id || "ADMIN",
+							submittedRole: submitterRole,
+							createdAt: new Date().toISOString(),
+						};
+						const savedOk = await saveRecord("returnRequests", rec);
+						if (!savedOk) break;
+						savedCount++;
+						if (typeof postErpBotChatMessage === "function") {
+							const retText = [
+								`↩️ Return Request`,
+								`*${party.name}*`,
+								``,
+								`🛒 ${it.productName}: ${it.qty} @ ${fmtINR(it.rate)} = ${fmtINR(rec.totalAmt)}`,
+								it.condition ? `📦 Condition: ${it.condition}` : "",
+								it.reason ? `📝 Reason: ${it.reason}` : "",
+								`⏳ Status: Pending Approval`
+							].filter(Boolean).join("\n");
+							postErpBotChatMessage({
+								company: activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV",
+								text: retText,
+								partyName: party.name,
+								senderName: submitter,
+								metadata: { type: "RETURN_REQUEST", tabCategory: "FIELD_WORK", returnId: rec.id, amount: rec.totalAmt }
+							});
+						}
+					}
+					if (savedCount === 0) return;
 					enqueuePartySms({
 						eventType: "return_pickup",
 						partyId: party.id,
 						partyName: party.name,
 						mobile: party.mobile || party.phone,
-						amount: rec.totalAmt,
+						amount: totalReturnAmt,
 						staffName: submitter,
 					});
-					if (typeof postErpBotChatMessage === "function") {
-						const retText = [
-							`↩️ Return Request`,
-							`*${party.name}*`,
-							``,
-							`🛒 ${prod.name}: ${qty} @ ${fmtINR(rate)} = ${fmtINR(rec.totalAmt)}`,
-							condition ? `📦 Condition: ${condition}` : "",
-							reason ? `📝 Reason: ${reason}` : "",
-							`⏳ Status: Pending Approval`
-						].filter(Boolean).join("\n");
-						postErpBotChatMessage({
-							company: activeCompany === "SHIVOM" ? "SHIVOM" : "MADHAV",
-							text: retText,
-							partyName: party.name,
-							senderName: submitter,
-							metadata: { type: "RETURN_REQUEST", tabCategory: "FIELD_WORK", returnId: rec.id, amount: rec.totalAmt }
-						});
-					}
+					rrCartItems = [];
+					renderRrCart();
+					renderRrInvQuickItems(null);
 					e.target.reset();
 					const rrDateEl = document.getElementById("rrDate");
 					if (rrDateEl) rrDateEl.value = getLocalTodayStr();
@@ -34818,7 +34975,7 @@ ${closingNote}`;
 					if (manualWrap) manualWrap.style.display = "none";
 					clearRrProofImage();
 					playSuccessFeedback("return");
-					showToast(`🔄 Return request submitted for ${party.name} (${qty} × ${prod.name})!`);
+					showToast(`🔄 ${savedCount} Return request${savedCount > 1 ? "s" : ""} submitted for ${party.name}!`);
 					renderReturnRequestsTab();
 				} finally {
 					_rrSubmitting = false;
