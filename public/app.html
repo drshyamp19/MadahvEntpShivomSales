@@ -20605,12 +20605,16 @@
 					} else {
 						recentOrdersBodyEl.innerHTML = displayOrders
 							.map((o) => {
-								const st =
-									o.dispatchedQty === 0
-										? ["Pending", "pill-red"]
-										: o.dispatchedQty < o.orderQty
-											? ["Partial", "pill-yellow"]
-											: ["Completed", "pill-green"];
+								const ordQ = Number(o.orderQty || 0);
+								const dispQ = Number(o.dispatchedQty || 0);
+								const leftQ = Math.max(0, ordQ - dispQ);
+								const goBookOrderHtml = `<div style="margin-top:3px;"><button type="button" onclick="switchTab('admin-orders', document.querySelector('[data-tab=admin-orders]'))" style="background:none;border:none;color:#0284c7;font-size:0.72rem;font-weight:700;cursor:pointer;padding:0;text-decoration:underline;">📍 Book Order</button></div>`;
+								const statusCellHtml =
+									dispQ === 0
+										? `<span class="pill pill-red">🚚 Dispatch Pending</span>${goBookOrderHtml}`
+										: dispQ < ordQ
+											? `<span class="pill pill-yellow">📦 Partial (${leftQ} Left)</span>${goBookOrderHtml}`
+											: `<span class="pill pill-green">✅ Dispatched</span>`;
 								return `
               <tr>
                 <td class="font-bold">#${o.orderNo}</td>
@@ -20618,9 +20622,9 @@
                 <td>${o.partyName}</td>
                 <td>${o.salespersonName}</td>
                 <td>${o.productName}</td>
-                <td class="text-center">${o.orderQty} / ${o.dispatchedQty}</td>
+                <td class="text-center">${ordQ} / ${dispQ}</td>
                 <td class="text-right font-bold">${fmtINR(getOrderTotalAmount(o))}</td>
-                <td class="text-center"><span class="pill ${st[1]}">${st[0]}</span></td>
+                <td class="text-center">${statusCellHtml}</td>
                 <td class="text-center"><button class="btn btn-primary btn-sm" onclick="openTaxInvoice('${o.id}')">Tax Bill PDF</button></td>
               </tr>
             `;
