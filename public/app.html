@@ -10803,6 +10803,10 @@
 								placeholder="e.g. 4583.98"
 								required
 							/>
+							<div
+								id="stockProdPurchaseRateHint"
+								style="display:none;margin-top:4px;font-size:0.74rem;font-weight:700;color:#0369a1;"
+							></div>
 						</div>
 						<div class="form-group">
 							<label style="font-size: 0.8rem; font-weight: 700; color: #334155">MRP (₹)</label>
@@ -20790,7 +20794,7 @@
             <td class="font-bold">${escapeHtml(p.code || "-")}</td>
             <td><strong>${escapeHtml(p.name || "")}</strong>${hiddenBadge}</td>
             <td style="font-size:0.75rem;color:var(--muted);">${escapeHtml(p.group || "-")}<br>HSN: ${escapeHtml(p.hsn || "-")}</td>
-            <td class="text-right">${fmtINR(p.rate)}</td>
+            <td class="text-right">${Number(p.rate || 0) === 0 ? `<span style="color:#dc2626;font-weight:700;">${fmtINR(0)}</span><div style="font-size:0.65rem;color:#b45309;font-weight:700;">Rate Pending</div>` : fmtINR(p.rate)}</td>
             <td class="text-center">${p.gst != null ? p.gst : 18}%</td>
             <td class="text-right">${p.openingStock || 0}</td>
             <td class="text-right">${p.inwardStock || 0}</td>
@@ -20854,6 +20858,31 @@
 					gstSel.value = hasOpt ? gstVal : "18";
 				}
 				document.getElementById("stockProdRate").value = existing ? Number(existing.rate || 0) : "";
+				const prHintEl = document.getElementById("stockProdPurchaseRateHint");
+				if (prHintEl) {
+					let lastPurRate = existing ? Number(existing.purchaseRate || 0) : 0;
+					if (existing && lastPurRate <= 0 && Array.isArray(state.purchaseBills)) {
+						const matchedBill = [...state.purchaseBills]
+							.reverse()
+							.find(
+								(b) =>
+									b &&
+									Number(b.rate || 0) > 0 &&
+									((existing.id && b.productId === existing.id) ||
+										(existing.name &&
+											String(b.productName || "").trim().toLowerCase() ===
+												String(existing.name || "").trim().toLowerCase())),
+							);
+						if (matchedBill) lastPurRate = Number(matchedBill.rate || 0);
+					}
+					if (lastPurRate > 0) {
+						prHintEl.textContent = `Last Purchase Rate: ${fmtINR(lastPurRate)} (Admin reference only)`;
+						prHintEl.style.display = "block";
+					} else {
+						prHintEl.textContent = "";
+						prHintEl.style.display = "none";
+					}
+				}
 				document.getElementById("stockProdMrp").value = existing ? Number(existing.mrp || 0) : "";
 				document.getElementById("stockProdOpening").value = existing
 					? Number(existing.openingStock || 0)
@@ -28828,8 +28857,9 @@ ${closingNote}`;
 						group: "Kitchen Appliances",
 						name: typedProdName,
 						hsn: effectiveHsn,
-						mrp: purchaseRate || 0,
-						rate: purchaseRate || 0,
+						mrp: 0,
+						rate: 0,
+						purchaseRate: purchaseRate || 0,
 						gst: gstPct,
 						scheme: "Nett Billing !!!",
 						lowStockLimit: 3,
@@ -28839,6 +28869,9 @@ ${closingNote}`;
 					await saveRecord("products", rawProd);
 				} else {
 					rawProd.inwardStock = Number(rawProd.inwardStock || 0) + qty;
+					if (purchaseRate > 0) {
+						rawProd.purchaseRate = purchaseRate;
+					}
 					if (skuVal && skuVal !== rawProd.code) {
 						rawProd.code = skuVal;
 					}
@@ -29269,6 +29302,7 @@ ${closingNote}`;
 					if (rawProd) {
 						rawProd = state.products.find((p) => p.id === rawProd.id) || rawProd;
 						rawProd.inwardStock = Number(rawProd.inwardStock || 0) + r.qty;
+						if (r.rate > 0) rawProd.purchaseRate = r.rate;
 						if (r.skuVal && r.skuVal !== rawProd.code) rawProd.code = r.skuVal;
 						if (r.hsnVal && r.hsnVal !== rawProd.hsn) rawProd.hsn = r.hsnVal;
 						updatedProductsMap[rawProd.id] = rawProd;
@@ -29281,8 +29315,9 @@ ${closingNote}`;
 							group: "Kitchen Appliances",
 							name: r.prodInput,
 							hsn: effectiveHsn,
-							mrp: r.rate || 0,
-							rate: r.rate || 0,
+							mrp: 0,
+							rate: 0,
+							purchaseRate: r.rate || 0,
 							gst: r.gstPct,
 							scheme: "Nett Billing !!!",
 							lowStockLimit: 3,
@@ -45207,14 +45242,24 @@ Thank you for your business!`;
 						sumItc = 0,
 						sumTotal = 0;
 
+					const uniqueBillKeys = new Set();
 					lastReportExportRows = bills.map((b) => {
 						const qty = Number(b.qty || 0);
+						const purRate = Number(
+							b.rate != null ? b.rate : qty > 0 ? Number(b.taxableAmt || 0) / qty : 0,
+						);
 						const taxable = Number(b.taxableAmt || 0);
 						const cgst = Number(b.cgstAmt != null ? b.cgstAmt : b.cgst || 0);
 						const sgst = Number(b.sgstAmt != null ? b.sgstAmt : b.sgst || 0);
 						const igst = Number(b.igstAmt != null ? b.igstAmt : b.igst || 0);
 						const itc = cgst + sgst + igst;
 						const total = Number(b.totalAmt || taxable + itc);
+
+						const billNoClean = String(b.billNo || "").trim().toUpperCase();
+						const billKey = billNoClean
+							? `${billNoClean}|${String(b.supplierName || "").trim().toUpperCase()}`
+							: String(b.id || `${b.date || ""}|${b.supplierName || ""}|${b.productName || ""}`);
+						uniqueBillKeys.add(billKey);
 
 						sumQty += qty;
 						sumTaxable += taxable;
@@ -45228,6 +45273,7 @@ Thank you for your business!`;
 							"Supplier GSTIN": b.supplierGstin || "",
 							"Product / Note": b.productName || b.note || "",
 							Qty: qty,
+							"Purchase Rate (₹)": Number(purRate.toFixed(2)),
 							"Taxable (₹)": Number(taxable.toFixed(2)),
 							"GST %": Number(b.gstPct || 18),
 							"ITC GST (₹)": Number(itc.toFixed(2)),
@@ -45235,8 +45281,15 @@ Thank you for your business!`;
 						};
 					});
 
+					const uniqueBillsCount = uniqueBillKeys.size;
+					const billLabel = uniqueBillsCount === 1 ? "Bill" : "Bills";
+
 					renderReportKpis([
-						{ label: "Total Purchase Bills", val: bills.length, sub: `Total Qty: ${sumQty}` },
+						{
+							label: "Total Purchase Bills",
+							val: uniqueBillsCount,
+							sub: `${bills.length} Items | Total Qty: ${sumQty}`,
+						},
 						{ label: "Taxable Purchase", val: fmtINR(sumTaxable), sub: "Before GST", cls: "teal" },
 						{ label: "Total Input GST (ITC)", val: fmtINR(sumItc), sub: "Eligible tax credit", cls: "green" },
 						{ label: "Gross Purchase Total", val: fmtINR(sumTotal), sub: "Including GST" },
@@ -45248,6 +45301,7 @@ Thank you for your business!`;
 						<th>Supplier &amp; GSTIN</th>
 						<th>Product / Note</th>
 						<th class="text-right">Qty</th>
+						<th class="text-right">Rate (₹)</th>
 						<th class="text-right">Taxable (₹)</th>
 						<th class="text-center">GST %</th>
 						<th class="text-right">ITC GST (₹)</th>
@@ -45256,7 +45310,7 @@ Thank you for your business!`;
 
 					tbody.innerHTML =
 						lastReportExportRows.length === 0
-							? `<tr><td colspan="9" class="text-center" style="padding:20px;color:var(--muted);">No purchase bills found for this filter.</td></tr>`
+							? `<tr><td colspan="10" class="text-center" style="padding:20px;color:var(--muted);">No purchase bills found for this filter.</td></tr>`
 							: lastReportExportRows
 									.map(
 										(r) => `<tr>
@@ -45265,6 +45319,7 @@ Thank you for your business!`;
 									<td><strong>${escapeHtml(r["Supplier Name"] || "-")}</strong><div style="font-size:0.72rem;color:var(--muted);">${escapeHtml(r["Supplier GSTIN"] || "No GSTIN")}</div></td>
 									<td style="font-size:0.78rem;">${escapeHtml(r["Product / Note"] || "-")}</td>
 									<td class="text-right">${r.Qty}</td>
+									<td class="text-right">${fmtINR(r["Purchase Rate (₹)"])}</td>
 									<td class="text-right">${fmtINR(r["Taxable (₹)"])}</td>
 									<td class="text-center">${r["GST %"]}%</td>
 									<td class="text-right" style="color:#15803d;">${fmtINR(r["ITC GST (₹)"])}</td>
@@ -45276,15 +45331,16 @@ Thank you for your business!`;
 					tfoot.innerHTML =
 						bills.length > 0
 							? `<tr style="background:#f1f5f9;font-weight:800;">
-								<td colspan="4" class="text-right">TOTAL (${bills.length} Bills)</td>
+								<td colspan="4" class="text-right">TOTAL (${uniqueBillsCount} ${billLabel}, ${bills.length} Items)</td>
 								<td class="text-right">${sumQty}</td>
+								<td></td>
 								<td class="text-right">${fmtINR(sumTaxable)}</td>
 								<td></td>
 								<td class="text-right" style="color:#15803d;">${fmtINR(sumItc)}</td>
 								<td class="text-right">${fmtINR(sumTotal)}</td>
 							</tr>`
 							: "";
-					if (metaEl) metaEl.textContent = `${bills.length} purchase bills`;
+					if (metaEl) metaEl.textContent = `${uniqueBillsCount} purchase ${billLabel.toLowerCase()} (${bills.length} items)`;
 				} else if (activeReportType === "stock") {
 					lastReportTitle = "Stock Report";
 					if (titleEl) titleEl.textContent = "📦 Live Stock & Inventory Valuation Report";
