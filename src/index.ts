@@ -618,11 +618,11 @@ export default {
 			if (pathname === "/api/app-version" && request.method === "GET") {
 				return jsonNoStore({
 					ok: true,
-					versionCode: 35,
-					versionName: "3.5",
+					versionCode: 38,
+					versionName: "3.8",
 					apkUrl: "/MadhavShivomERP.apk",
 					releaseNotes:
-						"Custom domain upgrade (v3.5): uses madhav.drshyam.online & shivom.drshyam.online for fast Airtel/all-network connectivity.",
+						"Fixed Phone Dialer caching (v3.8): tapping Call now always opens the dialer with the newly selected party's number.",
 				});
 			}
 
