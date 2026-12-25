@@ -20570,17 +20570,38 @@
 						.join("");
 				}
 
-				// 6. Recent Invoices / Orders (Filtered by selected Date Range)
+				// 6. Recent Invoices / Orders (Today + Yesterday & all Pending/Partial orders)
 				const recentOrdersBodyEl = document.getElementById("dashRecentOrdersBody");
 				if (recentOrdersBodyEl) {
+					const nowD = new Date();
+					const toYmd = (d) =>
+						`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+					const todayYmd = toYmd(nowD);
+					const yestD = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate() - 1);
+					const yestYmd = toYmd(yestD);
+
+					const displayOrders = (state.orders || [])
+						.filter((o) => {
+							if (!o) return false;
+							const dStr = String(o.date || "").slice(0, 10);
+							const isTodayOrYest = dStr === todayYmd || dStr === yestYmd;
+							const isPendingOrPartial = Number(o.dispatchedQty || 0) < Number(o.orderQty || 0);
+							return isTodayOrYest || isPendingOrPartial;
+						})
+						.sort(
+							(a, b) =>
+								String(b.date || "").localeCompare(String(a.date || "")) ||
+								Number(b.orderNo || 0) - Number(a.orderNo || 0) ||
+								Number(b.createdAt || 0) - Number(a.createdAt || 0),
+						);
+
 					const subCountEl = document.getElementById("dashRecentOrdersSub");
 					if (subCountEl) {
-						subCountEl.textContent = `(${filtOrders.length} orders in period)`;
+						subCountEl.textContent = `(${displayOrders.length} orders: Today/Yesterday & Pending)`;
 					}
 
-					const displayOrders = filtOrders.slice(0, 15);
 					if (displayOrders.length === 0) {
-						recentOrdersBodyEl.innerHTML = `<tr><td colspan="9" class="text-center" style="padding:22px;color:var(--muted);font-weight:600;">No orders / bills recorded in selected period (${dateRange.label}).</td></tr>`;
+						recentOrdersBodyEl.innerHTML = `<tr><td colspan="9" class="text-center" style="padding:22px;color:var(--muted);font-weight:600;">No orders from Today / Yesterday and no Pending orders.</td></tr>`;
 					} else {
 						recentOrdersBodyEl.innerHTML = displayOrders
 							.map((o) => {
