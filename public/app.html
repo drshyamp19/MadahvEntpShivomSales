@@ -20583,10 +20583,11 @@
 					const displayOrders = (state.orders || [])
 						.filter((o) => {
 							if (!o) return false;
+							const regSt = typeof getOrderRegisterStatus === "function" ? getOrderRegisterStatus(o) : (Number(o.dispatchedQty || 0) < Number(o.orderQty || 0) ? "Pending" : "Completed");
+							if (regSt === "Cancelled") return false;
 							const dStr = String(o.date || "").slice(0, 10);
 							const isTodayOrYest = dStr === todayYmd || dStr === yestYmd;
-							const isPendingOrPartial = Number(o.dispatchedQty || 0) < Number(o.orderQty || 0);
-							return isTodayOrYest || isPendingOrPartial;
+							return isTodayOrYest || regSt === "Pending" || regSt === "ReadyToDispatch";
 						})
 						.sort(
 							(a, b) =>
@@ -20607,13 +20608,14 @@
 							.map((o) => {
 								const ordQ = Number(o.orderQty || 0);
 								const dispQ = Number(o.dispatchedQty || 0);
-								const leftQ = Math.max(0, ordQ - dispQ);
-								const goBookOrderHtml = `<div style="margin-top:3px;"><button type="button" onclick="switchTab('admin-orders', document.querySelector('[data-tab=admin-orders]'))" style="background:none;border:none;color:#0284c7;font-size:0.72rem;font-weight:700;cursor:pointer;padding:0;text-decoration:underline;">📍 Book Order</button></div>`;
+								const regSt = typeof getOrderRegisterStatus === "function" ? getOrderRegisterStatus(o) : (dispQ < ordQ ? "Pending" : "Completed");
+								const goTabBtn = (tabName, label) =>
+									`<div style="margin-top:3px;"><button type="button" onclick="switchTab('admin-orders', document.querySelector('[data-tab=admin-orders]')); if (typeof setOrderRegisterTab === 'function') setOrderRegisterTab('${tabName}');" style="background:none;border:none;color:#0284c7;font-size:0.72rem;font-weight:700;cursor:pointer;padding:0;text-decoration:underline;">📍 ${label}</button></div>`;
 								const statusCellHtml =
-									dispQ === 0
-										? `<span class="pill pill-red">🚚 Dispatch Pending</span>${goBookOrderHtml}`
-										: dispQ < ordQ
-											? `<span class="pill pill-yellow">📦 Partial (${leftQ} Left)</span>${goBookOrderHtml}`
+									regSt === "Pending"
+										? `<span class="pill pill-red">🧾 Bill Pending</span>${goTabBtn("Pending", "Book Order → Pending")}`
+										: regSt === "ReadyToDispatch"
+											? `<span class="pill pill-yellow">🚚 Ready to Dispatch</span>${goTabBtn("ReadyToDispatch", "Book Order → Ready to Dispatch")}`
 											: `<span class="pill pill-green">✅ Dispatched</span>`;
 								return `
               <tr>
