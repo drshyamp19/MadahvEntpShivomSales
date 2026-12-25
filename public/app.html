@@ -5050,11 +5050,11 @@
 						</div>
 
 						<div class="card">
-							<div class="card-header">
+							<div class="card-header" style="flex-wrap: wrap; gap: 8px">
 								<div>
-									<span class="card-title">Receivables 30 / 60 / 90+ Days Ageing Summary</span>
+									<span class="card-title">Receivables Recovery &amp; Ageing Summary</span>
 									<div style="font-size: 0.72rem; color: var(--muted); margin-top: 2px">
-										Live aging calculated against today's date + Credit Limit alerts
+										Click any row to view matching parties in Dealer Outstandings
 									</div>
 								</div>
 								<button
@@ -5064,11 +5064,16 @@
 									View All Parties
 								</button>
 							</div>
+							<div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px;">
+								<button type="button" class="btn btn-sm btn-primary dash-ageing-tab-btn" data-mode="AMT_DAYS" onclick="setDashAgeingMode('AMT_DAYS')">🔥 Amount + Days</button>
+								<button type="button" class="btn btn-sm btn-outline dash-ageing-tab-btn" data-mode="BALANCE" onclick="setDashAgeingMode('BALANCE')">💰 Balance</button>
+								<button type="button" class="btn btn-sm btn-outline dash-ageing-tab-btn" data-mode="NO_PAY" onclick="setDashAgeingMode('NO_PAY')">🚫 No Payment</button>
+							</div>
 							<div class="table-wrap">
 								<table>
 									<thead>
 										<tr>
-											<th>Ageing Bucket / Alert</th>
+											<th>Recovery / Ageing Rule</th>
 											<th class="text-center">Parties</th>
 											<th class="text-right">Pending Amount</th>
 										</tr>
@@ -20525,50 +20530,8 @@
 						.join("");
 				}
 
-				// 5. True 30 / 60 / 90+ Days Receivables Ageing Summary + Credit Limit Alert
-				const dueParties = parties.filter((p) => p.netBalance > 0);
-				const agingTiers = [
-					{
-						label: "🔴 90+ Days Overdue (Critical)",
-						badge: "pill-red",
-						list: dueParties.filter((p) => p.agingBucket === "90+"),
-					},
-					{
-						label: "🟠 61–90 Days Overdue (Urgent)",
-						badge: "pill-red",
-						list: dueParties.filter((p) => p.agingBucket === "61-90"),
-					},
-					{
-						label: "🟡 31–60 Days Overdue (Follow-Up)",
-						badge: "pill-yellow",
-						list: dueParties.filter((p) => p.agingBucket === "31-60"),
-					},
-					{
-						label: "🟢 0–30 Days Active (Safe)",
-						badge: "pill-green",
-						list: dueParties.filter((p) => p.agingBucket === "0-30"),
-					},
-					{
-						label: "⚠️ Credit Limit Exceeded",
-						badge: "pill-red",
-						list: dueParties.filter((p) => p.isOverCreditLimit),
-					},
-				];
-				const ageingBodyEl = document.getElementById("dashAgeingBody");
-				if (ageingBodyEl) {
-					ageingBodyEl.innerHTML = agingTiers
-						.map((t) => {
-							const sum = t.list.reduce((s, p) => s + p.netBalance, 0);
-							return `
-            <tr>
-              <td><span class="pill ${t.badge}">${t.label}</span></td>
-              <td class="text-center font-bold">${t.list.length}</td>
-              <td class="text-right font-bold">${fmtINR(sum)}</td>
-            </tr>
-          `;
-						})
-						.join("");
-				}
+				// 5. Receivables Recovery & Ageing Summary (Amount + Days | Balance | No Payment)
+				renderDashAgeingSummary(parties);
 
 				// 6. Recent Invoices / Orders (Today + Yesterday & all Pending/Partial orders)
 				const recentOrdersBodyEl = document.getElementById("dashRecentOrdersBody");
@@ -20634,6 +20597,65 @@
 							.join("");
 					}
 				}
+			}
+
+			let activeDashAgeingMode = "AMT_DAYS";
+
+			function setDashAgeingMode(mode) {
+				activeDashAgeingMode = mode || "AMT_DAYS";
+				document.querySelectorAll(".dash-ageing-tab-btn").forEach((b) => {
+					const isMatch = b.getAttribute("data-mode") === activeDashAgeingMode;
+					b.className = isMatch
+						? "btn btn-sm btn-primary dash-ageing-tab-btn"
+						: "btn btn-sm btn-outline dash-ageing-tab-btn";
+				});
+				renderDashAgeingSummary(getComputedParties());
+			}
+
+			function openOutstandingsWithRule(rule) {
+				const filterEl = document.getElementById("openDueFilter");
+				if (filterEl && rule) filterEl.value = rule;
+				switchTab("open-dues", document.querySelector("[data-tab=open-dues]"));
+				if (typeof renderOpenDealers === "function") renderOpenDealers();
+			}
+
+			function renderDashAgeingSummary(parties) {
+				const ageingBodyEl = document.getElementById("dashAgeingBody");
+				if (!ageingBodyEl) return;
+				const allParties = Array.isArray(parties) ? parties : getComputedParties();
+
+				const RULE_GROUPS = {
+					AMT_DAYS: [
+						{ label: "🔴 > ₹25,000 & ≥ 90 Days", badge: "pill-red", rule: "Red" },
+						{ label: "🟠 > ₹20,000 & ≥ 60 Days", badge: "pill-yellow", rule: "Orange" },
+						{ label: "🟡 > ₹10,000 & ≥ 30 Days", badge: "pill-yellow", rule: "Yellow" },
+					],
+					BALANCE: [
+						{ label: "💰 Balance > ₹25,000", badge: "pill-red", rule: "AMT_25K" },
+						{ label: "💰 Balance > ₹20,000", badge: "pill-yellow", rule: "AMT_20K" },
+						{ label: "💰 Balance > ₹10,000", badge: "pill-yellow", rule: "AMT_10K" },
+					],
+					NO_PAY: [
+						{ label: "🚫 No Payment ≥ 90 Days", badge: "pill-red", rule: "NOPAY_90" },
+						{ label: "🚫 No Payment ≥ 60 Days", badge: "pill-yellow", rule: "NOPAY_60" },
+						{ label: "🚫 No Payment ≥ 30 Days", badge: "pill-yellow", rule: "NOPAY_30" },
+					],
+				};
+
+				const rows = RULE_GROUPS[activeDashAgeingMode] || RULE_GROUPS.AMT_DAYS;
+				ageingBodyEl.innerHTML = rows
+					.map((r) => {
+						const matched = allParties.filter((p) => matchesOutstandingRule(p, r.rule));
+						const sum = matched.reduce((s, p) => s + Math.max(0, Number(p.netBalance || 0)), 0);
+						return `
+            <tr style="cursor:pointer;" onclick="openOutstandingsWithRule('${r.rule}')" title="Click to view these parties in Dealer Outstandings">
+              <td><span class="pill ${r.badge}">${r.label}</span></td>
+              <td class="text-center font-bold">${matched.length}</td>
+              <td class="text-right font-bold">${fmtINR(sum)}</td>
+            </tr>
+          `;
+					})
+					.join("");
 			}
 
 			async function editSalespersonTarget(spId) {
