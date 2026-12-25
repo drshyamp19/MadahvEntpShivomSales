@@ -67,6 +67,7 @@ const ADMIN_DELETE_COLLECTIONS = new Set<CollectionName>([
 	"products",
 	"parties",
 	"partyEditRequests",
+	"partyCallLogs",
 	"salaryProfiles",
 	"salarySlips",
 	"trash",
