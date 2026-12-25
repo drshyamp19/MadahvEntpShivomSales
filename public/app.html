@@ -11409,17 +11409,23 @@
 						</button>
 					</div>
 
-					<div class="form-group" style="margin-bottom: 10px;">
+					<div class="form-group custom-autocomplete-wrap" style="margin-bottom: 10px;">
 						<label>Search &amp; Select Party *</label>
+						<input type="hidden" id="cvPartyIdInp" value="" />
 						<input
 							type="text"
-							id="cvPartySearchInp"
-							class="form-control"
-							placeholder="Type party name, area or mobile to filter..."
-							style="margin-bottom: 6px; font-size: 0.85rem;"
-							oninput="filterCvPartySelect()"
+							id="cvPartyInput"
+							class="form-control font-bold"
+							placeholder="Type party name, area or mobile..."
+							autocomplete="off"
+							oninput="document.getElementById('cvPartyIdInp').value = ''"
+							required
 						/>
-						<select id="cvPartySelect" class="form-control" required></select>
+						<div
+							id="cvPartySuggestions"
+							class="custom-autocomplete-dropdown"
+							style="display: none"
+						></div>
 					</div>
 
 					<div class="form-group" style="margin-bottom: 10px;">
@@ -15727,6 +15733,7 @@
 					onEmpty: (q) => renderPartyAutocompleteEmpty(q, "repPartyInput"),
 					onSelect: () => {},
 				});
+				if (typeof ensureCvPartyAutocomplete === "function") ensureCvPartyAutocomplete();
 				setupAutocomplete({
 					inputId: "repDefectiveProductInput",
 					dropdownId: "repDefectiveProductSuggestions",
@@ -31044,44 +31051,36 @@ ${closingNote}`;
 				}
 			}
 
-			function filterCvPartySelect(selectedPartyId) {
-				const sel = document.getElementById("cvPartySelect");
-				if (!sel) return;
-				const q = (document.getElementById("cvPartySearchInp")?.value || "").toLowerCase().trim();
-				const prevVal = selectedPartyId || sel.value || "";
-				const parties = (state.parties || [])
-					.filter((p) => {
-						if (!q) return true;
-						return (
-							(p.name || "").toLowerCase().includes(q) ||
-							(p.area || "").toLowerCase().includes(q) ||
-							(p.mobile || "").includes(q)
-						);
-					})
-					.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
-
-				if (parties.length === 0) {
-					sel.innerHTML = '<option value="">No matching parties found</option>';
-					return;
-				}
-				sel.innerHTML =
-					'<option value="">-- Select Party --</option>' +
-					parties
-						.map(
-							(p) =>
-								`<option value="${pdEsc(p.id)}">${pdEsc(p.name || "-")}${p.area ? " (" + pdEsc(p.area) + ")" : ""}</option>`
-						)
-						.join("");
-				if (prevVal && parties.some((p) => p.id === prevVal)) {
-					sel.value = prevVal;
-				}
+			let cvPartyAutocompleteReady = false;
+			function ensureCvPartyAutocomplete() {
+				if (cvPartyAutocompleteReady || typeof setupAutocomplete !== "function") return;
+				const inp = document.getElementById("cvPartyInput");
+				const dd = document.getElementById("cvPartySuggestions");
+				if (!inp || !dd) return;
+				setupAutocomplete({
+					inputId: "cvPartyInput",
+					dropdownId: "cvPartySuggestions",
+					getItems: () => getComputedParties(),
+					renderItem: (p, q) => renderPartyAutocompleteItem(p, q),
+					onEmpty: (q) => renderPartyAutocompleteEmpty(q, "cvPartyInput"),
+					onSelect: (party) => {
+						const idInp = document.getElementById("cvPartyIdInp");
+						if (idInp) idInp.value = party ? party.id || "" : "";
+					},
+				});
+				cvPartyAutocompleteReady = true;
 			}
 
 			function openCallVisitModal(type, partyId) {
-				const searchInp = document.getElementById("cvPartySearchInp");
-				if (searchInp) searchInp.value = "";
+				ensureCvPartyAutocomplete();
 				setCvModalType(type || "Calling");
-				filterCvPartySelect(partyId || "");
+				const idInp = document.getElementById("cvPartyIdInp");
+				const partyInp = document.getElementById("cvPartyInput");
+				const dd = document.getElementById("cvPartySuggestions");
+				if (dd) dd.style.display = "none";
+				const targetParty = partyId ? (state.parties || []).find((p) => String(p.id) === String(partyId)) : null;
+				if (idInp) idInp.value = targetParty ? targetParty.id : "";
+				if (partyInp) partyInp.value = targetParty ? targetParty.name || "" : "";
 				const notesInp = document.getElementById("cvNotesInp");
 				const expInp = document.getElementById("cvExpectedOrderInp");
 				const payDateInp = document.getElementById("cvPaymentDateInp");
@@ -31097,10 +31096,17 @@ ${closingNote}`;
 
 			async function handleSaveCallVisitLog(e) {
 				e.preventDefault();
-				const partyId = document.getElementById("cvPartySelect")?.value || "";
-				const party = (state.parties || []).find((p) => p.id === partyId);
+				const partyId = document.getElementById("cvPartyIdInp")?.value || "";
+				const partyText = (document.getElementById("cvPartyInput")?.value || "").trim();
+				let party = partyId ? (state.parties || []).find((p) => String(p.id) === String(partyId)) : null;
+				if (!party && partyText) {
+					party = typeof findPartyByName === "function"
+						? findPartyByName(partyText)
+						: (state.parties || []).find((p) => (p.name || "").trim().toLowerCase() === partyText.toLowerCase());
+				}
 				if (!party) {
-					alert("Please select a valid party.");
+					alert("Please search and select a valid party from the list.");
+					document.getElementById("cvPartyInput")?.focus();
 					return;
 				}
 				const type = document.getElementById("cvLogTypeInp")?.value === "Visit" ? "Visit" : "Calling";
