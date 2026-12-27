@@ -1,4 +1,5 @@
 // Firebase Cloud Messaging (FCM) v1 HTTP API Integration for Cloudflare Workers
+import { env } from "cloudflare:workers";
 
 interface ServiceAccountCredentials {
 	project_id: string;
@@ -43,7 +44,13 @@ async function getGoogleOAuthAccessToken(): Promise<string | null> {
 	}
 
 	try {
-		const binaryKey = pemToBinary(FIREBASE_CONFIG.private_key);
+		const envPrivateKey = String(
+			(env as { FIREBASE_PRIVATE_KEY?: string } | undefined)?.FIREBASE_PRIVATE_KEY || "",
+		)
+			.trim()
+			.replace(/\\n/g, "\n");
+		const activePrivateKey = envPrivateKey || FIREBASE_CONFIG.private_key;
+		const binaryKey = pemToBinary(activePrivateKey);
 		const cryptoKey = await crypto.subtle.importKey(
 			"pkcs8",
 			binaryKey,
