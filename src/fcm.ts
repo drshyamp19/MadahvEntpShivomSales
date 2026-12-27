@@ -3,16 +3,13 @@ import { env } from "cloudflare:workers";
 
 interface ServiceAccountCredentials {
 	project_id: string;
-	private_key: string;
 	client_email: string;
 	token_uri: string;
 }
 
-// Credentials from mserp-f93bd
+// Credentials from mserp-f93bd (private key loaded from Cloudflare Secret FIREBASE_PRIVATE_KEY)
 const FIREBASE_CONFIG: ServiceAccountCredentials = {
 	project_id: "mserp-f93bd",
-	private_key:
-		"-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCVH3aqXnzVKu0H\nT4ocO7yKayHk/2xiozFVQHa2fPIErMmDhNOOALw3Ns7xz2w+mP4X2kUb8m/89eoR\nQAt4cXBiWhcuviA9vCbjV/SKZFSxANr/wamK9wEG4CEer1prc8rWpsgnOcJAEg6K\nqQNc2BkQ4v3pnEtlxI+jsoXLT02GGIMNkd0nbTIfr+iSI1R+RUahPIhaCAFVsEEw\nXHfH5oZQSMdsqoCWN+bx5l05YcCCMCWC7aXVuJIpLdaRxwNwNxsAsms8TtcHUavP\nNwKcCqiz4Kg/FtWOk83WVmDF52fjNXQj99BHcnNgdBbd4gZeV4B8/UdYmcQBY9mR\nPU+8UputAgMBAAECggEAAW9daPj3zTqt2pV9XWrbFEnrounXqoCqMjPTRfZLLe2r\nvW7tyj605k3KDVxS96yT5WQy/g3bM11Pyf1fyYzt6URiAg/Pp53D517VT5pKO68n\nwbD6EghGeOvMkHWyMmPZiS9EWybxzkQI4nS16j16IEYkQ2Hpp9UNvM7e/Wc0oRxf\ng8Wz5MOPhJsG2MtWTLIV54ul2uJ2t9F9XS7wz1XizpcCALzUy8bFLekj8iUwsGSq\nlltRoZqIUdwKs2XiVuoEOCBs7q+IWta2JEqgYga/ndtmVbQAFGBeClVNSjQpcXkN\nXn8/SkbFfplwfdqT9Ggy9UYLCNLecdu4vcWChI8BgQKBgQDE58EmH6VkrroCcD05\nRU727voZcE5vVFveFolUrVX2ypCPi1/eS3kM/uSohh5r52ZPJYz5VJUWiwvzisbr\nFkS/sIm6WQIUipaaUN1hpomVNYPylNKENN4Fc7cLgeiqObVC082Din9/KjShED+A\nfyu8+4fdBibp93rELDulqNG9iQKBgQDB4JXbX65AHR62k8CWm9mnQQ3oM75VALQ+\n1gw9PbuHwISPqXouOQ+ltxJFf2KnT4yNJ5BOf3LNuZaQcneKxGx7/8u2HqVeevHg\nGv5t0Zg5IjY0Z9Ski9zaO2E+vBlnfBt0ESH/Q/XAx7qwAFi5KLcd1XvI9JXJgbl7\nnxYdDxioBQKBgQCo2W+ZCJQkxWx+wM7PeK6hNAbFn7ey4i0xQjQbp9RKoCPc5BCe\nqCuyyDU+ilw1/aWPA01jVXPPdAcYng279EmZ84H3iXIuOTWyONvObCgZCl4OvC3V\n7xvgovz5YjopFvlnyAa44SA55PBimXNK9kKEeVFlaGwgP/dHmALCKQVKuQKBgDEN\n6BzXerlSJOFBRStWR53gAerMnM3ZHcIAWpxsMDTK6z+GPBnR6jmdtovLDWUT5ZYZ\nepPB/4Q5/vSRYdnElUZSlHKCEolzRhvT+KhEreVW2Kwt0UnI8ZpuB87dvPfIGRIm\n+5kg0t9yKbQ6gjhnKt3rlCRmbjfMEOhMekXj+fMZAoGAW10ZH+OJEJRMB61axIIz\nL+PYGezaQj2sUupoKntdx7ZDRTMuGOiSS1VqJpBNYGMBjCI/ZH6wb8g5olXRd2Lk\nX0HcjApaoIgEGAmJPVrNAYsfMThTARN6ELmPz/paDpj74lFqGb+ORqGzOUltgs8E\nGi1ljWyX7+l4fyS6QLCQtUY=\n-----END PRIVATE KEY-----\n",
 	client_email: "firebase-adminsdk-fbsvc@mserp-f93bd.iam.gserviceaccount.com",
 	token_uri: "https://oauth2.googleapis.com/token",
 };
@@ -44,12 +41,15 @@ async function getGoogleOAuthAccessToken(): Promise<string | null> {
 	}
 
 	try {
-		const envPrivateKey = String(
+		const activePrivateKey = String(
 			(env as { FIREBASE_PRIVATE_KEY?: string } | undefined)?.FIREBASE_PRIVATE_KEY || "",
 		)
 			.trim()
 			.replace(/\\n/g, "\n");
-		const activePrivateKey = envPrivateKey || FIREBASE_CONFIG.private_key;
+		if (!activePrivateKey) {
+			console.warn("FCM push skipped: FIREBASE_PRIVATE_KEY secret is not configured.");
+			return null;
+		}
 		const binaryKey = pemToBinary(activePrivateKey);
 		const cryptoKey = await crypto.subtle.importKey(
 			"pkcs8",

@@ -38,6 +38,7 @@ export default defineConfig(({ mode }) => {
 					exportName: "ErpLedgerDO",
 				}),
 				AUTH_SECRET: bindings.secret(),
+				FIREBASE_PRIVATE_KEY: bindings.secret(),
 			},
 			...(isShivom
 				? {}
