@@ -7511,6 +7511,27 @@
 					</div>
 
 					<div id="cashPane-history" style="display: none">
+					<div class="card" style="margin-bottom: 12px; padding: 10px 14px;">
+						<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between;">
+							<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+								<span style="font-size: 0.8rem; font-weight: 700; color: var(--muted);">📅 Filter History:</span>
+								<select id="cashHistoryPeriod" class="form-control" style="width: 145px; font-weight: 600;" onchange="onCashHistoryPeriodChange()">
+									<option value="ALL">All Time</option>
+									<option value="THIS_MONTH">This Month</option>
+									<option value="LAST_MONTH">Last Month</option>
+									<option value="TODAY">Today</option>
+									<option value="CUSTOM">Custom Range</option>
+								</select>
+								<input type="date" id="cashHistoryFrom" class="form-control" style="width: 140px;" onchange="onCashHistoryDateInputChange()" title="From Date" />
+								<span style="font-size: 0.78rem; color: var(--muted);">to</span>
+								<input type="date" id="cashHistoryTo" class="form-control" style="width: 140px;" onchange="onCashHistoryDateInputChange()" title="To Date" />
+							</div>
+							<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+								<input type="text" id="cashHistorySearch" class="form-control" style="width: 210px;" placeholder="Search name, ref, account..." oninput="renderStaffCashTab()" />
+								<button type="button" class="btn btn-sm" onclick="resetCashHistoryFilters()" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-weight:600;">↺ Reset</button>
+							</div>
+						</div>
+					</div>
 					<!-- History Tables: Handovers, Online & Cheques / Bank Deposits -->
 					<div class="grid-1" id="staffCashHistoryGrid">
 						<!-- Table 1: Cash Handover to Prashik History -->
@@ -12894,6 +12915,46 @@
 						style="width: 100%; justify-content: center; font-weight: 700; padding: 10px"
 					>
 						✓ Confirm Bank Deposit
+					</button>
+				</form>
+			</div>
+		</div>
+
+		<!-- ==================== EDIT CASH HANDOVER MODAL (OWNER ONLY) ==================== -->
+		<div class="modal-backdrop" id="editCashHandoverModal">
+			<div class="modal" style="max-width: 460px; max-height: 92vh; overflow-y: auto">
+				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">
+					<h3 style="margin: 0; font-size: 1.05rem; color: var(--primary);">✏️ Edit Salesman Cash Handover</h3>
+					<button type="button" class="btn btn-sm" onclick="closeModal('editCashHandoverModal')" style="background: #f1f5f9; color: #334155;">✕ Close</button>
+				</div>
+				<form onsubmit="submitEditCashHandover(event)">
+					<input type="hidden" id="editHoId" value="" />
+					<div class="form-group" style="margin-bottom: 10px">
+						<label style="font-size: 0.78rem; font-weight: 700; color: var(--muted)">Handover Date</label>
+						<input type="date" id="editHoDate" class="form-control" required />
+					</div>
+					<div class="form-group" style="margin-bottom: 10px">
+						<label style="font-size: 0.78rem; font-weight: 700; color: var(--muted)">Salesperson</label>
+						<input type="text" id="editHoFromStaff" class="form-control font-bold" required />
+					</div>
+					<div class="form-group" style="margin-bottom: 10px">
+						<label style="font-size: 0.78rem; font-weight: 700; color: var(--muted)">Handed To</label>
+						<input type="text" id="editHoToStaff" class="form-control font-bold" required />
+					</div>
+					<div class="form-group" style="margin-bottom: 10px">
+						<label style="font-size: 0.78rem; font-weight: 700; color: var(--muted)">Amount (₹)</label>
+						<input type="number" id="editHoAmount" class="form-control font-bold" min="1" step="0.01" required />
+					</div>
+					<div class="form-group" style="margin-bottom: 14px">
+						<label style="font-size: 0.78rem; font-weight: 700; color: var(--muted)">Status</label>
+						<select id="editHoStatus" class="form-control font-bold">
+							<option value="Accepted">Accepted</option>
+							<option value="Pending">Pending</option>
+							<option value="Rejected">Rejected</option>
+						</select>
+					</div>
+					<button type="submit" class="btn btn-success" style="width: 100%; justify-content: center; font-weight: 700; padding: 10px">
+						✓ Update Handover
 					</button>
 				</form>
 			</div>
@@ -27490,17 +27551,57 @@ Thank you!`;
 						: "📜 Salesmen Handover to Prashik History";
 				}
 
+				function getCashHistoryFilterBounds() {
+					const period = document.getElementById("cashHistoryPeriod")?.value || "ALL";
+					const fromVal = (document.getElementById("cashHistoryFrom")?.value || "").trim();
+					const toVal = (document.getElementById("cashHistoryTo")?.value || "").trim();
+					const search = (document.getElementById("cashHistorySearch")?.value || "").trim().toLowerCase();
+					return { period, fromVal, toVal, search };
+				}
+				function matchesCashHistoryFilter(dateVal, textParts) {
+					const { fromVal, toVal, search } = getCashHistoryFilterBounds();
+					const d = String(dateVal || "").split("T")[0];
+					if (fromVal && (!d || d < fromVal)) return false;
+					if (toVal && (!d || d > toVal)) return false;
+					if (search) {
+						const hay = textParts.map((p) => String(p || "")).join(" ").toLowerCase();
+						if (!hay.includes(search)) return false;
+					}
+					return true;
+				}
+				function sortByDateDesc(list) {
+					return [...list].sort((a, b) => {
+						const da = String(a?.date || "").split("T")[0];
+						const db = String(b?.date || "").split("T")[0];
+						if (db !== da) return db.localeCompare(da);
+						return String(b?.id || "").localeCompare(String(a?.id || ""));
+					});
+				}
+
 				if (hoTbody) {
-					const handoversToShow = isSalesperson
+					const rawHandovers = isSalesperson
 						? (state.cashHandovers || []).filter(
 								(h) =>
 									(h.fromStaffName || "").trim().toUpperCase() ===
 									currentStaff.name.trim().toUpperCase(),
 							)
 						: state.cashHandovers || [];
+					const handoversToShow = sortByDateDesc(
+						rawHandovers.filter((h) =>
+							matchesCashHistoryFilter(h.date, [
+								h.fromStaffName,
+								h.toStaffName,
+								h.receiptNo,
+								h.challanNo,
+								h.bankName,
+								h.depositAccount,
+								h.status,
+							]),
+						),
+					);
 
 					if (handoversToShow.length === 0) {
-						hoTbody.innerHTML = `<tr><td colspan="6" class="text-center" style="color:var(--muted);padding:14px;">No cash handovers recorded yet${isSalesperson ? " for " + currentStaff.name : ""}.</td></tr>`;
+						hoTbody.innerHTML = `<tr><td colspan="6" class="text-center" style="color:var(--muted);padding:14px;">No cash handovers found${isSalesperson ? " for " + currentStaff.name : ""}.</td></tr>`;
 					} else {
 						hoTbody.innerHTML = handoversToShow
 							.map((h) => {
@@ -27529,15 +27630,20 @@ Thank you!`;
 										actionHtml =
 											`<span style="font-size:0.75rem;color:#b45309;font-weight:600;">⏳ Awaiting ${awaitingWho}</span>`;
 									}
+									if (isAdmin) {
+										actionHtml += ` <button type="button" class="btn btn-sm" onclick="openEditCashHandoverModal('${h.id}')" title="Owner Only: Edit Handover" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:2px 6px;font-size:0.72rem;margin-left:4px;">✏️</button>`;
+									}
 								} else if (isAccepted) {
 									actionHtml = `<span style="font-size:0.75rem;color:#15803d;font-weight:600;">✓ Cleared ${h.acceptedBy ? "(" + h.acceptedBy + ")" : ""}</span>`;
 									if (isAdmin) {
-										actionHtml += ` <button type="button" class="btn btn-sm btn-danger" onclick="deleteCashHandover('${h.id}')" title="Owner Only: Delete Handover" style="padding:2px 6px;font-size:0.72rem;margin-left:6px;">🗑️</button>`;
+										actionHtml += ` <button type="button" class="btn btn-sm" onclick="openEditCashHandoverModal('${h.id}')" title="Owner Only: Edit Handover" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:2px 6px;font-size:0.72rem;margin-left:4px;">✏️</button>`;
+										actionHtml += ` <button type="button" class="btn btn-sm btn-danger" onclick="deleteCashHandover('${h.id}')" title="Owner Only: Delete Handover" style="padding:2px 6px;font-size:0.72rem;margin-left:4px;">🗑️</button>`;
 									}
 								} else {
 									actionHtml = `<span style="font-size:0.72rem;color:#dc2626;" title="${h.rejectReason || ""}">${h.rejectReason || "Rejected"}</span>`;
 									if (isAdmin) {
-										actionHtml += ` <button type="button" class="btn btn-sm btn-danger" onclick="deleteCashHandover('${h.id}')" title="Owner Only: Delete Handover" style="padding:2px 6px;font-size:0.72rem;margin-left:6px;">🗑️</button>`;
+										actionHtml += ` <button type="button" class="btn btn-sm" onclick="openEditCashHandoverModal('${h.id}')" title="Owner Only: Edit Handover" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:2px 6px;font-size:0.72rem;margin-left:4px;">✏️</button>`;
+										actionHtml += ` <button type="button" class="btn btn-sm btn-danger" onclick="deleteCashHandover('${h.id}')" title="Owner Only: Delete Handover" style="padding:2px 6px;font-size:0.72rem;margin-left:4px;">🗑️</button>`;
 									}
 								}
 
@@ -27569,11 +27675,22 @@ Thank you!`;
 				const showAdminDepActions = !!isAdminLoggedIn;
 				if (depActionTh) depActionTh.style.display = showAdminDepActions ? "" : "none";
 				if (depTbody && canViewAllCash) {
-					if (!state.bankDeposits || state.bankDeposits.length === 0) {
+					const depositsToShow = sortByDateDesc(
+						(state.bankDeposits || []).filter((b) =>
+							matchesCashHistoryFilter(b.date, [
+								b.challanNo,
+								b.bankName,
+								getAccShortName(b.depositAccount),
+								b.depositedBy,
+								b.cashSource,
+							]),
+						),
+					);
+					if (depositsToShow.length === 0) {
 						depTbody.innerHTML =
-							`<tr><td colspan="${showAdminDepActions ? 6 : 5}" class="text-center" style="color:var(--muted);padding:14px;">No bank deposits recorded yet.</td></tr>`;
+							`<tr><td colspan="${showAdminDepActions ? 6 : 5}" class="text-center" style="color:var(--muted);padding:14px;">No bank deposits found.</td></tr>`;
 					} else {
-						depTbody.innerHTML = state.bankDeposits
+						depTbody.innerHTML = depositsToShow
 							.map((b) => {
 								const accName = b.bankName || getAccShortName(b.depositAccount);
 								const proofBtn =
@@ -28348,6 +28465,97 @@ Thank you!`;
 					const amtEl = document.getElementById("bankDepAmt");
 					if (amtEl) amtEl.value = Number(avail || 0);
 				}
+			}
+
+			function onCashHistoryPeriodChange() {
+				const period = document.getElementById("cashHistoryPeriod")?.value || "ALL";
+				const fromEl = document.getElementById("cashHistoryFrom");
+				const toEl = document.getElementById("cashHistoryTo");
+				const todayStr = getLocalTodayStr();
+				if (period === "ALL") {
+					if (fromEl) fromEl.value = "";
+					if (toEl) toEl.value = "";
+				} else if (period === "TODAY") {
+					if (fromEl) fromEl.value = todayStr;
+					if (toEl) toEl.value = todayStr;
+				} else if (period === "THIS_MONTH") {
+					if (fromEl) fromEl.value = todayStr.slice(0, 7) + "-01";
+					if (toEl) toEl.value = todayStr;
+				} else if (period === "LAST_MONTH") {
+					const [y, m] = todayStr.split("-").map(Number);
+					const prevLast = new Date(y, m - 1, 0);
+					const py = prevLast.getFullYear();
+					const pm = String(prevLast.getMonth() + 1).padStart(2, "0");
+					const pd = String(prevLast.getDate()).padStart(2, "0");
+					if (fromEl) fromEl.value = `${py}-${pm}-01`;
+					if (toEl) toEl.value = `${py}-${pm}-${pd}`;
+				}
+				renderStaffCashTab();
+			}
+
+			function onCashHistoryDateInputChange() {
+				const periodEl = document.getElementById("cashHistoryPeriod");
+				if (periodEl) periodEl.value = "CUSTOM";
+				renderStaffCashTab();
+			}
+
+			function resetCashHistoryFilters() {
+				const periodEl = document.getElementById("cashHistoryPeriod");
+				const fromEl = document.getElementById("cashHistoryFrom");
+				const toEl = document.getElementById("cashHistoryTo");
+				const searchEl = document.getElementById("cashHistorySearch");
+				if (periodEl) periodEl.value = "ALL";
+				if (fromEl) fromEl.value = "";
+				if (toEl) toEl.value = "";
+				if (searchEl) searchEl.value = "";
+				renderStaffCashTab();
+			}
+
+			function openEditCashHandoverModal(hoId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can edit cash handovers.");
+					return;
+				}
+				const ho = (state.cashHandovers || []).find((h) => h.id === hoId);
+				if (!ho) return;
+				document.getElementById("editHoId").value = ho.id;
+				document.getElementById("editHoDate").value = (ho.date || "").split("T")[0] || getLocalTodayStr();
+				document.getElementById("editHoFromStaff").value = ho.fromStaffName || "";
+				document.getElementById("editHoToStaff").value = ho.toStaffName || "PRASHIK HAJARE";
+				document.getElementById("editHoAmount").value = Number(ho.amount || 0);
+				document.getElementById("editHoStatus").value = ho.status || "Accepted";
+				openModal("editCashHandoverModal");
+			}
+
+			async function submitEditCashHandover(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn) return;
+				const id = (document.getElementById("editHoId")?.value || "").trim();
+				const ho = (state.cashHandovers || []).find((h) => h.id === id);
+				if (!ho) return;
+				const date = document.getElementById("editHoDate").value;
+				const fromStaffName = document.getElementById("editHoFromStaff").value.trim().toUpperCase();
+				const toStaffName = document.getElementById("editHoToStaff").value.trim().toUpperCase();
+				const amount = Number(document.getElementById("editHoAmount").value);
+				const status = document.getElementById("editHoStatus").value;
+				if (!date || !fromStaffName || isNaN(amount) || amount <= 0) {
+					alert("Please enter valid handover details.");
+					return;
+				}
+				const updated = {
+					...ho,
+					date,
+					fromStaffName,
+					toStaffName,
+					amount,
+					status,
+					updatedAt: new Date().toISOString(),
+				};
+				await saveRecord("cashHandovers", updated);
+				closeModal("editCashHandoverModal");
+				showToast(`✅ Updated Handover: ${fmtINR(amount)} (${fmtDate(date)})!`);
+				renderStaffCashTab();
+				if (typeof renderCashBankBook === "function") renderCashBankBook();
 			}
 
 			function openBankDepositModal(suggestedAmt, defaultCashSource) {
