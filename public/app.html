@@ -26545,6 +26545,9 @@ Thank you!`;
 					rawPrashikInHand,
 					rawCashBalance,
 					totalBankDeposits,
+					thisMonthBankDeposits: (state.bankDeposits || [])
+						.filter((b) => String(b.date || "").split("T")[0].startsWith(getLocalTodayStr().slice(0, 7)))
+						.reduce((s, b) => s + Number(b.amount || 0), 0),
 					totalCashExpenses,
 					totalMarketCash,
 				};
@@ -27316,8 +27319,8 @@ Thank you!`;
           </div>
           <div class="kpi-card teal">
             <div class="kpi-label">Total Deposited in Banks</div>
-            <div class="kpi-val" style="color:#15803d;">${fmtINR(cs.totalBankDeposits)}</div>
-            <div class="kpi-sub">Deposited across 4 Accounts</div>
+            <div class="kpi-val" style="color:#15803d;">${fmtINR(cs.thisMonthBankDeposits)}</div>
+            <div class="kpi-sub">This Month • 4 Accounts</div>
           </div>
         `;
 
@@ -27519,8 +27522,8 @@ Thank you!`;
           </div>
           <div class="kpi-card teal">
             <div class="kpi-label">Total Deposited in Banks</div>
-            <div class="kpi-val" style="color:#15803d;">${fmtINR(cs.totalBankDeposits)}</div>
-            <div class="kpi-sub">Deposited across 4 Accounts</div>
+            <div class="kpi-val" style="color:#15803d;">${fmtINR(cs.thisMonthBankDeposits)}</div>
+            <div class="kpi-sub">This Month • 4 Accounts</div>
           </div>
           <div class="kpi-card" style="border-top:4px solid #ef4444;">
             <div class="kpi-label">Cash with Vikram (In Pocket)</div>
