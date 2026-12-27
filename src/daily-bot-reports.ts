@@ -832,8 +832,8 @@ function _computeLowStockItems(
 		if (st !== "Approved" && st !== "Sent to Company" && st !== "Settled") continue;
 		const q = Number(rep.qty || 0);
 		if (q <= 0) continue;
-		const defPid = resolveProdId(rep.defectiveProductId, rep.defectiveProductName);
-		const newPid = resolveProdId(rep.newProductId, rep.newProductName) || defPid;
+		const defPid = resolveProdId(rep.defectiveProductId, rep.defectiveProductName, rep.defectiveProductCode);
+		const newPid = resolveProdId(rep.newProductId, rep.newProductName, rep.newProductCode) || defPid;
 		if (newPid) {
 			dispatchedByProd[newPid] = (dispatchedByProd[newPid] || 0) + q;
 			if (st === "Settled" && rep.companyReturnedStock === true) {
@@ -854,7 +854,7 @@ function _computeLowStockItems(
 		const rawDispatched = dispatchedByProd[p.id] || 0;
 		const rawGoodReturn = goodReturnByProd[p.id] || 0;
 		const rawPurchaseReturn = purchaseReturnByProd[p.id] || 0;
-		const dispatched = Math.max(0, rawDispatched - Number(p.stockDispatchedOffset || 0));
+		const netDispatched = rawDispatched - Number(p.stockDispatchedOffset || 0);
 		const returnedGood = Math.max(0, rawGoodReturn - Number(p.stockGoodReturnOffset || 0));
 		const returnedToSupplier = Math.max(0, rawPurchaseReturn - Number(p.stockPurchaseReturnOffset || 0));
 		const totalIn =
@@ -862,7 +862,7 @@ function _computeLowStockItems(
 			Number(p.inwardStock || 0) +
 			returnedGood -
 			returnedToSupplier;
-		const totalStock = totalIn - dispatched;
+		const totalStock = totalIn - netDispatched;
 		const available = totalStock - (bookedByProd[p.id] || 0);
 		const limit = Number(p.lowStockLimit != null ? p.lowStockLimit : 3);
 		if (available <= limit) {

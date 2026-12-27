@@ -45686,7 +45686,7 @@ Thank you for your business!`;
 							"GST %": Number(p.gst || 18),
 							Opening: Number(p.openingStock || 0),
 							Inward: Number(p.inwardStock || 0),
-							Booked: Number(p.booked || 0),
+							Booked: Number(p.bookedStock || 0),
 							Dispatched: Number(p.dispatched || 0),
 							Physical: Number(p.physical || 0),
 							Available: Number(p.available || 0),
@@ -48917,6 +48917,31 @@ Thank you for your business!`;
 				}
 				if (paidAmt > 0 && payMode === "Bank" && !rtlBillProofBase64) {
 					alert("⚠️ Mandatory Proof Required: Please upload the UPI / Bank payment screenshot before saving.");
+					return;
+				}
+
+				const computedStockList = getComputedStock();
+				const requestedQtyByProd = {};
+				const requestedNameByProd = {};
+				for (const it of retailCart) {
+					const pid = resolveStockProductId(state.products || [], it.productId, it.code, it.productName);
+					if (!pid) continue;
+					requestedQtyByProd[pid] = (requestedQtyByProd[pid] || 0) + Number(it.qty || 0);
+					if (!requestedNameByProd[pid]) requestedNameByProd[pid] = it.productName || "Item";
+				}
+				const retailStockWarnings = [];
+				for (const [pid, reqQty] of Object.entries(requestedQtyByProd)) {
+					const prodStock = computedStockList.find((p) => p.id === pid);
+					if (prodStock && reqQty > Number(prodStock.physical || 0)) {
+						retailStockWarnings.push(
+							`• ${requestedNameByProd[pid]}: Billing ${reqQty}, Physical Stock is ${prodStock.physical}`,
+						);
+					}
+				}
+				if (retailStockWarnings.length > 0) {
+					alert(
+						`❌ Insufficient Stock — Retail Bill Cannot Be Saved:\n\n${retailStockWarnings.join("\n")}\n\nPlease reduce the quantity or add Purchase Stock first.`,
+					);
 					return;
 				}
 
