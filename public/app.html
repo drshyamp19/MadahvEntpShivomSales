@@ -11048,7 +11048,7 @@
 						<input type="text" id="editRrReason" class="form-control" required />
 					</div>
 					<div id="editRrCnNote" style="display: none; font-size: 0.76rem; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; padding: 7px 10px; border-radius: 6px; margin-bottom: 12px">
-						⚠️ This return is already Approved. Saving changes will also update the linked Credit Note and recalculate Physical / Defective Stock immediately.
+						🔒 Credit Note already issued — Qty &amp; Rate are locked so Party Balance and GST remain unchanged. Only Goods Condition &amp; Reason will update Physical / Defective Stock.
 					</div>
 					<div style="display: flex; gap: 10px; justify-content: flex-end">
 						<button
@@ -35786,12 +35786,23 @@ ${closingNote}`;
 					`<span style="font-size:0.75rem;color:#64748b;">Date: ${fmtDate(req.date)} | Status: ${escapeHtml(req.status || "Pending")}${req.cnNo ? ` (${escapeHtml(req.cnNo)})` : ""}</span>`;
 				document.getElementById("editRrCondition").value =
 					req.returnCondition === "Good" ? "Good" : "Damaged";
-				document.getElementById("editRrQty").value = Number(req.qty || 1);
-				document.getElementById("editRrRate").value = Number(req.rate || 0);
+				const isApproved = req.status === "Approved";
+				const qtyEl = document.getElementById("editRrQty");
+				const rateEl = document.getElementById("editRrRate");
+				if (qtyEl) {
+					qtyEl.value = Number(req.qty || 1);
+					qtyEl.readOnly = isApproved;
+					qtyEl.style.background = isApproved ? "#f1f5f9" : "";
+				}
+				if (rateEl) {
+					rateEl.value = Number(req.rate || 0);
+					rateEl.readOnly = isApproved;
+					rateEl.style.background = isApproved ? "#f1f5f9" : "";
+				}
 				document.getElementById("editRrReason").value = req.reason || "";
 				const cnNote = document.getElementById("editRrCnNote");
 				if (cnNote) {
-					cnNote.style.display = req.status === "Approved" && req.creditNoteId ? "block" : "none";
+					cnNote.style.display = isApproved && req.creditNoteId ? "block" : "none";
 				}
 				openModal("editReturnRequestModal");
 			}
@@ -35806,9 +35817,10 @@ ${closingNote}`;
 				const req = (state.returnRequests || []).find((x) => x.id === reqId);
 				if (!req) return;
 
+				const isApproved = req.status === "Approved";
 				const condition = document.getElementById("editRrCondition").value === "Good" ? "Good" : "Damaged";
-				const qty = Number(document.getElementById("editRrQty").value || 0);
-				const rate = Number(document.getElementById("editRrRate").value || 0);
+				const qty = isApproved ? Number(req.qty || 1) : Number(document.getElementById("editRrQty").value || 0);
+				const rate = isApproved ? Number(req.rate || 0) : Number(document.getElementById("editRrRate").value || 0);
 				const reason = String(document.getElementById("editRrReason").value || "").trim();
 
 				if (!qty || qty <= 0) {
@@ -35830,7 +35842,7 @@ ${closingNote}`;
 					btn.textContent = "⏳ Saving...";
 				}
 				try {
-					const totalAmt = Number((qty * rate).toFixed(2));
+					const totalAmt = isApproved ? Number(req.totalAmt || Number(qty * rate).toFixed(2)) : Number((qty * rate).toFixed(2));
 					const updatedReq = {
 						...req,
 						returnCondition: condition,
@@ -35842,37 +35854,13 @@ ${closingNote}`;
 					const ok = await saveRecord("returnRequests", updatedReq);
 					if (ok === false) return;
 
-					if (req.status === "Approved" && req.creditNoteId) {
+					if (isApproved && req.creditNoteId) {
 						const existingCn = (state.salesReturns || []).find((sr) => sr && sr.id === req.creditNoteId);
 						if (existingCn) {
-							const party =
-								(state.parties || []).find(
-									(p) =>
-										p.id === existingCn.partyId ||
-										(p.name && p.name.trim().toLowerCase() === String(existingCn.partyName || "").trim().toLowerCase()),
-								) || { id: existingCn.partyId, name: existingCn.partyName, gstin: existingCn.partyGstin || "" };
-							const prod =
-								(state.products || []).find(
-									(p) =>
-										p.id === existingCn.productId ||
-										(p.name && p.name.trim().toLowerCase() === String(existingCn.productName || "").trim().toLowerCase()),
-								) || { id: existingCn.productId, name: existingCn.productName, gst: existingCn.gst || 18, hsn: existingCn.hsn || "" };
-							const rebuilt = buildSalesReturnRecord({
-								dateVal: existingCn.date || req.date || getLocalTodayStr(),
-								party,
-								prod,
-								qty,
-								rate,
-								condition,
-								origInvNo: existingCn.origInvNo || req.origInvNo || "",
-								reason,
-								requestId: req.id,
-							});
 							const updatedCn = {
 								...existingCn,
-								...rebuilt,
-								id: existingCn.id,
-								cnNo: existingCn.cnNo,
+								returnCondition: condition,
+								reason,
 							};
 							await saveRecord("salesReturns", updatedCn);
 						}
