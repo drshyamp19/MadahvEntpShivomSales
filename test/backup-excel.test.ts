@@ -139,4 +139,63 @@ describe("backup-excel ERP business rules", () => {
 		expect(getMetric("Total Business Expenses (₹)")).toBe(300);
 		expect(getMetric("Deleted / Trashed Records (Excluded from Totals)")).toBe(2);
 	});
+
+	it("applies stock baseline offsets, debit notes, and replacements in Excel backup", () => {
+		const stock = computeStockForState({
+			products: [
+				{
+					id: "P1",
+					code: "5060",
+					name: "SS Cooker 3L",
+					rate: 1000,
+					openingStock: 10,
+					inwardStock: 2,
+					stockDispatchedOffset: 5,
+					stockGoodReturnOffset: 1,
+					stockPurchaseReturnOffset: 1,
+				},
+			],
+			orders: [
+				{
+					id: "O1",
+					productId: "P1",
+					orderQty: 7,
+					dispatchedQty: 7,
+					status: "Dispatched",
+				},
+			],
+			salesReturns: [
+				{
+					id: "SR1",
+					productId: "P1",
+					qty: 2,
+					returnCondition: "Good",
+				},
+			],
+			debitNotes: [
+				{
+					id: "DN1",
+					productId: "P1",
+					qty: 2,
+					reduceStock: true,
+				},
+			],
+			replacements: [
+				{
+					id: "REP1",
+					defectiveProductId: "P1",
+					newProductId: "P1",
+					qty: 1,
+					status: "Approved",
+				},
+			],
+		});
+
+		// rawDispatched = 7 (O1) + 1 (REP1) = 8 -> netDispatched = 8 - 5 = 3
+		// returnedGood = 2 - 1 = 1; returnedToSupplier = 2 - 1 = 1
+		// totalIn = 10 + 2 + 1 - 1 = 12; totalStock = 12 - 3 = 9; available = 9
+		expect(stock[0].dispatched).toBe(3);
+		expect(stock[0].totalStock).toBe(9);
+		expect(stock[0].available).toBe(9);
+	});
 });

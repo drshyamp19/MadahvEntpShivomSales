@@ -29797,6 +29797,21 @@ ${closingNote}`;
 						else state[data.collection].unshift(data.item);
 						if (data.collection === "orders") {
 							state.orders.sort((a, b) => Number(b.orderNo || 0) - Number(a.orderNo || 0));
+						} else if (data.collection === "purchaseBills") {
+							const bill = data.item;
+							const billQty = Number(bill.qty || 0);
+							const linkedProd = (state.products || []).find(
+								(p) =>
+									p &&
+									((bill.productId && p.id === bill.productId) ||
+										(bill.productName &&
+											p.name &&
+											p.name.trim().toLowerCase() === bill.productName.trim().toLowerCase())),
+							);
+							if (linkedProd && billQty > 0) {
+								linkedProd.inwardStock = Number(linkedProd.inwardStock || 0) + billQty;
+								await saveRecord("products", linkedProd);
+							}
 						}
 					}
 					persistLocalNow();
