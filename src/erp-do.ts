@@ -2557,6 +2557,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 	}> {
 		this.ensureSeeded(company);
 		const settings = this.getMeta<CompanySettings>("settings", {});
+		const publicSettings: CompanySettings = settings.upiId ? { upiId: settings.upiId } : {};
 		const parties = this.readCollection("parties");
 		const orders = this.readCollection("orders");
 		const collections = this.readCollection("collections").filter(
@@ -2585,7 +2586,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				(o) => o.id === id || asText(o.orderNo) === String(id) || o.memoNo === id,
 			);
 			if (!ord) {
-				return { found: false, company, viewType, settings };
+				return { found: false, company, viewType, settings: publicSettings };
 			}
 			const party =
 				parties.find(
@@ -2597,14 +2598,14 @@ export class ErpLedgerDO extends DurableObject<Env> {
 								.toUpperCase() === asText(ord.partyName).trim().toUpperCase()),
 				) || undefined;
 			const ledgerData = party ? getPartyLedgerRecords(party) : {};
-			return { found: true, company, viewType, settings, order: ord, party, ...ledgerData };
+			return { found: true, company, viewType, settings: publicSettings, order: ord, party, ...ledgerData };
 		}
 
 		if (viewType === "credit_note") {
 			const salesReturns = this.readCollection("salesReturns");
 			const sr = salesReturns.find((x) => x.id === id || x.cnNo === id);
 			if (!sr) {
-				return { found: false, company, viewType, settings };
+				return { found: false, company, viewType, settings: publicSettings };
 			}
 			const party =
 				parties.find(
@@ -2616,13 +2617,13 @@ export class ErpLedgerDO extends DurableObject<Env> {
 								.toUpperCase() === asText(sr.partyName).trim().toUpperCase()),
 				) || undefined;
 			const ledgerData = party ? getPartyLedgerRecords(party) : {};
-			return { found: true, company, viewType, settings, creditNote: sr, party, ...ledgerData };
+			return { found: true, company, viewType, settings: publicSettings, creditNote: sr, party, ...ledgerData };
 		}
 
 		if (viewType === "receipt") {
 			const col = collections.find((c) => c.id === id || c.receiptNo === id);
 			if (!col) {
-				return { found: false, company, viewType, settings };
+				return { found: false, company, viewType, settings: publicSettings };
 			}
 			const party =
 				parties.find(
@@ -2634,7 +2635,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 								.toUpperCase() === asText(col.partyName).trim().toUpperCase()),
 				) || undefined;
 			const ledgerData = party ? getPartyLedgerRecords(party) : {};
-			return { found: true, company, viewType, settings, collection: col, party, ...ledgerData };
+			return { found: true, company, viewType, settings: publicSettings, collection: col, party, ...ledgerData };
 		}
 
 		if (viewType === "statement") {
@@ -2650,13 +2651,13 @@ export class ErpLedgerDO extends DurableObject<Env> {
 							.toUpperCase(),
 			);
 			if (!party) {
-				return { found: false, company, viewType, settings };
+				return { found: false, company, viewType, settings: publicSettings };
 			}
 			return {
 				found: true,
 				company,
 				viewType,
-				settings,
+				settings: publicSettings,
 				party,
 				...getPartyLedgerRecords(party),
 			};
@@ -2703,7 +2704,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			};
 		}
 
-		return { found: false, company, viewType, settings };
+		return { found: false, company, viewType, settings: publicSettings };
 	}
 
 	async saveFcmToken(token: string, staffName: string): Promise<void> {
