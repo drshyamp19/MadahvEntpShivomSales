@@ -7575,6 +7575,7 @@
 											<th>Deposited Account</th>
 											<th class="text-right">Amount</th>
 											<th>Deposited By</th>
+											<th id="bankDepActionTh" class="text-center" style="display:none;">Action</th>
 										</tr>
 									</thead>
 									<tbody id="bankDepositTableBody"></tbody>
@@ -12729,6 +12730,7 @@
 					Deposit collected cash into one of the authorized bank accounts below.
 				</p>
 				<form onsubmit="submitBankDeposit(event)">
+					<input type="hidden" id="bankDepEditId" value="" />
 					<div class="form-group" style="margin-bottom: 12px">
 						<label style="font-size: 0.78rem; font-weight: 700; color: var(--muted)"
 							>Deposit Into Account</label
@@ -27563,10 +27565,13 @@ Thank you!`;
 
 				// 5. Render Bank Deposit Table Body (Manager & Admin Only)
 				const depTbody = document.getElementById("bankDepositTableBody");
+				const depActionTh = document.getElementById("bankDepActionTh");
+				const showAdminDepActions = !!isAdminLoggedIn;
+				if (depActionTh) depActionTh.style.display = showAdminDepActions ? "" : "none";
 				if (depTbody && canViewAllCash) {
 					if (!state.bankDeposits || state.bankDeposits.length === 0) {
 						depTbody.innerHTML =
-							'<tr><td colspan="5" class="text-center" style="color:var(--muted);padding:14px;">No bank deposits recorded yet.</td></tr>';
+							`<tr><td colspan="${showAdminDepActions ? 6 : 5}" class="text-center" style="color:var(--muted);padding:14px;">No bank deposits recorded yet.</td></tr>`;
 					} else {
 						depTbody.innerHTML = state.bankDeposits
 							.map((b) => {
@@ -27575,13 +27580,20 @@ Thank you!`;
 									b.proofUrl || b.proofImg
 										? `<br/><button type="button" onclick="openBankDepositProofModal('${b.id}')" class="btn btn-sm" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;padding:2px 6px;font-size:0.7rem;font-weight:700;display:inline-flex;align-items:center;gap:2px;margin-top:3px;cursor:pointer;" title="View Deposit Proof">📷 Proof</button>`
 										: "";
+								const actionTd = showAdminDepActions
+									? `<td class="text-center" style="white-space:nowrap;">
+											<button type="button" onclick="openEditBankDepositModal('${b.id}')" class="btn btn-sm" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:3px 8px;font-size:0.72rem;font-weight:700;cursor:pointer;margin-right:4px;" title="Edit Deposit">✏️ Edit</button>
+											<button type="button" onclick="deleteBankDepositEntry('${b.id}')" class="btn btn-sm" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;padding:3px 8px;font-size:0.72rem;font-weight:700;cursor:pointer;" title="Delete Deposit">🗑️</button>
+										</td>`
+									: "";
 								return `
               <tr>
                 <td>${fmtDate(b.date)}</td>
-                <td class="font-bold">#${b.challanNo}${proofBtn}</td>
+                <td class="font-bold">#${b.challanNo || "-"}${proofBtn}</td>
                 <td><strong>${accName}</strong></td>
                 <td class="text-right font-bold" style="color:#0f766e;">${fmtINR(b.amount)}</td>
-                <td>${b.depositedBy}</td>
+                <td>${b.depositedBy || "-"}</td>
+                ${actionTd}
               </tr>
             `;
 							})
@@ -28339,6 +28351,10 @@ Thank you!`;
 			}
 
 			function openBankDepositModal(suggestedAmt, defaultCashSource) {
+				const editEl = document.getElementById("bankDepEditId");
+				if (editEl) editEl.value = "";
+				const submitBtn = document.getElementById("bankDepSubmitBtn");
+				if (submitBtn) submitBtn.innerHTML = "✓ Confirm Bank Deposit";
 				const csEl = document.getElementById("bankDepCashSource");
 				const src = (defaultCashSource || "PRASHIK").trim().toUpperCase();
 				if (csEl) csEl.value = src;
@@ -28355,8 +28371,50 @@ Thank you!`;
 				openModal("bankDepositModal");
 			}
 
+			function openEditBankDepositModal(depId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can edit bank deposits.");
+					return;
+				}
+				const dep = (state.bankDeposits || []).find((b) => b.id === depId);
+				if (!dep) return;
+				const editEl = document.getElementById("bankDepEditId");
+				if (editEl) editEl.value = dep.id;
+				const accEl = document.getElementById("bankDepAccount");
+				if (accEl) accEl.value = normalizeBankAccountId(dep.depositAccount || getDefaultBankDepositAccount(), activeCompany);
+				const csEl = document.getElementById("bankDepCashSource");
+				if (csEl) csEl.value = (dep.cashSource || "PRASHIK").trim().toUpperCase();
+				document.getElementById("bankDepDate").value = (dep.date || "").split("T")[0] || getLocalTodayStr();
+				document.getElementById("bankDepAmt").value = Number(dep.amount || 0);
+				document.getElementById("bankDepChallan").value = dep.challanNo || "";
+				clearBankDepProofImage();
+				onBankDepCashSourceChange(false);
+				updateBankDepAccountHint();
+				const submitBtn = document.getElementById("bankDepSubmitBtn");
+				if (submitBtn) submitBtn.innerHTML = "✓ Update Bank Deposit";
+				openModal("bankDepositModal");
+			}
+
+			async function deleteBankDepositEntry(depId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can delete bank deposits.");
+					return;
+				}
+				const dep = (state.bankDeposits || []).find((b) => b.id === depId);
+				if (!dep) return;
+				if (!confirm(`Delete Bank Deposit of ${fmtINR(dep.amount)} (${fmtDate(dep.date)})? It will move to Recycle Bin.`)) {
+					return;
+				}
+				await deleteRecord("bankDeposits", depId);
+				showToast("🗑️ Bank Deposit moved to Recycle Bin.");
+				renderStaffCashTab();
+				if (typeof renderCashBankBook === "function") renderCashBankBook();
+			}
+
 			async function submitBankDeposit(e) {
 				e.preventDefault();
+				const editId = (document.getElementById("bankDepEditId")?.value || "").trim();
+				const existingDep = editId ? (state.bankDeposits || []).find((b) => b.id === editId) : null;
 				const amt = Number(document.getElementById("bankDepAmt").value);
 				if (isNaN(amt) || amt <= 0) {
 					alert("Please enter a valid bank deposit amount (> 0).");
@@ -28376,7 +28434,7 @@ Thank you!`;
 						: cashSource === "SHYAM"
 							? (cs.shyamInHand || 0)
 							: (cs.prashikInHand || 0);
-				if (amt > sourceInHand) {
+				if (!existingDep && amt > sourceInHand) {
 					if (
 						!confirm(
 							`Warning: Deposit amount (${fmtINR(amt)}) exceeds ${cashSource}'s in-hand cash balance (${fmtINR(sourceInHand)}). Do you still wish to proceed?`,
@@ -28394,21 +28452,32 @@ Thank you!`;
 				}
 
 				try {
-					const record = {
-						id: "DEP_" + Date.now(),
-						date: date,
-						challanNo: challan,
-						depositAccount: accObj.id,
-						cashSource: cashSource,
-						bankName: accObj.shortName,
-						amount: amt,
-						depositedBy: currentStaff
-							? currentStaff.name
-							: isAdminLoggedIn
-								? "OWNER"
-								: "PRASHIK HAJARE",
-						proofUrl: null,
-					};
+					const record = existingDep
+						? {
+								...existingDep,
+								date: date,
+								challanNo: challan,
+								depositAccount: accObj.id,
+								cashSource: cashSource,
+								bankName: accObj.shortName,
+								amount: amt,
+								updatedAt: new Date().toISOString(),
+							}
+						: {
+								id: "DEP_" + Date.now(),
+								date: date,
+								challanNo: challan,
+								depositAccount: accObj.id,
+								cashSource: cashSource,
+								bankName: accObj.shortName,
+								amount: amt,
+								depositedBy: currentStaff
+									? currentStaff.name
+									: isAdminLoggedIn
+										? "OWNER"
+										: "PRASHIK HAJARE",
+								proofUrl: null,
+							};
 
 					if (bankDepProofBase64) {
 						const mediaUrl = await uploadProofToCloudflare(bankDepProofBase64, record.id);
@@ -28418,17 +28487,23 @@ Thank you!`;
 
 					if (!state.bankDeposits) state.bankDeposits = [];
 					await saveRecord("bankDeposits", record);
-					const remainingCashInHand = Math.max(0, sourceInHand - amt);
-					if (typeof notifyBankDepositBot === "function") {
-						notifyBankDepositBot(record, remainingCashInHand);
+					if (!existingDep) {
+						const remainingCashInHand = Math.max(0, sourceInHand - amt);
+						if (typeof notifyBankDepositBot === "function") {
+							notifyBankDepositBot(record, remainingCashInHand);
+						}
 					}
+					if (document.getElementById("bankDepEditId")) document.getElementById("bankDepEditId").value = "";
 					clearBankDepProofImage();
 					closeModal("bankDepositModal");
 					playSuccessFeedback("deposit");
 					showToast(
-						`✅ Success: Deposited ${fmtINR(amt)} into ${accObj.shortName} (Challan #${challan})!`,
+						existingDep
+							? `✅ Updated Bank Deposit: ${fmtINR(amt)} (${fmtDate(date)})!`
+							: `✅ Success: Deposited ${fmtINR(amt)} into ${accObj.shortName} (Challan #${challan})!`,
 					);
 					renderStaffCashTab();
+					if (typeof renderCashBankBook === "function") renderCashBankBook();
 				} finally {
 					if (submitBtn) {
 						submitBtn.disabled = false;
