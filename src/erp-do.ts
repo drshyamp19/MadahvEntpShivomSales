@@ -598,9 +598,6 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			return (
 				u.id !== "SP00" &&
 				u.id !== "SP04" &&
-				u.role !== "Admin" &&
-				u.role !== "Owner" &&
-				u.role !== "Co-Owner" &&
 				(!upName.includes("SHYAM") || upName.includes("DHANSHYAM")) &&
 				!upName.includes("ROSHAN")
 			);
@@ -644,16 +641,17 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			};
 		}
 
+		const resolvedRole = member.role || "Salesperson";
 		return {
 			ok: true,
 			user: {
 				id: member.id,
 				name: member.name,
-				role: member.role || "Salesperson",
+				role: resolvedRole,
 				mobile: member.mobile,
 				area: member.area || "Field Route",
 				allowCash: typeof member.allowCash !== "undefined" ? Boolean(member.allowCash) : true,
-				isAdmin: false,
+				isAdmin: resolvedRole === "Admin" || resolvedRole === "Owner",
 			},
 		};
 	}
