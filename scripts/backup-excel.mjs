@@ -503,8 +503,10 @@ export function buildBackupWorkbook(backupPayload) {
 			const pending = Math.max(0, qty - disp);
 			const amt = getOrderTotalAmount(o);
 			const dispAmt = getOrderDispatchedAmount(o, coCode);
-			totalGrossSales += amt;
-			totalDispatchedSales += dispAmt;
+			if (!o.isReplacementDiff) {
+				totalGrossSales += amt;
+				totalDispatchedSales += dispAmt;
+			}
 
 			const st = disp === 0 ? "Pending Dispatch" : pending > 0 ? "Partial Dispatch" : "Dispatched";
 			orderRows.push({
@@ -612,6 +614,8 @@ export function buildBackupWorkbook(backupPayload) {
 			const xStatus = x.status || "Paid";
 			if (
 				xStatus !== "Pending" &&
+				xStatus !== "Rejected" &&
+				xStatus !== "Cancelled" &&
 				xStatus !== "Salary Advance" &&
 				x.category !== "Staff Salary / Advance"
 			) {
@@ -628,6 +632,14 @@ export function buildBackupWorkbook(backupPayload) {
 				"Logged By": x.staff || "Owner",
 				"Note / Remarks": x.note || "",
 			});
+		}
+
+		for (const k of coState.pettyCashKmLogs || []) {
+			if (!k || k.deleted === true || k.entryType === "advance") continue;
+			if (k.status === "Paid" || !k.status) {
+				const kmAmt = Number(k.netPaid ?? k.amount ?? 0);
+				if (kmAmt > 0) totalExpenses += kmAmt;
+			}
 		}
 
 		for (const s of coState.suppliers || []) {

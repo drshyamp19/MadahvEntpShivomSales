@@ -232,11 +232,15 @@ export function getOrderDispatchedAmount(order: ErpRecord, company: CompanyKey):
 	return Number(rawAmt.toFixed(2));
 }
 
+function isOrderCancelled(order: ErpRecord | null | undefined): boolean {
+	return String(order?.status || "").trim().toUpperCase() === "CANCELLED";
+}
+
 function isOrderPendingDispatch(
 	order: ErpRecord,
 	company: CompanyKey,
 ): { pending: boolean; pendingAmt: number } {
-	if (!order || order.isReplacementDiff || order.status === "CANCELLED") {
+	if (!order || order.isReplacementDiff || isOrderCancelled(order)) {
 		return { pending: false, pendingAmt: 0 };
 	}
 	if (order.status === "DISPATCHED") {
@@ -267,7 +271,7 @@ function isOrderReadyToDispatch(
 	order: ErpRecord,
 	company: CompanyKey,
 ): { ready: boolean; billedAmt: number } {
-	if (!order || order.isReplacementDiff || order.status === "CANCELLED") {
+	if (!order || order.isReplacementDiff || isOrderCancelled(order)) {
 		return { ready: false, billedAmt: 0 };
 	}
 	const pendingChk = isOrderPendingDispatch(order, company);
@@ -293,7 +297,7 @@ function isOrderPhysicallyDispatchedOnDate(
 	company: CompanyKey,
 	istDateStr: string,
 ): boolean {
-	if (!order || order.status === "CANCELLED" || order.isReplacementDiff) return false;
+	if (!order || isOrderCancelled(order) || order.isReplacementDiff) return false;
 	if (getOrderDispatchedAmount(order, company) <= 0) return false;
 	if (order.physicalDispatched === false) return false;
 	if (order.physicalDispatched === true) {
@@ -682,7 +686,7 @@ function computeMarketDueSummary(
 		const pNameClean = asText(party.name).trim().toUpperCase();
 		const partyOrders = orders.filter(
 			(o) =>
-				o.status !== "CANCELLED" &&
+				!isOrderCancelled(o) &&
 				(o.partyId === party.id ||
 					(o.partyName && asText(o.partyName).trim().toUpperCase() === pNameClean)),
 		);
@@ -813,7 +817,7 @@ function _computeLowStockItems(
 	};
 
 	for (const o of asArray(snapshot.orders)) {
-		if (o.isReplacementDiff || o.status === "CANCELLED") continue;
+		if (o.isReplacementDiff || isOrderCancelled(o)) continue;
 		if (Array.isArray(o.items) && o.items.length > 0) {
 			const items = o.items as OrderSubItem[];
 			const anyItemDisp = items.some((it) => Number(it.dispatchedQty || 0) > 0);
@@ -1068,13 +1072,13 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 	const dayOrders = asArray(snapshot.orders).filter(
 		(o) =>
 			recordDateOnly(o.date) === istDateStr &&
-			o.status !== "CANCELLED" &&
+			!isOrderCancelled(o) &&
 			!o.isReplacementDiff,
 	);
 	const bookedOrdersAmt = dayOrders.reduce((s, o) => s + getOrderTotalAmount(o), 0);
 
 	const billedTodayOrders = asArray(snapshot.orders).filter((o) => {
-		if (o.status === "CANCELLED" || o.isReplacementDiff) return false;
+		if (isOrderCancelled(o) || o.isReplacementDiff) return false;
 		const bDate = recordDateOnly(o.billDate) || recordDateOnly(o.dispatchDate);
 		if (bDate) return bDate === istDateStr && getOrderDispatchedAmount(o, co) > 0;
 		return recordDateOnly(o.date) === istDateStr && getOrderDispatchedAmount(o, co) > 0;
@@ -1602,7 +1606,7 @@ export function buildStaffIndividualEodReport(
 	const dayOrders = asArray(snapshot.orders).filter(
 		(o) =>
 			recordDateOnly(o.date) === istDateStr &&
-			o.status !== "CANCELLED" &&
+			!isOrderCancelled(o) &&
 			!o.isReplacementDiff &&
 			classifyStaffBucket(o.salespersonName) === staffDef.key,
 	);
@@ -1710,7 +1714,7 @@ export function buildStaffIndividualEodReport(
 			return (
 				d.startsWith(monthPrefix) &&
 				d <= istDateStr &&
-				o.status !== "CANCELLED" &&
+				!isOrderCancelled(o) &&
 				!o.isReplacementDiff &&
 				classifyStaffBucket(o.salespersonName) === staffDef.key
 			);
@@ -1905,7 +1909,7 @@ export function buildDipaliOfficeEodReport(snapshot: ErpStateSnapshot, istDateSt
 				];
 
 	const billedTodayOrders = asArray(snapshot.orders).filter((o) => {
-		if (o.status === "CANCELLED" || o.isReplacementDiff) return false;
+		if (isOrderCancelled(o) || o.isReplacementDiff) return false;
 		const bDate = recordDateOnly(o.billDate) || recordDateOnly(o.dispatchDate);
 		if (bDate) return bDate === istDateStr && getOrderDispatchedAmount(o, co) > 0;
 		return recordDateOnly(o.date) === istDateStr && getOrderDispatchedAmount(o, co) > 0;
