@@ -11457,7 +11457,7 @@
 							class="form-control font-bold"
 							placeholder="Type party name, area or mobile..."
 							autocomplete="off"
-							oninput="document.getElementById('cvPartyIdInp').value = ''; updateCvViewTabBadge();"
+							oninput="document.getElementById('cvPartyIdInp').value = ''; updateCvViewTabBadge(); updateCvLastFeedbackBanner();"
 							required
 						/>
 						<div
@@ -11468,6 +11468,7 @@
 					</div>
 
 					<div id="cvFormFieldsWrap">
+						<div id="cvLastFeedbackBanner" style="display: none; background: #fffbeb; border: 1px solid #fde68a; border-left: 3px solid #f59e0b; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; font-size: 0.78rem; color: #78350f;"></div>
 						<div class="form-group" style="margin-bottom: 10px;">
 							<label id="cvOutcomeLabel">Calling Outcome / Status *</label>
 							<select id="cvOutcomeSelect" class="form-control" required></select>
@@ -19741,9 +19742,24 @@
 									: ""
 							}
 
-              <button type="button" class="btn btn-outline btn-sm" style="font-weight:700;color:#0f766e;border-color:#99f6e4;" onclick="openCallVisitModal('Calling', '${p.id}')">
-                📝 Feedback
-              </button>
+              ${(() => {
+								const fbLogs = (state.partyCallLogs || []).filter((l) => l && String(l.partyId) === String(p.id));
+								const todayYmd = typeof getCvTodayYmd === "function" ? getCvTodayYmd() : new Date().toISOString().slice(0, 10);
+								const isDueToday = fbLogs.some((l) => l.nextFollowupDate === todayYmd);
+								let label = "📝 Feedback";
+								let btnStyle = "font-weight:700;color:#0f766e;border-color:#99f6e4;";
+								if (isDueToday) {
+									label = "📝 Feedback • ⏰ Due";
+									btnStyle = "font-weight:700;color:#b45309;background:#fffbeb;border-color:#f59e0b;";
+								} else if (fbLogs.length > 0) {
+									const latestFb = fbLogs.reduce((a, b) => (Number(b.createdAt || 0) > Number(a.createdAt || 0) ? b : a));
+									const diffDays = latestFb.date ? Math.max(0, Math.floor((new Date(todayYmd) - new Date(latestFb.date)) / 86400000)) : null;
+									const ageTxt = diffDays === 0 ? "Today" : diffDays !== null ? `${diffDays}d` : `${fbLogs.length}`;
+									label = `📝 Feedback • ${ageTxt}`;
+									btnStyle = "font-weight:700;color:#0f766e;background:#f0fdfa;border-color:#5eead4;";
+								}
+								return `<button type="button" class="btn btn-outline btn-sm" style="${btnStyle}" onclick="openCallVisitModal('Calling', '${p.id}')">${label}</button>`;
+							})()}
             </div>
 
             <button class="btn btn-outline btn-sm" style="width:100%;justify-content:center;margin-top:8px;color:var(--primary);border-color:var(--border);" onclick="openDealerLedgerModal('${p.id}')">
@@ -31177,6 +31193,34 @@ ${closingNote}`;
 				viewBtn.textContent = count > 0 ? `👁️ View (${count})` : "👁️ View";
 			}
 
+			function updateCvLastFeedbackBanner() {
+				const banner = document.getElementById("cvLastFeedbackBanner");
+				if (!banner) return;
+				const pid = getCvSelectedPartyId();
+				if (!pid) {
+					banner.style.display = "none";
+					return;
+				}
+				const logs = (state.partyCallLogs || [])
+					.filter((l) => l && String(l.partyId) === String(pid))
+					.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+				if (logs.length === 0) {
+					banner.style.display = "none";
+					return;
+				}
+				const last = logs[0];
+				const icon = last.type === "Visit" ? "🏪" : "📞";
+				const notesPreview = (last.notes || "").trim();
+				banner.style.display = "block";
+				banner.innerHTML = `
+					<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
+						<strong>🕒 Last: ${icon} ${pdEsc(last.outcome || "-")}</strong>
+						<span style="font-size:0.72rem;color:#92400e;">${pdEsc(last.date || "")}${last.staffName ? ` • ${pdEsc(last.staffName)}` : ""}</span>
+					</div>
+					${notesPreview ? `<div style="color:#451a03;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${pdEsc(notesPreview)}</div>` : ""}
+				`;
+			}
+
 			function renderCvModalViewFeedback() {
 				const listEl = document.getElementById("cvViewFeedbackList");
 				if (!listEl) return;
@@ -31198,12 +31242,15 @@ ${closingNote}`;
 					.map((l) => {
 						const isVisit = l.type === "Visit";
 						return `<div style="border-left:3px solid ${isVisit ? "#0f766e" : "#2563eb"};padding:8px 12px;margin-bottom:10px;background:#f8fafc;border-radius:0 8px 8px 0;">
-							<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+							<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
 								<div>
 									<span class="badge" style="background:${isVisit ? "#ccfbf1" : "#dbeafe"};color:${isVisit ? "#0f766e" : "#1d4ed8"};font-weight:700;">${isVisit ? "🏪 Visit" : "📞 Call"}</span>
 									<strong style="font-size:0.84rem;color:#0f172a;margin-left:4px;">${pdEsc(l.outcome || "-")}</strong>
 								</div>
-								<span style="font-size:0.74rem;color:#64748b;">${pdEsc(l.date || "")} ${formatCvTime(l.createdAt)} • ${pdEsc(l.staffName || "Staff")}</span>
+								<div style="display:flex;align-items:center;gap:6px;">
+									<span style="font-size:0.74rem;color:#64748b;">${pdEsc(l.date || "")} ${formatCvTime(l.createdAt)} • ${pdEsc(l.staffName || "Staff")}</span>
+									${isAdminLoggedIn ? `<button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;font-size:0.72rem;color:#dc2626;border-color:#fecaca;" onclick="deleteCallVisitLog('${pdEsc(l.id)}')" title="Delete Log">🗑️</button>` : ""}
+								</div>
 							</div>
 							<div style="font-size:0.84rem;color:#334155;white-space:pre-wrap;">${pdEsc(l.notes || "")}</div>
 							<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:0.74rem;color:#475569;">
@@ -31278,6 +31325,7 @@ ${closingNote}`;
 						const idInp = document.getElementById("cvPartyIdInp");
 						if (idInp) idInp.value = party ? party.id || "" : "";
 						updateCvViewTabBadge();
+						updateCvLastFeedbackBanner();
 						const viewWrap = document.getElementById("cvViewFeedbackWrap");
 						if (viewWrap && viewWrap.style.display !== "none") {
 							renderCvModalViewFeedback();
@@ -31319,6 +31367,7 @@ ${closingNote}`;
 				if (payAmtInp) payAmtInp.value = "";
 				if (folDateInp) folDateInp.value = "";
 				updateCvViewTabBadge();
+				updateCvLastFeedbackBanner();
 				setCvModalType(type || "Calling");
 				openModal("callVisitLogModal");
 			}
@@ -31387,6 +31436,7 @@ ${closingNote}`;
 				if (pchModal && pchModal.classList.contains("open")) {
 					openPartyCallHistoryModal(party.id);
 				}
+				if (typeof renderDealers === "function") renderDealers();
 			}
 
 			async function deleteCallVisitLog(id) {
@@ -31399,6 +31449,13 @@ ${closingNote}`;
 				showToast("🗑️ Feedback log moved to Trash.");
 				updateCallsDueBadge();
 				renderPartyCallsVisitsList();
+				updateCvViewTabBadge();
+				updateCvLastFeedbackBanner();
+				const viewWrap = document.getElementById("cvViewFeedbackWrap");
+				if (viewWrap && viewWrap.style.display !== "none") {
+					renderCvModalViewFeedback();
+				}
+				if (typeof renderDealers === "function") renderDealers();
 			}
 
 			function renderPartyCallsVisitsList() {
