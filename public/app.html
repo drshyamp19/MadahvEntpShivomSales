@@ -11000,6 +11000,73 @@
 			</div>
 		</div>
 
+		<div class="modal-backdrop" id="editReturnRequestModal">
+			<div class="modal" style="max-width: 480px; width: 95%; text-align: left">
+				<div
+					style="
+						display: flex;
+						justify-content: space-between;
+						align-items: center;
+						margin-bottom: 12px;
+						padding-bottom: 8px;
+						border-bottom: 1px solid #e2e8f0;
+					"
+				>
+					<h3 style="margin: 0; font-size: 1.05rem; color: #0f172a">
+						✏️ Edit Return Request
+					</h3>
+					<button
+						type="button"
+						onclick="closeModal('editReturnRequestModal')"
+						style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b"
+					>
+						&times;
+					</button>
+				</div>
+				<form onsubmit="handleSaveEditReturnRequest(event)">
+					<input type="hidden" id="editRrId" />
+					<div id="editRrMeta" style="font-size: 0.82rem; color: #475569; background: #f8fafc; padding: 8px 10px; border-radius: 6px; margin-bottom: 12px; border: 1px solid #e2e8f0"></div>
+					<div class="form-group" style="margin-bottom: 10px">
+						<label>Goods Condition *</label>
+						<select id="editRrCondition" class="form-control" required>
+							<option value="Good">✅ Good (Re-Stockable — Adds to Physical Stock)</option>
+							<option value="Damaged">⚠️ Damaged / Defective (Moves to Defective Stock)</option>
+						</select>
+					</div>
+					<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px">
+						<div class="form-group">
+							<label>Return Qty *</label>
+							<input type="number" id="editRrQty" class="form-control" min="1" step="1" required />
+						</div>
+						<div class="form-group">
+							<label>Credit Rate (Incl. GST ₹) *</label>
+							<input type="number" id="editRrRate" class="form-control" min="0" step="0.01" required />
+						</div>
+					</div>
+					<div class="form-group" style="margin-bottom: 12px">
+						<label>Return Reason / Remarks *</label>
+						<input type="text" id="editRrReason" class="form-control" required />
+					</div>
+					<div id="editRrCnNote" style="display: none; font-size: 0.76rem; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; padding: 7px 10px; border-radius: 6px; margin-bottom: 12px">
+						⚠️ This return is already Approved. Saving changes will also update the linked Credit Note and recalculate Physical / Defective Stock immediately.
+					</div>
+					<div style="display: flex; gap: 10px; justify-content: flex-end">
+						<button
+							type="button"
+							class="btn btn-sm"
+							style="background: #e2e8f0; font-weight: 600"
+							onclick="closeModal('editReturnRequestModal')"
+						>
+							Cancel
+						</button>
+						<button type="submit" id="btnSaveEditRr" class="btn btn-primary" style="font-weight: 700">
+							💾 Save Changes
+						</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
 		<div class="modal-backdrop" id="quickAddPartyModal">
 			<div class="modal" style="max-width: 420px; text-align: left">
 				<div
@@ -35481,6 +35548,7 @@ ${closingNote}`;
 							}
 						}
 						if (isAdminLoggedIn) {
+							actions += `<button type="button" class="btn btn-outline btn-sm" onclick="openEditReturnRequestModal('${r.id}')" title="Edit Condition / Qty / Rate">✏️ Edit</button> `;
 							actions += `<button type="button" class="btn btn-danger btn-sm" onclick="deleteReturnRequest('${r.id}')" title="Delete">🗑️</button>`;
 						}
 						return `
@@ -35703,6 +35771,122 @@ ${closingNote}`;
 				if (!ok) return;
 				showToast(`🗑️ Return request deleted.`);
 				renderReturnRequestsTab();
+			}
+
+			function openEditReturnRequestModal(reqId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can edit Return Requests.");
+					return;
+				}
+				const req = (state.returnRequests || []).find((x) => x.id === reqId);
+				if (!req) return;
+				document.getElementById("editRrId").value = req.id;
+				document.getElementById("editRrMeta").innerHTML =
+					`<strong>${escapeHtml(req.partyName || "")}</strong> • ${escapeHtml(req.productName || "")}<br>` +
+					`<span style="font-size:0.75rem;color:#64748b;">Date: ${fmtDate(req.date)} | Status: ${escapeHtml(req.status || "Pending")}${req.cnNo ? ` (${escapeHtml(req.cnNo)})` : ""}</span>`;
+				document.getElementById("editRrCondition").value =
+					req.returnCondition === "Good" ? "Good" : "Damaged";
+				document.getElementById("editRrQty").value = Number(req.qty || 1);
+				document.getElementById("editRrRate").value = Number(req.rate || 0);
+				document.getElementById("editRrReason").value = req.reason || "";
+				const cnNote = document.getElementById("editRrCnNote");
+				if (cnNote) {
+					cnNote.style.display = req.status === "Approved" && req.creditNoteId ? "block" : "none";
+				}
+				openModal("editReturnRequestModal");
+			}
+
+			async function handleSaveEditReturnRequest(e) {
+				e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can edit Return Requests.");
+					return;
+				}
+				const reqId = document.getElementById("editRrId").value;
+				const req = (state.returnRequests || []).find((x) => x.id === reqId);
+				if (!req) return;
+
+				const condition = document.getElementById("editRrCondition").value === "Good" ? "Good" : "Damaged";
+				const qty = Number(document.getElementById("editRrQty").value || 0);
+				const rate = Number(document.getElementById("editRrRate").value || 0);
+				const reason = String(document.getElementById("editRrReason").value || "").trim();
+
+				if (!qty || qty <= 0) {
+					alert("Please enter a valid Return Qty.");
+					return;
+				}
+				if (isNaN(rate) || rate < 0) {
+					alert("Please enter a valid Credit Rate.");
+					return;
+				}
+				if (!reason) {
+					alert("Please enter a Return Reason.");
+					return;
+				}
+
+				const btn = document.getElementById("btnSaveEditRr");
+				if (btn) {
+					btn.disabled = true;
+					btn.textContent = "⏳ Saving...";
+				}
+				try {
+					const totalAmt = Number((qty * rate).toFixed(2));
+					const updatedReq = {
+						...req,
+						returnCondition: condition,
+						qty,
+						rate,
+						totalAmt,
+						reason,
+					};
+					const ok = await saveRecord("returnRequests", updatedReq);
+					if (ok === false) return;
+
+					if (req.status === "Approved" && req.creditNoteId) {
+						const existingCn = (state.salesReturns || []).find((sr) => sr && sr.id === req.creditNoteId);
+						if (existingCn) {
+							const party =
+								(state.parties || []).find(
+									(p) =>
+										p.id === existingCn.partyId ||
+										(p.name && p.name.trim().toLowerCase() === String(existingCn.partyName || "").trim().toLowerCase()),
+								) || { id: existingCn.partyId, name: existingCn.partyName, gstin: existingCn.partyGstin || "" };
+							const prod =
+								(state.products || []).find(
+									(p) =>
+										p.id === existingCn.productId ||
+										(p.name && p.name.trim().toLowerCase() === String(existingCn.productName || "").trim().toLowerCase()),
+								) || { id: existingCn.productId, name: existingCn.productName, gst: existingCn.gst || 18, hsn: existingCn.hsn || "" };
+							const rebuilt = buildSalesReturnRecord({
+								dateVal: existingCn.date || req.date || getLocalTodayStr(),
+								party,
+								prod,
+								qty,
+								rate,
+								condition,
+								origInvNo: existingCn.origInvNo || req.origInvNo || "",
+								reason,
+								requestId: req.id,
+							});
+							const updatedCn = {
+								...existingCn,
+								...rebuilt,
+								id: existingCn.id,
+								cnNo: existingCn.cnNo,
+							};
+							await saveRecord("salesReturns", updatedCn);
+						}
+					}
+
+					closeModal("editReturnRequestModal");
+					refreshAll();
+					showToast(`✅ Return Request updated (${condition === "Good" ? "Good / Re-Stockable" : "Damaged / Defective"}).`);
+				} finally {
+					if (btn) {
+						btn.disabled = false;
+						btn.textContent = "💾 Save Changes";
+					}
+				}
 			}
 
 			// ==================== SALESPERSON & ADMIN: REPLACEMENTS ====================
