@@ -47264,15 +47264,15 @@ Thank you for your business!`;
 				const pcKmExpenses = (state.pettyCashKmLogs || [])
 					.filter((k) => upTo(k.date) && k.mode === "PettyCash" && (k.status === "Paid" || k.entryType === "advance"))
 					.reduce((s, k) => s + Number(k.amount || 0), 0);
-				const paidExpenses = (state.expenses || [])
-					.filter((e) => upTo(e.date) && e.status !== "Pending" && e.status !== "Salary Advance" && e.category !== "Staff Salary / Advance")
-					.reduce((s, e) => s + Number(e.amount || 0), 0) + allKmPaidExpenses;
-				const rawStaffAdvances = (state.expenses || [])
-					.filter((e) => upTo(e.date) && (e.status === "Salary Advance" || e.category === "Staff Salary / Advance"))
-					.reduce((s, e) => s + Number(e.amount || 0), 0);
 				const salaryAdvRecovered = (state.salarySlips || [])
 					.filter((s) => upTo(s.payDate || (s.month ? s.month + "-28" : "")))
 					.reduce((s, sl) => s + Number(sl.advanceDeduction || 0), 0);
+				const paidExpenses = (state.expenses || [])
+					.filter((e) => upTo(e.date) && e.status !== "Pending" && e.status !== "Salary Advance" && e.category !== "Staff Salary / Advance")
+					.reduce((s, e) => s + Number(e.amount || 0), 0) + allKmPaidExpenses + salaryAdvRecovered;
+				const rawStaffAdvances = (state.expenses || [])
+					.filter((e) => upTo(e.date) && (e.status === "Salary Advance" || e.category === "Staff Salary / Advance"))
+					.reduce((s, e) => s + Number(e.amount || 0), 0);
 				const staffAdvances = Number(Math.max(0, rawStaffAdvances - salaryAdvRecovered).toFixed(2));
 				const pendingStaffClaims = (state.expenses || [])
 					.filter((e) => upTo(e.date) && e.status === "Pending")
@@ -47288,8 +47288,25 @@ Thank you for your business!`;
 				const pcBal = Number((pcTopupsAsOf - pcModeExpAsOf - pcKmExpenses).toFixed(2));
 
 				// 6. Opening & Closing Stock Valuation (As-Of Date filtered, Purchase/Cost Rate only)
+				const futureInwardByProd = {};
+				if (asOf) {
+					const allProducts = state.products || [];
+					(state.purchaseBills || []).forEach((b) => {
+						const bDate = String(b.date || "").slice(0, 10);
+						if (!bDate || bDate <= asOf) return;
+						const pid = resolveStockProductId(allProducts, b.productId, b.code, b.productName);
+						if (!pid) return;
+						futureInwardByProd[pid] = (futureInwardByProd[pid] || 0) + Number(b.qty || 0);
+					});
+				}
 				const asOfStockState = {
 					...state,
+					products: (state.products || []).map((p) => {
+						const futQty = futureInwardByProd[p.id] || 0;
+						return futQty > 0
+							? { ...p, inwardStock: Math.max(0, Number(p.inwardStock || 0) - futQty) }
+							: p;
+					}),
 					orders: (state.orders || []).filter((o) => upTo(o.dispatchDate || o.date)),
 					salesReturns: (state.salesReturns || []).filter((r) => upTo(r.date)),
 					replacements: (state.replacements || []).filter((rep) => upTo(rep.date)),
