@@ -540,10 +540,10 @@ function escapeHtmlAttr(s: string): string {
 		.replace(/>/g, "&gt;");
 }
 
-export const APP_BUILD_ID = "2026.11.30-v2";
+export const APP_BUILD_ID = "2026.12.27-v1";
 
 function buildServiceWorkerJs(brandKey: CompanyKey): string {
-	const cacheName = `madhav-shivom-cf-erp-${brandKey.toLowerCase()}-v6-auto`;
+	const cacheName = `madhav-shivom-cf-erp-${brandKey.toLowerCase()}-v7-fast`;
 	return `const CACHE_NAME = '${cacheName}';
 const APP_SHELL = [
   '/',
@@ -627,17 +627,48 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for Cloudflare origin so updates load immediately
+  const isStaticAsset =
+    url.pathname.startsWith('/vendor/') ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname.startsWith('/audio/') ||
+    /\.(?:png|jpe?g|webp|svg|ico|mp3|woff2?)$/i.test(url.pathname);
+
+  // Cache-first for heavy vendor scripts, logos, icons, and audio so repeat loads are instant
+  if (isStaticAsset) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          }
+          return res;
+        }).catch(() => new Response("Offline", { status: 503 }));
+      })
+    );
+    return;
+  }
+
+  // Network-first with 2.5s timeout fallback to cache for HTML shell so slow networks never hang
   event.respondWith(
-    fetch(req)
-      .then((res) => {
+    caches.match(req).then((cached) => {
+      const networkPromise = fetch(req).then((res) => {
         if (res && res.status === 200) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
         }
         return res;
-      })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('/')).then((r) => r || new Response("Offline", { status: 503 })))
+      });
+      if (!cached) {
+        return networkPromise.catch(() => caches.match('/').then((r) => r || new Response("Offline", { status: 503 })));
+      }
+      const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve(cached), 2500));
+      return Promise.race([
+        networkPromise.catch(() => cached),
+        timeoutPromise,
+      ]);
+    })
   );
 });
 `;
@@ -2382,6 +2413,17 @@ export default {
 
 			// 9. Serve Dynamic Brand-Aware HTML App Shell on "/" or "/index.html"
 			if (pathname === "/" || pathname === "/index.html") {
+				const shellEtag = `"erp-${APP_BUILD_ID}-${brand.key}"`;
+				if (request.headers.get("If-None-Match") === shellEtag) {
+					return new Response(null, {
+						status: 304,
+						headers: {
+							"Cache-Control": "no-cache, must-revalidate",
+							"ETag": shellEtag,
+						},
+					});
+				}
+
 				const assetReq = new Request(new URL("/app.html", url.origin).toString(), {
 					method: "GET",
 					headers: request.headers,
@@ -2442,15 +2484,30 @@ export default {
 					status: 200,
 					headers: {
 						"Content-Type": "text/html; charset=utf-8",
-						"Cache-Control": "no-cache, no-store, must-revalidate",
-						"Pragma": "no-cache",
-						"Expires": "0",
+						"Cache-Control": "no-cache, must-revalidate",
+						"ETag": shellEtag,
 					},
 				});
 			}
 
-			// 10. Fall back to Static Assets for icons, logos, QR codes, etc.
-			return env.ASSETS.fetch(request);
+			// 10. Fall back to Static Assets for icons, logos, QR codes, vendor libs, etc. with long-lived edge/browser caching
+			const staticAssetRes = await env.ASSETS.fetch(request);
+			if (
+				staticAssetRes.ok &&
+				(pathname.startsWith("/vendor/") ||
+					pathname.startsWith("/icons/") ||
+					pathname.startsWith("/audio/") ||
+					/\.(?:png|jpe?g|webp|svg|ico|mp3|woff2?)$/i.test(pathname))
+			) {
+				const headers = new Headers(staticAssetRes.headers);
+				headers.set("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400");
+				return new Response(staticAssetRes.body, {
+					status: staticAssetRes.status,
+					statusText: staticAssetRes.statusText,
+					headers,
+				});
+			}
+			return staticAssetRes;
 		} catch (err) {
 			const message = err instanceof Error ? err.message : "Unknown error";
 			console.error(JSON.stringify({ message: "worker_error", path: pathname, error: message }));

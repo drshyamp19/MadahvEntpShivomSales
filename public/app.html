@@ -39,13 +39,66 @@
 		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
 			href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
 			rel="stylesheet"
+			media="print"
+			onload="this.media='all'"
 		/>
-		<script src="/vendor/xlsx.full.min.js"></script>
-		<script src="/vendor/qrcode.min.js"></script>
-		<script src="/vendor/html2pdf.bundle.min.js"></script>
+		<noscript>
+			<link
+				href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+				rel="stylesheet"
+			/>
+		</noscript>
+		<script defer src="/vendor/qrcode.min.js"></script>
+		<script>
+			(function () {
+				var loadedScripts = {};
+				function loadVendorScript(src, checkGlobal) {
+					if (checkGlobal && checkGlobal()) return Promise.resolve();
+					if (loadedScripts[src]) return loadedScripts[src];
+					loadedScripts[src] = new Promise(function (resolve, reject) {
+						var s = document.createElement("script");
+						s.src = src;
+						s.async = true;
+						s.onload = function () {
+							resolve();
+						};
+						s.onerror = function () {
+							delete loadedScripts[src];
+							reject(new Error("Failed to load " + src));
+						};
+						document.head.appendChild(s);
+					});
+					return loadedScripts[src];
+				}
+				window.ensureXlsxLoaded = function () {
+					return loadVendorScript("/vendor/xlsx.full.min.js", function () {
+						return typeof window.XLSX !== "undefined";
+					});
+				};
+				window.ensureHtml2PdfLoaded = function () {
+					return loadVendorScript("/vendor/html2pdf.bundle.min.js", function () {
+						return typeof window.html2pdf !== "undefined";
+					});
+				};
+				window.addEventListener("load", function () {
+					var prefetch = function () {
+						setTimeout(function () {
+							window.ensureXlsxLoaded().catch(function () {});
+							window.ensureHtml2PdfLoaded().catch(function () {});
+						}, 2500);
+					};
+					if (typeof window.requestIdleCallback === "function") {
+						window.requestIdleCallback(prefetch, { timeout: 4000 });
+					} else {
+						prefetch();
+					}
+				});
+			})();
+		</script>
 		<style>
 			:root {
 				--primary: #1e3a5f;
@@ -16672,7 +16725,7 @@
 				loadCompanyState();
 				refreshAll();
 				if (typeof renderMobileBottomNav === "function") renderMobileBottomNav();
-				await connectCloudSync(coKey);
+				connectCloudSync(coKey).catch(() => {});
 			}
 
 			function toggleCompany() {
@@ -24693,11 +24746,14 @@ Thank you!`;
 			}
 
 			// ==================== EXPORT TO EXCEL / CSV ====================
-			function exportOrdersToExcel() {
+			async function exportOrdersToExcel() {
 				const list = getFilteredAndSortedOrdersList();
 				if (!list || list.length === 0) {
 					alert("No orders available to export.");
 					return;
+				}
+				if (typeof window.ensureXlsxLoaded === "function") {
+					await window.ensureXlsxLoaded().catch(() => {});
 				}
 
 				const rows = [
@@ -33586,6 +33642,9 @@ ${closingNote}`;
 
 			async function saveHtmlAsPdf(element, fileName, printTitle, marginMm = 6) {
 				if (!element) return;
+				if (!window.html2pdf && typeof window.ensureHtml2PdfLoaded === "function") {
+					await window.ensureHtml2PdfLoaded().catch(() => {});
+				}
 				if (!window.html2pdf) {
 					triggerDocumentPrint(printTitle || fileName);
 					return;
@@ -33601,6 +33660,9 @@ ${closingNote}`;
 					(dateInput ? dateInput.value : "") || getLocalTodayStr();
 				const fileName = `Daily_Closing_Summary_${activeCompany}_${selectedDate}.pdf`;
 
+				if (!window.html2pdf && typeof window.ensureHtml2PdfLoaded === "function") {
+					await window.ensureHtml2PdfLoaded().catch(() => {});
+				}
 				if (window.html2pdf) {
 					showToast("⏳ Generating Daily Summary PDF...");
 					exportCleanPdf(el, fileName, "save", [8, 8, 8, 8], 2)
@@ -34654,10 +34716,13 @@ ${closingNote}`;
 					.join("");
 			}
 
-			function exportGstr1Excel() {
+			async function exportGstr1Excel() {
 				if (!isAdminLoggedIn) {
 					alert("Only Owner Admin can export GSTR-1 Excel.");
 					return;
+				}
+				if (typeof window.ensureXlsxLoaded === "function") {
+					await window.ensureXlsxLoaded().catch(() => {});
 				}
 				if (typeof XLSX === "undefined") {
 					alert(
@@ -39933,6 +39998,9 @@ Thank you for your business!`;
 					alert("Only Owner Admin can export Excel data.");
 					return;
 				}
+				if (typeof window.ensureXlsxLoaded === "function") {
+					await window.ensureXlsxLoaded().catch(() => {});
+				}
 				if (typeof XLSX === "undefined") {
 					alert("Excel library (SheetJS) is still loading. Please check your internet connection.");
 					return;
@@ -40436,10 +40504,13 @@ Thank you for your business!`;
 				exportToExcel(null, co);
 			}
 
-			function downloadExcelTemplate() {
+			async function downloadExcelTemplate() {
 				if (!isAdminLoggedIn) {
 					alert("Only Owner Admin can download the data entry template.");
 					return;
+				}
+				if (typeof window.ensureXlsxLoaded === "function") {
+					await window.ensureXlsxLoaded().catch(() => {});
 				}
 				const todayStr = getLocalTodayStr();
 
@@ -40675,9 +40746,12 @@ Thank you for your business!`;
 				return coCode === "SHIVOM" ? "ROSHAN" : "IOB";
 			}
 
-			function handleExcelImportFileSelect(e) {
+			async function handleExcelImportFileSelect(e) {
 				const file = e.target.files && e.target.files[0];
 				if (!file) return;
+				if (typeof window.ensureXlsxLoaded === "function") {
+					await window.ensureXlsxLoaded().catch(() => {});
+				}
 				const previewBox = document.getElementById("excelImportPreviewBox");
 				const modeWrap = document.getElementById("excelImportModeWrap");
 				const btn = document.getElementById("btnConfirmExcelImport");
@@ -42179,6 +42253,9 @@ Thank you for your business!`;
 					}
 
 					const element = document.getElementById("invoicePrintArea");
+					if (!window.html2pdf && typeof window.ensureHtml2PdfLoaded === "function") {
+						await window.ensureHtml2PdfLoaded().catch(() => {});
+					}
 					if (element && window.html2pdf) {
 						const pdfBlob = await exportCleanPdf(element, fileName, "blob", [8, 8, 8, 8], 2);
 						cachedOrderPdfFile = new File([pdfBlob], fileName, { type: "application/pdf" });
@@ -42251,6 +42328,9 @@ Thank you for your business!`;
 				}
 
 				try {
+					if (!window.html2pdf && typeof window.ensureHtml2PdfLoaded === "function") {
+						await window.ensureHtml2PdfLoaded().catch(() => {});
+					}
 					if (window.html2pdf) {
 						await exportCleanPdf(element, fileName, "save", [8, 8, 8, 8], 2);
 						showToast(`✅ ${fileName} downloaded successfully!`);
@@ -42366,6 +42446,9 @@ Thank you for your business!`;
 					const fileName = `Payment_Receipt_${col.receiptNo}.pdf`;
 					openPaymentReceipt(col.id, true);
 					const element = document.getElementById("receiptPrintArea");
+					if (!window.html2pdf && typeof window.ensureHtml2PdfLoaded === "function") {
+						await window.ensureHtml2PdfLoaded().catch(() => {});
+					}
 					if (element && window.html2pdf) {
 						const pdfBlob = await exportCleanPdf(element, fileName, "blob", [8, 8, 8, 8], 2);
 						cachedColPdfFile = new File([pdfBlob], fileName, { type: "application/pdf" });
@@ -42397,6 +42480,9 @@ Thank you for your business!`;
 				if (!element) return;
 
 				try {
+					if (!window.html2pdf && typeof window.ensureHtml2PdfLoaded === "function") {
+						await window.ensureHtml2PdfLoaded().catch(() => {});
+					}
 					if (window.html2pdf) {
 						await exportCleanPdf(element, fileName, "save", [8, 8, 8, 8], 2);
 						showToast(`✅ ${fileName} downloaded successfully!`);
@@ -42445,6 +42531,9 @@ Thank you for your business!`;
 
 				showToast("⏳ Generating Statement PDF for download...");
 				try {
+					if (!window.html2pdf && typeof window.ensureHtml2PdfLoaded === "function") {
+						await window.ensureHtml2PdfLoaded().catch(() => {});
+					}
 					if (window.html2pdf) {
 						await exportCleanPdf(element, fileName, "save", [8, 8, 8, 8], 2);
 						showToast(`✅ ${fileName} downloaded successfully!`);
@@ -42473,6 +42562,9 @@ Thank you for your business!`;
 				await new Promise((r) => setTimeout(r, 30));
 
 				try {
+					if (!window.html2pdf && typeof window.ensureHtml2PdfLoaded === "function") {
+						await window.ensureHtml2PdfLoaded().catch(() => {});
+					}
 					if (window.html2pdf) {
 						await exportCleanPdf(element, fileName, "save", [8, 8, 8, 8], 1.2);
 						const isNativeApk = Boolean(window.AndroidApp);
@@ -46705,10 +46797,13 @@ Thank you for your business!`;
 				}
 			}
 
-			function exportActiveReportExcel() {
+			async function exportActiveReportExcel() {
 				if (!lastReportExportRows || lastReportExportRows.length === 0) {
 					alert("No records available to export for this report.");
 					return;
+				}
+				if (typeof window.ensureXlsxLoaded === "function") {
+					await window.ensureXlsxLoaded().catch(() => {});
 				}
 				const wb = XLSX.utils.book_new();
 				const cleanRows = lastReportExportRows.map((row) => {
@@ -48102,7 +48197,10 @@ Thank you for your business!`;
 			}
 
 			// ==================== GSTR-2B PURCHASE ITC RECONCILIATION ====================
-			function parseTabularUploadFile(file, callback) {
+			async function parseTabularUploadFile(file, callback) {
+				if (typeof window.ensureXlsxLoaded === "function") {
+					await window.ensureXlsxLoaded().catch(() => {});
+				}
 				if (typeof XLSX === "undefined") {
 					alert("SheetJS library not loaded yet. Check internet connection.");
 					return;
