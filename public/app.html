@@ -11543,6 +11543,39 @@
 			</div>
 		</div>
 
+		<!-- ==================== TODAY'S FOLLOW-UPS MODAL ==================== -->
+		<div class="modal-backdrop" id="todayFollowupModal">
+			<div class="modal" style="max-width: 540px; width: 95%;">
+				<div class="modal-header" style="background: #fffbeb; border-bottom: 1px solid #fde68a;">
+					<span class="modal-title" style="color: #b45309; display: flex; align-items: center; gap: 6px;">
+						⏰ Today's Follow-ups
+						<span id="todayFollowupCountBadge" class="badge" style="background: #f59e0b; color: #fff; font-weight: 800;">0</span>
+					</span>
+					<button
+						type="button"
+						class="modal-close"
+						aria-label="Close"
+						onclick="closeTodayFollowupModal()"
+					>
+						×
+					</button>
+				</div>
+				<div style="padding: 14px 16px;">
+					<div id="todayFollowupList" style="max-height: 58vh; overflow-y: auto; padding-right: 2px;"></div>
+					<div style="display: flex; justify-content: flex-end; margin-top: 12px;">
+						<button
+							type="button"
+							class="btn btn-sm"
+							style="background: #e2e8f0; font-weight: 700; min-width: 100px; justify-content: center;"
+							onclick="closeTodayFollowupModal()"
+						>
+							Close
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+
 		<!-- ==================== PARTY CALL & VISIT HISTORY MODAL ==================== -->
 		<div class="modal-backdrop" id="partyCallHistoryModal">
 			<div class="modal" style="max-width: 600px; width: 95%;">
@@ -19361,6 +19394,9 @@
 				if (typeof renderSmsGatewayPanel === "function" && typeof _smsGatewayStateCache !== "undefined" && _smsGatewayStateCache) {
 					renderSmsGatewayPanel();
 				}
+				if (typeof maybeShowTodayFollowupsPopup === "function") {
+					maybeShowTodayFollowupsPopup();
+				}
 			}
 
 			function populateDropdowns() {
@@ -19742,24 +19778,9 @@
 									: ""
 							}
 
-              ${(() => {
-								const fbLogs = (state.partyCallLogs || []).filter((l) => l && String(l.partyId) === String(p.id));
-								const todayYmd = typeof getCvTodayYmd === "function" ? getCvTodayYmd() : new Date().toISOString().slice(0, 10);
-								const isDueToday = fbLogs.some((l) => l.nextFollowupDate === todayYmd);
-								let label = "📝 Feedback";
-								let btnStyle = "font-weight:700;color:#0f766e;border-color:#99f6e4;";
-								if (isDueToday) {
-									label = "📝 Feedback • ⏰ Due";
-									btnStyle = "font-weight:700;color:#b45309;background:#fffbeb;border-color:#f59e0b;";
-								} else if (fbLogs.length > 0) {
-									const latestFb = fbLogs.reduce((a, b) => (Number(b.createdAt || 0) > Number(a.createdAt || 0) ? b : a));
-									const diffDays = latestFb.date ? Math.max(0, Math.floor((new Date(todayYmd) - new Date(latestFb.date)) / 86400000)) : null;
-									const ageTxt = diffDays === 0 ? "Today" : diffDays !== null ? `${diffDays}d` : `${fbLogs.length}`;
-									label = `📝 Feedback • ${ageTxt}`;
-									btnStyle = "font-weight:700;color:#0f766e;background:#f0fdfa;border-color:#5eead4;";
-								}
-								return `<button type="button" class="btn btn-outline btn-sm" style="${btnStyle}" onclick="openCallVisitModal('Calling', '${p.id}')">${label}</button>`;
-							})()}
+              <button type="button" class="btn btn-outline btn-sm" style="font-weight:700;color:#0f766e;border-color:#99f6e4;" onclick="openCallVisitModal('Calling', '${p.id}')">
+                📝 Feedback
+              </button>
             </div>
 
             <button class="btn btn-outline btn-sm" style="width:100%;justify-content:center;margin-top:8px;color:var(--primary);border-color:var(--border);" onclick="openDealerLedgerModal('${p.id}')">
@@ -31162,14 +31183,101 @@ ${closingNote}`;
 			}
 
 			function updateCallsDueBadge() {
-				const today = getCvTodayYmd();
-				const logs = state.partyCallLogs || [];
-				const dueCount = logs.filter((l) => l && l.nextFollowupDate === today).length;
+				const pendingCount = typeof getTodayPendingFollowups === "function" ? getTodayPendingFollowups().length : 0;
 				const badge = document.getElementById("pdCallsDueBadge");
 				if (badge) {
-					badge.textContent = String(dueCount);
-					badge.style.display = dueCount > 0 ? "inline-block" : "none";
+					badge.textContent = String(pendingCount);
+					badge.style.display = pendingCount > 0 ? "inline-block" : "none";
 				}
+			}
+
+			function getTodayPendingFollowups() {
+				const today = getCvTodayYmd();
+				const logs = state.partyCallLogs || [];
+				const dueByParty = new Map();
+				logs.forEach((l) => {
+					if (!l || !l.partyId || l.nextFollowupDate !== today) return;
+					const pid = String(l.partyId);
+					const prev = dueByParty.get(pid);
+					if (!prev || Number(l.createdAt || 0) > Number(prev.createdAt || 0)) {
+						dueByParty.set(pid, l);
+					}
+				});
+				const pending = [];
+				dueByParty.forEach((dueLog, pid) => {
+					const handledToday = logs.some(
+						(other) =>
+							other &&
+							String(other.partyId) === pid &&
+							other.date === today &&
+							Number(other.createdAt || 0) > Number(dueLog.createdAt || 0)
+					);
+					if (!handledToday) {
+						pending.push(dueLog);
+					}
+				});
+				return pending.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+			}
+
+			function renderTodayFollowupModal() {
+				const listEl = document.getElementById("todayFollowupList");
+				const badgeEl = document.getElementById("todayFollowupCountBadge");
+				if (!listEl) return false;
+				const pending = getTodayPendingFollowups();
+				if (badgeEl) badgeEl.textContent = String(pending.length);
+				if (pending.length === 0) {
+					listEl.innerHTML =
+						'<div style="text-align:center;color:#15803d;padding:24px;background:#f0fdf4;border-radius:8px;border:1px solid #bbf7d0;font-weight:600;">🎉 All today\'s follow-ups are completed!</div>';
+					return false;
+				}
+				listEl.innerHTML = pending
+					.map((l) => {
+						const party = (state.parties || []).find((p) => String(p.id) === String(l.partyId));
+						const mob = party && party.mobile ? party.mobile.replace(/\D/g, "") : "";
+						const isVisit = l.type === "Visit";
+						return `<div style="border-left:3px solid #f59e0b;background:#fffbeb;border-radius:0 8px 8px 0;padding:10px 12px;margin-bottom:10px;">
+							<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+								<div>
+									<strong style="font-size:0.92rem;color:#0f172a;">${pdEsc(l.partyName || (party ? party.name : "-"))}</strong>
+									${l.partyArea ? `<span style="font-size:0.75rem;color:#64748b;"> (${pdEsc(l.partyArea)})</span>` : ""}
+									<div style="font-size:0.74rem;color:#92400e;margin-top:2px;">
+										${isVisit ? "🏪 Visit" : "📞 Call"} • ${pdEsc(l.outcome || "-")} • 👤 ${pdEsc(l.staffName || "Staff")}
+									</div>
+								</div>
+								<div style="display:flex;gap:6px;align-items:center;">
+									${mob.length >= 10 ? `<a href="tel:${pdEsc(mob)}" class="btn btn-call btn-sm" style="padding:4px 8px;font-size:0.76rem;">📞 Call</a>` : ""}
+									<button type="button" class="btn btn-primary btn-sm" style="padding:4px 10px;font-size:0.76rem;font-weight:700;" onclick="openCallVisitModal('Calling', '${pdEsc(l.partyId)}')">📝 Feedback</button>
+								</div>
+							</div>
+							${l.notes ? `<div style="font-size:0.8rem;color:#451a03;background:#ffffff;padding:6px 8px;border-radius:6px;border:1px solid #fde68a;white-space:pre-wrap;">${pdEsc(l.notes)}</div>` : ""}
+						</div>`;
+					})
+					.join("");
+				return true;
+			}
+
+			let _todayFollowupPopupShown = false;
+			function maybeShowTodayFollowupsPopup() {
+				if (_todayFollowupPopupShown) return;
+				if (!isAdminLoggedIn && !currentStaff) return;
+				const loginScreen = document.getElementById("loginScreen");
+				if (loginScreen && loginScreen.style.display !== "none" && getComputedStyle(loginScreen).display !== "none") {
+					return;
+				}
+				const pending = getTodayPendingFollowups();
+				if (pending.length === 0) return;
+				_todayFollowupPopupShown = true;
+				setTimeout(() => {
+					if (document.querySelector(".modal-backdrop.open")) return;
+					if (renderTodayFollowupModal()) {
+						openModal("todayFollowupModal");
+					}
+				}, 600);
+			}
+
+			function closeTodayFollowupModal() {
+				_todayFollowupPopupShown = true;
+				closeModal("todayFollowupModal");
 			}
 
 			function getCvSelectedPartyId() {
@@ -31436,7 +31544,14 @@ ${closingNote}`;
 				if (pchModal && pchModal.classList.contains("open")) {
 					openPartyCallHistoryModal(party.id);
 				}
-				if (typeof renderDealers === "function") renderDealers();
+				const tfModal = document.getElementById("todayFollowupModal");
+				if (tfModal && tfModal.classList.contains("open")) {
+					const hasMore = renderTodayFollowupModal();
+					if (!hasMore) {
+						closeTodayFollowupModal();
+						showToast("🎉 All today's follow-ups completed!");
+					}
+				}
 			}
 
 			async function deleteCallVisitLog(id) {
@@ -31455,7 +31570,10 @@ ${closingNote}`;
 				if (viewWrap && viewWrap.style.display !== "none") {
 					renderCvModalViewFeedback();
 				}
-				if (typeof renderDealers === "function") renderDealers();
+				const tfModal = document.getElementById("todayFollowupModal");
+				if (tfModal && tfModal.classList.contains("open")) {
+					renderTodayFollowupModal();
+				}
 			}
 
 			function renderPartyCallsVisitsList() {
