@@ -545,11 +545,21 @@ export function computeCashAndCheques(snapshot: ErpStateSnapshot): CashAndCheque
 		addOutBySource(b.cashSource, Number(b.amount || 0));
 	}
 	for (const e of asArray(snapshot.expenses)) {
+		const isSal = String(e.id || "").startsWith("exp-sal-") || e.category === "Staff Salary";
+		const expMode =
+			e.mode ||
+			(String(e.paymentMode || "").toUpperCase().includes("CASH") ? "Cash" : e.paymentMode ? "Bank" : "");
 		if (
-			e.mode === "Cash" &&
-			(e.status === "Paid" || e.status === "Salary Advance" || !e.status)
+			expMode === "Cash" &&
+			(e.status === "Paid" || e.status === "Salary Advance" || !e.status || (isSal && e.status === "Approved"))
 		) {
 			addOutBySource(e.cashSource, Number(e.amount || 0));
+		}
+	}
+	for (const k of asArray(snapshot.pettyCashKmLogs)) {
+		if (k.mode === "Cash" && k.cashSource && (k.entryType === "advance" || k.status === "Paid")) {
+			const amt = k.entryType === "advance" ? Number(k.amount || 0) : Number(k.netPaid ?? k.amount ?? 0);
+			if (amt > 0) addOutBySource(k.cashSource, amt);
 		}
 	}
 	const cashOpening = Number((snapshot.settings && snapshot.settings.cashOpeningBalance) || 0);

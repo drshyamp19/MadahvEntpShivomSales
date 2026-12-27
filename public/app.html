@@ -10363,10 +10363,18 @@
 					</div>
 					<div class="form-group" style="margin-bottom: 12px;">
 						<label style="font-weight: 700; color: #334155;">Payment Mode *</label>
-						<select id="advMode" class="form-control" required>
+						<select id="advMode" class="form-control" required onchange="toggleAdvPaymentSourceFields()">
 							<option value="Cash">💵 Cash (From Counter)</option>
 							<option value="Bank">🏦 Bank / Online UPI</option>
 						</select>
+					</div>
+					<div class="form-group" id="advCashSourceGroup" style="margin-bottom: 12px;">
+						<label style="font-weight: 700; color: #334155;">Cash Paid By (Source)</label>
+						<select id="advCashSource" class="form-control"></select>
+					</div>
+					<div class="form-group" id="advBankGroup" style="margin-bottom: 12px; display: none;">
+						<label style="font-weight: 700; color: #334155;">Bank Account</label>
+						<select id="advBankAccount" class="form-control"></select>
 					</div>
 					<div class="form-group" style="margin-bottom: 16px;">
 						<label style="font-weight: 700; color: #334155;">Reason / Note *</label>
@@ -26517,11 +26525,29 @@ Thank you!`;
 
 				let totalBankExpenses = 0;
 				(state.expenses || [])
-					.filter((e) => e.mode === "Bank" && (e.status === "Paid" || e.status === "Salary Advance" || !e.status))
+					.filter((e) => {
+						const isSal = String(e.id || "").startsWith("exp-sal-") || e.category === "Staff Salary";
+						const expMode = e.mode || (String(e.paymentMode || "").toUpperCase().includes("CASH") ? "Cash" : (e.paymentMode ? "Bank" : ""));
+						const stOk = e.status === "Paid" || e.status === "Salary Advance" || !e.status || (isSal && e.status === "Approved");
+						return expMode === "Bank" && stOk;
+					})
 					.forEach((e) => {
 						const amt = Number(e.amount || 0);
 						totalBankExpenses += amt;
 						const aid = normalizeBankAccountId(e.bankAccount || defaultAccId, activeCompany);
+						if (accTotals[aid]) {
+							accTotals[aid].expenses += amt;
+							accTotals[aid].total -= amt;
+						}
+					});
+
+				(state.pettyCashKmLogs || [])
+					.filter((k) => k.mode === "Bank" && (k.entryType === "advance" || k.status === "Paid"))
+					.forEach((k) => {
+						const amt = k.entryType === "advance" ? Number(k.amount || 0) : Number(k.netPaid ?? k.amount ?? 0);
+						if (amt <= 0) return;
+						totalBankExpenses += amt;
+						const aid = normalizeBankAccountId(k.bankAccount || defaultAccId, activeCompany);
 						if (accTotals[aid]) {
 							accTotals[aid].expenses += amt;
 							accTotals[aid].total -= amt;
@@ -37619,6 +37645,14 @@ Thank you for your business!`;
 				if (currentViewingLedgerStaffName) openStaffAdvanceLedgerModal(currentViewingLedgerStaffName);
 			}
 
+			function toggleAdvPaymentSourceFields() {
+				const mode = document.getElementById("advMode")?.value || "Cash";
+				const csGrp = document.getElementById("advCashSourceGroup");
+				const bGrp = document.getElementById("advBankGroup");
+				if (csGrp) csGrp.style.display = mode === "Cash" ? "block" : "none";
+				if (bGrp) bGrp.style.display = mode === "Bank" ? "block" : "none";
+			}
+
 			function openGiveAdvanceModal(preselectedStaff) {
 				populateExpenseStaffDropdowns();
 				toggleExpBankAccount(true);
@@ -37636,6 +37670,11 @@ Thank you for your business!`;
 				if (advDate) advDate.value = getLocalTodayStr();
 				const advAmt = document.getElementById("advAmount");
 				if (advAmt) advAmt.value = "";
+				const advMode = document.getElementById("advMode");
+				if (advMode) advMode.value = "Cash";
+				if (typeof populateCashSourceSelect === "function") populateCashSourceSelect("advCashSource");
+				if (typeof populateBankSelectOptions === "function") populateBankSelectOptions("advBankAccount");
+				toggleAdvPaymentSourceFields();
 				const advNote = document.getElementById("advNote");
 				if (advNote) advNote.value = "Salary Advance";
 				openModal("giveAdvanceModal");
@@ -37656,6 +37695,9 @@ Thank you for your business!`;
 				const dateVal = (document.getElementById("advDate")?.value || "").trim() || getLocalTodayStr();
 				const amount = Number(document.getElementById("advAmount")?.value || 0);
 				const mode = document.getElementById("advMode")?.value || "Cash";
+				const defaultAccId = activeCompany === "SHIVOM" ? "ROSHAN" : "IOB";
+				const bankAccount = mode === "Bank" ? (document.getElementById("advBankAccount")?.value || defaultAccId) : null;
+				const cashSource = mode === "Cash" ? (document.getElementById("advCashSource")?.value || "PRASHIK").trim().toUpperCase() : null;
 				const note = (document.getElementById("advNote")?.value || "").trim() || "Salary Advance";
 
 				if (amount <= 0 || !staff) {
@@ -37668,6 +37710,8 @@ Thank you for your business!`;
 					date: dateVal,
 					category: "Staff Salary / Advance",
 					mode,
+					bankAccount,
+					cashSource,
 					amount: Number(amount.toFixed(2)),
 					staff,
 					note,
@@ -47009,13 +47053,31 @@ Thank you for your business!`;
 				});
 
 				(state.expenses || [])
-					.filter((e) => e.status === "Paid" || e.status === "Salary Advance" || !e.status)
+					.filter((e) => {
+						const isSal = String(e.id || "").startsWith("exp-sal-") || e.category === "Staff Salary";
+						return e.status === "Paid" || e.status === "Salary Advance" || !e.status || (isSal && e.status === "Approved");
+					})
 					.forEach((e) => {
 						const amt = Number(e.amount || 0);
-						if (isCash && e.mode === "Cash") {
-							txns.push({ date: e.date || "", particulars: `Expense: ${e.category || "Misc"} (${e.note || e.staff || ""})`, ref: "Cash", inAmt: 0, outAmt: amt });
-						} else if (!isCash && e.mode === "Bank" && normalizeBankAccountId(e.bankAccount || defaultAccId, activeCompany) === targetAccId) {
-							txns.push({ date: e.date || "", particulars: `Expense: ${e.category || "Misc"} (${e.note || e.staff || ""})`, ref: e.mode || "Bank", inAmt: 0, outAmt: amt });
+						const expMode = e.mode || (String(e.paymentMode || "").toUpperCase().includes("CASH") ? "Cash" : (e.paymentMode ? "Bank" : ""));
+						const desc = e.note || e.description || e.staff || "";
+						if (isCash && expMode === "Cash") {
+							txns.push({ date: e.date || "", particulars: `Expense: ${e.category || "Misc"} (${desc})`, ref: "Cash", inAmt: 0, outAmt: amt });
+						} else if (!isCash && expMode === "Bank" && normalizeBankAccountId(e.bankAccount || defaultAccId, activeCompany) === targetAccId) {
+							txns.push({ date: e.date || "", particulars: `Expense: ${e.category || "Misc"} (${desc})`, ref: expMode || "Bank", inAmt: 0, outAmt: amt });
+						}
+					});
+
+				(state.pettyCashKmLogs || [])
+					.filter((k) => k.entryType === "advance" || k.status === "Paid")
+					.forEach((k) => {
+						const amt = k.entryType === "advance" ? Number(k.amount || 0) : Number(k.netPaid ?? k.amount ?? 0);
+						if (amt <= 0) return;
+						const label = k.entryType === "advance" ? `Petrol Advance (${k.staff || "-"})` : `Petrol KM (${k.staff || "-"})`;
+						if (isCash && k.mode === "Cash" && k.cashSource) {
+							txns.push({ date: k.date || "", particulars: label, ref: k.cashSource || "Cash", inAmt: 0, outAmt: amt });
+						} else if (!isCash && k.mode === "Bank" && normalizeBankAccountId(k.bankAccount || defaultAccId, activeCompany) === targetAccId) {
+							txns.push({ date: k.date || "", particulars: label, ref: "Bank", inAmt: 0, outAmt: amt });
 						}
 					});
 
@@ -47196,15 +47258,22 @@ Thank you for your business!`;
 				const netGstLiability = (outGst - retGst) - (purGst - dnGst);
 
 				// 5. Expenses, Petrol KM Logs & Staff Advances
+				const allKmPaidExpenses = (state.pettyCashKmLogs || [])
+					.filter((k) => upTo(k.date) && (k.status === "Paid" || k.entryType === "advance"))
+					.reduce((s, k) => s + (k.entryType === "advance" ? Number(k.amount || 0) : Number(k.netPaid ?? k.amount ?? 0)), 0);
 				const pcKmExpenses = (state.pettyCashKmLogs || [])
-					.filter((k) => upTo(k.date) && k.status === "Approved")
+					.filter((k) => upTo(k.date) && k.mode === "PettyCash" && (k.status === "Paid" || k.entryType === "advance"))
 					.reduce((s, k) => s + Number(k.amount || 0), 0);
 				const paidExpenses = (state.expenses || [])
 					.filter((e) => upTo(e.date) && e.status !== "Pending" && e.status !== "Salary Advance" && e.category !== "Staff Salary / Advance")
-					.reduce((s, e) => s + Number(e.amount || 0), 0) + pcKmExpenses;
-				const staffAdvances = (state.expenses || [])
+					.reduce((s, e) => s + Number(e.amount || 0), 0) + allKmPaidExpenses;
+				const rawStaffAdvances = (state.expenses || [])
 					.filter((e) => upTo(e.date) && (e.status === "Salary Advance" || e.category === "Staff Salary / Advance"))
 					.reduce((s, e) => s + Number(e.amount || 0), 0);
+				const salaryAdvRecovered = (state.salarySlips || [])
+					.filter((s) => upTo(s.payDate || (s.month ? s.month + "-28" : "")))
+					.reduce((s, sl) => s + Number(sl.advanceDeduction || 0), 0);
+				const staffAdvances = Number(Math.max(0, rawStaffAdvances - salaryAdvRecovered).toFixed(2));
 				const pendingStaffClaims = (state.expenses || [])
 					.filter((e) => upTo(e.date) && e.status === "Pending")
 					.reduce((s, e) => s + Number(e.amount || 0), 0);
@@ -47214,14 +47283,21 @@ Thank you for your business!`;
 					.filter((t) => upTo(t.date))
 					.reduce((s, t) => s + Number(t.amount || 0), 0);
 				const pcModeExpAsOf = (state.expenses || [])
-					.filter((e) => upTo(e.date) && e.mode === "PettyCash")
+					.filter((e) => upTo(e.date) && e.mode === "PettyCash" && e.status !== "Pending")
 					.reduce((s, e) => s + Number(e.amount || 0), 0);
 				const pcBal = Number((pcTopupsAsOf - pcModeExpAsOf - pcKmExpenses).toFixed(2));
 
-				// 6. Opening & Closing Stock Valuation
-				const computedStock = getComputedStock();
-				const openingStockVal = (state.products || []).reduce((s, p) => s + Number(p.openingStock || 0) * Number(p.purchaseRate || p.costPrice || p.rate || 0), 0);
-				const closingStockVal = computedStock.reduce((s, p) => s + Number(p.totalStock || 0) * Number(p.purchaseRate || p.costPrice || p.rate || 0), 0);
+				// 6. Opening & Closing Stock Valuation (As-Of Date filtered, Purchase/Cost Rate only)
+				const asOfStockState = {
+					...state,
+					orders: (state.orders || []).filter((o) => upTo(o.dispatchDate || o.date)),
+					salesReturns: (state.salesReturns || []).filter((r) => upTo(r.date)),
+					replacements: (state.replacements || []).filter((rep) => upTo(rep.date)),
+					debitNotes: (state.debitNotes || []).filter((dn) => upTo(dn.date)),
+				};
+				const computedStock = typeof computeStockForState === "function" ? computeStockForState(asOfStockState) : getComputedStock();
+				const openingStockVal = (state.products || []).reduce((s, p) => s + Number(p.openingStock || 0) * Number(p.purchaseRate || p.costPrice || 0), 0);
+				const closingStockVal = computedStock.reduce((s, p) => s + Number(p.totalStock || 0) * Number(p.purchaseRate || p.costPrice || 0), 0);
 
 				const cogs = openingStockVal + netPurchases - closingStockVal;
 				const grossProfit = netSales - cogs;
@@ -48572,15 +48648,34 @@ Thank you for your business!`;
 				}
 				await saveRecord("salarySlips", slip);
 				if (document.getElementById("salRecordExpenseChk").checked && slip.netSalary > 0) {
+					const isCashMode = String(slip.paymentMode || "").toUpperCase().includes("CASH");
+					const expMode = isCashMode ? "Cash" : "Bank";
+					const defaultAccId = activeCompany === "SHIVOM" ? "ROSHAN" : "IOB";
+					let bankAccount = null;
+					if (expMode === "Bank") {
+						const pf = String(slip.paidFrom || "").toUpperCase();
+						const coAccs = typeof getLedgerBankAccounts === "function" ? getLedgerBankAccounts(activeCompany) : [];
+						const matchedAcc = coAccs.find(
+							(a) =>
+								pf.includes(String(a.id || "").toUpperCase()) ||
+								pf.includes(String(a.shortName || "").toUpperCase()) ||
+								pf.includes(String(a.name || "").toUpperCase()),
+						);
+						bankAccount = matchedAcc ? matchedAcc.id : defaultAccId;
+					}
+					const salNote = `Salary Slip ${slip.slipNo} - ${slip.employeeName} (${formatSalaryMonthLabel(slip.month)})${slip.utrNo ? " | UTR: " + slip.utrNo : ""}`;
 					const expItem = {
 						id: "exp-sal-" + slip.id,
 						date: slip.payDate,
 						category: "Staff Salary",
-						description: `Salary Slip ${slip.slipNo} - ${slip.employeeName} (${formatSalaryMonthLabel(slip.month)})`,
+						description: salNote,
+						note: salNote,
 						amount: slip.netSalary,
-						paymentMode: "Bank",
+						mode: expMode,
+						bankAccount,
+						cashSource: expMode === "Cash" ? "PRASHIK" : null,
 						staff: slip.employeeName,
-						status: "Approved",
+						status: "Paid",
 						notes: slip.utrNo ? `UTR: ${slip.utrNo}` : "",
 						updatedAt: new Date().toISOString(),
 					};
