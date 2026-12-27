@@ -10940,6 +10940,29 @@
 						&times;
 					</button>
 				</div>
+				<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px">
+					<input
+						type="text"
+						id="stockBaselineSearch"
+						class="form-control"
+						placeholder="🔍 Search by Code or Product Name..."
+						oninput="filterStockBaselineRows()"
+						style="flex: 1; min-width: 200px; padding: 6px 10px; font-size: 0.85rem"
+					/>
+					<select
+						id="stockBaselineFilter"
+						class="form-control"
+						onchange="filterStockBaselineRows()"
+						style="width: auto; min-width: 170px; padding: 6px 10px; font-size: 0.85rem"
+					>
+						<option value="ALL">All Items</option>
+						<option value="NEGATIVE">Negative Stock (&lt; 0)</option>
+						<option value="ZERO">Zero Stock (= 0)</option>
+						<option value="POSITIVE">Positive Stock (&gt; 0)</option>
+						<option value="HIDDEN">Hidden / OLD Items</option>
+					</select>
+					<span id="stockBaselineFilterCount" style="font-size: 0.78rem; color: #64748b; font-weight: 600; white-space: nowrap"></span>
+				</div>
 				<div style="overflow-y: auto; flex: 1; border: 1px solid #e2e8f0; border-radius: 8px">
 					<table style="width: 100%; border-collapse: collapse; font-size: 0.82rem">
 						<thead style="position: sticky; top: 0; background: #f1f5f9; z-index: 2">
@@ -21077,13 +21100,18 @@
 				const computed = getComputedStock();
 				const tbody = document.getElementById("stockBaselineBody");
 				if (!tbody) return;
+				const searchEl = document.getElementById("stockBaselineSearch");
+				if (searchEl) searchEl.value = "";
+				const filterEl = document.getElementById("stockBaselineFilter");
+				if (filterEl) filterEl.value = "ALL";
 				tbody.innerHTML = computed
 					.map((p) => {
 						const phys = Number(p.physical || 0);
 						const booked = Number(p.bookedStock || 0);
 						const avail = phys - booked;
+						const isHidden = p.hideFromSales === true ? "1" : "0";
 						return `
-						<tr style="border-bottom:1px solid #e2e8f0;">
+						<tr style="border-bottom:1px solid #e2e8f0;" data-code="${escapeHtml((p.code || "").toLowerCase())}" data-name="${escapeHtml((p.name || "").toLowerCase())}" data-phys="${phys}" data-hidden="${isHidden}">
 							<td style="padding:6px 10px;font-weight:700;">${escapeHtml(p.code || "-")}</td>
 							<td style="padding:6px 10px;">${escapeHtml(p.name || "")}</td>
 							<td style="padding:6px 10px;text-align:right;color:#64748b;">${phys}</td>
@@ -21104,7 +21132,36 @@
 						</tr>`;
 					})
 					.join("");
+				filterStockBaselineRows();
 				openModal("stockBaselineModal");
+			}
+
+			function filterStockBaselineRows() {
+				const q = String(document.getElementById("stockBaselineSearch")?.value || "")
+					.trim()
+					.toLowerCase();
+				const filter = document.getElementById("stockBaselineFilter")?.value || "ALL";
+				const rows = Array.from(document.querySelectorAll("#stockBaselineBody tr"));
+				let shown = 0;
+				for (const row of rows) {
+					const code = row.dataset.code || "";
+					const name = row.dataset.name || "";
+					const phys = Number(row.dataset.phys || 0);
+					const isHidden = row.dataset.hidden === "1";
+					const matchText = !q || code.includes(q) || name.includes(q);
+					let matchFilter = true;
+					if (filter === "NEGATIVE") matchFilter = phys < 0;
+					else if (filter === "ZERO") matchFilter = phys === 0;
+					else if (filter === "POSITIVE") matchFilter = phys > 0;
+					else if (filter === "HIDDEN") matchFilter = isHidden;
+					const visible = matchText && matchFilter;
+					row.style.display = visible ? "" : "none";
+					if (visible) shown++;
+				}
+				const countEl = document.getElementById("stockBaselineFilterCount");
+				if (countEl) {
+					countEl.textContent = `${shown} / ${rows.length} items`;
+				}
 			}
 
 			function updateBaselineAvailPreview(inp) {
