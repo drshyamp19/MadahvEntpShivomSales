@@ -11403,7 +11403,7 @@
 		<div class="modal-backdrop" id="callVisitLogModal">
 			<div class="modal" style="max-width: 520px; width: 95%;">
 				<div class="modal-header" style="background: #f0fdfa; border-bottom: 1px solid #ccfbf1;">
-					<span class="modal-title" style="color: #0f766e;">📞 Log Calling / Visit Feedback</span>
+					<span class="modal-title" style="color: #0f766e;">📞 Feedback Form</span>
 					<button
 						type="button"
 						class="modal-close"
@@ -11416,28 +11416,39 @@
 				<form id="callVisitLogForm" onsubmit="handleSaveCallVisitLog(event)" style="padding: 14px 16px;">
 					<input type="hidden" id="cvLogTypeInp" value="Calling" />
 
-					<div style="display: flex; gap: 8px; margin-bottom: 12px;">
+					<div style="display: flex; gap: 6px; margin-bottom: 12px;">
 						<button
 							type="button"
 							id="cvModalTypeCallingBtn"
 							class="btn btn-primary btn-sm"
-							style="flex: 1; justify-content: center; font-weight: 700;"
+							style="flex: 1; justify-content: center; font-weight: 700; white-space: nowrap; padding: 7px 6px; font-size: 0.8rem;"
 							onclick="setCvModalType('Calling')"
 						>
-							📞 Calling Feedback
+							📞 Calling
 						</button>
 						<button
 							type="button"
 							id="cvModalTypeVisitBtn"
 							class="btn btn-outline btn-sm"
-							style="flex: 1; justify-content: center; font-weight: 700;"
+							style="flex: 1; justify-content: center; font-weight: 700; white-space: nowrap; padding: 7px 6px; font-size: 0.8rem;"
 							onclick="setCvModalType('Visit')"
 						>
-							🏪 Visit Feedback
+							🏪 Visit
+						</button>
+						<button
+							type="button"
+							id="cvModalTypeViewBtn"
+							class="btn btn-outline btn-sm"
+							style="flex: 1; justify-content: center; font-weight: 700; white-space: nowrap; padding: 7px 6px; font-size: 0.8rem;"
+							onclick="setCvModalType('View')"
+						>
+							👁️ View
 						</button>
 					</div>
 
-					<div class="form-group custom-autocomplete-wrap" style="margin-bottom: 10px;">
+					<div id="cvFixedPartyBadge" style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-weight: 700; color: #0f172a; font-size: 0.9rem;"></div>
+
+					<div id="cvPartySearchGroup" class="form-group custom-autocomplete-wrap" style="margin-bottom: 10px;">
 						<label>Search &amp; Select Party *</label>
 						<input type="hidden" id="cvPartyIdInp" value="" />
 						<input
@@ -11446,7 +11457,7 @@
 							class="form-control font-bold"
 							placeholder="Type party name, area or mobile..."
 							autocomplete="off"
-							oninput="document.getElementById('cvPartyIdInp').value = ''"
+							oninput="document.getElementById('cvPartyIdInp').value = ''; updateCvViewTabBadge();"
 							required
 						/>
 						<div
@@ -11456,60 +11467,76 @@
 						></div>
 					</div>
 
-					<div class="form-group" style="margin-bottom: 10px;">
-						<label id="cvOutcomeLabel">Calling Outcome / Status *</label>
-						<select id="cvOutcomeSelect" class="form-control" required></select>
+					<div id="cvFormFieldsWrap">
+						<div class="form-group" style="margin-bottom: 10px;">
+							<label id="cvOutcomeLabel">Calling Outcome / Status *</label>
+							<select id="cvOutcomeSelect" class="form-control" required></select>
+						</div>
+
+						<div class="form-group" style="margin-bottom: 10px;">
+							<label>Feedback / Discussion Notes *</label>
+							<textarea
+								id="cvNotesInp"
+								class="form-control"
+								rows="3"
+								required
+								placeholder="What did the party say? What happened during the call/visit?"
+							></textarea>
+						</div>
+
+						<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+							<div class="form-group" style="margin-bottom: 0;">
+								<label>Expected Order Amt (₹)</label>
+								<input type="number" id="cvExpectedOrderInp" class="form-control" min="0" step="1" placeholder="Optional" />
+							</div>
+							<div class="form-group" style="margin-bottom: 0;">
+								<label>Next Follow-up Date</label>
+								<input type="date" id="cvFollowupDateInp" class="form-control" />
+							</div>
+						</div>
+
+						<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+							<div class="form-group" style="margin-bottom: 0;">
+								<label>Payment Promise Date</label>
+								<input type="date" id="cvPaymentDateInp" class="form-control" />
+							</div>
+							<div class="form-group" style="margin-bottom: 0;">
+								<label>Promised Payment (₹)</label>
+								<input type="number" id="cvPaymentAmtInp" class="form-control" min="0" step="1" placeholder="Optional" />
+							</div>
+						</div>
+
+						<div style="display: flex; gap: 10px; margin-top: 14px;">
+							<button
+								type="button"
+								class="btn btn-sm"
+								style="flex: 1; justify-content: center; background: #e2e8f0; font-weight: 600;"
+								onclick="closeModal('callVisitLogModal')"
+							>
+								Cancel
+							</button>
+							<button
+								type="submit"
+								class="btn btn-primary"
+								style="flex: 1.5; justify-content: center; font-weight: 700;"
+							>
+								💾 Save Feedback
+							</button>
+						</div>
 					</div>
 
-					<div class="form-group" style="margin-bottom: 10px;">
-						<label>Feedback / Discussion Notes *</label>
-						<textarea
-							id="cvNotesInp"
-							class="form-control"
-							rows="3"
-							required
-							placeholder="What did the party say? What happened during the call/visit?"
-						></textarea>
-					</div>
-
-					<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
-						<div class="form-group" style="margin-bottom: 0;">
-							<label>Expected Order Amt (₹)</label>
-							<input type="number" id="cvExpectedOrderInp" class="form-control" min="0" step="1" placeholder="Optional" />
+					<div id="cvViewFeedbackWrap" style="display: none;">
+						<div id="cvViewFeedbackList" style="max-height: 330px; overflow-y: auto; padding-right: 2px;"></div>
+						<div style="display: flex; gap: 10px; margin-top: 12px;">
+							<button
+								type="button"
+								class="btn btn-sm"
+								style="flex: 1; justify-content: center; background: #e2e8f0; font-weight: 600;"
+								onclick="closeModal('callVisitLogModal')"
+							>
+								Close
+							</button>
 						</div>
-						<div class="form-group" style="margin-bottom: 0;">
-							<label>Next Follow-up Date</label>
-							<input type="date" id="cvFollowupDateInp" class="form-control" />
-						</div>
-					</div>
-
-					<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
-						<div class="form-group" style="margin-bottom: 0;">
-							<label>Payment Promise Date</label>
-							<input type="date" id="cvPaymentDateInp" class="form-control" />
-						</div>
-						<div class="form-group" style="margin-bottom: 0;">
-							<label>Promised Payment (₹)</label>
-							<input type="number" id="cvPaymentAmtInp" class="form-control" min="0" step="1" placeholder="Optional" />
-						</div>
-					</div>
-
-					<div style="display: flex; gap: 10px; margin-top: 14px;">
-						<button
-							type="button"
-							class="btn btn-sm"
-							style="flex: 1; justify-content: center; background: #e2e8f0; font-weight: 600;"
-							onclick="closeModal('callVisitLogModal')"
-						>
-							Cancel
-						</button>
-						<button
-							type="submit"
-							class="btn btn-primary"
-							style="flex: 1.5; justify-content: center; font-weight: 700;"
-						>
-							💾 Save Feedback
-						</button>
 					</div>
 				</form>
 			</div>
@@ -31129,14 +31156,77 @@ ${closingNote}`;
 				}
 			}
 
+			function getCvSelectedPartyId() {
+				const idInpVal = document.getElementById("cvPartyIdInp")?.value || "";
+				if (idInpVal) return idInpVal;
+				const partyText = (document.getElementById("cvPartyInput")?.value || "").trim();
+				if (!partyText) return "";
+				const found = typeof findPartyByName === "function"
+					? findPartyByName(partyText)
+					: (state.parties || []).find((p) => (p.name || "").trim().toLowerCase() === partyText.toLowerCase());
+				return found ? String(found.id) : "";
+			}
+
+			function updateCvViewTabBadge() {
+				const viewBtn = document.getElementById("cvModalTypeViewBtn");
+				if (!viewBtn) return;
+				const pid = getCvSelectedPartyId();
+				const count = pid
+					? (state.partyCallLogs || []).filter((l) => l && String(l.partyId) === String(pid)).length
+					: 0;
+				viewBtn.textContent = count > 0 ? `👁️ View (${count})` : "👁️ View";
+			}
+
+			function renderCvModalViewFeedback() {
+				const listEl = document.getElementById("cvViewFeedbackList");
+				if (!listEl) return;
+				const pid = getCvSelectedPartyId();
+				if (!pid) {
+					listEl.innerHTML =
+						'<div style="text-align:center;color:#64748b;padding:24px;background:#f8fafc;border-radius:8px;border:1px dashed #cbd5e1;">Please select a party above to view feedback history.</div>';
+					return;
+				}
+				const logs = (state.partyCallLogs || [])
+					.filter((l) => l && String(l.partyId) === String(pid))
+					.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+				if (logs.length === 0) {
+					listEl.innerHTML =
+						'<div style="text-align:center;color:#64748b;padding:24px;background:#f8fafc;border-radius:8px;border:1px dashed #cbd5e1;">No feedback recorded for this party yet.</div>';
+					return;
+				}
+				listEl.innerHTML = logs
+					.map((l) => {
+						const isVisit = l.type === "Visit";
+						return `<div style="border-left:3px solid ${isVisit ? "#0f766e" : "#2563eb"};padding:8px 12px;margin-bottom:10px;background:#f8fafc;border-radius:0 8px 8px 0;">
+							<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+								<div>
+									<span class="badge" style="background:${isVisit ? "#ccfbf1" : "#dbeafe"};color:${isVisit ? "#0f766e" : "#1d4ed8"};font-weight:700;">${isVisit ? "🏪 Visit" : "📞 Call"}</span>
+									<strong style="font-size:0.84rem;color:#0f172a;margin-left:4px;">${pdEsc(l.outcome || "-")}</strong>
+								</div>
+								<span style="font-size:0.74rem;color:#64748b;">${pdEsc(l.date || "")} ${formatCvTime(l.createdAt)} • ${pdEsc(l.staffName || "Staff")}</span>
+							</div>
+							<div style="font-size:0.84rem;color:#334155;white-space:pre-wrap;">${pdEsc(l.notes || "")}</div>
+							<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:0.74rem;color:#475569;">
+								${Number(l.expectedOrderAmt) > 0 ? `<span>📦 Exp Order: <strong>₹${Number(l.expectedOrderAmt).toLocaleString("en-IN")}</strong></span>` : ""}
+								${l.paymentPromiseDate || Number(l.paymentPromiseAmt) > 0 ? `<span>💵 Pay Promise: <strong>${pdEsc(l.paymentPromiseDate || "")}${Number(l.paymentPromiseAmt) > 0 ? " ₹" + Number(l.paymentPromiseAmt).toLocaleString("en-IN") : ""}</strong></span>` : ""}
+								${l.nextFollowupDate ? `<span>⏰ Follow-up: <strong>${pdEsc(l.nextFollowupDate)}</strong></span>` : ""}
+							</div>
+						</div>`;
+					})
+					.join("");
+			}
+
 			function setCvModalType(type) {
-				const t = type === "Visit" ? "Visit" : "Calling";
+				const t = type === "Visit" ? "Visit" : type === "View" ? "View" : "Calling";
 				const typeInp = document.getElementById("cvLogTypeInp");
 				const callBtn = document.getElementById("cvModalTypeCallingBtn");
 				const visitBtn = document.getElementById("cvModalTypeVisitBtn");
+				const viewBtn = document.getElementById("cvModalTypeViewBtn");
+				const formWrap = document.getElementById("cvFormFieldsWrap");
+				const viewWrap = document.getElementById("cvViewFeedbackWrap");
 				const outcomeLbl = document.getElementById("cvOutcomeLabel");
 				const outcomeSel = document.getElementById("cvOutcomeSelect");
-				if (typeInp) typeInp.value = t;
+
 				if (callBtn) {
 					callBtn.className = t === "Calling" ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
 				}
@@ -31144,7 +31234,25 @@ ${closingNote}`;
 					visitBtn.className = t === "Visit" ? "btn btn-sm" : "btn btn-outline btn-sm";
 					visitBtn.style.background = t === "Visit" ? "#0f766e" : "";
 					visitBtn.style.color = t === "Visit" ? "#fff" : "";
+					visitBtn.style.borderColor = t === "Visit" ? "#0f766e" : "";
 				}
+				if (viewBtn) {
+					viewBtn.className = t === "View" ? "btn btn-sm" : "btn btn-outline btn-sm";
+					viewBtn.style.background = t === "View" ? "#0369a1" : "";
+					viewBtn.style.color = t === "View" ? "#fff" : "";
+					viewBtn.style.borderColor = t === "View" ? "#0369a1" : "";
+				}
+
+				if (t === "View") {
+					if (formWrap) formWrap.style.display = "none";
+					if (viewWrap) viewWrap.style.display = "block";
+					renderCvModalViewFeedback();
+					return;
+				}
+
+				if (formWrap) formWrap.style.display = "block";
+				if (viewWrap) viewWrap.style.display = "none";
+				if (typeInp) typeInp.value = t;
 				if (outcomeLbl) {
 					outcomeLbl.textContent = t === "Visit" ? "Visit Outcome / Status *" : "Calling Outcome / Status *";
 				}
@@ -31169,6 +31277,11 @@ ${closingNote}`;
 					onSelect: (party) => {
 						const idInp = document.getElementById("cvPartyIdInp");
 						if (idInp) idInp.value = party ? party.id || "" : "";
+						updateCvViewTabBadge();
+						const viewWrap = document.getElementById("cvViewFeedbackWrap");
+						if (viewWrap && viewWrap.style.display !== "none") {
+							renderCvModalViewFeedback();
+						}
 					},
 				});
 				cvPartyAutocompleteReady = true;
@@ -31176,14 +31289,25 @@ ${closingNote}`;
 
 			function openCallVisitModal(type, partyId) {
 				ensureCvPartyAutocomplete();
-				setCvModalType(type || "Calling");
 				const idInp = document.getElementById("cvPartyIdInp");
 				const partyInp = document.getElementById("cvPartyInput");
+				const searchGroup = document.getElementById("cvPartySearchGroup");
+				const fixedBadge = document.getElementById("cvFixedPartyBadge");
 				const dd = document.getElementById("cvPartySuggestions");
 				if (dd) dd.style.display = "none";
 				const targetParty = partyId ? (state.parties || []).find((p) => String(p.id) === String(partyId)) : null;
 				if (idInp) idInp.value = targetParty ? targetParty.id : "";
 				if (partyInp) partyInp.value = targetParty ? targetParty.name || "" : "";
+				if (targetParty) {
+					if (searchGroup) searchGroup.style.display = "none";
+					if (fixedBadge) {
+						fixedBadge.style.display = "block";
+						fixedBadge.innerHTML = `🏢 ${pdEsc(targetParty.name || "")}${targetParty.area ? ` <span style="font-weight:500;color:#64748b;font-size:0.8rem;">• ${pdEsc(targetParty.area)}</span>` : ""}`;
+					}
+				} else {
+					if (searchGroup) searchGroup.style.display = "block";
+					if (fixedBadge) fixedBadge.style.display = "none";
+				}
 				const notesInp = document.getElementById("cvNotesInp");
 				const expInp = document.getElementById("cvExpectedOrderInp");
 				const payDateInp = document.getElementById("cvPaymentDateInp");
@@ -31194,6 +31318,8 @@ ${closingNote}`;
 				if (payDateInp) payDateInp.value = "";
 				if (payAmtInp) payAmtInp.value = "";
 				if (folDateInp) folDateInp.value = "";
+				updateCvViewTabBadge();
+				setCvModalType(type || "Calling");
 				openModal("callVisitLogModal");
 			}
 
