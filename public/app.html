@@ -5515,6 +5515,7 @@
 										<th class="text-center">GST</th>
 										<th class="text-right">Opening</th>
 										<th class="text-right">Inward</th>
+										<th class="text-right" title="Good Condition Sales Returns Added to Stock">Return (+)</th>
 										<th class="text-right">Booked</th>
 										<th class="text-right">Dispatched</th>
 										<th class="text-right">Physical</th>
@@ -20833,7 +20834,7 @@
 				const stockLimit = resolveErpPageLimit("stock", `${activeCompany}|${q}|${filter}`);
 				const visibleStockList = list.slice(0, stockLimit);
 				const stockPaginationRow = list.length > visibleStockList.length
-					? `<tr><td colspan="13" style="padding:8px;">${buildPaginationBarHtml("stock", visibleStockList.length, list.length, "items")}</td></tr>`
+					? `<tr><td colspan="14" style="padding:8px;">${buildPaginationBarHtml("stock", visibleStockList.length, list.length, "items")}</td></tr>`
 					: "";
 				document.getElementById("stockTableBody").innerHTML = visibleStockList
 					.map((p) => {
@@ -20851,6 +20852,7 @@
             <td class="text-center">${p.gst != null ? p.gst : 18}%</td>
             <td class="text-right">${p.openingStock || 0}</td>
             <td class="text-right">${p.inwardStock || 0}</td>
+            <td class="text-right" style="color:${Number(p.returnedGood || 0) > 0 ? "#0f766e;font-weight:700" : "inherit"}">${p.returnedGood || 0}</td>
             <td class="text-right">${p.bookedStock || 0}</td>
             <td class="text-right">${p.dispatched || 0}</td>
             <td class="text-right font-bold">${p.physical}</td>
@@ -45686,6 +45688,7 @@ Thank you for your business!`;
 							"GST %": Number(p.gst || 18),
 							Opening: Number(p.openingStock || 0),
 							Inward: Number(p.inwardStock || 0),
+							Return: Number(p.returnedGood || 0),
 							Booked: Number(p.bookedStock || 0),
 							Dispatched: Number(p.dispatched || 0),
 							Physical: Number(p.physical || 0),
@@ -45708,6 +45711,7 @@ Thank you for your business!`;
 						<th class="text-right">Rate (₹)</th>
 						<th class="text-right">Open</th>
 						<th class="text-right">Inward</th>
+						<th class="text-right">Return</th>
 						<th class="text-right">Booked</th>
 						<th class="text-right">Disp</th>
 						<th class="text-right">Physical</th>
@@ -45718,7 +45722,7 @@ Thank you for your business!`;
 
 					tbody.innerHTML =
 						lastReportExportRows.length === 0
-							? `<tr><td colspan="11" class="text-center" style="padding:20px;color:var(--muted);">No stock items found.</td></tr>`
+							? `<tr><td colspan="12" class="text-center" style="padding:20px;color:var(--muted);">No stock items found.</td></tr>`
 							: lastReportExportRows
 									.map((r) => {
 										const pill =
@@ -45733,6 +45737,7 @@ Thank you for your business!`;
 											<td class="text-right">${fmtINR(r["Rate (₹)"])}</td>
 											<td class="text-right">${r.Opening}</td>
 											<td class="text-right">${r.Inward}</td>
+											<td class="text-right" style="color:${r.Return > 0 ? "#0f766e;font-weight:700;" : "inherit"}">${r.Return}</td>
 											<td class="text-right">${r.Booked}</td>
 											<td class="text-right">${r.Dispatched}</td>
 											<td class="text-right font-bold">${r.Physical}</td>
@@ -45746,7 +45751,7 @@ Thank you for your business!`;
 					tfoot.innerHTML =
 						items.length > 0
 							? `<tr style="background:#f1f5f9;font-weight:800;">
-								<td colspan="7" class="text-right">TOTAL (${items.length} Items)</td>
+								<td colspan="8" class="text-right">TOTAL (${items.length} Items)</td>
 								<td class="text-right">${sumPhys}</td>
 								<td class="text-right" style="color:#15803d;">${sumAvail}</td>
 								<td class="text-right">${fmtINR(sumVal)}</td>
