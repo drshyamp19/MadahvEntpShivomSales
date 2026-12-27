@@ -14,14 +14,17 @@ import {
 import {
 	buildAutoChequeAlertId,
 	buildAutoDailyReportId,
+	buildAutoFollowupAlertId,
 	buildChequeAlertChatRecord,
 	buildDailyBotChatRecord,
+	buildFollowupAlertChatRecord,
 	buildNightClosingBotChatRecords,
 	buildTargetedChequePushPlans,
 	type DailyBotReportType,
 	doesTokenMatchCollector,
 	type FcmTokenEntry,
 	getDueTodayAndOverdueCheques,
+	getPendingFollowupsForDate,
 	getTomorrowUndepositedCheques,
 	isOwnerOrAccountantStaffName,
 	resolveScheduledReportType,
@@ -287,6 +290,98 @@ async function getMergedFcmTokenEntries(): Promise<FcmTokenEntry[]> {
 		}
 	}
 	return Array.from(byToken.values());
+}
+
+async function runScheduledFollowupAlerts(
+	mode: "morning" | "evening",
+	timestampMs: number,
+): Promise<{
+	mode: "morning" | "evening";
+	istDateStr: string;
+	alertedCompanies: CompanyKey[];
+	pushSentCount: number;
+	skipped: CompanyKey[];
+}> {
+	const istDateStr = toIstDateStr(timestampMs);
+	const targets: CompanyKey[] = ["MADHAV", "SHIVOM"];
+	const actor = "🤖 ERP BOT";
+	const alertedCompanies: CompanyKey[] = [];
+	const skipped: CompanyKey[] = [];
+	let pushSentCount = 0;
+
+	let tokenEntries: FcmTokenEntry[] = [];
+	try {
+		tokenEntries = await getMergedFcmTokenEntries();
+	} catch (err) {
+		console.error("Failed to load FCM token entries for followup alert:", err);
+	}
+
+	for (let i = 0; i < targets.length; i++) {
+		const co = targets[i];
+		const stub = getLedgerStub(co);
+		const snapshot = await stub.getSnapshot(co);
+
+		const expectedId = buildAutoFollowupAlertId(mode, co, istDateStr);
+		const alreadyExists = (snapshot.chatMessages || []).some(
+			(m: ErpRecord) => m && m.id === expectedId,
+		);
+		if (alreadyExists) {
+			skipped.push(co);
+			continue;
+		}
+
+		const chatMsg = buildFollowupAlertChatRecord(snapshot, mode, istDateStr, timestampMs + i);
+		if (!chatMsg) {
+			skipped.push(co);
+			continue;
+		}
+
+		await stub.upsertRecord(co, "chatMessages", chatMsg, actor, true, "System Bot");
+		const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
+		await getLedgerStub(otherCo)
+			.upsertRecord(otherCo, "chatMessages", chatMsg, actor, true, "System Bot")
+			.catch((err: unknown) => {
+				console.error(
+					JSON.stringify({
+						message: "followup_alert_chat_cross_sync_failed",
+						company: co,
+						otherCo,
+						id: chatMsg.id,
+						error: err instanceof Error ? err.message : String(err),
+					}),
+				);
+			});
+
+		alertedCompanies.push(co);
+
+		const coLabel = co === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+		const title =
+			mode === "evening"
+				? `📅 Tomorrow's Follow-ups • ${coLabel}`
+				: `⏰ Today's Follow-ups • ${coLabel}`;
+		const body = chatMsg.text.split("\n").slice(0, 5).join("\n");
+		const uniqueTokens = [...new Set(tokenEntries.map((t) => String(t.token || "").trim()).filter(Boolean))];
+		if (uniqueTokens.length > 0) {
+			await sendFcmPushNotification(uniqueTokens, {
+				title,
+				body,
+				data: {
+					type: "chat",
+					company: co,
+					id: chatMsg.id,
+				},
+			});
+			pushSentCount += uniqueTokens.length;
+		}
+	}
+
+	return {
+		mode,
+		istDateStr,
+		alertedCompanies,
+		pushSentCount,
+		skipped,
+	};
 }
 
 async function runScheduledChequeAlerts(
@@ -2325,9 +2420,10 @@ export default {
 		if (taskKind === "morning_cheque_alert" || taskKind === "evening_cheque_alert") {
 			const alertMode = taskKind === "morning_cheque_alert" ? "morning" : "evening";
 			const alertResult = await runScheduledChequeAlerts(alertMode, scheduledTimeMs);
+			const followupResult = await runScheduledFollowupAlerts(alertMode, scheduledTimeMs);
 			console.log(
 				JSON.stringify({
-					message: "scheduled_cheque_alert",
+					message: "scheduled_cheque_and_followup_alert",
 					cron: controller.cron,
 					taskKind,
 					mode: alertResult.mode,
@@ -2335,6 +2431,9 @@ export default {
 					alertedCompanies: alertResult.alertedCompanies,
 					pushSentCount: alertResult.pushSentCount,
 					skipped: alertResult.skipped,
+					followupAlerted: followupResult.alertedCompanies,
+					followupPushSentCount: followupResult.pushSentCount,
+					followupSkipped: followupResult.skipped,
 				}),
 			);
 			return;

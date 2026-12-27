@@ -2577,3 +2577,100 @@ export function buildTargetedChequePushPlans(options: {
 
 	return plans;
 }
+
+export function buildAutoFollowupAlertId(
+	mode: "morning" | "evening",
+	company: CompanyKey,
+	istDateStr: string,
+): string {
+	return `bot_auto_followup_${mode}_${company}_${istDateStr}`;
+}
+
+export function getPendingFollowupsForDate(
+	snapshot: ErpStateSnapshot,
+	targetDateStr: string,
+): ErpRecord[] {
+	const logs = asArray(snapshot.partyCallLogs);
+	const dueByParty = new Map<string, ErpRecord>();
+	for (const l of logs) {
+		if (!l || !l.partyId) continue;
+		if (recordDateOnly(l.nextFollowupDate) !== targetDateStr) continue;
+		const pid = String(l.partyId);
+		const prev = dueByParty.get(pid);
+		if (!prev || Number(l.createdAt || 0) > Number(prev.createdAt || 0)) {
+			dueByParty.set(pid, l);
+		}
+	}
+	const pending: ErpRecord[] = [];
+	for (const [pid, dueLog] of dueByParty.entries()) {
+		const handledOnTargetDate = logs.some(
+			(other) =>
+				other &&
+				String(other.partyId) === pid &&
+				recordDateOnly(other.date) === targetDateStr &&
+				Number(other.createdAt || 0) > Number(dueLog.createdAt || 0),
+		);
+		if (!handledOnTargetDate) {
+			pending.push(dueLog);
+		}
+	}
+	return pending.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+}
+
+export function buildFollowupAlertChatRecord(
+	snapshot: ErpStateSnapshot,
+	mode: "morning" | "evening",
+	istDateStr: string,
+	timestampMs: number,
+): ChatMessageRecord | null {
+	const co = snapshot.company;
+	const targetDateStr = mode === "evening" ? nextDateStr(istDateStr) : istDateStr;
+	const items = getPendingFollowupsForDate(snapshot, targetDateStr);
+	if (items.length === 0) return null;
+
+	const coLabel = co === "SHIVOM" ? "Shivom Sales" : "Madhav Enterprises";
+	const header =
+		mode === "evening"
+			? `📅 Tomorrow's Scheduled Follow-ups (${items.length}) — ${fmtDateDisplay(targetDateStr)}`
+			: `⏰ Today's Pending Follow-ups (${items.length}) — ${fmtDateDisplay(targetDateStr)}`;
+
+	const lines: string[] = [header, ""];
+	items.forEach((l, idx) => {
+		const pName = asText(l.partyName).trim() || "Party";
+		const pArea = asText(l.partyArea).trim();
+		const outcome = asText(l.outcome).trim() || "-";
+		const staff = asText(l.staffName).trim();
+		const typeIcon = l.type === "Visit" ? "🏪" : "📞";
+		lines.push(
+			`${idx + 1}. ${pName}${pArea ? ` (${pArea})` : ""} — ${typeIcon} ${outcome}${staff ? ` • 👤 ${staff}` : ""}`,
+		);
+		const notes = asText(l.notes).trim().replace(/\s+/g, " ");
+		if (notes) {
+			const preview = notes.length > 100 ? `${notes.slice(0, 97)}...` : notes;
+			lines.push(`   📝 ${preview}`);
+		}
+	});
+
+	return {
+		id: buildAutoFollowupAlertId(mode, co, istDateStr),
+		channel: co,
+		senderId: "ERP_BOT",
+		senderName: coLabel,
+		senderRole: "System Bot",
+		isBot: true,
+		text: lines.join("\n"),
+		metadata: {
+			type: mode === "evening" ? "AUTO_FOLLOWUP_TOMORROW" : "AUTO_FOLLOWUP_TODAY",
+			reportType: mode === "evening" ? "followup_evening" : "followup_morning",
+			tabCategory: "DAILY_REPORTS",
+			ownerOnly: false,
+			ownerAndAccountantOnly: false,
+			date: istDateStr,
+			targetDate: targetDateStr,
+			scheduled: true,
+			company: co,
+		},
+		createdAt: new Date(timestampMs).toISOString(),
+		timestamp: timestampMs,
+	};
+}
