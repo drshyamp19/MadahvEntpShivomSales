@@ -1270,7 +1270,48 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				.toArray();
 			const existing =
 				existingRows.length > 0 ? (JSON.parse(existingRows[0].data) as ErpRecord) : null;
+			if (
+				existing &&
+				(existing.status === "Approved" ||
+					existing.status === "Paid" ||
+					existing.status === "Rejected" ||
+					existing.status === "Salary Advance")
+			) {
+				return {
+					rev: this.getRev(),
+					item,
+					forbidden: true,
+					error: "Approved, Paid, or Rejected expenses cannot be modified by staff.",
+				};
+			}
 			item.status = existing && existing.status ? existing.status : "Pending";
+		}
+
+		// Protect already-processed returnRequests and replacements from non-admin overwrite
+		if ((collection === "returnRequests" || collection === "replacements") && !actorIsAdmin) {
+			const existingRows = this.ctx.storage.sql
+				.exec<RecordRow>(
+					"SELECT data FROM records WHERE collection = ? AND id = ?",
+					collection,
+					id,
+				)
+				.toArray();
+			const existing =
+				existingRows.length > 0 ? (JSON.parse(existingRows[0].data) as ErpRecord) : null;
+			if (
+				existing &&
+				(existing.status === "Approved" ||
+					existing.status === "Rejected" ||
+					existing.status === "Sent to Company" ||
+					existing.status === "Settled")
+			) {
+				return {
+					rev: this.getRev(),
+					item,
+					forbidden: true,
+					error: "Processed return or replacement requests cannot be modified by staff.",
+				};
+			}
 		}
 
 		// For salaryProfiles and salarySlips, only Admin can view, add, or modify
@@ -1347,16 +1388,29 @@ export class ErpLedgerDO extends DurableObject<Env> {
 						upActor.includes("ACCOUNTANT") ||
 						upActor.includes("OWNER") ||
 						upActor.includes("ADMIN")));
-			if (existing && !isOwnerOrAccountant) {
-				if (item.chequeStatus === "Cleared" && existing.chequeStatus !== "Cleared") {
-					item.chequeStatus = existing.chequeStatus;
-					item.chequeLocation = existing.chequeLocation;
+			if (!isOwnerOrAccountant) {
+				if (!existing) {
+					item.chequeStatus = "Pending";
 					delete item.clearedDate;
-				}
-				if (item.chequeLocation === "DEPOSITED_BANK" && existing.chequeLocation !== "DEPOSITED_BANK") {
-					item.chequeLocation = existing.chequeLocation;
+					if (item.chequeLocation === "DEPOSITED_BANK") {
+						item.chequeLocation = "WITH_COLLECTOR";
+					}
 					delete item.chequeDepositedDate;
 					delete item.chequeDepositedBy;
+				} else {
+					if (item.chequeStatus === "Cleared" && existing.chequeStatus !== "Cleared") {
+						item.chequeStatus = existing.chequeStatus;
+						item.chequeLocation = existing.chequeLocation;
+						delete item.clearedDate;
+					}
+					if (item.chequeStatus === "Bounced" && existing.chequeStatus !== "Bounced") {
+						item.chequeStatus = existing.chequeStatus;
+					}
+					if (item.chequeLocation === "DEPOSITED_BANK" && existing.chequeLocation !== "DEPOSITED_BANK") {
+						item.chequeLocation = existing.chequeLocation;
+						delete item.chequeDepositedDate;
+						delete item.chequeDepositedBy;
+					}
 				}
 			}
 		}

@@ -1422,6 +1422,18 @@ export default {
 					return jsonNoStore({ ok: false, error: "Admin or Accountant permission required" }, 403);
 				}
 				if (
+					col === "products" &&
+					!session.isAdmin &&
+					session.role !== "Accountant" &&
+					session.role !== "Manager" &&
+					session.role !== "Co-Owner"
+				) {
+					return jsonNoStore(
+						{ ok: false, error: "Admin, Manager, or Accountant permission required to modify products" },
+						403,
+					);
+				}
+				if (
 					(col === "bankDeposits" || col === "salesReturns") &&
 					!session.isAdmin &&
 					session.role !== "Accountant" &&
