@@ -4898,6 +4898,11 @@
 							<div class="kpi-val" id="kpiCheque" style="color: #1d4ed8">₹0</div>
 							<div class="kpi-sub" id="kpiChequeSub">Cleared: ₹0 | Pending: ₹0</div>
 						</div>
+						<div class="kpi-card green" style="border-top-color: #16a34a">
+							<div class="kpi-label">Total Collection</div>
+							<div class="kpi-val" id="kpiTotalCollection" style="color: #15803d">₹0</div>
+							<div class="kpi-sub" id="kpiTotalCollectionSub">Cash + Bank + Clr Chq</div>
+						</div>
 						<div class="kpi-card red">
 							<div class="kpi-label">Net Party Receivable</div>
 							<div class="kpi-val" id="kpiReceivable">₹0</div>
@@ -20753,6 +20758,16 @@
 				const kpiChequeSubEl = document.getElementById("kpiChequeSub");
 				if (kpiChequeSubEl) {
 					kpiChequeSubEl.textContent = `Cleared: ${fmtINR(chequeClearedAmt)} (${chequeClearedCols.length}) | Pending: ${fmtINR(chequePendingAmt)} (${chequePendingCols.length})`;
+				}
+
+				const totalCollectionAmt = cashCol + bankCol + chequeClearedAmt;
+				const kpiTotalCollectionEl = document.getElementById("kpiTotalCollection");
+				if (kpiTotalCollectionEl) kpiTotalCollectionEl.textContent = fmtINR(totalCollectionAmt);
+				const kpiTotalCollectionSubEl = document.getElementById("kpiTotalCollectionSub");
+				if (kpiTotalCollectionSubEl) {
+					kpiTotalCollectionSubEl.textContent = dateRange.from
+						? `Cash + Bank + Clr Chq (In Period)`
+						: `Cash + Bank + Clr Chq (All Time)`;
 				}
 
 				const kpiReceivableEl = document.getElementById("kpiReceivable");
