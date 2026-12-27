@@ -16666,6 +16666,9 @@
 
 				activeCategory = "ALL";
 				activeArea = "ALL";
+				if (Array.isArray(memoCart)) memoCart = [];
+				if (Array.isArray(retailCart)) retailCart = [];
+				if (Array.isArray(editingOrderItems)) editingOrderItems = [];
 				loadCompanyState();
 				refreshAll();
 				if (typeof renderMobileBottomNav === "function") renderMobileBottomNav();
@@ -22189,6 +22192,11 @@
 						}
 					}
 					if (!confirmDuplicateWithinWindow(_lastOrderSubmit, party, totalAmt, "order")) {
+						if (submitBtn) {
+							submitBtn.disabled = false;
+							submitBtn.innerHTML = "📝 Save &amp; Generate Order Booking Memo";
+							submitBtn.classList.remove("btn-clicked-effect");
+						}
 						return;
 					}
 					const existingDupOrder = findExistingPendingDuplicateOrder(party, ordDate, totalAmt);
@@ -22200,6 +22208,11 @@
 								`⚠️ Duplicate Pending Order Alert!\n\nA Pending order (${dupMemo}) for "${party.name}" of ${fmtINR(totalAmt)} on ${dupDate} already exists.\n\nDo you still want to book another order?`,
 							)
 						) {
+							if (submitBtn) {
+								submitBtn.disabled = false;
+								submitBtn.innerHTML = "📝 Save &amp; Generate Order Booking Memo";
+								submitBtn.classList.remove("btn-clicked-effect");
+							}
 							return;
 						}
 					}
@@ -24581,6 +24594,56 @@ Thank you!`;
 
 				if (!combineDispatchOrderList || combineDispatchOrderList.length === 0) return;
 
+				const stockSnapshot = typeof getComputedStock === "function" ? getComputedStock() : [];
+				const reqByProd = {};
+				combineDispatchOrderList.forEach((ord) => {
+					if (Array.isArray(ord.items) && ord.items.length > 0) {
+						ord.items.forEach((it) => {
+							const rem = Math.max(0, Number(it.qty || 0) - Number(it.dispatchedQty || 0));
+							if (rem <= 0) return;
+							const prodStock = stockSnapshot.find(
+								(p) =>
+									p.id === it.productId ||
+									(it.code && p.code && p.code.trim().toLowerCase() === it.code.trim().toLowerCase()) ||
+									(p.name && it.productName && p.name.trim().toLowerCase() === it.productName.trim().toLowerCase()),
+							);
+							const key = prodStock ? prodStock.id : it.productId || it.productName;
+							if (!reqByProd[key]) {
+								reqByProd[key] = { name: it.productName || key, qty: 0, prodStock };
+							}
+							reqByProd[key].qty += rem;
+						});
+					} else {
+						const rem = Math.max(0, Number(ord.orderQty || 0) - Number(ord.dispatchedQty || 0));
+						if (rem <= 0) return;
+						const prodStock = stockSnapshot.find(
+							(p) =>
+								p.id === ord.productId ||
+								(ord.code && p.code && p.code.trim().toLowerCase() === ord.code.trim().toLowerCase()) ||
+								(p.name && ord.productName && p.name.trim().toLowerCase() === ord.productName.trim().toLowerCase()),
+						);
+						const key = prodStock ? prodStock.id : ord.productId || ord.productName;
+						if (!reqByProd[key]) {
+							reqByProd[key] = { name: ord.productName || key, qty: 0, prodStock };
+						}
+						reqByProd[key].qty += rem;
+					}
+				});
+				const combineStockWarnings = [];
+				Object.values(reqByProd).forEach((entry) => {
+					if (entry.prodStock && entry.qty > Number(entry.prodStock.physical || 0)) {
+						combineStockWarnings.push(
+							`• ${entry.name}: Dispatching ${entry.qty}, Physical Stock is ${entry.prodStock.physical}`,
+						);
+					}
+				});
+				if (combineStockWarnings.length > 0) {
+					alert(
+						`❌ Insufficient Stock — Combined Dispatch Blocked:\n\n${combineStockWarnings.join("\n")}\n\nPlease add Purchase Stock or dispatch individually.`,
+					);
+					return;
+				}
+
 				const dispDate =
 					document.getElementById("combineDispatchDate").value ||
 					getLocalTodayStr();
@@ -24700,7 +24763,12 @@ Thank you!`;
 					const wb = XLSX.utils.book_new();
 					XLSX.utils.book_append_sheet(wb, ws, "Orders Register");
 					const today = getLocalTodayStr();
-					XLSX.writeFile(wb, `Orders_Register_${activeCompany}_${today}.xlsx`);
+					const fileName = `Orders_Register_${activeCompany}_${today}.xlsx`;
+					if (typeof saveWorkbookViaAndroidOrBrowser === "function") {
+						saveWorkbookViaAndroidOrBrowser(wb, fileName);
+					} else {
+						XLSX.writeFile(wb, fileName);
+					}
 					showToast(`📊 Exported ${list.length} orders to Excel (.xlsx).`);
 					return;
 				}
@@ -25155,11 +25223,21 @@ Thank you!`;
 					it.rate = r;
 					it.gst = gstPct;
 					it.isFoc = r === 0;
+					it.dispatchedQty = Math.min(Number(it.dispatchedQty || 0), q);
 					const base = q * r;
-					it.totalAmt =
-						it.isFoc || !isExcl
-							? Number(base.toFixed(2))
-							: Number((base * (1 + gstPct / 100)).toFixed(2));
+					if (it.isFoc) {
+						it.taxableAmt = 0;
+						it.gstAmt = 0;
+						it.totalAmt = 0;
+					} else if (isExcl) {
+						it.taxableAmt = Number(base.toFixed(2));
+						it.gstAmt = Number(((it.taxableAmt * gstPct) / 100).toFixed(2));
+						it.totalAmt = Number((it.taxableAmt + it.gstAmt).toFixed(2));
+					} else {
+						it.totalAmt = Number(base.toFixed(2));
+						it.taxableAmt = gstPct > 0 ? Number((it.totalAmt / (1 + gstPct / 100)).toFixed(2)) : it.totalAmt;
+						it.gstAmt = Number((it.totalAmt - it.taxableAmt).toFixed(2));
+					}
 					totalUnits += q;
 					totalAmount += it.totalAmt;
 				});
@@ -30506,6 +30584,7 @@ ${closingNote}`;
 					document.getElementById("dispatchItemQty_0")
 				) {
 					const plannedAdds = [];
+					const aggDispByProd = {};
 					ord.items.forEach((it, idx) => {
 						const el = document.getElementById(`dispatchItemQty_${idx}`);
 						if (!el || el.disabled) return;
@@ -30519,13 +30598,20 @@ ${closingNote}`;
 									(it.code && p.code && p.code.trim().toLowerCase() === it.code.trim().toLowerCase()) ||
 									(p.name && it.productName && p.name.trim().toLowerCase() === it.productName.trim().toLowerCase()),
 							);
-							if (prodStock && safeAdd > Number(prodStock.physical || 0)) {
-								stockWarnings.push(
-									`• ${it.productName}: Billing ${safeAdd}, Physical Stock is ${prodStock.physical}`,
-								);
+							const key = prodStock ? prodStock.id : it.productId || it.productName;
+							if (!aggDispByProd[key]) {
+								aggDispByProd[key] = { name: it.productName, qty: 0, prodStock };
 							}
+							aggDispByProd[key].qty += safeAdd;
 						}
 						plannedAdds.push({ it, safeAdd });
+					});
+					Object.values(aggDispByProd).forEach((entry) => {
+						if (entry.prodStock && entry.qty > Number(entry.prodStock.physical || 0)) {
+							stockWarnings.push(
+								`• ${entry.name}: Billing ${entry.qty}, Physical Stock is ${entry.prodStock.physical}`,
+							);
+						}
 					});
 
 					if (stockWarnings.length > 0) {
@@ -34181,6 +34267,7 @@ ${closingNote}`;
 					? []
 					: (state.orders || [])
 							.filter((o) => {
+								if (o.isReplacementDiff) return false;
 								if (o.isRetail && (o.retailBillType === "SIMPLE_MEMO" || o.isGstExcluded === true)) return false;
 								if (getOrderDispatchedAmount(o) <= 0) return false;
 								if (allTime || !selectedMonth) return true;
@@ -36769,6 +36856,8 @@ ${closingNote}`;
 						origInvNo: rep.repNo || "",
 						reason: `Replacement Rate Diff (${rep.repNo}: ${rep.defectiveProductName} → ${rep.newProductName})`,
 					});
+					cnRec.isReplacementDiff = true;
+					cnRec.replacementId = rep.id;
 					if (!state.salesReturns) state.salesReturns = [];
 					await saveRecord("salesReturns", cnRec);
 					updates.creditNoteId = cnRec.id;
@@ -39547,6 +39636,7 @@ Thank you for your business!`;
 				});
 
 				returns.forEach((r) => {
+					if (r.isReplacementDiff || String(r.reason || "").startsWith("Replacement Rate Diff (")) return;
 					const pid = resolveStockProductId(products, r.productId, r.code, r.productName);
 					if (!pid) return;
 					const q = Number(r.qty || 0);
@@ -47894,13 +47984,13 @@ Thank you for your business!`;
 							inum: g.officialInvNo || (g.ord && (g.ord.invoiceNo || g.ord.memoNo || g.ord.id)) || "",
 							idt: fmtGstnDate((g.ord && (g.ord.dispatchDate || g.ord.date)) || ""),
 							val: r2(g.roundedGrandTotal),
-							pos: g.supply.posStateCode || co.stateCode || "27",
+							pos: g.supply.stateCode || co.stateCode || "27",
 							rchrg: "N",
 							inv_typ: "R",
 							itms,
 						});
 					} else {
-						const pos = g.supply.posStateCode || co.stateCode || "27";
+						const pos = g.supply.stateCode || co.stateCode || "27";
 						const sply_ty = g.supply.isInterState ? "INTER" : "INTRA";
 						Object.values(byRate).forEach((r) => {
 							const k = `${pos}|${r.rt}|${sply_ty}`;
@@ -47953,7 +48043,7 @@ Thank you for your business!`;
 					} else {
 						const p = (state.parties || []).find((x) => x.id === r.partyId) || {};
 						const supInfo = getPartySupplyInfo(p);
-						const pos = supInfo.posStateCode || co.stateCode || "27";
+						const pos = supInfo.stateCode || co.stateCode || "27";
 						const sply_ty = supInfo.isInterState || retIgst > 0 ? "INTER" : "INTRA";
 						const k = `${pos}|${retGstPct}|${sply_ty}`;
 						if (!b2csMap[k]) b2csMap[k] = { sply_ty, rt: retGstPct, typ: "OE", pos, txval: 0, camt: 0, samt: 0, iamt: 0, csamt: 0 };
@@ -49134,6 +49224,10 @@ Thank you for your business!`;
 				if (!isAdminLoggedIn) return;
 				if (!confirm("Delete this salary slip?")) return;
 				await deleteRecord("salarySlips", id);
+				const linkedExpId = "exp-sal-" + id;
+				if ((state.expenses || []).some((e) => e.id === linkedExpId)) {
+					await deleteRecord("expenses", linkedExpId);
+				}
 				showToast("Salary slip moved to Trash");
 				renderSavedSalarySlipsTable();
 			}

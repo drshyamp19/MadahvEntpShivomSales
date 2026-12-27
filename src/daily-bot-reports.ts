@@ -348,12 +348,26 @@ function _computeBankAccountBalances(
 	}
 
 	for (const e of asArray(snapshot.expenses)) {
+		const isSal = String(e.id || "").startsWith("exp-sal-") || e.category === "Staff Salary";
+		const expMode =
+			e.mode ||
+			(String(e.paymentMode || "").toUpperCase().includes("CASH") ? "Cash" : e.paymentMode ? "Bank" : "");
 		if (
-			e.mode === "Bank" &&
-			(e.status === "Paid" || e.status === "Salary Advance" || !e.status)
+			expMode === "Bank" &&
+			(e.status === "Paid" || e.status === "Salary Advance" || !e.status || (isSal && e.status === "Approved"))
 		) {
 			const aid = normalizeBankAccountId(e.bankAccount || defaultAccId, co);
 			if (aid in totals) totals[aid] -= Number(e.amount || 0);
+		}
+	}
+
+	for (const k of asArray(snapshot.pettyCashKmLogs)) {
+		if (k.mode === "Bank" && (k.entryType === "advance" || k.status === "Paid")) {
+			const amt = k.entryType === "advance" ? Number(k.amount || 0) : Number(k.netPaid ?? k.amount ?? 0);
+			if (amt > 0) {
+				const aid = normalizeBankAccountId(k.bankAccount || defaultAccId, co);
+				if (aid in totals) totals[aid] -= amt;
+			}
 		}
 	}
 
@@ -1180,11 +1194,25 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 
 	const defaultAccId = co === "SHIVOM" ? "ROSHAN" : "IOB";
 
-	// Expenses & Petrol KM today
-	const dayExps = asArray(snapshot.expenses).filter((e) => recordDateOnly(e.date) === istDateStr);
-	const pettyExpsToday = dayExps.filter((e) => e.mode === "PettyCash" || e.mode === "Cash");
+	// Expenses & Petrol KM today (exclude Pending/Rejected/Cancelled and confidential Salary Advance)
+	const dayExps = asArray(snapshot.expenses).filter(
+		(e) =>
+			recordDateOnly(e.date) === istDateStr &&
+			e.status !== "Pending" &&
+			e.status !== "Rejected" &&
+			e.status !== "Cancelled" &&
+			e.status !== "Salary Advance" &&
+			e.category !== "Staff Salary / Advance",
+	);
+	const getExpMode = (e: ErpRecord) =>
+		e.mode ||
+		(String(e.paymentMode || "").toUpperCase().includes("CASH") ? "Cash" : e.paymentMode ? "Bank" : "");
+	const pettyExpsToday = dayExps.filter((e) => {
+		const m = getExpMode(e);
+		return m === "PettyCash" || m === "Cash";
+	});
 	const pettyExpsTodayAmt = pettyExpsToday.reduce((s, e) => s + Number(e.amount || 0), 0);
-	const bankExpsToday = dayExps.filter((e) => e.mode === "Bank");
+	const bankExpsToday = dayExps.filter((e) => getExpMode(e) === "Bank");
 	const bankExpsTodayAmt = bankExpsToday.reduce((s, e) => s + Number(e.amount || 0), 0);
 	const bankExpAccLabels = Array.from(
 		new Set(bankExpsToday.map((e) => getCompactBankLabel(e.bankAccount || defaultAccId, co))),
@@ -1268,7 +1296,7 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 }
 
 function getDefaultBankDepositAccount(company: CompanyKey): string {
-	return company === "SHIVOM" ? "SAVITA" : "IOB";
+	return company === "SHIVOM" ? "ROSHAN" : "IOB";
 }
 
 interface StaffEodDef {
@@ -1448,11 +1476,7 @@ export function computePrashikCashFlowForDate(
 			continue;
 		}
 		if (src.includes("GOPAL")) {
-			if (d === istDateStr) {
-				bankDepositsToday += amt;
-				const acc = normalizeBankAccountId(b.depositAccount || defaultDepositAcc, co) || defaultDepositAcc;
-				bankDepositsByAcc[acc] = (bankDepositsByAcc[acc] || 0) + amt;
-			}
+			// Gopal's direct bank deposit never entered Prashik's cash box
 			continue;
 		}
 		if (d && d < istDateStr) {
@@ -1930,12 +1954,26 @@ export function buildDipaliOfficeEodReport(snapshot: ErpStateSnapshot, istDateSt
 			: `   • Dispatch Pending (Unbilled): Nil`,
 	];
 
-	const dayExps = asArray(snapshot.expenses).filter((e) => recordDateOnly(e.date) === istDateStr);
+	const dayExps = asArray(snapshot.expenses).filter(
+		(e) =>
+			recordDateOnly(e.date) === istDateStr &&
+			e.status !== "Pending" &&
+			e.status !== "Rejected" &&
+			e.status !== "Cancelled" &&
+			e.status !== "Salary Advance" &&
+			e.category !== "Staff Salary / Advance",
+	);
+	const getDipaliExpMode = (e: ErpRecord) =>
+		e.mode ||
+		(String(e.paymentMode || "").toUpperCase().includes("CASH") ? "Cash" : e.paymentMode ? "Bank" : "");
 	const pettyExpAmt = dayExps
-		.filter((e) => e.mode === "PettyCash" || e.mode === "Cash")
+		.filter((e) => {
+			const m = getDipaliExpMode(e);
+			return m === "PettyCash" || m === "Cash";
+		})
 		.reduce((s, e) => s + Number(e.amount || 0), 0);
 	const bankExpAmt = dayExps
-		.filter((e) => e.mode === "Bank")
+		.filter((e) => getDipaliExpMode(e) === "Bank")
 		.reduce((s, e) => s + Number(e.amount || 0), 0);
 	const dayKmLogs = asArray(snapshot.pettyCashKmLogs).filter(
 		(k) => recordDateOnly(k.date) === istDateStr && k.entryType !== "advance",

@@ -17,6 +17,10 @@ function isOrderInactive(o) {
 	return st === "cancelled" || st === "canceled" || st === "deleted" || st === "void";
 }
 
+function getIstDateString(date = new Date()) {
+	return new Date(date.getTime() + 330 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 function isCollectionValidForTotals(c) {
 	if (!c || c.deleted === true || c.isDeleted === true) return false;
 	const st = String(c.status || "").trim().toLowerCase();
@@ -227,8 +231,8 @@ export function computeStockForState(st) {
 }
 
 export function computePartiesForState(st, coCode = "MADHAV") {
-	const now = new Date();
-	const refDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+	const istTodayStr = getIstDateString();
+	const refDate = new Date(`${istTodayStr}T00:00:00`);
 	const parties = ((st && st.parties) || []).filter((p) => p && p.deleted !== true);
 	const orders = ((st && st.orders) || []).filter((o) => !isOrderInactive(o));
 	const collections = ((st && st.collections) || []).filter((c) => isCollectionValidForTotals(c));
@@ -247,7 +251,9 @@ export function computePartiesForState(st, coCode = "MADHAV") {
 		);
 
 		const partyCols = collections.filter(matchesParty);
-		const totalPaid = partyCols.reduce((s, c) => s + Number(c.amount || 0), 0);
+		const totalPaid = partyCols
+			.filter((c) => !(c.mode === "Cheque" && c.chequeStatus === "Cleared" && c.alreadyAdjustedInOutstanding))
+			.reduce((s, c) => s + Number(c.amount || 0), 0);
 
 		const partyReturns = salesReturns.filter(matchesParty);
 		const totalReturns = partyReturns.reduce((s, r) => s + Number(r.totalCreditAmt || 0), 0);
@@ -294,7 +300,7 @@ export function computePartiesForState(st, coCode = "MADHAV") {
 			}
 		}
 
-		const agingDateStr = oldestUnpaidDateStr || lastDateStr;
+		const agingDateStr = String(oldestUnpaidDateStr || lastDateStr || "").slice(0, 10);
 		let pendingDays = 0;
 		if (netBalance > 0 && agingDateStr) {
 			const d1 = new Date(`${agingDateStr}T00:00:00`);
@@ -343,7 +349,7 @@ function makeSheet(rows, emptyMessage = "No records available for this section."
 }
 
 export function buildBackupWorkbook(backupPayload) {
-	const todayStr = new Date().toISOString().slice(0, 10);
+	const todayStr = getIstDateString();
 	const companiesObj = (backupPayload && backupPayload.companies) || {};
 	const coCodes = ["MADHAV", "SHIVOM"].filter((c) => Boolean(companiesObj[c]));
 
@@ -675,10 +681,10 @@ export function buildBackupWorkbook(backupPayload) {
 		}
 
 		for (const t of coState.trash || []) {
-			const orig = t.item || t.record || t;
+			const orig = t.data || t.item || t.record || t;
 			trashRows.push({
 				Company: coCode,
-				"Source Collection": t.collection || t.sourceCollection || "-",
+				"Source Collection": t.originalCollection || t.collection || t.sourceCollection || "-",
 				"Original ID": t.originalId || orig.id || t.id || "",
 				"Date / Deleted At": t.deletedAt || orig.date || "",
 				"Ref / Bill No": orig.memoNo || orig.billNo || orig.receiptNo || orig.dnNo || "-",
