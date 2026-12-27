@@ -45500,16 +45500,70 @@ Thank you for your business!`;
 						totOrdQty = 0,
 						totDispQty = 0;
 
+					const hasItemSearchMatch = Boolean(q) && orders.some((o) => {
+						const billMatch =
+							(o.partyName || "").toLowerCase().includes(q) ||
+							(o.memoNo || "").toLowerCase().includes(q) ||
+							(o.invoiceNo || "").toLowerCase().includes(q) ||
+							(o.salespersonName || "").toLowerCase().includes(q);
+						if (billMatch) return false;
+						if (Array.isArray(o.items) && o.items.length > 0) {
+							return o.items.some((it) => (it.productName || "").toLowerCase().includes(q));
+						}
+						return (o.productName || "").toLowerCase().includes(q);
+					});
+
 					lastReportExportRows = orders.map((o) => {
-						const ordQ = Number(o.orderQty || 0);
-						const dispQ = Number(o.dispatchedQty || 0);
-						const bookedAmt = Number(o.totalAmt || ordQ * Number(o.rate || 0) || 0);
-						const dispAmt = Number(getOrderDispatchedAmount(o) || 0);
-						const st = dispQ === 0 ? "Pending" : dispQ < ordQ ? "Partial" : "Dispatched";
-						const itemsTxt =
+						const fullOrdQ = Number(o.orderQty || 0);
+						const fullDispQ = Number(o.dispatchedQty || 0);
+						const fullBookedAmt = Number(o.totalAmt || fullOrdQ * Number(o.rate || 0) || 0);
+						const fullDispAmt = Number(getOrderDispatchedAmount(o) || 0);
+						const st = fullDispQ === 0 ? "Pending" : fullDispQ < fullOrdQ ? "Partial" : "Dispatched";
+						const fullItemsTxt =
 							Array.isArray(o.items) && o.items.length > 0
 								? o.items.map((it) => `${it.productName} (${it.qty})`).join(", ")
-								: `${o.productName || "-"} (${ordQ})`;
+								: `${o.productName || "-"} (${fullOrdQ})`;
+
+						let ordQ = fullOrdQ;
+						let dispQ = fullDispQ;
+						let bookedAmt = fullBookedAmt;
+						let dispAmt = fullDispAmt;
+						let itemsTxt = fullItemsTxt;
+						let isPartialItemScope = false;
+
+						if (hasItemSearchMatch && Array.isArray(o.items) && o.items.length > 0) {
+							const matchedItems = o.items.filter((it) => (it.productName || "").toLowerCase().includes(q));
+							if (matchedItems.length > 0 && matchedItems.length < o.items.length) {
+								isPartialItemScope = true;
+								const anyItemDisp = o.items.some((it) => Number(it.dispatchedQty || 0) > 0);
+								const isExcl = o.gstPricingMode === "exclusive";
+								ordQ = 0;
+								dispQ = 0;
+								bookedAmt = 0;
+								dispAmt = 0;
+								matchedItems.forEach((it) => {
+									const iq = Number(it.qty || 0);
+									const idq = anyItemDisp
+										? Number(it.dispatchedQty || 0)
+										: fullDispQ >= fullOrdQ && fullOrdQ > 0
+											? iq
+											: 0;
+									let iTot = 0;
+									if (it.totalAmt != null) {
+										iTot = Number(it.totalAmt);
+									} else {
+										const base = iq * Number(it.rate || 0);
+										const gstPct = Number(it.gst != null && it.gst !== "" ? it.gst : o.gst != null && o.gst !== "" ? o.gst : 18);
+										iTot = isExcl && Number(it.rate || 0) > 0 ? base * (1 + gstPct / 100) : base;
+									}
+									ordQ += iq;
+									dispQ += idq;
+									bookedAmt += iTot;
+									dispAmt += iq > 0 ? (idq / iq) * iTot : 0;
+								});
+								itemsTxt = matchedItems.map((it) => `${it.productName} (${it.qty})`).join(", ");
+							}
+						}
 
 						totBooked += bookedAmt;
 						totDisp += dispAmt;
@@ -45522,6 +45576,9 @@ Thank you for your business!`;
 							"Party Name": o.partyName || "",
 							Salesperson: o.salespersonName || "",
 							Items: itemsTxt,
+							_fullItemsTxt: isPartialItemScope ? fullItemsTxt : "",
+							_fullDispAmt: isPartialItemScope ? fullDispAmt : null,
+							_isFoc: bookedAmt === 0 && dispAmt === 0,
 							"Ord Qty": ordQ,
 							"Disp Qty": dispQ,
 							"Booked Amt (₹)": Number(bookedAmt.toFixed(2)),
@@ -45531,9 +45588,9 @@ Thank you for your business!`;
 					});
 
 					renderReportKpis([
-						{ label: "Total Orders / Bills", val: orders.length, sub: `Qty: ${totOrdQty} booked` },
-						{ label: "Total Booked Sale", val: fmtINR(totBooked), sub: "Gross order value", cls: "teal" },
-						{ label: "Dispatched Sale", val: fmtINR(totDisp), sub: `Qty: ${totDispQty} dispatched`, cls: "green" },
+						{ label: hasItemSearchMatch ? `Orders with "${q}"` : "Total Orders / Bills", val: orders.length, sub: `Qty: ${totOrdQty} booked` },
+						{ label: hasItemSearchMatch ? "Matched Item Booked" : "Total Booked Sale", val: fmtINR(totBooked), sub: hasItemSearchMatch ? "Searched item value only" : "Gross order value", cls: "teal" },
+						{ label: hasItemSearchMatch ? "Matched Item Dispatched" : "Dispatched Sale", val: fmtINR(totDisp), sub: `Qty: ${totDispQty} dispatched`, cls: "green" },
 						{
 							label: "Pending Dispatch Value",
 							val: fmtINR(Math.max(0, totBooked - totDisp)),
@@ -45565,11 +45622,17 @@ Thank you for your business!`;
 												: r.Status === "Partial"
 													? "pill-yellow"
 													: "pill-red";
+										const focBadge = r._isFoc
+											? ` <span class="pill" style="background:#fef3c7;color:#92400e;font-size:0.65rem;padding:1px 6px;">FOC / Free</span>`
+											: "";
+										const fullBillSub = r._fullItemsTxt
+											? `<div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">Full Bill: ${escapeHtml(r._fullItemsTxt)} (${fmtINR(r._fullDispAmt)})</div>`
+											: "";
 										return `<tr>
 											<td>${fmtDate(r.Date)}</td>
 											<td class="font-bold">${escapeHtml(r["Memo / Inv No"])}</td>
 											<td><strong>${escapeHtml(r["Party Name"])}</strong><div style="font-size:0.72rem;color:var(--muted);">${escapeHtml(r.Salesperson)}</div></td>
-											<td style="font-size:0.78rem;max-width:260px;">${escapeHtml(r.Items)}</td>
+											<td style="font-size:0.78rem;max-width:260px;">${escapeHtml(r.Items)}${focBadge}${fullBillSub}</td>
 											<td class="text-right">${r["Ord Qty"]}</td>
 											<td class="text-right">${r["Disp Qty"]}</td>
 											<td class="text-right font-bold">${fmtINR(r["Booked Amt (₹)"])}</td>
@@ -46257,7 +46320,14 @@ Thank you for your business!`;
 					return;
 				}
 				const wb = XLSX.utils.book_new();
-				const ws = XLSX.utils.json_to_sheet(lastReportExportRows);
+				const cleanRows = lastReportExportRows.map((row) => {
+					const out = {};
+					Object.keys(row).forEach((k) => {
+						if (!k.startsWith("_")) out[k] = row[k];
+					});
+					return out;
+				});
+				const ws = XLSX.utils.json_to_sheet(cleanRows);
 				const sheetName =
 					activeReportType === "party-sale"
 						? "Party_Summary"
