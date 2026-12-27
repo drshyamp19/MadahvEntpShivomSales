@@ -648,6 +648,27 @@ async function requireSession(request: Request): Promise<SessionTokenPayload | n
 	return verifySessionToken(token, getAuthSecret(env.AUTH_SECRET));
 }
 
+async function isSessionActive(session: SessionTokenPayload, co: CompanyKey): Promise<boolean> {
+	if (session.id === "SP00") return true;
+	const primary = await getLedgerStub(co)
+		.getStaffMemberStatus(session.id, session.mobile)
+		.catch(() => null);
+	if (primary) return primary.active;
+	const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
+	const fallback = await getLedgerStub(otherCo)
+		.getStaffMemberStatus(session.id, session.mobile)
+		.catch(() => null);
+	return fallback ? fallback.active : true;
+}
+
+function deactivatedAccountResponse(): Response {
+	return jsonNoStore(
+		{ ok: false, error: "Account deactivated by Owner" },
+		401,
+		{ "Set-Cookie": "erp_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" },
+	);
+}
+
 export default {
 	async fetch(request: Request, _env?: Env, ctx?: ExecutionContext): Promise<Response> {
 		const url = new URL(request.url);
@@ -934,16 +955,18 @@ export default {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
 				const authCo = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
-				const liveStatus = await getLedgerStub(authCo).getStaffMemberStatus(
+				const otherAuthCo: CompanyKey = authCo === "MADHAV" ? "SHIVOM" : "MADHAV";
+				let liveStatus = await getLedgerStub(authCo).getStaffMemberStatus(
 					session.id,
 					session.mobile,
 				);
+				if (!liveStatus) {
+					liveStatus = await getLedgerStub(otherAuthCo)
+						.getStaffMemberStatus(session.id, session.mobile)
+						.catch(() => null);
+				}
 				if (liveStatus && !liveStatus.active) {
-					return jsonNoStore(
-						{ ok: false, error: "Account deactivated by Owner" },
-						401,
-						{ "Set-Cookie": "erp_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" },
-					);
+					return deactivatedAccountResponse();
 				}
 				const liveUser = liveStatus?.user;
 				const liveRole = liveUser?.role || session.role;
@@ -1285,6 +1308,9 @@ export default {
 					return new Response("Expected Upgrade: websocket", { status: 426 });
 				}
 				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				if (!(await isSessionActive(session, co))) {
+					return new Response("Account deactivated by Owner", { status: 401 });
+				}
 				const doUrl = new URL(request.url);
 				doUrl.searchParams.set("co", co);
 				doUrl.searchParams.set("uid", session.id);
@@ -1313,6 +1339,24 @@ export default {
 						.getChatMessages(otherCo)
 						.catch(() => [] as ErpRecord[]),
 				]);
+				if (session.id !== "SP00") {
+					const cleanMob = String(session.mobile || "").trim();
+					const matchInPrimary = (snapshot.salespersons || []).find(
+						(u) => u.id === session.id || (cleanMob && String(u.mobile || "").trim() === cleanMob),
+					);
+					if (matchInPrimary) {
+						if (matchInPrimary.active === false) {
+							return deactivatedAccountResponse();
+						}
+					} else {
+						const otherStatus = await getLedgerStub(otherCo)
+							.getStaffMemberStatus(session.id, session.mobile)
+							.catch(() => null);
+						if (otherStatus && !otherStatus.active) {
+							return deactivatedAccountResponse();
+						}
+					}
+				}
 				const mergedChatMap = new Map<string, ErpRecord>();
 				for (const m of [...(snapshot.chatMessages || []), ...otherChatMessages]) {
 					if (m && m.id) mergedChatMap.set(String(m.id), m);
@@ -1425,6 +1469,9 @@ export default {
 				}
 
 				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				if (!(await isSessionActive(session, co))) {
+					return deactivatedAccountResponse();
+				}
 				const item = (await request.json().catch(() => null)) as ErpRecord | null;
 				if (!item || !item.id)
 					return jsonNoStore({ ok: false, error: "Record id is required" }, 400);
@@ -1871,6 +1918,9 @@ export default {
 				}
 
 				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				if (!(await isSessionActive(session, co))) {
+					return deactivatedAccountResponse();
+				}
 				const result = await getLedgerStub(co).deleteRecord(
 					co,
 					col,
