@@ -73,9 +73,12 @@ export function fmtDateDisplay(yyyyMmDd: string): string {
 export function fmtINR(value: unknown): string {
 	const num = Number(value || 0);
 	const safe = Number.isFinite(num) ? num : 0;
+	const sign = safe < 0 ? "-" : "";
+	const abs = Math.abs(safe);
 	return (
+		sign +
 		"₹" +
-		safe.toLocaleString("en-IN", {
+		abs.toLocaleString("en-IN", {
 			minimumFractionDigits: 2,
 			maximumFractionDigits: 2,
 		})
@@ -2003,10 +2006,8 @@ export function buildBankPassbookEodReport(
 
 	const dateCredits: Record<string, number> = {};
 	const dateDebits: Record<string, number> = {};
-	const todayCreditsList: Array<{ label: string; amount: number }> = [];
-	const todayDebitsList: Array<{ label: string; amount: number }> = [];
 
-	const addTx = (isCredit: boolean, txDate: string, amt: number, label: string) => {
+	const addTx = (isCredit: boolean, txDate: string, amt: number) => {
 		if (!txDate || txDate > istDateStr || amt <= 0) return;
 		if (txDate < monthStartStr) {
 			monthOpening += isCredit ? amt : -amt;
@@ -2014,10 +2015,8 @@ export function buildBankPassbookEodReport(
 		}
 		if (isCredit) {
 			dateCredits[txDate] = (dateCredits[txDate] || 0) + amt;
-			if (txDate === istDateStr) todayCreditsList.push({ label, amount: amt });
 		} else {
 			dateDebits[txDate] = (dateDebits[txDate] || 0) + amt;
-			if (txDate === istDateStr) todayDebitsList.push({ label, amount: amt });
 		}
 	};
 
@@ -2026,12 +2025,7 @@ export function buildBankPassbookEodReport(
 		if (c.mode === "Bank" || c.mode === "Online" || c.mode === "UPI") {
 			const aid = normalizeBankAccountId(c.depositAccount || defaultAccId, co);
 			if (aid === targetAcc) {
-				addTx(
-					true,
-					recordDateOnly(c.date),
-					amt,
-					`${asText(c.partyName, "Party") || "Party"} (${c.mode})`,
-				);
+				addTx(true, recordDateOnly(c.date), amt);
 			}
 		} else if (c.mode === "Cheque" && c.chequeStatus === "Cleared") {
 			const aid = normalizeBankAccountId(c.depositAccount || defaultAccId, co);
@@ -2040,13 +2034,7 @@ export function buildBankPassbookEodReport(
 					recordDateOnly(c.chequeClearedDate) ||
 					recordDateOnly(c.clearedDate) ||
 					recordDateOnly(c.date);
-				const chqNo = asText(c.chequeNo, "Cheque") || "Cheque";
-				addTx(
-					true,
-					clrDate,
-					amt,
-					`${asText(c.partyName, "Party") || "Party"} (Clr Chq #${chqNo})`,
-				);
+				addTx(true, clrDate, amt);
 			}
 		}
 	}
@@ -2054,19 +2042,34 @@ export function buildBankPassbookEodReport(
 	for (const b of asArray(snapshot.bankDeposits)) {
 		const aid = normalizeBankAccountId(b.depositAccount || defaultDepositAcc, co);
 		if (aid === targetAcc) {
-			addTx(true, recordDateOnly(b.date), Number(b.amount || 0), "Cash Deposit");
+			addTx(true, recordDateOnly(b.date), Number(b.amount || 0));
 		}
 	}
 
 	for (const e of asArray(snapshot.expenses)) {
+		const isSal = String(e.id || "").startsWith("exp-sal-") || e.category === "Staff Salary";
+		const expMode =
+			e.mode ||
+			(String(e.paymentMode || "").toUpperCase().includes("CASH") ? "Cash" : e.paymentMode ? "Bank" : "");
 		if (
-			e.mode === "Bank" &&
-			(e.status === "Paid" || e.status === "Salary Advance" || !e.status)
+			expMode === "Bank" &&
+			(e.status === "Paid" || e.status === "Salary Advance" || !e.status || (isSal && e.status === "Approved"))
 		) {
 			const aid = normalizeBankAccountId(e.bankAccount || defaultAccId, co);
 			if (aid === targetAcc) {
-				const expTitle = asText(e.category || e.title || "Bank Expense", "Bank Expense");
-				addTx(false, recordDateOnly(e.date), Number(e.amount || 0), `${expTitle} (Expense)`);
+				addTx(false, recordDateOnly(e.date), Number(e.amount || 0));
+			}
+		}
+	}
+
+	for (const k of asArray(snapshot.pettyCashKmLogs)) {
+		if (k.mode === "Bank" && (k.entryType === "advance" || k.status === "Paid")) {
+			const amt = k.entryType === "advance" ? Number(k.amount || 0) : Number(k.netPaid ?? k.amount ?? 0);
+			if (amt > 0) {
+				const aid = normalizeBankAccountId(k.bankAccount || defaultAccId, co);
+				if (aid === targetAcc) {
+					addTx(false, recordDateOnly(k.date), amt);
+				}
 			}
 		}
 	}
@@ -2075,8 +2078,7 @@ export function buildBankPassbookEodReport(
 		if (p.mode !== "Cash") {
 			const aid = normalizeBankAccountId(p.bankAccount || defaultAccId, co);
 			if (aid === targetAcc) {
-				const sup = asText(p.supplierName || p.partyName || "Supplier", "Supplier");
-				addTx(false, recordDateOnly(p.date), Number(p.amount || 0), `${sup} (Supplier)`);
+				addTx(false, recordDateOnly(p.date), Number(p.amount || 0));
 			}
 		}
 	}
@@ -2089,10 +2091,10 @@ export function buildBankPassbookEodReport(
 		if (toAcc === fromAcc) continue;
 		const d = recordDateOnly(ct.date);
 		if (toAcc === targetAcc) {
-			addTx(true, d, amt, `Contra In (From ${fromAcc})`);
+			addTx(true, d, amt);
 		}
 		if (fromAcc === targetAcc) {
-			addTx(false, d, amt, `Contra Out (To ${toAcc})`);
+			addTx(false, d, amt);
 		}
 	}
 
@@ -2100,10 +2102,6 @@ export function buildBankPassbookEodReport(
 	const sortedDebitDates = Object.keys(dateDebits).sort();
 	const totalMonthCredits = sortedCreditDates.reduce((s, d) => s + dateCredits[d], 0);
 	const totalMonthDebits = sortedDebitDates.reduce((s, d) => s + dateDebits[d], 0);
-
-	const todayCreditsTotal = todayCreditsList.reduce((s, x) => s + x.amount, 0);
-	const todayDebitsTotal = todayDebitsList.reduce((s, x) => s + x.amount, 0);
-	const todayNet = todayCreditsTotal - todayDebitsTotal;
 
 	const monthPlusOpening = monthOpening + totalMonthCredits;
 	const closingBalance = monthPlusOpening - totalMonthDebits;
@@ -2123,63 +2121,28 @@ export function buildBankPassbookEodReport(
 			? [`• Nil`]
 			: sortedDebitDates.map((d) => `• ${shortDateLabel(d)}: ${fmtINR(dateDebits[d])}`);
 
-	const todayCreditLines =
-		todayCreditsList.length === 0
-			? [`➕ Credits / Collections Today: Nil`]
-			: [
-					`➕ Credits / Collections Today (+${fmtINR(todayCreditsTotal)}):`,
-					...todayCreditsList.map((x, idx) => `   ${idx + 1}. ${x.label} — ${fmtINR(x.amount)}`),
-					`   ➜ Total Credits Today: ${fmtINR(todayCreditsTotal)}`,
-				];
-
-	const todayDebitLines =
-		todayDebitsList.length === 0
-			? [`➖ Debits Today: Nil`]
-			: [
-					`➖ Debits Today (-${fmtINR(todayDebitsTotal)}):`,
-					...todayDebitsList.map((x, idx) => `   ${idx + 1}. ${x.label} — ${fmtINR(x.amount)}`),
-					`   ➜ Total Debits Today: ${fmtINR(todayDebitsTotal)}`,
-				];
-
-	const todayNetStr =
-		todayNet === 0
-			? "Nil"
-			: todayNet > 0
-				? `+${fmtINR(todayNet)}`
-				: `-${fmtINR(Math.abs(todayNet))}`;
-
 	return [
 		`${accLabel} Passbook EOD (9:30 PM)`,
-		`📅 Period: ${fmtDateDisplay(monthStartStr)} to ${fmtDateDisplay(istDateStr)} • 🔒 Owner & Dipali Only`,
+		`📅 Period: ${fmtDateDisplay(monthStartStr)} to ${fmtDateDisplay(istDateStr)}`,
 		``,
 		`💰 Month Opening Balance (${fmtDateDisplay(monthStartStr)}): ${fmtINR(monthOpening)}`,
 		``,
 		`📆 Date-wise Credits (${shortDateLabel(monthStartStr)} – ${fmtDateDisplay(istDateStr)}):`,
 		...creditDateLines,
 		`────────────────────`,
-		`➜ Total Month Credits (In): ${fmtAmtOrNil(totalMonthCredits)}`,
+		`➜ Total Credits in this month (In): ${fmtAmtOrNil(totalMonthCredits)}`,
 		``,
 		`📆 Date-wise Debits (${shortDateLabel(monthStartStr)} – ${fmtDateDisplay(istDateStr)}):`,
 		...debitDateLines,
 		`────────────────────`,
-		`➜ Total Month Debits (Out): ${fmtAmtOrNil(totalMonthDebits)}`,
-		``,
-		`=========================================`,
-		`📌 Today's Details (${fmtDateDisplay(istDateStr)}):`,
-		``,
-		...todayCreditLines,
-		``,
-		...todayDebitLines,
-		``,
-		`────────────────────`,
-		`📊 Today's Net (In − Out): ${todayNetStr}`,
+		`➜ Total Debits in this month (Out): ${fmtAmtOrNil(totalMonthDebits)}`,
 		``,
 		`=========================================`,
 		`🏦 Final Month Closing Summary:`,
-		`• (+) Total Month Credits (In): ${fmtINR(totalMonthCredits)}`,
-		`• (+) Month Opening Balance (${fmtDateDisplay(monthStartStr)}): ${fmtINR(monthOpening)}`,
+		`• Month Opening Balance (${fmtDateDisplay(monthStartStr)}): ${fmtINR(monthOpening)}`,
+		`• (+) Total Credits in this month (In): ${fmtINR(totalMonthCredits)}`,
 		`• (=) Total: ${fmtINR(monthPlusOpening)}`,
-		`• (-) Total Month Debits (Out): ${fmtINR(totalMonthDebits)}`,
+		`• (-) Total Debits in this month (Out): ${fmtINR(totalMonthDebits)}`,
 		`➜ Closing Balance (${fmtDateDisplay(istDateStr)}): ${fmtINR(closingBalance)}`,
 		`=========================================`,
 	].join("\n");

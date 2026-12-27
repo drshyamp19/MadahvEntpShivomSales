@@ -590,12 +590,32 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 
 		shivomSnap.bankDeposits.push({ id: "BD_DEF", date: "2026-12-09", amount: 250 });
 		const savitaPassbook = buildBankPassbookEodReport(shivomSnap, "2026-12-09", "SAVITA");
-		expect(savitaPassbook).toContain("Cash Deposit — ₹250.00");
+		expect(savitaPassbook).toContain("• 09 Dec: ₹250.00");
+		expect(savitaPassbook).toContain("Total Credits in this month (In): ₹250.00");
 		expect(savitaPassbook).toContain("Closing Balance (09 Dec 2026):");
+		expect(savitaPassbook).not.toContain("Owner & Dipali Only");
+		expect(savitaPassbook).not.toContain("Today's Details");
 
 		const prashikPassbook = buildBankPassbookEodReport(shivomSnap, "2026-12-09", "PRASHIK");
-		expect(prashikPassbook).toContain("Total Month Credits (In): Nil");
-		expect(prashikPassbook).toContain("Total Month Debits (Out): Nil");
+		expect(prashikPassbook).toContain("Total Credits in this month (In): Nil");
+		expect(prashikPassbook).toContain("Total Debits in this month (Out): Nil");
+
+		// Negative opening balance formatting and Approved Staff Salary bank expense inclusion
+		shivomSnap.settings.bankOpeningBalances = { PRASHIK: -2409956 };
+		shivomSnap.expenses.push({
+			id: "exp-sal-1",
+			date: "2026-12-03",
+			category: "Staff Salary",
+			amount: 47951,
+			paymentMode: "Bank",
+			bankAccount: "PRASHIK",
+			status: "Approved",
+		});
+		const prashikNegPassbook = buildBankPassbookEodReport(shivomSnap, "2026-12-09", "PRASHIK");
+		expect(prashikNegPassbook).toContain("Month Opening Balance (01 Dec 2026): -₹24,09,956.00");
+		expect(prashikNegPassbook).toContain("• 03 Dec: ₹47,951.00");
+		expect(prashikNegPassbook).toContain("Total Debits in this month (Out): ₹47,951.00");
+		expect(prashikNegPassbook).toContain("Closing Balance (09 Dec 2026): -₹24,57,907.00");
 
 		expect(isOwnerOrAccountantStaffName("SHYAM PIMPLKAR")).toBe(true);
 		expect(isOwnerOrAccountantStaffName("ROSHAN THAKRE")).toBe(true);
