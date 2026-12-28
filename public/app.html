@@ -6176,7 +6176,10 @@
               </div>
 
               <!-- View Switcher: Cards vs Table -->
-              <div style="display:inline-flex;align-items:center;gap:8px;">
+              <div style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-xs order-tab-btn" id="orderTabHold" onclick="setOrderRegisterTab('Hold')" style="font-weight:700;padding:5px 10px;border-radius:8px;background:#ffffff;color:#475569;border:1px solid #e2e8f0;display:inline-flex;align-items:center;gap:4px;" title="View Orders on Hold">
+                  ⏸️ Hold (<span id="countHoldOrders">0</span>)
+                </button>
                 <button type="button" class="btn btn-xs btn-outline order-admin-col" id="btnOrderCardSelectAll" onclick="toggleSelectAllCardOrders()" style="font-weight:700;padding:5px 9px;border-radius:8px;background:#fff;border:1px solid #cbd5e1;display:none;align-items:center;gap:4px;" title="Select/Deselect All Visible Orders">
                   <span>☑️</span> Select All
                 </button>
@@ -13698,6 +13701,44 @@
 			</div>
 		</div>
 
+		<!-- Put Order on Hold Modal -->
+		<div class="modal-backdrop" id="orderHoldModal">
+			<div class="modal" style="max-width: 440px">
+				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 8px">
+					<h3 style="margin: 0; color: #6d28d9; font-size: 1.08rem">⏸️ Put Order on Hold</h3>
+					<button type="button" class="btn btn-sm btn-outline" onclick="closeModal('orderHoldModal')">✕</button>
+				</div>
+				<form id="orderHoldForm" onsubmit="submitOrderHold(event)">
+					<input type="hidden" id="holdOrderId" />
+					<div id="holdOrderInfoBox" style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:10px;margin-bottom:12px;font-size:0.84rem;color:#4c1d95;"></div>
+					<div style="margin-bottom: 10px">
+						<label style="font-size: 0.8rem; font-weight: 700; color: var(--text); display: block; margin-bottom: 4px">Hold Reason (Optional)</label>
+						<input
+							type="text"
+							id="holdOrderReason"
+							maxlength="240"
+							placeholder="e.g. Payment pending / Party told later"
+							style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.88rem;"
+						/>
+						<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+							<button type="button" class="btn btn-xs" style="background:#f1f5f9;border:1px solid #cbd5e1;font-size:0.72rem;" onclick="document.getElementById('holdOrderReason').value='Payment pending'">Payment pending</button>
+							<button type="button" class="btn btn-xs" style="background:#f1f5f9;border:1px solid #cbd5e1;font-size:0.72rem;" onclick="document.getElementById('holdOrderReason').value='Party told later'">Party told later</button>
+							<button type="button" class="btn btn-xs" style="background:#f1f5f9;border:1px solid #cbd5e1;font-size:0.72rem;" onclick="document.getElementById('holdOrderReason').value='Stock wait'">Stock wait</button>
+							<button type="button" class="btn btn-xs" style="background:#f1f5f9;border:1px solid #cbd5e1;font-size:0.72rem;" onclick="document.getElementById('holdOrderReason').value='Rate confirmation'">Rate confirmation</button>
+						</div>
+					</div>
+					<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;font-size:0.76rem;color:#475569;margin-bottom:12px;">
+						• Order will move to the <strong>Hold</strong> sub-tab without being deleted.<br/>
+						• Excluded from <strong>Total Order Booking</strong> until resumed back to Pending.
+					</div>
+					<div style="display: flex; justify-content: flex-end; gap: 8px">
+						<button type="button" class="btn btn-sm btn-outline" onclick="closeModal('orderHoldModal')">Cancel</button>
+						<button type="submit" id="holdOrderSubmitBtn" class="btn btn-sm" style="background:#6d28d9;color:#fff;font-weight:700;">⏸️ Confirm Hold</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
 		<!-- Day-End Closing Summary Modal -->
 		<div class="modal-backdrop" id="dayEndSummaryModal">
 			<div class="modal" style="max-width: 580px; max-height: 90vh; overflow-y: auto">
@@ -20673,8 +20714,8 @@
 					return true;
 				};
 
-				// 2. Filter Orders and Collections according to active Date Range
-				const filtOrders = state.orders.filter((o) => isDateInRange(o.date));
+				// 2. Filter Orders and Collections according to active Date Range (exclude Hold orders from active booking KPIs)
+				const filtOrders = state.orders.filter((o) => !isOrderOnHold(o) && isDateInRange(o.date));
 				const filtDispatchedOrders = state.orders.filter(
 					(o) => getOrderDispatchedAmount(o) > 0 && isDateInRange(o.dispatchDate || o.date),
 				);
@@ -20782,11 +20823,13 @@
 				let spOrdersSource = filtOrders;
 				let spColsSource = filtCols;
 				if (perfAllTime) {
-					spOrdersSource = state.orders;
+					spOrdersSource = state.orders.filter((o) => !isOrderOnHold(o));
 					spColsSource = state.collections;
 				} else if (perfMonth) {
 					// If user manually chose an override month for the scorecard
-					spOrdersSource = state.orders.filter((o) => String(o.date || "").startsWith(perfMonth));
+					spOrdersSource = state.orders.filter(
+						(o) => !isOrderOnHold(o) && String(o.date || "").startsWith(perfMonth),
+					);
 					spColsSource = state.collections.filter((c) =>
 						String(c.date || "").startsWith(perfMonth),
 					);
@@ -20865,7 +20908,7 @@
 						.filter((o) => {
 							if (!o) return false;
 							const regSt = typeof getOrderRegisterStatus === "function" ? getOrderRegisterStatus(o) : (Number(o.dispatchedQty || 0) < Number(o.orderQty || 0) ? "Pending" : "Completed");
-							if (regSt === "Cancelled") return false;
+							if (regSt === "Cancelled" || regSt === "Hold") return false;
 							const dStr = String(o.date || "").slice(0, 10);
 							const isTodayOrYest = dStr === todayYmd || dStr === yestYmd;
 							return isTodayOrYest || regSt === "Pending" || regSt === "ReadyToDispatch";
@@ -22963,9 +23006,25 @@ Thank you!`;
       return effBillDate < READY_TO_DISPATCH_CUTOFF_DATE;
     }
 
+    function isOrderOnHold(o) {
+      return Boolean(o && String(o.status || "").trim().toUpperCase() === "HOLD");
+    }
+
+    function canHoldOrResumeOrder(o) {
+      if (!o) return false;
+      const role = currentStaff && currentStaff.role ? String(currentStaff.role) : "";
+      if (isAdminLoggedIn || role === "Manager" || role === "Co-Owner") return true;
+      if (role === "Salesperson" && typeof isOrderOwnedByCurrentSalesperson === "function") {
+        return isOrderOwnedByCurrentSalesperson(o);
+      }
+      return false;
+    }
+
     function getOrderRegisterStatus(o) {
       if (!o) return "Pending";
-      if (String(o.status || "").toUpperCase() === "CANCELLED") return "Cancelled";
+      const stUpper = String(o.status || "").trim().toUpperCase();
+      if (stUpper === "CANCELLED") return "Cancelled";
+      if (stUpper === "HOLD") return "Hold";
       const ordQ = Number(o.orderQty || 0);
       const dispQ = Number(o.dispatchedQty || 0);
       if (ordQ - dispQ > 0 || (ordQ === 0 && dispQ === 0)) return "Pending";
@@ -22976,11 +23035,12 @@ Thank you!`;
     function setOrderRegisterTab(tab) {
       currentOrderRegisterTab = tab;
       const penBtn = document.getElementById("orderTabPending");
+      const holdBtn = document.getElementById("orderTabHold");
       const readyBtn = document.getElementById("orderTabReady");
       const compBtn = document.getElementById("orderTabCompleted");
       const allBtn = document.getElementById("orderTabAll");
       
-      [penBtn, readyBtn, compBtn, allBtn].forEach(b => {
+      [penBtn, holdBtn, readyBtn, compBtn, allBtn].forEach(b => {
         if (b) {
           b.classList.remove("active");
           b.style.background = "#ffffff";
@@ -22993,7 +23053,7 @@ Thank you!`;
       const activeEl =
         tab === "Pending"
           ? penBtn
-          : (tab === "ReadyToDispatch" ? readyBtn : (tab === "Completed" ? compBtn : allBtn));
+          : (tab === "Hold" ? holdBtn : (tab === "ReadyToDispatch" ? readyBtn : (tab === "Completed" ? compBtn : allBtn)));
       if (activeEl) {
         activeEl.classList.add("active");
         if (tab === "Pending") {
@@ -23001,6 +23061,11 @@ Thank you!`;
           activeEl.style.color = "#c2410c";
           activeEl.style.border = "1.5px solid #f97316";
           activeEl.style.boxShadow = "0 1px 3px rgba(249,115,22,0.15)";
+        } else if (tab === "Hold") {
+          activeEl.style.background = "#f5f3ff";
+          activeEl.style.color = "#6d28d9";
+          activeEl.style.border = "1.5px solid #8b5cf6";
+          activeEl.style.boxShadow = "0 1px 3px rgba(139,92,246,0.18)";
         } else if (tab === "ReadyToDispatch") {
           activeEl.style.background = "#fffbeb";
           activeEl.style.color = "#b45309";
@@ -23193,6 +23258,20 @@ Thank you!`;
         `);
         menu.innerHTML = items.join("");
         return;
+      }
+
+      if (regStatus === "Hold" && canHoldOrResumeOrder(o)) {
+        items.push(`
+          <a href="javascript:void(0)" onclick="resumeOrderFromHold('${o.id}');closeAllOrderMenus();" class="order-menu-item" style="color:#6d28d9;font-weight:700;">
+            <span>▶️</span> <span>Resume to Pending</span>
+          </a>
+        `);
+      } else if (regStatus === "Pending" && canHoldOrResumeOrder(o)) {
+        items.push(`
+          <a href="javascript:void(0)" onclick="openHoldOrderModal('${o.id}');closeAllOrderMenus();" class="order-menu-item" style="color:#6d28d9;font-weight:700;">
+            <span>⏸️</span> <span>Put on Hold</span>
+          </a>
+        `);
       }
 
       if (regStatus === "ReadyToDispatch" && canDispatch) {
@@ -23537,6 +23616,8 @@ Thank you!`;
       let list = allOrders;
       if (currentOrderRegisterTab === "Pending") {
         list = allOrders.filter(o => getOrderRegisterStatus(o) === "Pending");
+      } else if (currentOrderRegisterTab === "Hold") {
+        list = allOrders.filter(o => getOrderRegisterStatus(o) === "Hold");
       } else if (currentOrderRegisterTab === "ReadyToDispatch") {
         list = allOrders.filter(o => getOrderRegisterStatus(o) === "ReadyToDispatch");
       } else if (currentOrderRegisterTab === "Completed") {
@@ -23696,15 +23777,18 @@ Thank you!`;
       // Respect active date range in KPI counters too!
       visibleOrdersForStats = visibleOrdersForStats.filter(o => isOrderInSelectedDateRange(o.date));
 
-      // Compute KPI totals across visible orders
+      // Compute KPI totals across visible orders (exclude CANCELLED and HOLD orders per Option B)
       let pendingVal = 0;
       let dispatchedVal = 0;
       let totalBookedVal = 0;
       let totalPendingCount = 0;
       let totalCompletedCount = 0;
+      let activeStatsCount = 0;
 
       visibleOrdersForStats.forEach(o => {
-        if (String(o.status || "").toUpperCase() === "CANCELLED") return;
+        const stUpper = String(o.status || "").trim().toUpperCase();
+        if (stUpper === "CANCELLED" || stUpper === "HOLD") return;
+        activeStatsCount++;
         const ordQ = Number(o.orderQty || 0);
         const dispQ = Number(o.dispatchedQty || 0);
         const lineTotal = getOrderTotalAmount(o);
@@ -23734,10 +23818,11 @@ Thank you!`;
       if (kpiDispValEl) kpiDispValEl.textContent = fmtINR(dispatchedVal);
       if (kpiDispCntEl) kpiDispCntEl.textContent = totalCompletedCount;
       if (kpiTotValEl) kpiTotValEl.textContent = fmtINR(totalBookedVal);
-      if (kpiTotCntEl) kpiTotCntEl.textContent = visibleOrdersForStats.length;
+      if (kpiTotCntEl) kpiTotCntEl.textContent = activeStatsCount;
 
-      // Update Tab Counter Badges (For Salespersons: Pending, Ready to Dispatch & Dispatched reflect personal orders; All Orders reflects total company orders)
+      // Update Tab Counter Badges (For Salespersons: Pending, Hold, Ready to Dispatch & Dispatched reflect personal orders; All Orders reflects total company orders)
       let myPendingCount = 0;
+      let myHoldCount = 0;
       let myReadyCount = 0;
       let myCompletedOrdersCount = 0;
 
@@ -23750,6 +23835,8 @@ Thank you!`;
         if (regSt === "Cancelled") return;
         if (regSt === "Pending") {
           myPendingCount++;
+        } else if (regSt === "Hold") {
+          myHoldCount++;
         } else if (regSt === "ReadyToDispatch") {
           myReadyCount++;
         } else {
@@ -23759,10 +23846,12 @@ Thank you!`;
 
       const cAllEl = document.getElementById("countAllOrders");
       const cPenEl = document.getElementById("countPendingOrders");
+      const cHoldEl = document.getElementById("countHoldOrders");
       const cReadyEl = document.getElementById("countReadyOrders");
       const cCompEl = document.getElementById("countCompletedOrders");
       if (cAllEl) cAllEl.textContent = allOrders.length;
       if (cPenEl) cPenEl.textContent = myPendingCount;
+      if (cHoldEl) cHoldEl.textContent = myHoldCount;
       if (cReadyEl) cReadyEl.textContent = myReadyCount;
       if (cCompEl) cCompEl.textContent = myCompletedOrdersCount;
 
@@ -23800,12 +23889,15 @@ Thank you!`;
         const pending = Number(o.orderQty || 0) - Number(o.dispatchedQty || 0);
         const regStatus = getOrderRegisterStatus(o);
         const isCancelled = (regStatus === "Cancelled");
+        const isHold = (regStatus === "Hold");
         const isDispatched = Number(o.dispatchedQty || 0) > 0;
         const isBilledReady = (regStatus === "ReadyToDispatch");
         const isCompleted = (regStatus === "Completed");
-        const isPartial = (!isCancelled && pending > 0 && isDispatched);
+        const isPartial = (!isCancelled && !isHold && pending > 0 && isDispatched);
         const st = isCancelled
           ? ["Cancelled", "pill-red"]
+          : isHold
+          ? ["⏸️ On Hold", "pill-gray"]
           : isCompleted
           ? ["Dispatched", "pill-green"]
           : (isBilledReady
@@ -23894,6 +23986,11 @@ Thank you!`;
         if (isCancelled) {
           primaryBtn1 = `<button class="btn btn-sm" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;" onclick="openTaxInvoice('${o.id}')" title="View Cancelled Bill PDF">🧾 Cancelled PDF</button>`;
           primaryBtn2 = `<button class="btn btn-sm" style="background:#f8fafc;color:#475569;border:1px solid #e2e8f0;" onclick="openQuickOrderPreviewModal('${o.id}')" title="Quick Preview">👁️ Preview</button>`;
+        } else if (isHold) {
+          primaryBtn1 = canHoldOrResumeOrder(o)
+            ? `<button class="btn btn-sm" style="background:#f5f3ff;color:#6d28d9;border:1px solid #c4b5fd;font-weight:700;" onclick="resumeOrderFromHold('${o.id}')" title="Resume Order back to Pending">▶️ Resume</button>`
+            : `<button class="btn btn-sm" style="background:#f8fafc;color:#475569;border:1px solid #e2e8f0;" onclick="openQuickOrderPreviewModal('${o.id}')" title="Quick Preview">👁️ Preview</button>`;
+          primaryBtn2 = `<button class="btn btn-whatsapp btn-sm" onclick="sendOrderWhatsApp('${o.id}')" title="Send Order Memo to Party">💬 WhatsApp</button>`;
         } else if (isCompleted) {
           primaryBtn1 = `<button class="btn btn-primary btn-sm" onclick="openTaxInvoice('${o.id}')" title="View Final Tax Invoice Bill">🧾 Bill PDF</button>`;
           primaryBtn2 = `<button class="btn btn-whatsapp btn-sm" onclick="sendInvoiceWhatsAppDirect('${o.id}')" title="Send Bill to Party">💬 Send Bill</button>`;
@@ -23919,6 +24016,8 @@ Thank you!`;
         const isChecked = selectedOrderIds.has(o.id) ? "checked" : "";
         const readyDispatchSubHtml = isCancelled
           ? `<div style="font-size:0.70rem;color:#b91c1c;font-weight:700;margin-top:2px;">🚫 <span style="text-decoration:line-through;">${escapeHtml(o.gstInvoiceNo || o.memoNo || `#${o.orderNo}`)}</span> • Cancelled${o.cancelReason ? ` (${escapeHtml(o.cancelReason)})` : ""}</div>`
+          : isHold
+          ? `<div style="font-size:0.70rem;color:#6d28d9;font-weight:700;margin-top:2px;">⏸️ On Hold${o.holdReason ? `: ${escapeHtml(o.holdReason)}` : ""}${o.heldBy ? ` • by ${escapeHtml(o.heldBy)}` : ""}</div>`
           : isBilledReady
           ? `<div style="font-size:0.70rem;color:#b45309;font-weight:700;margin-top:2px;">🧾 ${o.gstInvoiceNo ? `Bill ${escapeHtml(o.gstInvoiceNo)}` : "Billed"} (${fmtDate(o.billDate || o.dispatchDate || o.date)}) • Goods Pending</div>`
           : (isCompleted && o.actualDispatchDate
@@ -24073,6 +24172,7 @@ Thank you!`;
       const isDispatched = Number(ord.dispatchedQty || 0) > 0;
       const regStatus = getOrderRegisterStatus(ord);
       const isCancelled = (regStatus === "Cancelled");
+      const isHold = (regStatus === "Hold");
       const isBilledReady = (regStatus === "ReadyToDispatch");
       const isCompleted = (regStatus === "Completed");
       const lineTotal = Number(ord.totalAmt || (Number(ord.orderQty || 0) * Number(ord.rate || 0)) || 0);
@@ -24084,6 +24184,9 @@ Thank you!`;
         if (isCancelled) {
           badgeEl.className = "pill pill-red";
           badgeEl.textContent = "Cancelled";
+        } else if (isHold) {
+          badgeEl.className = "pill pill-gray";
+          badgeEl.textContent = ord.holdReason ? `⏸️ On Hold: ${ord.holdReason}` : "⏸️ On Hold";
         } else if (isCompleted) {
           badgeEl.className = "pill pill-green";
           badgeEl.textContent = "Dispatched";
@@ -25311,6 +25414,98 @@ Thank you!`;
 				const ok = await deleteRecord("orders", orderId);
 				if (ok) {
 					showToast(`🗑️ Order Memo #${memoDisplayNo} moved to Trash.`);
+				}
+			}
+
+			function openHoldOrderModal(orderId) {
+				const ord = (state.orders || []).find((o) => o.id === orderId);
+				if (!ord) return;
+				if (!canHoldOrResumeOrder(ord)) {
+					alert("🔒 Only Admin, Manager, or the booking Salesperson can put this order on Hold.");
+					return;
+				}
+				const regSt = getOrderRegisterStatus(ord);
+				if (regSt !== "Pending") {
+					alert("Only Pending orders can be put on Hold.");
+					return;
+				}
+				const memoLabel = ord.memoNo || `#${ord.orderNo}`;
+				const totAmt = getOrderTotalAmount(ord);
+				document.getElementById("holdOrderId").value = ord.id;
+				document.getElementById("holdOrderReason").value = "";
+				document.getElementById("holdOrderInfoBox").innerHTML =
+					`Order: <strong>${escapeHtml(memoLabel)}</strong> | Party: <strong>${escapeHtml(ord.partyName || "-")}</strong> | Amount: <strong>${fmtINR(totAmt)}</strong>`;
+				openModal("orderHoldModal");
+			}
+
+			async function submitOrderHold(e) {
+				if (e) e.preventDefault();
+				const orderId = document.getElementById("holdOrderId").value;
+				const reason = (document.getElementById("holdOrderReason").value || "").trim();
+				const btn = document.getElementById("holdOrderSubmitBtn");
+				if (!orderId) return;
+				if (btn) {
+					btn.disabled = true;
+					btn.textContent = "Saving...";
+				}
+				try {
+					const res = await fetch(`/api/orders/hold?co=${encodeURIComponent(activeCompany)}`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ orderId, hold: true, reason }),
+					});
+					const data = await res.json().catch(() => null);
+					if (!res.ok || !data || !data.ok) {
+						alert((data && data.error) || "Failed to put order on Hold.");
+						return;
+					}
+					if (data.order) {
+						const idx = (state.orders || []).findIndex((o) => o.id === data.order.id);
+						if (idx >= 0) state.orders[idx] = data.order;
+						else state.orders.unshift(data.order);
+					}
+					closeModal("orderHoldModal");
+					refreshAll();
+					const memoLabel = (data.order && (data.order.memoNo || `#${data.order.orderNo}`)) || "";
+					showToast(`⏸️ Order ${memoLabel} moved to Hold.`);
+				} catch (err) {
+					alert("Network error while putting order on Hold.");
+				} finally {
+					if (btn) {
+						btn.disabled = false;
+						btn.textContent = "⏸️ Confirm Hold";
+					}
+				}
+			}
+
+			async function resumeOrderFromHold(orderId) {
+				const ord = (state.orders || []).find((o) => o.id === orderId);
+				if (!ord) return;
+				if (!canHoldOrResumeOrder(ord)) {
+					alert("🔒 Only Admin, Manager, or the booking Salesperson can resume this order.");
+					return;
+				}
+				try {
+					const res = await fetch(`/api/orders/hold?co=${encodeURIComponent(activeCompany)}`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ orderId, hold: false, reason: "" }),
+					});
+					const data = await res.json().catch(() => null);
+					if (!res.ok || !data || !data.ok) {
+						alert((data && data.error) || "Failed to resume order.");
+						return;
+					}
+					if (data.order) {
+						const idx = (state.orders || []).findIndex((o) => o.id === data.order.id);
+						if (idx >= 0) state.orders[idx] = data.order;
+						else state.orders.unshift(data.order);
+					}
+					refreshAll();
+					const memoLabel = (data.order && (data.order.memoNo || `#${data.order.orderNo}`)) || "";
+					showToast(`▶️ Order ${memoLabel} resumed to Pending Orders.`);
+				} catch (err) {
+					alert("Network error while resuming order.");
 				}
 			}
 
@@ -33144,7 +33339,7 @@ ${closingNote}`;
 							: null;
 
 				let dayOrders = (state.orders || []).filter(
-					(o) => o && o.date === dateStr && o.status !== "CANCELLED",
+					(o) => o && o.date === dateStr && o.status !== "CANCELLED" && !isOrderOnHold(o),
 				);
 				if (filterBySpName) {
 					dayOrders = dayOrders.filter((o) =>
@@ -42019,10 +42214,16 @@ Thank you for your business!`;
 					const pendingCount = ordersList.filter(
 						(o) => getOrderRegisterStatus(o) === "Pending",
 					).length;
+					const holdCount = ordersList.filter(
+						(o) => getOrderRegisterStatus(o) === "Hold",
+					).length;
 					const readyCount = ordersList.filter(
 						(o) => getOrderRegisterStatus(o) === "ReadyToDispatch",
 					).length;
-					ordBadge.textContent = readyCount > 0 ? `${pendingCount} Pending · ${readyCount} Ready` : `${pendingCount} Pending`;
+					const ordParts = [`${pendingCount} Pending`];
+					if (readyCount > 0) ordParts.push(`${readyCount} Ready`);
+					if (holdCount > 0) ordParts.push(`${holdCount} Hold`);
+					ordBadge.textContent = ordParts.join(" · ");
 				}
 				const colBadge = document.getElementById("subtabColCountBadge");
 				if (colBadge && state.collections) {

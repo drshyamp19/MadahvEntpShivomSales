@@ -1859,6 +1859,49 @@ export default {
 				return jsonNoStore(result);
 			}
 
+			if (pathname === "/api/orders/hold" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				const body = (await request.json().catch(() => null)) as {
+					orderId?: string;
+					hold?: boolean;
+					reason?: string;
+				} | null;
+				const orderId = String(body?.orderId || "").trim();
+				if (!orderId) {
+					return jsonNoStore({ ok: false, error: "Order id is required" }, 400);
+				}
+				const hold = Boolean(body?.hold);
+				const reason = String(body?.reason || "").trim();
+				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				if (!(await isSessionActive(session, co))) {
+					return deactivatedAccountResponse();
+				}
+				const result = await getLedgerStub(co).setOrderHoldStatus(
+					co,
+					orderId,
+					hold,
+					reason,
+					session.name,
+					session.id || "",
+					session.role || (session.isAdmin ? "Owner" : "Salesperson"),
+					Boolean(session.isAdmin),
+				);
+				if (result.forbidden) {
+					return jsonNoStore(
+						{ ok: false, error: result.error || "Forbidden" },
+						403,
+					);
+				}
+				if (!result.ok) {
+					return jsonNoStore(
+						result,
+						result.error === "Order not found" ? 404 : 400,
+					);
+				}
+				return jsonNoStore(result);
+			}
+
 			if (pathname === "/api/party-edit-requests/decide" && request.method === "POST") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);

@@ -1845,6 +1845,168 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		};
 	}
 
+	async setOrderHoldStatus(
+		company: CompanyKey,
+		orderId: string,
+		hold: boolean,
+		reason: string,
+		actor: string,
+		actorId: string,
+		actorRole: string,
+		actorIsAdmin: boolean,
+	): Promise<{
+		ok: boolean;
+		rev?: number;
+		order?: ErpRecord;
+		error?: string;
+		forbidden?: boolean;
+	}> {
+		const cleanOrderId = String(orderId || "").trim();
+		const cleanReason = String(reason || "").trim().slice(0, 240);
+		if (!cleanOrderId) {
+			return { ok: false, error: "Order id is required" };
+		}
+
+		const rows = this.ctx.storage.sql
+			.exec<RecordRow>(
+				"SELECT data FROM records WHERE collection = 'orders' AND id = ?",
+				cleanOrderId,
+			)
+			.toArray();
+		if (rows.length === 0) {
+			return { ok: false, error: "Order not found" };
+		}
+
+		const existing = JSON.parse(rows[0].data) as ErpRecord;
+		const roleLower = String(actorRole || "").trim().toLowerCase();
+		const isPrivileged =
+			actorIsAdmin ||
+			roleLower === "manager" ||
+			roleLower === "co-owner" ||
+			roleLower === "owner";
+
+		if (!isPrivileged) {
+			if (roleLower !== "salesperson") {
+				return {
+					ok: false,
+					forbidden: true,
+					error: "Only Admin, Manager, or Salesperson (own orders) can hold or resume orders.",
+				};
+			}
+			const existingSpId = asText(existing.salespersonId).trim();
+			const matchesId = Boolean(actorId && existingSpId && existingSpId === actorId);
+			const myName = String(actor || "").trim().toUpperCase();
+			const spName = asText(existing.salespersonName).trim().toUpperCase();
+			const firstName = myName.split(" ")[0] || "";
+			const matchesName =
+				Boolean(myName && spName) &&
+				(spName === myName ||
+					(myName.includes("GOPAL") && spName.includes("GOPAL")) ||
+					((myName.includes("VIKARAM") || myName.includes("VIKRAM")) &&
+						(spName.includes("VIKARAM") || spName.includes("VIKRAM"))) ||
+					(firstName.length >= 3 && spName.includes(firstName)));
+			if (!matchesId && !matchesName) {
+				return {
+					ok: false,
+					forbidden: true,
+					error: "Salespersons can only hold or resume their own orders.",
+				};
+			}
+		}
+
+		const existingStatusUpper = asText(existing.status).trim().toUpperCase();
+		if (existingStatusUpper === "CANCELLED") {
+			return { ok: false, error: "Cancelled orders cannot be put on hold or resumed." };
+		}
+
+		const ordQ = Number(existing.orderQty || 0);
+		const dispQ = Number(existing.dispatchedQty || 0);
+		if (hold) {
+			if (ordQ > 0 && ordQ - dispQ <= 0) {
+				return { ok: false, error: "Dispatched / completed orders cannot be put on hold." };
+			}
+			if (existingStatusUpper === "HOLD") {
+				return { ok: true, rev: this.getRev(), order: existing };
+			}
+		} else {
+			if (existingStatusUpper !== "HOLD") {
+				return { ok: true, rev: this.getRev(), order: existing };
+			}
+		}
+
+		const now = Date.now();
+		const nowIso = new Date(now).toISOString();
+		let updatedOrder: ErpRecord;
+		if (hold) {
+			updatedOrder = {
+				...existing,
+				previousStatusBeforeHold: asText(existing.status || "Pending"),
+				status: "HOLD",
+				holdReason: cleanReason,
+				heldAt: nowIso,
+				heldBy: actor || "Staff",
+				heldById: actorId || "",
+				heldByRole: actorRole || "",
+			};
+		} else {
+			const prevSt = asText(existing.previousStatusBeforeHold).trim();
+			const restoredStatus =
+				prevSt && prevSt.toUpperCase() !== "HOLD" && prevSt.toUpperCase() !== "CANCELLED"
+					? prevSt
+					: dispQ > 0
+						? "Partial"
+						: "Pending";
+			updatedOrder = {
+				...existing,
+				status: restoredStatus,
+				holdReason: "",
+				resumedAt: nowIso,
+				resumedBy: actor || "Staff",
+			};
+		}
+
+		this.ctx.storage.sql.exec(
+			`INSERT INTO records (collection, id, data, updated_at)
+			 VALUES ('orders', ?, ?, ?)
+			 ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+			cleanOrderId,
+			JSON.stringify(updatedOrder),
+			now,
+		);
+
+		const rev = this.bumpRev();
+		this.broadcast({
+			type: "upsert",
+			company,
+			collection: "orders",
+			id: cleanOrderId,
+			item: updatedOrder,
+			rev,
+			actor,
+			ts: now,
+		});
+		const memoLabel = asText(existing.memoNo || existing.orderNo || cleanOrderId);
+		this.appendAuditLog(
+			company,
+			"UPDATE",
+			"orders",
+			cleanOrderId,
+			actor,
+			actorRole || "Staff",
+			hold
+				? `Put Order ${memoLabel} on Hold${cleanReason ? ` (${cleanReason})` : ""}`
+				: `Resumed Order ${memoLabel} from Hold`,
+			existing,
+			updatedOrder,
+		);
+
+		return {
+			ok: true,
+			rev,
+			order: updatedOrder,
+		};
+	}
+
 	async decidePartyEditRequest(
 		company: CompanyKey,
 		reqId: string,

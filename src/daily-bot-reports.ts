@@ -236,11 +236,15 @@ function isOrderCancelled(order: ErpRecord | null | undefined): boolean {
 	return String(order?.status || "").trim().toUpperCase() === "CANCELLED";
 }
 
+function isOrderOnHold(order: ErpRecord | null | undefined): boolean {
+	return String(order?.status || "").trim().toUpperCase() === "HOLD";
+}
+
 function isOrderPendingDispatch(
 	order: ErpRecord,
 	company: CompanyKey,
 ): { pending: boolean; pendingAmt: number } {
-	if (!order || order.isReplacementDiff || isOrderCancelled(order)) {
+	if (!order || order.isReplacementDiff || isOrderCancelled(order) || isOrderOnHold(order)) {
 		return { pending: false, pendingAmt: 0 };
 	}
 	if (order.status === "DISPATCHED") {
@@ -1073,6 +1077,7 @@ export function buildNightClosingReport(snapshot: ErpStateSnapshot, istDateStr: 
 		(o) =>
 			recordDateOnly(o.date) === istDateStr &&
 			!isOrderCancelled(o) &&
+			!isOrderOnHold(o) &&
 			!o.isReplacementDiff,
 	);
 	const bookedOrdersAmt = dayOrders.reduce((s, o) => s + getOrderTotalAmount(o), 0);
@@ -1607,6 +1612,7 @@ export function buildStaffIndividualEodReport(
 		(o) =>
 			recordDateOnly(o.date) === istDateStr &&
 			!isOrderCancelled(o) &&
+			!isOrderOnHold(o) &&
 			!o.isReplacementDiff &&
 			classifyStaffBucket(o.salespersonName) === staffDef.key,
 	);
@@ -1715,6 +1721,7 @@ export function buildStaffIndividualEodReport(
 				d.startsWith(monthPrefix) &&
 				d <= istDateStr &&
 				!isOrderCancelled(o) &&
+				!isOrderOnHold(o) &&
 				!o.isReplacementDiff &&
 				classifyStaffBucket(o.salespersonName) === staffDef.key
 			);
