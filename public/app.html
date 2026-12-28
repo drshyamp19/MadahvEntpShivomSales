@@ -26620,7 +26620,10 @@ Thank you!`;
 					return s + amt;
 				}, 0);
 				const totalCashExpenses = (state.expenses || [])
-					.filter((e) => e.mode === "Cash" && (e.status === "Paid" || e.status === "Salary Advance" || !e.status))
+					.filter((e) => {
+						const isSal = String(e.id || "").startsWith("exp-sal-") || e.category === "Staff Salary";
+						return e.mode === "Cash" && (e.status === "Paid" || e.status === "Salary Advance" || !e.status || (isSal && e.status === "Approved"));
+					})
 					.reduce((s, e) => {
 						const amt = Number(e.amount || 0);
 						addOutBySource(e.cashSource, amt);
@@ -34888,6 +34891,17 @@ ${closingNote}`;
 					};
 				});
 
+				// Deduct Purchase Return Debit Notes from Input Tax Credit (ITC) to match GST Hub
+				(state.debitNotes || [])
+					.filter((dn) => allTime || !selectedMonth || String(dn.date || "").startsWith(selectedMonth))
+					.forEach((dn) => {
+						inTaxable -= Number(dn.taxableAmt || 0);
+						inCgst -= Number(dn.cgstAmt || 0);
+						inSgst -= Number(dn.sgstAmt || 0);
+						inIgst -= Number(dn.igstAmt || 0);
+						inTotalGst -= Number(dn.totalGst || 0);
+					});
+
 				let retTaxable = 0,
 					retCgst = 0,
 					retSgst = 0,
@@ -35230,6 +35244,7 @@ ${closingNote}`;
 					date: dateVal,
 					partyId: party.id,
 					partyName: party.name,
+					partyGstin: supply.gstin || "",
 					origInvNo: origInvNo || "",
 					productId: prod.id,
 					productName: prod.name,
@@ -47787,21 +47802,41 @@ Thank you for your business!`;
 				});
 
 				// 4. Sales, Returns, Purchases, Debit Notes, Stock Valuation
-				let taxableSales = 0, outGst = 0;
+				const hasCompanyGstin = Boolean(
+					typeof COMPANIES !== "undefined" &&
+					COMPANIES[activeCompany] &&
+					COMPANIES[activeCompany].gstin,
+				);
+				let taxableSales = 0, outGst = 0, salesRoundOff = 0;
 				(state.orders || []).filter((o) => upTo(o.dispatchDate || o.date) && getOrderDispatchedAmount(o) > 0).forEach((o) => {
-					const g = computeOrderGstBreakdown(o, { useDispatchedQty: true });
-					taxableSales += g.totalTaxable;
-					outGst += g.totalTax;
+					const dispAmt = getOrderDispatchedAmount(o);
+					const isNonGstDoc = !hasCompanyGstin || (o.isRetail && (o.retailBillType === "SIMPLE_MEMO" || o.isGstExcluded === true)) || o.isReplacementDiff;
+					if (isNonGstDoc) {
+						taxableSales += dispAmt;
+					} else {
+						const g = computeOrderGstBreakdown(o, { useDispatchedQty: true });
+						taxableSales += g.totalTaxable;
+						outGst += g.totalTax;
+						salesRoundOff += dispAmt - (g.totalTaxable + g.totalTax);
+					}
 				});
 				let retTaxable = 0, retGst = 0;
 				(state.salesReturns || []).filter((r) => upTo(r.date)).forEach((r) => {
-					retTaxable += Number(r.taxableAmt != null ? r.taxableAmt : r.totalCreditAmt || 0);
-					retGst += Number(r.totalGst || 0);
+					if (!hasCompanyGstin) {
+						retTaxable += Number(r.totalCreditAmt || 0);
+					} else {
+						retTaxable += Number(r.taxableAmt != null ? r.taxableAmt : r.totalCreditAmt || 0);
+						retGst += Number(r.totalGst || 0);
+					}
 				});
-				let purTaxable = 0, purGst = 0;
+				let purTaxable = 0, purGst = 0, purRoundOff = 0;
 				(state.purchaseBills || []).filter((b) => upTo(b.date)).forEach((b) => {
-					purTaxable += Number(b.taxableAmt != null ? b.taxableAmt : b.totalAmt || 0);
-					purGst += Number(b.totalGst || 0);
+					const pTax = Number(b.taxableAmt != null ? b.taxableAmt : b.totalAmt || 0);
+					const pGst = Number(b.totalGst || 0);
+					const pTot = Number(b.totalAmt || 0);
+					purTaxable += pTax;
+					purGst += pGst;
+					purRoundOff += pTot - (pTax + pGst);
 				});
 				let dnTaxable = 0, dnGst = 0;
 				(state.debitNotes || []).filter((d) => upTo(d.date)).forEach((d) => {
@@ -47812,6 +47847,7 @@ Thank you for your business!`;
 				const netSales = taxableSales - retTaxable;
 				const netPurchases = purTaxable - dnTaxable;
 				const netGstLiability = (outGst - retGst) - (purGst - dnGst);
+				const netRoundOff = Number((salesRoundOff - purRoundOff).toFixed(2));
 
 				// 5. Expenses, Petrol KM Logs & Staff Advances
 				const allKmPaidExpenses = (state.pettyCashKmLogs || [])
@@ -47824,14 +47860,23 @@ Thank you for your business!`;
 					.filter((s) => upTo(s.payDate || (s.month ? s.month + "-28" : "")))
 					.reduce((s, sl) => s + Number(sl.advanceDeduction || 0), 0);
 				const paidExpenses = (state.expenses || [])
-					.filter((e) => upTo(e.date) && e.status !== "Pending" && e.status !== "Salary Advance" && e.category !== "Staff Salary / Advance")
+					.filter((e) => {
+						if (!upTo(e.date)) return false;
+						if (e.status === "Rejected" || e.status === "Pending" || e.status === "Salary Advance" || e.category === "Staff Salary / Advance") return false;
+						const isSal = String(e.id || "").startsWith("exp-sal-") || e.category === "Staff Salary";
+						return e.status === "Paid" || !e.status || (isSal && e.status === "Approved");
+					})
 					.reduce((s, e) => s + Number(e.amount || 0), 0) + allKmPaidExpenses + salaryAdvRecovered;
 				const rawStaffAdvances = (state.expenses || [])
 					.filter((e) => upTo(e.date) && (e.status === "Salary Advance" || e.category === "Staff Salary / Advance"))
 					.reduce((s, e) => s + Number(e.amount || 0), 0);
 				const staffAdvances = Number(Math.max(0, rawStaffAdvances - salaryAdvRecovered).toFixed(2));
 				const pendingStaffClaims = (state.expenses || [])
-					.filter((e) => upTo(e.date) && e.status === "Pending")
+					.filter((e) => {
+						if (!upTo(e.date)) return false;
+						const isSal = String(e.id || "").startsWith("exp-sal-") || e.category === "Staff Salary";
+						return e.status === "Pending" || (e.status === "Approved" && !isSal);
+					})
 					.reduce((s, e) => s + Number(e.amount || 0), 0);
 
 				// Petty Cash (Expense Account) balance as of date
@@ -47874,7 +47919,7 @@ Thank you for your business!`;
 
 				const cogs = openingStockVal + netPurchases - closingStockVal;
 				const grossProfit = netSales - cogs;
-				const netProfit = grossProfit - paidExpenses;
+				const netProfit = grossProfit - paidExpenses + netRoundOff;
 
 				// Trial Balance Rows
 				const tbRows = [
@@ -47887,6 +47932,7 @@ Thank you for your business!`;
 					{ head: "Purchases (Net of Debit Notes)", group: "Direct Expenses", dr: netPurchases >= 0 ? netPurchases : 0, cr: netPurchases < 0 ? Math.abs(netPurchases) : 0 },
 					{ head: "Indirect Business Expenses", group: "Indirect Expenses", dr: paidExpenses, cr: 0 },
 					{ head: "Sales (Net of Credit Notes)", group: "Direct Income", dr: netSales < 0 ? Math.abs(netSales) : 0, cr: netSales >= 0 ? netSales : 0 },
+					...(Math.abs(netRoundOff) >= 0.01 ? [{ head: "Round-Off (Net)", group: "Indirect Income / Expense", dr: netRoundOff < 0 ? Math.abs(netRoundOff) : 0, cr: netRoundOff > 0 ? netRoundOff : 0 }] : []),
 					{ head: "Sundry Creditors (Suppliers)", group: "Current Liabilities", dr: totalCreditors < 0 ? Math.abs(totalCreditors) : 0, cr: Math.max(0, totalCreditors) },
 					{ head: "Net GST Payable / (ITC)", group: "Duties & Taxes", dr: netGstLiability < 0 ? Math.abs(netGstLiability) : 0, cr: netGstLiability >= 0 ? netGstLiability : 0 },
 					{ head: "Pending Staff Reimbursements", group: "Current Liabilities", dr: 0, cr: pendingStaffClaims },
@@ -47915,7 +47961,9 @@ Thank you for your business!`;
 					tbFoot.innerHTML = `<tr style="background:#f1f5f9;font-weight:800;"><td colspan="2">Total</td><td class="text-right">${fmtINR(finalDr)}</td><td class="text-right">${fmtINR(finalCr)}</td></tr>`;
 				}
 				if (tbBadge) {
-					tbBadge.textContent = Math.abs(finalDr - finalCr) < 1 ? "✅ Tallied (Dr = Cr)" : "⚠️ Check Difference";
+					tbBadge.textContent = Math.abs(finalDr - finalCr) < 1
+						? (Math.abs(capDiff) < 1 ? "✅ Tallied (Dr = Cr)" : "✅ Balanced (incl. Opening Capital)")
+						: "⚠️ Check Difference";
 				}
 
 				const pnlBody = document.getElementById("pnlStatementTbody");
@@ -47925,6 +47973,7 @@ Thank you for your business!`;
 						<tr><td>Less: Cost of Goods Sold (Opening ${fmtINR(openingStockVal)} + Net Purchases ${fmtINR(netPurchases)} − Closing Stock ${fmtINR(closingStockVal)})</td><td class="text-right" style="color:#dc2626;">-${fmtINR(cogs)}</td></tr>
 						<tr style="background:#f8fafc;"><td><strong>Gross Profit</strong></td><td class="text-right"><strong>${fmtINR(grossProfit)}</strong></td></tr>
 						<tr><td>Less: Indirect Business Expenses</td><td class="text-right" style="color:#dc2626;">-${fmtINR(paidExpenses)}</td></tr>
+						${Math.abs(netRoundOff) >= 0.01 ? `<tr><td>Round-Off Adjustment (Net)</td><td class="text-right" style="color:${netRoundOff >= 0 ? "#16a34a" : "#dc2626"};">${netRoundOff >= 0 ? "+" : "-"}${fmtINR(Math.abs(netRoundOff))}</td></tr>` : ""}
 						<tr style="background:${netProfit >= 0 ? "#f0fdf4" : "#fef2f2"};"><td><strong>Net Profit / (Loss)</strong></td><td class="text-right" style="font-weight:800;color:${netProfit >= 0 ? "#16a34a" : "#dc2626"};">${fmtINR(netProfit)}</td></tr>
 					`;
 				}
@@ -48111,7 +48160,14 @@ Thank you for your business!`;
 
 				const cdnrByCtin = {};
 				(returns || []).forEach((r) => {
-					const ctin = String(r.partyGstin || "").trim().toUpperCase();
+					const matchedParty = (state.parties || []).find(
+						(x) =>
+							(r.partyId && x.id === r.partyId) ||
+							(x.name && r.partyName && x.name.trim().toUpperCase() === r.partyName.trim().toUpperCase()),
+					) || {};
+					const supInfo = getPartySupplyInfo(matchedParty);
+					const rawCtin = String(r.partyGstin || supInfo.gstin || "").trim().toUpperCase();
+					const ctin = isValidGstin(rawCtin) ? rawCtin : "";
 					const retGstPct = Number(r.gstPct || 0);
 					const retTaxable = Number(r.taxableAmt || 0);
 					const retCgst = Number(r.cgstAmt || 0);
@@ -48136,8 +48192,6 @@ Thank you for your business!`;
 							}],
 						});
 					} else {
-						const p = (state.parties || []).find((x) => x.id === r.partyId) || {};
-						const supInfo = getPartySupplyInfo(p);
 						const pos = supInfo.stateCode || co.stateCode || "27";
 						const sply_ty = supInfo.isInterState || retIgst > 0 ? "INTER" : "INTRA";
 						const k = `${pos}|${retGstPct}|${sply_ty}`;
@@ -48149,14 +48203,15 @@ Thank you for your business!`;
 					}
 					const retHsn = String(r.hsn || "85166000").trim();
 					const hk = `${retHsn}|${retGstPct}`;
-					if (hsnMap[hk]) {
-						hsnMap[hk].qty -= Number(r.qty || 0);
-						hsnMap[hk].val -= retVal;
-						hsnMap[hk].txval -= retTaxable;
-						hsnMap[hk].camt -= retCgst;
-						hsnMap[hk].samt -= retSgst;
-						hsnMap[hk].iamt -= retIgst;
+					if (!hsnMap[hk]) {
+						hsnMap[hk] = { hsn_sc: retHsn, desc: (r.productName || "Goods").slice(0, 30), uqc: "NOS", qty: 0, val: 0, txval: 0, camt: 0, samt: 0, iamt: 0, rt: retGstPct };
 					}
+					hsnMap[hk].qty -= Number(r.qty || 0);
+					hsnMap[hk].val -= retVal;
+					hsnMap[hk].txval -= retTaxable;
+					hsnMap[hk].camt -= retCgst;
+					hsnMap[hk].samt -= retSgst;
+					hsnMap[hk].iamt -= retIgst;
 				});
 
 				const payload = {
