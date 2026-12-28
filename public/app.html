@@ -11926,8 +11926,30 @@
 							onchange="toggleEditColDepositAccount()"
 						>
 							<option value="Cash">Cash</option>
-							<option value="Bank">Bank / UPI / Cheque</option>
+							<option value="Bank">Bank / UPI</option>
+							<option value="Cheque">Cheque</option>
 						</select>
+					</div>
+
+					<div
+						class="form-group"
+						id="editColChequeFieldsGroup"
+						style="display: none; margin-bottom: 10px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 10px;"
+					>
+						<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+							<div>
+								<label style="font-size: 0.76rem; font-weight: 600; color: #92400e;">Cheque No:</label>
+								<input type="text" id="editColChequeNo" class="form-control" placeholder="e.g. 75650" />
+							</div>
+							<div>
+								<label style="font-size: 0.76rem; font-weight: 600; color: #92400e;">Cheque Date:</label>
+								<input type="date" id="editColChequeDate" class="form-control" />
+							</div>
+						</div>
+						<div>
+							<label style="font-size: 0.76rem; font-weight: 600; color: #92400e;">Cheque Bank:</label>
+							<input type="text" id="editColChequeBank" class="form-control" placeholder="e.g. SBI / NNSB / HDFC" />
+						</div>
 					</div>
 
 					<div
@@ -16029,8 +16051,12 @@
 			function toggleEditColDepositAccount() {
 				const modeEl = document.getElementById("editColMode");
 				const grp = document.getElementById("editColDepositAccountGroup");
+				const chqGrp = document.getElementById("editColChequeFieldsGroup");
 				if (grp && modeEl) {
 					grp.style.display = modeEl.value === "Bank" ? "block" : "none";
+				}
+				if (chqGrp && modeEl) {
+					chqGrp.style.display = modeEl.value === "Cheque" ? "block" : "none";
 				}
 			}
 
@@ -23185,6 +23211,23 @@ Thank you!`;
       openFloatingMenuAtButton(e.currentTarget, "ORDER_REG_ADMIN", html, 200);
     }
 
+    function openFeedbackForCollection(colId) {
+      const c = (state.collections || []).find(x => x.id === colId);
+      if (!c) return;
+      const pName = String(c.partyName || "").trim().toUpperCase();
+      const targetParty = (state.parties || []).find(
+        p => (c.partyId && String(p.id) === String(c.partyId)) ||
+             (p.name && pName && String(p.name).trim().toUpperCase() === pName)
+      );
+      if (typeof openCallVisitModal === "function") {
+        openCallVisitModal("Calling", targetParty ? targetParty.id : "");
+        if (!targetParty && c.partyName) {
+          const inp = document.getElementById("cvPartyInput");
+          if (inp) inp.value = c.partyName;
+        }
+      }
+    }
+
     function toggleCollectionActionMenu(e, colId) {
       if (e) {
         e.stopPropagation();
@@ -23195,7 +23238,11 @@ Thank you!`;
       const hasProof = !!(c.proofUrl || c.proofImg);
       const isAdmin = isAdminLoggedIn || (currentStaff && currentStaff.role === "Manager");
 
-      let html = "";
+      let html = `
+        <button type="button" class="order-action-menu-item" onclick="closeAllOrderMenus(); openFeedbackForCollection('${c.id}');" style="color:#0f766e;font-weight:700;">
+          <span>📝</span> <span>Feedback</span>
+        </button>
+      `;
       if (hasProof) {
         html += `
           <button type="button" class="order-action-menu-item" onclick="closeAllOrderMenus(); openProofImageModal('${c.id}');">
@@ -23204,7 +23251,7 @@ Thank you!`;
         `;
       }
       if (isAdmin) {
-        if (hasProof) html += `<div style="height:1px;background:#e2e8f0;margin:4px 0;"></div>`;
+        html += `<div style="height:1px;background:#e2e8f0;margin:4px 0;"></div>`;
         html += `
           <button type="button" class="order-action-menu-item" onclick="closeAllOrderMenus(); openEditCollectionModal('${c.id}');">
             <span>✏️</span> <span>Edit Receipt</span>
@@ -23214,7 +23261,6 @@ Thank you!`;
           </button>
         `;
       }
-      if (!html) return;
       openFloatingMenuAtButton(e.currentTarget, "COL_" + colId, html, 195);
     }
 
@@ -26195,6 +26241,12 @@ Thank you!`;
 				document.getElementById("editColAmount").value = col.amount;
 				document.getElementById("editColMode").value = col.mode || "Cash";
 				document.getElementById("editColRef").value = col.bankRef || "";
+				const chqNoInp = document.getElementById("editColChequeNo");
+				const chqBankInp = document.getElementById("editColChequeBank");
+				const chqDateInp = document.getElementById("editColChequeDate");
+				if (chqNoInp) chqNoInp.value = col.chequeNo || "";
+				if (chqBankInp) chqBankInp.value = col.chequeBank || "";
+				if (chqDateInp) chqDateInp.value = col.chequeDate || col.date || getLocalTodayStr();
 				const editDepGrp = document.getElementById("editColDepositAccountGroup");
 				const editDepSel = document.getElementById("editColDepositAccount");
 				if (editDepGrp && editDepSel) {
@@ -26206,6 +26258,7 @@ Thank you!`;
 						editDepSel.value = "IOB";
 					}
 				}
+				toggleEditColDepositAccount();
 
 				const spSelect = document.getElementById("editColSalesperson");
 				if (spSelect) {
@@ -26301,7 +26354,16 @@ Thank you!`;
 				col.salespersonName = newSp;
 				col.bankRef = document.getElementById("editColRef").value;
 
-				if (newMode !== "Cheque") {
+				if (newMode === "Cheque") {
+					const chqNoVal = (document.getElementById("editColChequeNo")?.value || "").trim();
+					const chqBankVal = (document.getElementById("editColChequeBank")?.value || "").trim();
+					const chqDateVal = document.getElementById("editColChequeDate")?.value || col.date;
+					col.chequeNo = chqNoVal || col.chequeNo || "";
+					col.chequeBank = chqBankVal || col.chequeBank || "";
+					col.chequeDate = chqDateVal || col.chequeDate || col.date;
+					if (!col.chequeStatus) col.chequeStatus = "Pending";
+					if (!col.chequeLocation) col.chequeLocation = "AT_OFFICE";
+				} else {
 					col.chequeNo = null;
 					col.chequeBank = null;
 					col.chequeDate = null;
@@ -26313,9 +26375,6 @@ Thank you!`;
 					col.chequeDepositedDate = null;
 					col.clearedDate = null;
 					col.bouncedDate = null;
-				} else if (!col.chequeStatus) {
-					col.chequeStatus = "Pending";
-					col.chequeLocation = col.chequeLocation || "AT_OFFICE";
 				}
 
 				await saveRecord("collections", col);
