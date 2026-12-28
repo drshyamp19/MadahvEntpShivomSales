@@ -1351,11 +1351,15 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				};
 			}
 			if (existing && existing.status === "Paid") {
-				item.status = "Paid";
-			} else {
-				const hasEndKm = item.endKm !== null && item.endKm !== undefined && item.endKm !== "";
-				item.status = hasEndKm ? "Pending" : "Open";
+				return {
+					rev: this.getRev(),
+					item,
+					forbidden: true,
+					error: "Paid petrol KM logs cannot be modified by staff.",
+				};
 			}
+			const hasEndKm = item.endKm !== null && item.endKm !== undefined && item.endKm !== "";
+			item.status = hasEndKm ? "Pending" : "Open";
 			if (existing && typeof existing.ratePerKm === "number") {
 				item.ratePerKm = existing.ratePerKm;
 			}

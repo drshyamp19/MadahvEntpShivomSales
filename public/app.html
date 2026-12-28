@@ -16719,9 +16719,13 @@
 
 				activeCategory = "ALL";
 				activeArea = "ALL";
+				if (typeof _smsGatewayStateCache !== "undefined") _smsGatewayStateCache = null;
+				if (typeof chatUnreadCount !== "undefined") chatUnreadCount = 0;
+				if (typeof updateChatBadgeUI === "function") updateChatBadgeUI();
 				if (Array.isArray(memoCart)) memoCart = [];
 				if (Array.isArray(retailCart)) retailCart = [];
 				if (Array.isArray(editingOrderItems)) editingOrderItems = [];
+				if (typeof disconnectCloudSync === "function") disconnectCloudSync();
 				loadCompanyState();
 				refreshAll();
 				if (typeof renderMobileBottomNav === "function") renderMobileBottomNav();
@@ -16908,6 +16912,12 @@
 				customMargin = [8, 8, 8, 8],
 				scale = 2
 			) {
+				if (typeof html2pdf === "undefined" && typeof window.ensureHtml2PdfLoaded === "function") {
+					await window.ensureHtml2PdfLoaded().catch(() => {});
+				}
+				if (typeof html2pdf === "undefined") {
+					throw new Error("PDF generator library failed to load. Please check your connection and try again.");
+				}
 				const targetEl =
 					typeof elementOrHtml === "string"
 						? document.getElementById(elementOrHtml)
@@ -17648,45 +17658,6 @@
 				}
 			}
 
-			function openLoginModal() {
-				const idEl = document.getElementById("ownerIdInput");
-				if (idEl) idEl.value = "";
-				document.getElementById("ownerPinInput").value = "";
-				openModal("ownerLoginModal");
-				setTimeout(() => (idEl || document.getElementById("ownerPinInput")).focus(), 150);
-			}
-
-			async function verifyOwnerLogin(e) {
-				e.preventDefault();
-				const idEl = document.getElementById("ownerIdInput");
-				const enteredId = idEl ? idEl.value.trim() : "";
-				const entered = document.getElementById("ownerPinInput").value.trim();
-				try {
-					const res = await fetch("/api/auth/login", {
-						method: "POST",
-						headers: { "Content-Type": "application/json" },
-						credentials: "same-origin",
-						body: JSON.stringify({
-							identifier: enteredId,
-							password: entered,
-							mode: "owner",
-							rememberMe: true,
-						}),
-					});
-					const data = await res.json().catch(() => ({}));
-					if (!res.ok || !data.ok) {
-						alert(data.error || "Invalid PIN. Access denied.");
-						document.getElementById("ownerPinInput").value = "";
-						document.getElementById("ownerPinInput").focus();
-						return;
-					}
-					closeModal("ownerLoginModal");
-					await completeAuthenticatedLogin(data, true);
-				} catch (err) {
-					alert("Authentication error: " + err.message);
-				}
-			}
-
 			async function ownerLogout() {
 				isAdminLoggedIn = false;
 				currentStaff = null;
@@ -17701,41 +17672,6 @@
 				updateAdminUI();
 				returnToGateway();
 				showToast("Admin / Owner logged out securely.");
-			}
-
-			function openStaffLoginModal() {
-				openModal("staffLoginModal");
-				setTimeout(() => document.getElementById("staffMobileInput").focus(), 150);
-			}
-
-			async function handleStaffLogin(e) {
-				e.preventDefault();
-				const mobile = document.getElementById("staffMobileInput").value.trim();
-				const enteredPass = document.getElementById("staffPassInput").value.trim();
-				try {
-					const res = await fetch("/api/auth/login", {
-						method: "POST",
-						headers: { "Content-Type": "application/json" },
-						credentials: "same-origin",
-						body: JSON.stringify({
-							identifier: mobile,
-							password: enteredPass,
-							mode: "staff",
-							rememberMe: true,
-						}),
-					});
-					const data = await res.json().catch(() => ({}));
-					if (!res.ok || !data.ok) {
-						alert(data.error || "Incorrect credentials.");
-						document.getElementById("staffPassInput").value = "";
-						document.getElementById("staffPassInput").focus();
-						return;
-					}
-					closeModal("staffLoginModal");
-					await completeAuthenticatedLogin(data, true);
-				} catch (err) {
-					alert("Login error: " + err.message);
-				}
 			}
 
 			async function staffLogout() {
@@ -26208,71 +26144,6 @@ Thank you!`;
 				await deleteRecord("collections", colId);
 
 				showToast(`🗑️ Receipt #${col.receiptNo} moved to Trash.`);
-			}
-
-			function numberToWordsINR(num) {
-				const a = [
-					"",
-					"One ",
-					"Two ",
-					"Three ",
-					"Four ",
-					"Five ",
-					"Six ",
-					"Seven ",
-					"Eight ",
-					"Nine ",
-					"Ten ",
-					"Eleven ",
-					"Twelve ",
-					"Thirteen ",
-					"Fourteen ",
-					"Fifteen ",
-					"Sixteen ",
-					"Seventeen ",
-					"Eighteen ",
-					"Nineteen ",
-				];
-				const b = [
-					"",
-					"",
-					"Twenty",
-					"Thirty",
-					"Forty",
-					"Fifty",
-					"Sixty",
-					"Seventy",
-					"Eighty",
-					"Ninety",
-				];
-				num = Math.floor(Number(num) || 0);
-				if (num === 0) return "Zero Rupees Only";
-
-				function inWords(n) {
-					let str = "";
-					if (n > 9999999) {
-						str += inWords(Math.floor(n / 10000000)) + "Crore ";
-						n %= 10000000;
-					}
-					if (n > 99999) {
-						str += inWords(Math.floor(n / 100000)) + "Lakh ";
-						n %= 100000;
-					}
-					if (n > 999) {
-						str += inWords(Math.floor(n / 1000)) + "Thousand ";
-						n %= 1000;
-					}
-					if (n > 99) {
-						str += inWords(Math.floor(n / 100)) + "Hundred ";
-						n %= 100;
-					}
-					if (n > 0) {
-						if (n < 20) str += a[n];
-						else str += b[Math.floor(n / 10)] + " " + a[n % 10];
-					}
-					return str;
-				}
-				return inWords(num).trim() + " Rupees Only";
 			}
 
 			function formatCollectionModeLabel(col) {
@@ -40527,6 +40398,10 @@ Thank you for your business!`;
 				if (typeof window.ensureXlsxLoaded === "function") {
 					await window.ensureXlsxLoaded().catch(() => {});
 				}
+				if (typeof XLSX === "undefined") {
+					alert("Excel library failed to load. Please check your internet connection and try again.");
+					return;
+				}
 				const todayStr = getLocalTodayStr();
 
 				// ONE SINGLE SHEET with 5 clear [SAMPLE] example rows (one per Record_Type)
@@ -41969,7 +41844,7 @@ Thank you for your business!`;
 				if (now - lastResumeCloudSyncTime < 5000) return;
 				if ((!isAdminLoggedIn && !currentStaff) || !activeCompany || isResetInProgress) return;
 				lastResumeCloudSyncTime = now;
-				if (!erpWebSocket || erpWebSocket.readyState !== WebSocket.OPEN) {
+				if (!erpWebSocket || (erpWebSocket.readyState !== WebSocket.OPEN && erpWebSocket.readyState !== WebSocket.CONNECTING)) {
 					openCompanyWebSocket(activeCompany);
 				}
 				fetchCompanyStateFromCloud(activeCompany).catch(() => {});
@@ -41992,7 +41867,7 @@ Thank you for your business!`;
 				if (document.hidden || !navigator.onLine || isResetInProgress) return;
 				if ((!isAdminLoggedIn && !currentStaff) || !activeCompany) return;
 				const coKey = activeCompany;
-				if (!erpWebSocket || erpWebSocket.readyState !== WebSocket.OPEN) {
+				if (!erpWebSocket || (erpWebSocket.readyState !== WebSocket.OPEN && erpWebSocket.readyState !== WebSocket.CONNECTING)) {
 					openCompanyWebSocket(coKey);
 				}
 				try {
@@ -43830,10 +43705,9 @@ Thank you for your business!`;
 				if (!cleanToken) return;
 				try {
 					const co = typeof activeCompany !== "undefined" ? activeCompany : "MADHAV";
-					const res = await fetch(`/api/fcm/register?co=${encodeURIComponent(co)}`, {
+					const res = await apiFetch(`/api/fcm/register?co=${encodeURIComponent(co)}`, {
 						method: "POST",
 						headers: { "Content-Type": "application/json" },
-						credentials: "include",
 						body: JSON.stringify({ token: cleanToken }),
 					});
 					if (res.ok) {
@@ -44882,12 +44756,10 @@ Thank you for your business!`;
 				if (sendBtn) sendBtn.disabled = false;
 
 				try {
-					const token = getAuthToken();
-					const res = await fetch(`/api/records/chatMessages?co=${targetCo}`, {
+					const res = await apiFetch(`/api/records/chatMessages?co=${targetCo}`, {
 						method: "POST",
 						headers: {
 							"Content-Type": "application/json",
-							Authorization: `Bearer ${token}`,
 						},
 						body: JSON.stringify(msgItem),
 					});
@@ -44914,10 +44786,8 @@ Thank you for your business!`;
 					renderChatMessages();
 				}
 				try {
-					const token = getAuthToken();
-					const res = await fetch(`/api/records/chatMessages/${encodeURIComponent(msgId)}?co=${activeCompany}`, {
+					const res = await apiFetch(`/api/records/chatMessages/${encodeURIComponent(msgId)}?co=${activeCompany}`, {
 						method: "DELETE",
-						headers: { Authorization: `Bearer ${token}` },
 					});
 					const data = await res.json().catch(() => ({}));
 					if (!data.ok) {
@@ -46819,6 +46689,10 @@ Thank you for your business!`;
 				}
 				if (typeof window.ensureXlsxLoaded === "function") {
 					await window.ensureXlsxLoaded().catch(() => {});
+				}
+				if (typeof XLSX === "undefined") {
+					alert("Excel library failed to load. Please check your internet connection and try again.");
+					return;
 				}
 				const wb = XLSX.utils.book_new();
 				const cleanRows = lastReportExportRows.map((row) => {
@@ -49547,7 +49421,14 @@ Thank you for your business!`;
 				const s = activeSalaryPreviewSlip;
 				const safeName = String(s.employeeName || "Employee").replace(/[^a-zA-Z0-9_-]+/g, "_");
 				const fileName = `Salary_Slip_${safeName}_${s.month || "Slip"}.pdf`;
-				await exportCleanPdf("salarySlipPrintSheet", fileName, "save", [8, 8, 8, 8], 2);
+				try {
+					if (typeof window.ensureHtml2PdfLoaded === "function") {
+						await window.ensureHtml2PdfLoaded().catch(() => {});
+					}
+					await exportCleanPdf("salarySlipPrintSheet", fileName, "save", [8, 8, 8, 8], 2);
+				} catch (err) {
+					alert(err && err.message ? err.message : "Could not generate Salary Slip PDF.");
+				}
 			}
 
 			function printActiveSalarySlip() {

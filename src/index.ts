@@ -1355,6 +1355,9 @@ export default {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
 				const co = normalizeCompanyKey(url.searchParams.get("co"), defaultBrandKey);
+				if (!(await isSessionActive(session, co))) {
+					return deactivatedAccountResponse();
+				}
 				const rev = await getLedgerStub(co).getCurrentRev(co);
 				return jsonNoStore({ ok: true, company: co, rev });
 			}
@@ -1468,7 +1471,8 @@ export default {
 					(col === "bankDeposits" || col === "salesReturns") &&
 					!session.isAdmin &&
 					session.role !== "Accountant" &&
-					session.role !== "Manager"
+					session.role !== "Manager" &&
+					session.role !== "Co-Owner"
 				) {
 					return jsonNoStore(
 						{ ok: false, error: "Admin, Manager, or Accountant permission required" },
@@ -1603,6 +1607,7 @@ export default {
 					const canAccept =
 						session.isAdmin ||
 						session.role === "Owner" ||
+						session.role === "Co-Owner" ||
 						session.role === "Manager" ||
 						session.role === "Accountant" ||
 						(myName && toStaff.includes(myName));
