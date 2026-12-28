@@ -48172,16 +48172,34 @@ Thank you for your business!`;
 				if (!file) return;
 				parseTabularUploadFile(file, (rows) => {
 					const { purchases } = getFilteredGstPeriodData();
-					const erpList = purchases.map((b, idx) => ({
-						idx,
-						gstin: String(b.supplierGstin || "").trim().toUpperCase(),
-						supplier: b.supplierName || b.supplier || "-",
-						billNo: String(b.billNo || "").trim(),
-						date: b.date || "",
-						taxable: Number(b.taxableAmt || 0),
-						tax: Number(b.totalGst || 0),
-						matched: false,
-					}));
+					const groupedMap = new Map();
+					purchases.forEach((b) => {
+						const gstin = String(b.supplierGstin || "").trim().toUpperCase();
+						const supplier = String(b.supplierName || b.supplier || "-").trim();
+						const billNo = String(b.billNo || "").trim();
+						const date = b.date || "";
+						const key = billNo
+							? `${gstin || supplier.toUpperCase()}|${billNo.toUpperCase()}`
+							: `ID:${b.id || Math.random()}`;
+						if (!groupedMap.has(key)) {
+							groupedMap.set(key, {
+								idx: groupedMap.size,
+								gstin,
+								supplier,
+								billNo,
+								date,
+								taxable: 0,
+								tax: 0,
+								matched: false,
+							});
+						}
+						const entry = groupedMap.get(key);
+						if (!entry.gstin && gstin) entry.gstin = gstin;
+						if (!entry.date && date) entry.date = date;
+						entry.taxable += Number(b.taxableAmt || 0);
+						entry.tax += Number(b.totalGst || 0);
+					});
+					const erpList = Array.from(groupedMap.values());
 
 					const results = [];
 					let matchedCnt = 0, mismatchCnt = 0, only2bCnt = 0;
