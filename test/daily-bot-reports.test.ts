@@ -298,7 +298,7 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 		// Today's Summary
 		expect(text).toContain("• Orders: 2 Bills (₹7,000.00)");
 		expect(text).toContain("• Collection: ₹3,500.00 (Cash: ₹2,000.00 | UPI/Bank: ₹1,500.00) | Chq: ₹500.00");
-		expect(text).toContain("• Expenses: Petty Cash ₹450.00 | Bank ₹400.00 (Roshan A/c) | Petrol: 40 km (₹140.00)");
+		expect(text).toContain("• Expenses: Petty Cash ₹350.00 | Bank ₹400.00 (Roshan A/c) | Petrol: 40 km (₹140.00)");
 		// Cash in hand uses clean label; COL3 is AT_OFFICE so pending office submission is Nil
 		expect(text).toContain("• Prashik Hajare : ₹1,500.00");
 		expect(text).toContain("📝 Cheques Pending Office Submission: Nil");
@@ -590,11 +590,14 @@ describe("Automated Daily Bot Reports (8:30 AM & 9:30 PM IST)", () => {
 
 		shivomSnap.bankDeposits.push({ id: "BD_DEF", date: "2026-12-09", amount: 250 });
 		const savitaPassbook = buildBankPassbookEodReport(shivomSnap, "2026-12-09", "SAVITA");
-		expect(savitaPassbook).toContain("• 09 Dec: ₹1,750.00");
-		expect(savitaPassbook).toContain("Total Credits in this month (In): ₹1,750.00");
+		expect(savitaPassbook).toContain("• 09 Dec: ₹1,500.00");
+		expect(savitaPassbook).toContain("Total Credits in this month (In): ₹1,500.00");
 		expect(savitaPassbook).toContain("Closing Balance (09 Dec 2026):");
 		expect(savitaPassbook).not.toContain("Owner & Dipali Only");
 		expect(savitaPassbook).not.toContain("Today's Details");
+
+		const roshanPassbook = buildBankPassbookEodReport(shivomSnap, "2026-12-09", "ROSHAN");
+		expect(roshanPassbook).toContain("• 09 Dec: ₹750.00");
 
 		const prashikPassbook = buildBankPassbookEodReport(shivomSnap, "2026-12-09", "PRASHIK");
 		expect(prashikPassbook).toContain("Total Credits in this month (In): Nil");
