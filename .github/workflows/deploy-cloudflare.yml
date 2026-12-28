@@ -34,6 +34,7 @@ jobs:
         run: npm test
         env:
           AUTH_SECRET: ci-test-auth-secret-at-least-32-chars
+          FIREBASE_PRIVATE_KEY: ci-test-firebase-private-key
 
       - name: Verify Cloudflare Secrets
         id: verify_secrets
