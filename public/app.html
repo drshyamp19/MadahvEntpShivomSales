@@ -7071,44 +7071,41 @@
 						</div>
 					</div>
 					<div id="colLedgerWrap" style="display: none">
-						<!-- Cheque Clearance Hub Card -->
+						<!-- Compact Cheque Summary Banner (Redirects to Cash Handover & Bank) -->
 						<div
 							class="card"
 							id="chequeRegisterCard"
 							style="
 								display: none;
-								background: #f8fafc;
-								border: 1.5px solid #cbd5e1;
-								margin-bottom: 20px;
+								background: #fffbeb;
+								border: 1.5px solid #fde68a;
+								margin-bottom: 14px;
+								padding: 10px 16px;
 							"
 						>
 							<div
-								class="card-header"
-								style="background: #f1f5f9; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; gap: 8px"
+								style="
+									display: flex;
+									align-items: center;
+									justify-content: space-between;
+									flex-wrap: wrap;
+									gap: 10px;
+								"
 							>
-								<div style="display: flex; align-items: center; gap: 8px">
-									<span style="font-size: 1.3rem">📜</span>
-									<span class="card-title" style="color: var(--primary)">Cheque Clearance Hub</span>
-									<span class="pill pill-yellow" id="badgePendingChequesCount">0 Pending</span>
+								<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+									<span style="font-size: 1.15rem">📜</span>
+									<span style="font-weight: 800; color: #92400e; font-size: 0.92rem">Cheque Clearance Hub</span>
+									<span class="pill pill-yellow" id="badgePendingChequesCount" style="font-weight: 700">0 Pending</span>
+									<span id="chequeHubSummaryMeta" style="font-size: 0.8rem; color: #78350f; font-weight: 600"></span>
 								</div>
-								<div id="chqHubFilterTabs" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto"></div>
-							</div>
-							<div class="table-wrap">
-								<table>
-									<thead>
-										<tr>
-											<th>Receipt / Chq No</th>
-											<th>Chq Date</th>
-											<th>Party Name</th>
-											<th>Bank Name</th>
-											<th class="text-right">Amount (₹)</th>
-											<th>Target A/c</th>
-											<th class="text-center">Status / Location</th>
-											<th class="text-center">Action</th>
-										</tr>
-									</thead>
-									<tbody id="chequeTableBody"></tbody>
-								</table>
+								<button
+									type="button"
+									class="btn btn-sm btn-primary"
+									onclick="openChequeRegisterInHandover()"
+									style="font-weight: 700; padding: 6px 12px; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 6px"
+								>
+									🤝 Open in Cash &amp; Handover →
+								</button>
 							</div>
 						</div>
 
@@ -18981,12 +18978,22 @@
 				renderChequeRegister();
 			}
 
+			function openChequeRegisterInHandover() {
+				const cashNavBtn = document.querySelector('[data-tab="staff-cash"]');
+				if (typeof switchTab === "function") {
+					switchTab("staff-cash", cashNavBtn);
+				}
+				const isSalesperson = currentStaff && currentStaff.role === "Salesperson";
+				if (typeof switchStaffCashSubTab === "function") {
+					switchStaffCashSubTab(isSalesperson ? "history" : "cheques");
+				}
+			}
+
 			function renderChequeRegister() {
 				const card = document.getElementById("chequeRegisterCard");
-				const tbody = document.getElementById("chequeTableBody");
 				const badge = document.getElementById("badgePendingChequesCount");
-				const filterTabsEl = document.getElementById("chqHubFilterTabs");
-				if (!card || !tbody) return;
+				const metaEl = document.getElementById("chequeHubSummaryMeta");
+				if (!card) return;
 
 				let cheques = (state.collections || []).filter((c) => c.mode === "Cheque");
 				const isSalesperson = currentStaff && currentStaff.role === "Salesperson";
@@ -19014,147 +19021,15 @@
 				const clearedCheques = cheques.filter((c) => c.chequeStatus === "Cleared");
 				const bouncedCheques = cheques.filter((c) => c.chequeStatus === "Bounced");
 				const pendingCount = pendingCheques.length;
+				const pendingTotal = pendingCheques.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+
 				if (badge) {
-					badge.textContent =
-						cheques.length !== pendingCount
-							? `${pendingCount} Pending • ${cheques.length} Total`
-							: `${pendingCount} In Hand / Pending`;
+					badge.textContent = `${pendingCount} Pending`;
+					badge.className = pendingCount > 0 ? "pill pill-yellow" : "pill pill-green";
 				}
-
-				if (filterTabsEl) {
-					const tabDefs = [
-						{ key: "PENDING", label: `Pending (${pendingCheques.length})`, activeBg: "#d97706", activeBorder: "#b45309" },
-						{ key: "CLEARED", label: `Cleared (${clearedCheques.length})`, activeBg: "#15803d", activeBorder: "#166534" },
-						{ key: "BOUNCED", label: `Bounced (${bouncedCheques.length})`, activeBg: "#dc2626", activeBorder: "#b91c1c" },
-						{ key: "ALL", label: `All (${cheques.length})`, activeBg: "#1e293b", activeBorder: "#0f172a" },
-					];
-					filterTabsEl.innerHTML = tabDefs
-						.map((t) => {
-							const active = chequeHubFilter === t.key;
-							const style = active
-								? `background:${t.activeBg};color:#fff;border:1px solid ${t.activeBorder};`
-								: `background:#fff;color:#475569;border:1px solid #cbd5e1;`;
-							return `<button type="button" class="btn btn-sm" onclick="setChequeHubFilter('${t.key}')" style="${style}font-weight:700;padding:4px 10px;font-size:0.74rem;border-radius:6px;cursor:pointer;">${t.label}</button>`;
-						})
-						.join("");
+				if (metaEl) {
+					metaEl.textContent = `${fmtINR(pendingTotal)} Pending • ${clearedCheques.length} Cleared • ${bouncedCheques.length} Bounced (${cheques.length} Total)`;
 				}
-
-				let filteredCheques =
-					chequeHubFilter === "PENDING"
-						? pendingCheques
-						: chequeHubFilter === "CLEARED"
-							? clearedCheques
-							: chequeHubFilter === "BOUNCED"
-								? bouncedCheques
-								: cheques;
-
-				const statusRank = (c) => {
-					const st = c.chequeStatus || "Pending";
-					if (st === "Pending") return 0;
-					if (st === "Bounced") return 1;
-					return 2;
-				};
-				filteredCheques = [...filteredCheques].sort((a, b) => {
-					const rDiff = statusRank(a) - statusRank(b);
-					if (rDiff !== 0) return rDiff;
-					const da = String(a.chequeDate || a.date || "");
-					const db = String(b.chequeDate || b.date || "");
-					// Pending: earliest/overdue due date first; Cleared/Bounced: newest first
-					if (statusRank(a) === 0) return da.localeCompare(db);
-					return db.localeCompare(da);
-				});
-
-				if (filteredCheques.length === 0) {
-					const emptyLabel =
-						chequeHubFilter === "PENDING"
-							? "pending"
-							: chequeHubFilter === "CLEARED"
-								? "cleared"
-								: chequeHubFilter === "BOUNCED"
-									? "bounced"
-									: "";
-					tbody.innerHTML = `<tr><td colspan="8" class="text-center" style="padding:18px;color:var(--muted);font-weight:600;">No ${emptyLabel} cheques found.</td></tr>`;
-					return;
-				}
-
-				const canManageCheque =
-					isAdminLoggedIn ||
-					(currentStaff && (currentStaff.role === "Manager" || currentStaff.role === "Owner" || currentStaff.role === "Admin" || currentStaff.role === "Accountant"));
-
-				tbody.innerHTML = filteredCheques
-					.map((c) => {
-						const chqSt = c.chequeStatus || "Pending";
-						const isPending = chqSt === "Pending";
-						const loc =
-							c.chequeLocation || (c.chequeHandedToPrashik ? "AT_OFFICE" : "WITH_SALESPERSON");
-
-						let locBadge = "";
-						if (isPending) {
-							if (loc === "WITH_SALESPERSON") {
-								locBadge = `<span class="pill pill-yellow" title="Physical cheque is with salesperson in market">🚶 With ${escapeHtml(c.salespersonName || "Salesperson")}</span>`;
-							} else if (loc === "AT_OFFICE") {
-								locBadge = `<span class="pill pill-blue" style="background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;" title="Physical cheque in office custody (Prashik)">🏢 At Office (Prashik)</span>`;
-							} else if (loc === "DEPOSITED_BANK") {
-								locBadge = `<span class="pill pill-purple" style="background:#f5f3ff;color:#7c3aed;border:1px solid #ddd6fe;" title="Cheque deposited in bank, awaiting clearance">🏦 Deposited in Bank</span>`;
-							} else {
-								locBadge = `<span class="pill pill-yellow">🟡 Pending</span>`;
-							}
-						} else if (chqSt === "Cleared") {
-							locBadge = `<span class="pill pill-green">🟢 Cleared in Bank</span>`;
-						} else if (chqSt === "Bounced") {
-							locBadge = `<span class="pill pill-red">🔴 Bounced</span>`;
-						} else {
-							locBadge = `<span class="pill pill-yellow">${escapeHtml(chqSt)}</span>`;
-						}
-
-						let actionBtns = "";
-						if (isPending) {
-							if (canManageCheque) {
-								if (loc === "WITH_SALESPERSON") {
-									if (c.chequeHandoverRequested) {
-										actionBtns += `<span class="pill pill-blue" style="font-size:0.68rem;margin-right:4px;" title="Salesperson requested handover">🤝 Sent</span>`;
-									}
-									actionBtns += `<button class="btn btn-sm btn-teal" style="font-weight:700;padding:3px 7px;font-size:0.75rem;margin-right:4px;" onclick="acceptChequeAtOffice('${c.id}')" title="Receive physical cheque in office">📥 Receive at Office</button>`;
-								} else if (loc === "AT_OFFICE") {
-									if (isAdminLoggedIn || (currentStaff && currentStaff.role === "Accountant")) {
-										actionBtns += `<button class="btn btn-sm btn-teal" style="font-weight:700;padding:3px 7px;font-size:0.75rem;margin-right:4px;" onclick="depositChequeInBank('${c.id}')" title="Mark cheque deposited into bank">🏦 Deposit in Bank</button>`;
-									} else {
-										actionBtns += `<span style="font-size:0.75rem;color:#0f766e;font-weight:700;margin-right:4px;">🏢 In Office</span>`;
-									}
-								}
-								if (isAdminLoggedIn || (currentStaff && currentStaff.role === "Accountant")) {
-									actionBtns += `<button class="btn btn-sm btn-success" style="font-weight:700;padding:3px 7px;font-size:0.75rem;" onclick="markChequeStatus('${c.id}', 'Cleared')" title="Mark as cleared">✓ Cleared</button>`;
-									actionBtns += `<button class="btn btn-sm btn-danger" style="font-weight:700;padding:3px 7px;font-size:0.75rem;margin-left:4px;" onclick="markChequeStatus('${c.id}', 'Bounced')" title="Mark as bounced">✕ Bounced</button>`;
-								}
-							} else {
-								if (loc === "WITH_SALESPERSON") {
-									if (c.chequeHandoverRequested) {
-										actionBtns = `<span class="pill pill-yellow" style="font-size:0.75rem;">⏳ Handover Pending</span>`;
-									} else {
-										actionBtns = `<button class="btn btn-sm btn-primary" style="font-weight:700;padding:3px 7px;font-size:0.75rem;" onclick="handoverChequeToPrashik('${c.id}')">🤝 Handover to Prashik</button>`;
-									}
-								} else {
-									actionBtns = `<span style="font-size:0.75rem;color:var(--muted);">${loc === "AT_OFFICE" ? "🏢 In Office" : "🏦 In Bank"}</span>`;
-								}
-							}
-						} else {
-							actionBtns = `<span style="font-size:0.75rem;color:var(--muted);">${chqSt === "Cleared" ? "✓ Cleared" : "✕ Bounced"}</span>`;
-						}
-
-						return `
-          <tr>
-            <td class="font-bold">${escapeHtml(c.receiptNo)}<br/><small style="color:var(--muted);">Chq #${escapeHtml(c.chequeNo || "-")}</small>${c.proofUrl || c.proofImg ? `<br/><button type="button" onclick="openProofImageModal('${escapeHtml(c.id)}');" class="btn btn-sm" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;padding:2px 6px;font-size:0.7rem;font-weight:700;display:inline-flex;align-items:center;gap:2px;margin-top:3px;cursor:pointer;" title="View Cheque Photo">📷 Proof</button>` : ""}</td>
-            <td>${escapeHtml(fmtDate(c.chequeDate || c.date))}<br/><small style="color:var(--muted);">${escapeHtml(c.salespersonName || "-")}</small></td>
-            <td><strong>${c.partyName}</strong></td>
-            <td>${c.chequeBank || "-"}</td>
-            <td class="text-right font-bold" style="color:var(--primary);">${fmtINR(c.amount)}</td>
-            <td>${getAccShortName(c.depositAccount)}</td>
-            <td class="text-center">${locBadge}</td>
-            <td class="text-center" style="white-space:nowrap;">${actionBtns}</td>
-          </tr>
-        `;
-					})
-					.join("");
 			}
 
 			async function acceptChequeAtOffice(colId) {
