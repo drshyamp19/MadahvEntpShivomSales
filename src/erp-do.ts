@@ -48,6 +48,7 @@ const TRASHABLE_COLLECTIONS = new Set<CollectionName>([
 	"cashHandovers",
 	"bankDeposits",
 	"salesReturns",
+	"partyNotes",
 	"returnRequests",
 	"partyEditRequests",
 	"partyCallLogs",
@@ -454,6 +455,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			bankDeposits: this.readCollection("bankDeposits"),
 			purchaseBills: this.readCollection("purchaseBills"),
 			salesReturns: this.readCollection("salesReturns"),
+			partyNotes: this.readCollection("partyNotes"),
 			returnRequests: this.readCollection("returnRequests"),
 			partyEditRequests: this.readCollection("partyEditRequests"),
 			partyCallLogs: this.readCollection("partyCallLogs"),
@@ -1010,6 +1012,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			collection === "bankDeposits" ||
 			collection === "purchaseBills" ||
 			collection === "salesReturns" ||
+			collection === "partyNotes" ||
 			collection === "expenses" ||
 			collection === "pettyCashTopups" ||
 			collection === "pettyCashKmLogs" ||
@@ -2212,9 +2215,16 @@ export class ErpLedgerDO extends DurableObject<Env> {
 				const rcpNum = parseTrailingNum(rcpStr);
 				if (rcpNum > 0) updates.rcpNo = rcpNum;
 			}
+		} else if (collection === "partyNotes") {
+			const pnStr = asText(record.noteNo).trim();
+			if (/^(CN-ADJ|PDN)-\d+$/i.test(pnStr)) {
+				const pnNum = parseTrailingNum(pnStr);
+				const key = record.noteType === "DN" ? "partyDnNo" : "partyCnNo";
+				if (pnNum > 0) updates[key] = pnNum;
+			}
 		} else if (collection === "debitNotes") {
 			const dnStr = asText(record.dnNo).trim();
-			if (/^DN-\d+$/i.test(dnStr)) {
+			if (/^(DN|SCN)-\d+$/i.test(dnStr)) {
 				const dnNum = parseTrailingNum(dnStr);
 				if (dnNum > 0) updates.dnNo = dnNum;
 			}
@@ -2633,6 +2643,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 						"bankDeposits",
 						"purchaseBills",
 						"salesReturns",
+						"partyNotes",
 						"returnRequests",
 						"replacements",
 						"expenses",
@@ -2655,6 +2666,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 						"bankDeposits",
 						"purchaseBills",
 						"salesReturns",
+						"partyNotes",
 						"returnRequests",
 						"replacements",
 						"expenses",
@@ -2792,10 +2804,12 @@ export class ErpLedgerDO extends DurableObject<Env> {
 					.trim()
 					.toUpperCase() === pUpper;
 			const salesReturns = this.readCollection("salesReturns");
+			const partyNotes = this.readCollection("partyNotes");
 			return {
 				partyOrders: orders.filter(matchParty),
 				partyCollections: collections.filter(matchParty),
 				partyReturns: salesReturns.filter(matchParty),
+				partyNotes: partyNotes.filter(matchParty),
 			};
 		};
 

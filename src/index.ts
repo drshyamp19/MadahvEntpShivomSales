@@ -57,6 +57,7 @@ const ADMIN_DELETE_COLLECTIONS = new Set<CollectionName>([
 	"collections",
 	"purchaseBills",
 	"salesReturns",
+	"partyNotes",
 	"returnRequests",
 	"replacements",
 	"expenses",
@@ -1449,6 +1450,7 @@ export default {
 						col === "suppliers" ||
 						col === "supplierPayments" ||
 						col === "debitNotes" ||
+						col === "partyNotes" ||
 						col === "contraEntries") &&
 					!session.isAdmin &&
 					session.role !== "Accountant"
@@ -1543,6 +1545,7 @@ export default {
 					col === "orders" ||
 					col === "purchaseBills" ||
 					col === "salesReturns" ||
+					col === "partyNotes" ||
 					col === "debitNotes"
 				) {
 					const rawTotal =
@@ -2000,6 +2003,7 @@ export default {
 						col === "purchaseBills" ||
 						col === "supplierPayments" ||
 						col === "debitNotes" ||
+						col === "partyNotes" ||
 						col === "contraEntries");
 				if (ADMIN_DELETE_COLLECTIONS.has(col) && !session.isAdmin && !canAccountantDelete) {
 					return jsonNoStore(

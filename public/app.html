@@ -8860,6 +8860,9 @@
 								<button type="button" id="accSubTab-suppliers" class="subtab-btn active" onclick="switchAccountingSubTab('suppliers')">
 									🏭 Supplier Ledger &amp; Debit Notes
 								</button>
+								<button type="button" id="accSubTab-partynotes" class="subtab-btn inactive" onclick="switchAccountingSubTab('partynotes')">
+									📝 Party Credit / Debit Notes
+								</button>
 								<button type="button" id="accSubTab-bank" class="subtab-btn inactive" onclick="switchAccountingSubTab('bank')">
 									🏦 Bank Book &amp; Contra
 								</button>
@@ -8987,18 +8990,33 @@
 							</div>
 						</div>
 
-						<!-- Record Debit Note (Purchase Return) -->
+						<!-- Record Supplier Debit / Credit Note (Stock & Non-Stock) -->
 						<div class="card">
 							<div class="card-header">
-								<span class="card-title">↩️ Debit Note / Purchase Return (to Supplier)</span>
+								<span class="card-title">📝 Supplier Debit / Credit Notes (Stock Return &amp; Non-Stock Adjustments)</span>
 							</div>
 							<form class="form-grid" onsubmit="handleSaveDebitNote(event)">
 								<div class="form-group">
-									<label>Debit Note Date *</label>
+									<label>Note Type *</label>
+									<select id="dnNoteType" class="form-control font-bold" onchange="toggleSupplierNoteMode()">
+										<option value="DN">Debit Note (We Claim / Reduce Payable -)</option>
+										<option value="CN">Credit Note (Supplier Discount / Reduce Payable -)</option>
+										<option value="DN_ADD">Supplier Charge Note (Increase Payable +)</option>
+									</select>
+								</div>
+								<div class="form-group">
+									<label>Entry Mode *</label>
+									<select id="dnEntryMode" class="form-control font-bold" onchange="toggleSupplierNoteMode()">
+										<option value="STOCK">With Stock Return (Product &amp; Qty)</option>
+										<option value="NON_STOCK">Non-Stock / Financial (Rate Diff / Discount / Claim)</option>
+									</select>
+								</div>
+								<div class="form-group">
+									<label>Note Date *</label>
 									<input type="date" id="dnDate" class="form-control" required />
 								</div>
 								<div class="form-group">
-									<label>DN Number *</label>
+									<label>Note Number *</label>
 									<input type="text" id="dnNo" class="form-control" placeholder="e.g. DN-001" required />
 								</div>
 								<div class="form-group">
@@ -9009,17 +9027,17 @@
 									<label>Orig. Bill No</label>
 									<input type="text" id="dnBillNo" class="form-control" placeholder="Purchase Bill No" />
 								</div>
-								<div class="form-group">
+								<div class="form-group" id="dnProductWrap">
 									<label>Product *</label>
 									<input type="text" id="dnProduct" list="productDatalist" class="form-control" placeholder="Select product" required />
 								</div>
-								<div class="form-group">
+								<div class="form-group" id="dnQtyWrap">
 									<label>Qty *</label>
 									<input type="number" id="dnQty" class="form-control" min="1" step="1" value="1" required />
 								</div>
 								<div class="form-group">
-									<label>Rate (Taxable ₹) *</label>
-									<input type="number" id="dnRate" class="form-control" min="0" step="0.01" required />
+									<label id="dnRateLabel">Rate (Taxable ₹) *</label>
+									<input type="number" id="dnRate" class="form-control" min="0.01" step="0.01" required />
 								</div>
 								<div class="form-group">
 									<label>GST %</label>
@@ -9028,19 +9046,19 @@
 										<option value="12">12%</option>
 										<option value="5">5%</option>
 										<option value="28">28%</option>
-										<option value="0">0%</option>
+										<option value="0">0% (Non-GST)</option>
 									</select>
 								</div>
 								<div class="form-group">
-									<label>Reason</label>
-									<input type="text" id="dnReason" class="form-control" placeholder="Damaged / Excess / Defective" />
+									<label id="dnReasonLabel">Reason / Particulars</label>
+									<input type="text" id="dnReason" class="form-control" placeholder="Damaged / Rate Diff / Scheme Discount / Claim" />
 								</div>
-								<div class="form-group" style="display: flex; align-items: center; gap: 6px; padding-top: 18px">
+								<div class="form-group" id="dnReduceStockWrap" style="display: flex; align-items: center; gap: 6px; padding-top: 18px">
 									<input type="checkbox" id="dnReduceStock" checked />
 									<label for="dnReduceStock" style="margin: 0; font-size: 0.78rem">Reduce Warehouse Stock</label>
 								</div>
 								<div class="form-group" style="display: flex; align-items: flex-end">
-									<button type="submit" class="btn btn-primary" style="width: 100%">Issue Debit Note</button>
+									<button type="submit" class="btn btn-primary" style="width: 100%">+ Save Supplier Note</button>
 								</div>
 							</form>
 							<div class="table-wrap" style="margin-top: 12px">
@@ -9048,9 +9066,9 @@
 									<thead>
 										<tr>
 											<th>Date</th>
-											<th>DN No</th>
+											<th>Note No &amp; Type</th>
 											<th>Supplier</th>
-											<th>Product (Qty)</th>
+											<th>Particulars / Product</th>
 											<th class="text-right">Taxable</th>
 											<th class="text-right">GST</th>
 											<th class="text-right">Total (₹)</th>
@@ -9320,6 +9338,116 @@
 										</tr>
 									</thead>
 									<tbody id="auditLogsTbody"></tbody>
+								</table>
+							</div>
+						</div>
+					</div>
+
+					<!-- SUB-TAB 5: PARTY CREDIT & DEBIT NOTES (NON-STOCK) -->
+					<div id="accPane-partynotes" style="display: none">
+						<div class="card" style="border-left: 4px solid #6d28d9">
+							<div class="card-header" style="background: #f5f3ff">
+								<div>
+									<span class="card-title" style="color: #5b21b6">📝 Party Credit &amp; Debit Notes (Non-Stock / Financial Adjustments)</span>
+									<div style="font-size: 0.74rem; color: #6d28d9; margin-top: 2px">
+										Issue Credit Notes (reduces party balance) or Debit Notes (increases party balance) for Rate Difference, Discounts, Freight, or Charges — Zero Stock Impact.
+									</div>
+								</div>
+							</div>
+							<form class="form-grid" onsubmit="handleSavePartyNote(event)" style="border-bottom: 1px solid var(--border); margin-bottom: 14px; padding-bottom: 14px">
+								<div class="form-group">
+									<label>Note Type *</label>
+									<select id="pnType" class="form-control font-bold" onchange="onPnTypeOrGstChange()">
+										<option value="CN">Credit Note (Reduce Party Balance -)</option>
+										<option value="DN">Debit Note (Increase Party Balance +)</option>
+									</select>
+								</div>
+								<div class="form-group">
+									<label>Date *</label>
+									<input type="date" id="pnDate" class="form-control" required />
+								</div>
+								<div class="form-group">
+									<label>Note Number *</label>
+									<input type="text" id="pnNo" class="form-control font-bold" placeholder="e.g. CN-ADJ-001" required />
+								</div>
+								<div class="form-group custom-autocomplete-wrap" style="grid-column: span 2">
+									<label>Party / Dealer *</label>
+									<input type="text" id="pnPartyInput" class="form-control font-bold" placeholder="Search registered party..." autocomplete="off" required />
+									<div id="pnPartySuggestions" class="custom-autocomplete-dropdown" style="display: none"></div>
+								</div>
+								<div class="form-group">
+									<label>Original Inv. No (Optional)</label>
+									<input type="text" id="pnOrigInvNo" class="form-control" list="pnPartyInvDatalist" placeholder="e.g. ME/26-27/205" />
+									<datalist id="pnPartyInvDatalist"></datalist>
+								</div>
+								<div class="form-group">
+									<label>GST Mode *</label>
+									<select id="pnGstMode" class="form-control" onchange="onPnTypeOrGstChange()">
+										<option value="NON_GST">Non-GST / Financial Note (Ledger Only)</option>
+										<option value="GST">With GST (Included in GSTR-1 CDNR)</option>
+									</select>
+								</div>
+								<div class="form-group">
+									<label>Reason / Category *</label>
+									<select id="pnCategory" class="form-control">
+										<option value="Rate Difference">Rate Difference</option>
+										<option value="Scheme / Turnover Discount">Scheme / Turnover Discount</option>
+										<option value="Cash / Settlement Discount">Cash / Settlement Discount</option>
+										<option value="Quality / Short Claim">Quality / Short Claim</option>
+										<option value="Freight / Hamali Charges">Freight / Hamali Charges</option>
+										<option value="Cheque Bounce Charges">Cheque Bounce Charges</option>
+										<option value="Interest / Late Fee">Interest / Late Fee</option>
+										<option value="Other Adjustment">Other Adjustment</option>
+									</select>
+								</div>
+								<div class="form-group">
+									<label id="pnAmountLabel">Amount (₹) *</label>
+									<input type="number" id="pnAmount" class="form-control font-bold" min="0.01" step="0.01" placeholder="e.g. 500" oninput="updatePnTotalPreview()" required />
+								</div>
+								<div class="form-group" id="pnGstPctWrap" style="display: none">
+									<label>GST %</label>
+									<select id="pnGstPct" class="form-control" onchange="updatePnTotalPreview()">
+										<option value="18">18%</option>
+										<option value="12">12%</option>
+										<option value="5">5%</option>
+										<option value="28">28%</option>
+										<option value="0">0%</option>
+									</select>
+								</div>
+								<div class="form-group" style="grid-column: span 2">
+									<label>Remarks / Description</label>
+									<input type="text" id="pnRemarks" class="form-control" placeholder="e.g. Rate diff for April bills / Cheque return charges" />
+								</div>
+								<div class="form-group" style="display: flex; flex-direction: column; justify-content: flex-end">
+									<div id="pnTotalPreview" style="font-size: 0.78rem; font-weight: 700; color: #5b21b6; margin-bottom: 4px">Total: ₹0.00</div>
+									<button type="submit" id="pnSubmitBtn" class="btn btn-primary" style="width: 100%; font-weight: 700; background: #6d28d9">+ Issue Credit Note</button>
+								</div>
+							</form>
+
+							<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px">
+								<input type="text" id="pnSearchInp" class="form-control" style="max-width: 240px" placeholder="Search Party / Note No / Reason..." oninput="renderPartyNotesSubTab()" />
+								<select id="pnFilterType" class="form-control" style="max-width: 180px" onchange="renderPartyNotesSubTab()">
+									<option value="ALL">All Notes</option>
+									<option value="CN">Credit Notes Only</option>
+									<option value="DN">Debit Notes Only</option>
+								</select>
+							</div>
+							<div class="table-wrap">
+								<table>
+									<thead>
+										<tr>
+											<th>Note No</th>
+											<th>Date</th>
+											<th>Type</th>
+											<th>Party</th>
+											<th>Category &amp; Remarks</th>
+											<th class="text-right">Taxable (₹)</th>
+											<th class="text-right">GST (₹)</th>
+											<th class="text-right">Total Amt</th>
+											<th class="text-center">Action</th>
+										</tr>
+									</thead>
+									<tbody id="partyNotesTbody"></tbody>
 								</table>
 							</div>
 						</div>
@@ -10145,6 +10273,7 @@
 									<option value="expenses">Expenses</option>
 									<option value="purchaseBills">Purchase Bills</option>
 									<option value="salesReturns">Sales Returns / Credit Notes</option>
+									<option value="partyNotes">Party Credit / Debit Notes</option>
 									<option value="returnRequests">Return Requests</option>
 									<option value="replacements">Replacements</option>
 									<option value="cashHandovers">Cash Handovers</option>
@@ -15696,6 +15825,7 @@
 				bankDeposits: [],
 				purchaseBills: [],
 				salesReturns: [],
+				partyNotes: [],
 				returnRequests: [],
 				partyEditRequests: [],
 				partyCallLogs: [],
@@ -16144,6 +16274,18 @@
 					onEmpty: (q) => renderPartyAutocompleteEmpty(q, "srPartyInput"),
 					onSelect: (party) => {
 						if (typeof populateSrInvoicesForParty === "function") populateSrInvoicesForParty(party);
+					},
+				});
+
+				// 3a. Party Credit / Debit Note Autocomplete
+				setupAutocomplete({
+					inputId: "pnPartyInput",
+					dropdownId: "pnPartySuggestions",
+					getItems: () => getComputedParties(),
+					renderItem: (p, q) => renderPartyAutocompleteItem(p, q),
+					onEmpty: (q) => renderPartyAutocompleteEmpty(q, "pnPartyInput"),
+					onSelect: (party) => {
+						if (typeof populatePnInvoicesForParty === "function") populatePnInvoicesForParty(party);
 					},
 				});
 
@@ -16866,6 +17008,7 @@
 							bankDeposits: [],
 							purchaseBills: [],
 							salesReturns: [],
+							partyNotes: [],
 							expenses: [],
 							chatMessages: [],
 							salespersons: [],
@@ -16883,6 +17026,7 @@
 						bankDeposits: [],
 						purchaseBills: [],
 						salesReturns: [],
+						partyNotes: [],
 						expenses: [],
 						chatMessages: [],
 						salespersons: [],
@@ -16898,6 +17042,7 @@
 				if (!state.bankDeposits) state.bankDeposits = [];
 				if (!state.purchaseBills) state.purchaseBills = [];
 				if (!state.salesReturns) state.salesReturns = [];
+				if (!state.partyNotes) state.partyNotes = [];
 				if (!state.returnRequests) state.returnRequests = [];
 				if (!state.replacements) state.replacements = [];
 				if (!state.expenses) state.expenses = [];
@@ -18270,6 +18415,7 @@
 							bankDeposits: snap.bankDeposits || [],
 							purchaseBills: snap.purchaseBills || [],
 							salesReturns: snap.salesReturns || [],
+							partyNotes: snap.partyNotes || [],
 							returnRequests: snap.returnRequests || [],
 							partyEditRequests: snap.partyEditRequests || [],
 							partyCallLogs: snap.partyCallLogs || [],
@@ -18389,6 +18535,7 @@
 									"bankDeposits",
 									"purchaseBills",
 									"salesReturns",
+									"partyNotes",
 									"returnRequests",
 									"partyEditRequests",
 									"replacements",
@@ -18407,6 +18554,7 @@
 									"bankDeposits",
 									"purchaseBills",
 									"salesReturns",
+									"partyNotes",
 									"returnRequests",
 									"partyEditRequests",
 									"replacements",
@@ -18795,8 +18943,29 @@
 					);
 					const totalReturns = partyReturns.reduce((s, r) => s + Number(r.totalCreditAmt || 0), 0);
 
+					const partyNotes = (state.partyNotes || []).filter(
+						(n) =>
+							n.partyId === party.id ||
+							(n.partyName && n.partyName.trim().toUpperCase() === pNameClean),
+					);
+					const totalPartyCreditNotes = partyNotes
+						.filter((n) => (n.noteType || "CN") === "CN")
+						.reduce((s, n) => s + Number(n.totalAmt || 0), 0);
+					const totalPartyDebitNotes = partyNotes
+						.filter((n) => n.noteType === "DN")
+						.reduce((s, n) => s + Number(n.totalAmt || 0), 0);
+
 					const openingBal = Number(party.openingBalance || 0);
-					const rawNetBalance = Number((openingBal + dispatchedSales - totalPaid - totalReturns).toFixed(2));
+					const rawNetBalance = Number(
+						(
+							openingBal +
+							dispatchedSales +
+							totalPartyDebitNotes -
+							totalPaid -
+							totalReturns -
+							totalPartyCreditNotes
+						).toFixed(2),
+					);
 					const netBalance = Math.abs(rawNetBalance) < 0.01 ? 0 : rawNetBalance;
 					const creditLimit = Number(party.creditLimit || 0);
 					const isOverCreditLimit = creditLimit > 0 && netBalance > creditLimit;
@@ -18814,7 +18983,7 @@
 					// FIFO Unpaid-Invoice Aging: find the oldest unpaid dispatched invoice date
 					let oldestUnpaidDateStr = "";
 					if (netBalance > 0) {
-						let remainingCredits = totalPaid + totalReturns;
+						let remainingCredits = totalPaid + totalReturns + totalPartyCreditNotes;
 						if (openingBal > 0) {
 							if (remainingCredits >= openingBal) {
 								remainingCredits -= openingBal;
@@ -18824,8 +18993,13 @@
 							}
 						}
 						if (!oldestUnpaidDateStr) {
-							const dispatchedOrdersChrono = partyOrders
-								.map((o) => ({ date: o.date || "", dispAmt: getOrderDispatchedAmount(o) }))
+							const dispatchedOrdersChrono = [
+								...partyOrders
+									.map((o) => ({ date: o.date || "", dispAmt: getOrderDispatchedAmount(o) })),
+								...partyNotes
+									.filter((n) => n.noteType === "DN")
+									.map((n) => ({ date: n.date || "", dispAmt: Number(n.totalAmt || 0) })),
+							]
 								.filter((x) => x.dispAmt > 0)
 								.sort((a, b) => (a.date > b.date ? 1 : a.date < b.date ? -1 : 0));
 							for (const ordEntry of dispatchedOrdersChrono) {
@@ -18912,11 +19086,14 @@
 						partyOrders,
 						partyCols,
 						partyReturns,
+						partyNotes,
 						dispatchedSales,
 						cashPaid,
 						bankPaid,
 						totalPaid,
 						totalReturns,
+						totalPartyCreditNotes,
+						totalPartyDebitNotes,
 						netBalance,
 						creditLimit,
 						isOverCreditLimit,
@@ -20069,6 +20246,32 @@
         `;
 				}
 
+				let partyNotesHtml = "";
+				if (computed.partyNotes && computed.partyNotes.length > 0) {
+					partyNotesHtml = `
+          <div style="margin-top:14px;">
+            <h4 style="font-size:0.85rem;color:#4338ca;margin-bottom:8px;border-bottom:2px solid #4338ca;padding-bottom:4px;">📝 Party Credit &amp; Debit Notes (Non-Stock)</h4>
+            ${computed.partyNotes
+							.map((n) => {
+								const isDn = n.noteType === "DN";
+								return `
+              <div class="ledger-row">
+                <div>
+                  <strong>${escapeHtml(n.noteNo)}</strong> (${fmtDate(n.date)}) — <span class="pill ${isDn ? "pill-red" : "pill-green"}" style="font-size:0.65rem;">${isDn ? "Debit Note (+)" : "Credit Note (-)"}</span> ${n.gstMode === "GST" ? '<span class="pill pill-blue" style="font-size:0.65rem;">GST</span>' : ""}
+                  <br/><span style="color:var(--muted);">${escapeHtml(n.category || "")}${n.remarks ? ` — ${escapeHtml(n.remarks)}` : ""}</span>
+                </div>
+                <div class="text-right font-bold" style="color:${isDn ? "#dc2626" : "#6d28d9"};">
+                  ${isDn ? "+" : "-"}${fmtINR(n.totalAmt)}
+                  <div><button type="button" class="btn btn-outline btn-sm" style="margin-top:3px;padding:1px 6px;font-size:0.68rem;" onclick="openPartyNoteReceipt('${escapeHtml(n.id)}')">🧾 Receipt</button></div>
+                </div>
+              </div>
+            `;
+							})
+							.join("")}
+          </div>
+        `;
+				}
+
 				document.getElementById("ledgerModalContent").innerHTML = `
         <div style="background:#f8fafc;padding:12px;border-radius:10px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div>
@@ -20079,8 +20282,10 @@
           <div style="text-align:right;font-size:0.83rem;">
             <div>Opening Bal: <strong>${fmtINR(computed.openingBalance || 0)}</strong></div>
             <div>Dispatched Sales: <strong>${fmtINR(computed.dispatchedSales)}</strong></div>
+            ${computed.totalPartyDebitNotes > 0 ? `<div>Debit Notes (+): <strong style="color:#dc2626;">+${fmtINR(computed.totalPartyDebitNotes)}</strong></div>` : ""}
             <div>Total Received: <strong style="color:#15803d;">${fmtINR(computed.totalPaid)}</strong></div>
-            ${computed.totalReturns > 0 ? `<div>Credit Notes: <strong style="color:#6d28d9;">-${fmtINR(computed.totalReturns)}</strong></div>` : ""}
+            ${computed.totalReturns > 0 ? `<div>Sales Returns (CN): <strong style="color:#6d28d9;">-${fmtINR(computed.totalReturns)}</strong></div>` : ""}
+            ${computed.totalPartyCreditNotes > 0 ? `<div>Credit Notes (Adj): <strong style="color:#6d28d9;">-${fmtINR(computed.totalPartyCreditNotes)}</strong></div>` : ""}
           </div>
         </div>
 
@@ -20104,6 +20309,11 @@
             🖨️ Print / PDF Statement
           </button>
           ${
+						isAdminLoggedIn || (currentStaff && currentStaff.role === "Accountant")
+							? `<button type="button" class="btn btn-outline btn-sm" style="color:#5b21b6;border-color:#c4b5fd;font-weight:700;" onclick="openPartyNoteFromLedger('${computed.id}')">📝 + Credit / Debit Note</button>`
+							: ""
+					}
+          ${
 						isAdminLoggedIn
 							? `<button type="button" class="btn btn-outline btn-sm" style="color:#0284c7;border-color:#7dd3fc;font-weight:700;" onclick="openEditPartyModal('${computed.id}')">✏️ Edit Party Details</button>`
 							: ""
@@ -20126,6 +20336,7 @@
           </div>
         </div>
         ${returnsHtml}
+        ${partyNotesHtml}
       `;
 				openModal("dealerLedgerModal");
 			}
@@ -20162,6 +20373,8 @@
 					`Dispatched Sales: +${fmtINR(p.dispatchedSales)}`,
 					`Payments Received: -${fmtINR(p.totalPaid)}`,
 					p.totalReturns > 0 ? `Credit Notes / Returns: -${fmtINR(p.totalReturns)}` : "",
+					p.totalPartyCreditNotes > 0 ? `Credit Notes (Adj): -${fmtINR(p.totalPartyCreditNotes)}` : "",
+					p.totalPartyDebitNotes > 0 ? `Debit Notes (+): +${fmtINR(p.totalPartyDebitNotes)}` : "",
 					`*NET BALANCE DUE: ${fmtINR(p.netBalance)}*`,
 					p.pendingDays > 0 ? `(Pending: ${p.pendingDays} Days)` : "",
 					recentBills ? `\n*Recent Bills:*\n${recentBills}` : "",
@@ -34351,7 +34564,13 @@ ${closingNote}`;
 					return String(r.date || "").startsWith(selectedMonth);
 				});
 
-				return { allTime, selectedMonth, orders, purchases, returns };
+				const gstPartyNotes = (state.partyNotes || []).filter((n) => {
+					if (n.gstMode !== "GST") return false;
+					if (allTime || !selectedMonth) return true;
+					return String(n.date || "").startsWith(selectedMonth);
+				});
+
+				return { allTime, selectedMonth, orders, purchases, returns, gstPartyNotes };
 			}
 
 			function renderGstHub() {
@@ -34366,7 +34585,7 @@ ${closingNote}`;
 						: `<strong>${co.name}</strong> | <span style="color:#b45309;font-weight:700;">No GSTIN configured for SHIVOM (Switch to MADHAV ENTERPRISES for official 27BQIPP3836Q1ZZ filing)</span>`;
 				}
 
-				const { orders, purchases, returns } = getFilteredGstPeriodData();
+				const { orders, purchases, returns, gstPartyNotes } = getFilteredGstPeriodData();
 
 				// Default sales return date input to today if blank
 				const srDateEl = document.getElementById("srDate");
@@ -34443,6 +34662,15 @@ ${closingNote}`;
 					hsnAgg[key].igst -= Number(r.igstAmt || 0);
 					hsnAgg[key].totalTax -= Number(r.totalGst || 0);
 					hsnAgg[key].totalValue -= Number(r.totalCreditAmt || 0);
+				});
+
+				(gstPartyNotes || []).forEach((n) => {
+					const sign = n.noteType === "DN" ? -1 : 1; // CN reduces output liability, DN increases it
+					retTaxable += sign * Number(n.taxableAmt || 0);
+					retCgst += sign * Number(n.cgstAmt || 0);
+					retSgst += sign * Number(n.sgstAmt || 0);
+					retIgst += sign * Number(n.igstAmt || 0);
+					retGst += sign * Number(n.totalGst || 0);
 				});
 
 				const netTaxable = totalTaxable - retTaxable;
@@ -34967,6 +35195,41 @@ ${closingNote}`;
 					hsnMap[hk]["Integrated Tax Amount"] -= Number(r.igstAmt || 0);
 					hsnMap[hk]["Central Tax Amount"] -= Number(r.cgstAmt || 0);
 					hsnMap[hk]["State/UT Tax Amount"] -= Number(r.sgstAmt || 0);
+				});
+
+				(gstPartyNotes || []).forEach((n) => {
+					const p = state.parties.find((x) => x.id === n.partyId) || { gstin: "" };
+					const sup = getPartySupplyInfo(p);
+					const isDn = n.noteType === "DN";
+					const sign = isDn ? -1 : 1;
+					retTaxable += sign * Number(n.taxableAmt || 0);
+					retCgst += sign * Number(n.cgstAmt || 0);
+					retSgst += sign * Number(n.sgstAmt || 0);
+					retIgst += sign * Number(n.igstAmt || 0);
+					retTotalGst += sign * Number(n.totalGst || 0);
+					retGrand += sign * Number(n.totalAmt || 0);
+					const rowObj = {
+						"GSTIN/UIN of Recipient": sup.isB2B ? sup.gstin : "Unregistered (B2C)",
+						"Receiver Name": n.partyName || "",
+						"Note Number": n.noteNo || "",
+						"Note Date": n.date || "",
+						"Note Type": isDn ? "D (Debit Note)" : "C (Credit Note)",
+						"Original Invoice No": n.origInvNo || "",
+						"Place Of Supply": sup.placeOfSupply,
+						Product: n.category || "Adjustment",
+						HSN: n.hsn || "9997",
+						Qty: 0,
+						Condition: "Non-Stock",
+						"Rate (%)": Number(n.gstPct || 0),
+						"Taxable Value": r2(n.taxableAmt),
+						CGST: r2(n.cgstAmt),
+						SGST: r2(n.sgstAmt),
+						IGST: r2(n.igstAmt),
+						"Credit Note Value": r2(n.totalAmt),
+						Reason: n.remarks || n.category || "",
+					};
+					if (sup.isB2B) cdnrRows.push(rowObj);
+					else cdnurRows.push(rowObj);
 				});
 
 				const netOutGst = outTotalTax - retTotalGst;
@@ -35530,6 +35793,7 @@ ${closingNote}`;
 				});
 
 				if (!state.salesReturns) state.salesReturns = [];
+				if (!state.partyNotes) state.partyNotes = [];
 				await saveRecord("salesReturns", rec);
 				enqueuePartySms({
 					eventType: "sales_return",
@@ -36291,6 +36555,7 @@ ${closingNote}`;
 
 					if (data.rev) state.rev = data.rev;
 					if (!state.salesReturns) state.salesReturns = [];
+				if (!state.partyNotes) state.partyNotes = [];
 					const savedCn = data.salesReturn || cnRec;
 					const cnIdx = state.salesReturns.findIndex((x) => x && x.id === savedCn.id);
 					if (cnIdx >= 0) state.salesReturns[cnIdx] = savedCn;
@@ -36939,6 +37204,7 @@ ${closingNote}`;
 					cnRec.isReplacementDiff = true;
 					cnRec.replacementId = rep.id;
 					if (!state.salesReturns) state.salesReturns = [];
+				if (!state.partyNotes) state.partyNotes = [];
 					await saveRecord("salesReturns", cnRec);
 					updates.creditNoteId = cnRec.id;
 					updates.cnNo = cnRec.cnNo;
@@ -39807,6 +40073,7 @@ Thank you for your business!`;
 				const orders = (st && st.orders) || [];
 				const collections = (st && st.collections) || [];
 				const salesReturns = (st && st.salesReturns) || [];
+				const partyNotesAll = (st && st.partyNotes) || [];
 
 				return parties.map((party) => {
 					const pNameClean = (party.name || "").trim().toUpperCase();
@@ -39845,8 +40112,29 @@ Thank you for your business!`;
 					);
 					const totalReturns = partyReturns.reduce((s, r) => s + Number(r.totalCreditAmt || 0), 0);
 
+					const partyNotes = partyNotesAll.filter(
+						(n) =>
+							n.partyId === party.id ||
+							(n.partyName && n.partyName.trim().toUpperCase() === pNameClean),
+					);
+					const totalPartyCreditNotes = partyNotes
+						.filter((n) => (n.noteType || "CN") === "CN")
+						.reduce((s, n) => s + Number(n.totalAmt || 0), 0);
+					const totalPartyDebitNotes = partyNotes
+						.filter((n) => n.noteType === "DN")
+						.reduce((s, n) => s + Number(n.totalAmt || 0), 0);
+
 					const openingBal = Number(party.openingBalance || 0);
-					const rawNetBalance = Number((openingBal + dispatchedSales - totalPaid - totalReturns).toFixed(2));
+					const rawNetBalance = Number(
+						(
+							openingBal +
+							dispatchedSales +
+							totalPartyDebitNotes -
+							totalPaid -
+							totalReturns -
+							totalPartyCreditNotes
+						).toFixed(2),
+					);
 					const netBalance = Math.abs(rawNetBalance) < 0.01 ? 0 : rawNetBalance;
 					const creditLimit = Number(party.creditLimit || 0);
 
@@ -39863,7 +40151,7 @@ Thank you for your business!`;
 					// FIFO Unpaid-Invoice Aging (matches getComputedParties)
 					let oldestUnpaidDateStr = "";
 					if (netBalance > 0) {
-						let remainingCredits = totalPaid + totalReturns;
+						let remainingCredits = totalPaid + totalReturns + totalPartyCreditNotes;
 						if (openingBal > 0) {
 							if (remainingCredits >= openingBal) {
 								remainingCredits -= openingBal;
@@ -39873,8 +40161,13 @@ Thank you for your business!`;
 							}
 						}
 						if (!oldestUnpaidDateStr) {
-							const dispatchedOrdersChrono = partyOrders
-								.map((o) => ({ date: o.date || "", dispAmt: getOrderDispatchedAmount(o) }))
+							const dispatchedOrdersChrono = [
+								...partyOrders
+									.map((o) => ({ date: o.date || "", dispAmt: getOrderDispatchedAmount(o) })),
+								...partyNotes
+									.filter((n) => n.noteType === "DN")
+									.map((n) => ({ date: n.date || "", dispAmt: Number(n.totalAmt || 0) })),
+							]
 								.filter((x) => x.dispAmt > 0)
 								.sort((a, b) => (a.date > b.date ? 1 : a.date < b.date ? -1 : 0));
 							for (const ordEntry of dispatchedOrdersChrono) {
@@ -42741,6 +43034,18 @@ Thank you for your business!`;
 						desc: `${r.productName || "Returned Goods"} (${r.qty || 1} pcs)`,
 						debit: 0,
 						credit: Number(r.totalCreditAmt || 0),
+					});
+				});
+
+				(p.partyNotes || []).forEach((n) => {
+					const isDn = n.noteType === "DN";
+					txns.push({
+						date: n.date || todayStr,
+						docType: isDn ? "Debit Note" : "Credit Note (Adj)",
+						docNo: n.noteNo || (isDn ? "PDN" : "CN-ADJ"),
+						desc: `${n.category || "Adjustment"}${n.remarks ? ` - ${n.remarks}` : ""}`,
+						debit: isDn ? Number(n.totalAmt || 0) : 0,
+						credit: isDn ? 0 : Number(n.totalAmt || 0),
 					});
 				});
 
@@ -46892,13 +47197,360 @@ Thank you for your business!`;
 				switchSimpleSubTab("cashSubTab-", "cashPane-", ["overview", "cheques", "history"], sub || "overview");
 			}
 
+			// ==================== PARTY CREDIT & DEBIT NOTES (NON-STOCK) ====================
+			function getNextPartyNoteNo(noteType) {
+				const prefix = noteType === "DN" ? "PDN-" : "CN-ADJ-";
+				let maxNum = 0;
+				const scan = (val) => {
+					const m = /(\d+)$/.exec(String(val || ""));
+					if (m) maxNum = Math.max(maxNum, Number(m[1]));
+				};
+				(state.partyNotes || []).forEach((n) => {
+					if ((n.noteType || "CN") === noteType) scan(n.noteNo);
+				});
+				(state.trash || []).forEach((t) => {
+					if (t && t.originalCollection === "partyNotes" && t.data && (t.data.noteType || "CN") === noteType) {
+						scan(t.data.noteNo);
+					}
+				});
+				const hwKey = noteType === "DN" ? "partyDnNo" : "partyCnNo";
+				const hw = Number(state.settings?.numberHighWater?.[hwKey] || 0);
+				if (hw > maxNum) maxNum = hw;
+				return prefix + String(maxNum + 1).padStart(3, "0");
+			}
+
+			function onPnTypeOrGstChange() {
+				const noteType = document.getElementById("pnType")?.value || "CN";
+				const gstMode = document.getElementById("pnGstMode")?.value || "NON_GST";
+				const noInp = document.getElementById("pnNo");
+				if (noInp && (!noInp.value || /^(CN-ADJ|PDN)-\d+$/i.test(noInp.value.trim()))) {
+					noInp.value = getNextPartyNoteNo(noteType);
+				}
+				const gstWrap = document.getElementById("pnGstPctWrap");
+				const amtLbl = document.getElementById("pnAmountLabel");
+				const btn = document.getElementById("pnSubmitBtn");
+				if (gstWrap) gstWrap.style.display = gstMode === "GST" ? "block" : "none";
+				if (amtLbl) amtLbl.textContent = gstMode === "GST" ? "Taxable Amount (₹) *" : "Amount (₹) *";
+				if (btn) {
+					btn.textContent = noteType === "DN" ? "+ Issue Debit Note" : "+ Issue Credit Note";
+					btn.style.background = noteType === "DN" ? "#b45309" : "#6d28d9";
+				}
+				updatePnTotalPreview();
+			}
+
+			function updatePnTotalPreview() {
+				const gstMode = document.getElementById("pnGstMode")?.value || "NON_GST";
+				const base = Number(document.getElementById("pnAmount")?.value || 0);
+				const gstPct = gstMode === "GST" ? Number(document.getElementById("pnGstPct")?.value || 0) : 0;
+				const gstAmt = Number(((base * gstPct) / 100).toFixed(2));
+				const total = Number((base + gstAmt).toFixed(2));
+				const el = document.getElementById("pnTotalPreview");
+				if (el) {
+					el.textContent =
+						gstMode === "GST"
+							? `Taxable: ${fmtINR(base)} + GST (${gstPct}%): ${fmtINR(gstAmt)} = Total: ${fmtINR(total)}`
+							: `Total: ${fmtINR(total)} (Non-GST Financial Note)`;
+				}
+			}
+
+			function populatePnInvoicesForParty(party) {
+				const dl = document.getElementById("pnPartyInvDatalist");
+				if (!dl) return;
+				if (!party) {
+					dl.innerHTML = "";
+					return;
+				}
+				const pClean = (party.name || "").trim().toUpperCase();
+				const ords = (state.orders || [])
+					.filter((o) => o.partyId === party.id || (o.partyName && o.partyName.trim().toUpperCase() === pClean))
+					.slice(0, 30);
+				dl.innerHTML = ords
+					.map((o) => {
+						const inv = formatOfficialGstInvoiceNo(o, activeCompany);
+						return `<option value="${escapeHtml(inv)}">${fmtDate(o.date)} | ${fmtINR(getOrderTotalAmount(o))}</option>`;
+					})
+					.join("");
+			}
+
+			function openPartyNoteFromLedger(partyId) {
+				const party = (state.parties || []).find((p) => p.id === partyId);
+				closeModal("dealerLedgerModal");
+				const accBtn = document.querySelector('.nav-tab[data-tab="admin-accounting"]');
+				if (accBtn) switchTab("admin-accounting", accBtn);
+				switchAccountingSubTab("partynotes");
+				if (party) {
+					const inp = document.getElementById("pnPartyInput");
+					if (inp) inp.value = party.name;
+					populatePnInvoicesForParty(party);
+				}
+				setTimeout(() => document.getElementById("pnAmount")?.focus(), 80);
+			}
+
+			function renderPartyNotesSubTab() {
+				const dateEl = document.getElementById("pnDate");
+				if (dateEl && !dateEl.value) dateEl.value = getLocalTodayStr();
+				onPnTypeOrGstChange();
+
+				const tbody = document.getElementById("partyNotesTbody");
+				if (!tbody) return;
+				const q = (document.getElementById("pnSearchInp")?.value || "").trim().toLowerCase();
+				const fType = document.getElementById("pnFilterType")?.value || "ALL";
+				const list = [...(state.partyNotes || [])]
+					.filter((n) => {
+						if (fType !== "ALL" && (n.noteType || "CN") !== fType) return false;
+						if (q) {
+							const hay = `${n.noteNo || ""} ${n.partyName || ""} ${n.category || ""} ${n.remarks || ""}`.toLowerCase();
+							if (!hay.includes(q)) return false;
+						}
+						return true;
+					})
+					.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+
+				tbody.innerHTML = list.length
+					? list
+							.slice(0, 60)
+							.map((n) => {
+								const isDn = n.noteType === "DN";
+								return `
+						<tr>
+							<td class="font-bold" style="color:${isDn ? "#b45309" : "#5b21b6"};">${escapeHtml(n.noteNo || "-")}</td>
+							<td>${fmtDate(n.date)}</td>
+							<td><span class="pill ${isDn ? "pill-red" : "pill-green"}" style="font-size:0.7rem;">${isDn ? "Debit Note (+)" : "Credit Note (-)"}</span></td>
+							<td>
+								<strong>${escapeHtml(n.partyName || "-")}</strong>
+								${n.origInvNo ? `<div style="font-size:0.72rem;color:var(--muted);">Ref Inv: ${escapeHtml(n.origInvNo)}</div>` : ""}
+							</td>
+							<td>
+								<strong>${escapeHtml(n.category || "Adjustment")}</strong>
+								${n.gstMode === "GST" ? `<span class="pill pill-blue" style="font-size:0.65rem;margin-left:4px;">GST ${n.gstPct || 0}%</span>` : `<span class="pill" style="font-size:0.65rem;margin-left:4px;background:#f1f5f9;color:#475569;">Non-GST</span>`}
+								${n.remarks ? `<div style="font-size:0.72rem;color:var(--muted);">${escapeHtml(n.remarks)}</div>` : ""}
+							</td>
+							<td class="text-right">${fmtINR(n.taxableAmt || 0)}</td>
+							<td class="text-right">${fmtINR(n.totalGst || 0)}</td>
+							<td class="text-right font-bold" style="color:${isDn ? "#dc2626" : "#5b21b6"};">${isDn ? "+" : "-"}${fmtINR(n.totalAmt || 0)}</td>
+							<td class="text-center" style="white-space:nowrap;">
+								<button type="button" class="btn btn-primary btn-sm" style="background:${isDn ? "#b45309" : "#6d28d9"};" onclick="openPartyNoteReceipt('${escapeHtml(n.id)}')">🧾 Receipt</button>
+								<button type="button" class="btn btn-danger btn-sm" onclick="deletePartyNote('${escapeHtml(n.id)}')" title="Delete">🗑️</button>
+							</td>
+						</tr>`;
+							})
+							.join("")
+					: `<tr><td colspan="9" class="text-center" style="color:var(--muted);padding:16px;">No non-stock party Credit/Debit Notes recorded yet.</td></tr>`;
+			}
+
+			async function handleSavePartyNote(e) {
+				e.preventDefault();
+				const noteType = document.getElementById("pnType")?.value || "CN";
+				const date = document.getElementById("pnDate")?.value || getLocalTodayStr();
+				const noteNo = (document.getElementById("pnNo")?.value || "").trim() || getNextPartyNoteNo(noteType);
+				const party = findPartyByName(document.getElementById("pnPartyInput")?.value || "");
+				if (!party) {
+					alert("Please select a valid registered Party from the dropdown list.");
+					document.getElementById("pnPartyInput")?.focus();
+					return;
+				}
+				const origInvNo = (document.getElementById("pnOrigInvNo")?.value || "").trim();
+				const gstMode = document.getElementById("pnGstMode")?.value || "NON_GST";
+				const category = document.getElementById("pnCategory")?.value || "Other Adjustment";
+				const taxableAmt = Number(document.getElementById("pnAmount")?.value || 0);
+				if (!Number.isFinite(taxableAmt) || taxableAmt <= 0) {
+					alert("Please enter a valid positive amount.");
+					return;
+				}
+				const gstPct = gstMode === "GST" ? Number(document.getElementById("pnGstPct")?.value || 0) : 0;
+				const remarks = (document.getElementById("pnRemarks")?.value || "").trim();
+
+				const supply = getPartySupplyInfo(party);
+				const totalGst = gstMode === "GST" ? Number(((taxableAmt * gstPct) / 100).toFixed(2)) : 0;
+				const cgstAmt = supply.isInterState ? 0 : Number((totalGst / 2).toFixed(2));
+				const sgstAmt = supply.isInterState ? 0 : Number((totalGst - cgstAmt).toFixed(2));
+				const igstAmt = supply.isInterState ? totalGst : 0;
+				const totalAmt = Number((taxableAmt + totalGst).toFixed(2));
+
+				const rec = {
+					id: "PN_" + Date.now(),
+					date,
+					noteNo,
+					noteType,
+					partyId: party.id,
+					partyName: party.name,
+					partyGstin: supply.gstin || "",
+					origInvNo,
+					gstMode,
+					hsn: "9997",
+					category,
+					remarks,
+					gstPct,
+					taxableAmt: Number(taxableAmt.toFixed(2)),
+					cgstAmt,
+					sgstAmt,
+					igstAmt,
+					totalGst,
+					totalAmt,
+					recordedBy: getCurrentActorName(),
+					createdAt: new Date().toISOString(),
+				};
+
+				if (!state.partyNotes) state.partyNotes = [];
+				if (await saveRecord("partyNotes", rec)) {
+					e.target.reset();
+					document.getElementById("pnDate").value = getLocalTodayStr();
+					document.getElementById("pnType").value = noteType;
+					document.getElementById("pnGstMode").value = gstMode;
+					onPnTypeOrGstChange();
+					showToast(`✅ ${noteType === "DN" ? "Debit Note" : "Credit Note"} ${noteNo} (${fmtINR(totalAmt)}) issued for ${party.name}!`);
+				}
+			}
+
+			async function deletePartyNote(id) {
+				if (!confirm("Delete this Party Note? (It will move to Trash and Party Balance will update)")) return;
+				if (await deleteRecord("partyNotes", id)) {
+					showToast("🗑️ Party Note moved to Trash.");
+				}
+			}
+
+			function openPartyNoteReceipt(noteId) {
+				const n = (state.partyNotes || []).find((x) => x.id === noteId);
+				if (!n) return;
+				const isDn = n.noteType === "DN";
+				const accentColor = isDn ? "#b45309" : "#5b21b6";
+				const co = COMPANIES[activeCompany] || COMPANIES.MADHAV;
+				const isShivom = activeCompany === "SHIVOM";
+				const party = state.parties.find(
+					(p) =>
+						p.id === n.partyId ||
+						(p.name && n.partyName && p.name.trim().toUpperCase() === n.partyName.trim().toUpperCase()),
+				) || { name: n.partyName, area: "Nagpur", mobile: "", gstin: "" };
+				const computedParty = (typeof getComputedParties === "function" ? getComputedParties() : []).find(
+					(p) =>
+						p.id === n.partyId ||
+						(p.name && n.partyName && p.name.trim().toUpperCase() === n.partyName.trim().toUpperCase()),
+				);
+				const netBal = computedParty ? Number(computedParty.netBalance || 0) : 0;
+				const totalAmt = Number(n.totalAmt || 0);
+				const supply = getPartySupplyInfo(party);
+				const qrImg = getCompanyQrImage(activeCompany);
+				const verifyQrUrl = generateBillVerifyQrDataUrl(n.noteNo || n.id, activeCompany, isDn ? "debit_note" : "credit_note");
+				const logoSrc = getCompanyLogo(activeCompany);
+				const logoHtml = co.hasLogo
+					? `<div style="display:flex;align-items:center;justify-content:center;min-width:130px;height:90px;padding:4px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
+             <img src="${logoSrc}" alt="Logo" style="max-height:82px;max-width:150px;object-fit:contain;display:block;" />
+           </div>`
+					: `<div style="font-size:2.4rem;">${isShivom ? "⚡" : "🏢"}</div>`;
+
+				const titleLabel = isDn
+					? `${n.gstMode === "GST" ? "GST DEBIT NOTE" : "DEBIT NOTE (ADJUSTMENT)"} (${supply.isB2B ? "B2B" : "B2C"})`
+					: `${n.gstMode === "GST" ? "GST CREDIT NOTE" : "CREDIT NOTE (ADJUSTMENT)"} (${supply.isB2B ? "B2B" : "B2C"})`;
+
+				document.getElementById("invoicePrintArea").innerHTML = `
+        <div class="inv-top">
+          ${logoHtml}
+          <div class="inv-company" style="text-align:center;flex:1;">
+            <h2 style="font-size:29px !important;font-weight:900 !important;margin:0 0 3px 0;letter-spacing:0.5px;line-height:1.15;">${co.name}</h2>
+            <div>${co.sub}</div>
+            <div>State: ${co.stateCode || "27"}-${co.stateName || "Maharashtra"}${co.gstin ? ` | <strong>GSTIN: ${co.gstin}</strong>` : ""}</div>
+          </div>
+          <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:4px 6px;border-radius:6px;background:#fff;">
+            <div style="font-size:8.5px;font-weight:800;color:${accentColor};margin-bottom:2px;line-height:1.1;white-space:nowrap;">${isDn ? "DN" : "CN"} Verification QR</div>
+            <img src="${verifyQrUrl}" alt="Note Verification QR" style="width:82px;height:82px;object-fit:contain;display:block;margin:0 auto;" />
+            <div style="font-size:8.5px;font-weight:800;color:#0f172a;margin-top:2px;line-height:1.1;white-space:nowrap;">Scan this QR</div>
+          </div>
+        </div>
+        <div class="inv-title-bar" style="background:${accentColor};color:#fff;">${titleLabel}</div>
+        <div class="inv-meta-grid">
+          <div class="inv-meta-box">
+            <strong>${isDn ? "Debit Issued To:" : "Credit Issued To:"}</strong><br/>
+            <span style="font-size:13px;font-weight:700;color:${accentColor};">${party.name}</span><br/>
+            Address: ${party.area || "Nagpur"} | Ph: ${party.mobile || "-"}<br/>
+            Party GSTIN: <strong>${supply.gstin || "Unregistered (B2C)"}</strong><br/>
+            Place of Supply: <strong>${supply.placeOfSupply}</strong>
+          </div>
+          <div class="inv-meta-box">
+            <strong>${isDn ? "Debit Note Details:" : "Credit Note Details:"}</strong><br/>
+            Note No: <strong>${escapeHtml(n.noteNo)}</strong><br/>
+            Date: <strong>${fmtDate(n.date)}</strong><br/>
+            Original Invoice Ref: ${escapeHtml(n.origInvNo || "-")}<br/>
+            Mode: <strong>${n.gstMode === "GST" ? "With GST" : "Non-GST / Financial"}</strong>
+          </div>
+        </div>
+        <table class="inv-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Particulars / Reason</th>
+              <th>HSN / SAC</th>
+              <th class="text-right">Taxable (₹)</th>
+              <th class="text-center">GST %</th>
+              <th class="text-right">${supply.isInterState ? "IGST (₹)" : "CGST + SGST (₹)"}</th>
+              <th class="text-right">${isDn ? "Debit Amt (₹)" : "Credit Amt (₹)"}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td><strong>${escapeHtml(n.category || "Adjustment")}</strong>${n.remarks ? `<div style="font-size:10px;color:#475569;">Remarks: ${escapeHtml(n.remarks)}</div>` : ""}</td>
+              <td>${escapeHtml(n.hsn || "9997")}</td>
+              <td class="text-right">${fmtINR(n.taxableAmt || 0)}</td>
+              <td class="text-center">${n.gstPct || 0}%</td>
+              <td class="text-right">${supply.isInterState ? fmtINR(n.igstAmt || 0) : `${fmtINR(n.cgstAmt || 0)} + ${fmtINR(n.sgstAmt || 0)}`}</td>
+              <td class="text-right"><strong>${fmtINR(totalAmt)}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="border:1px solid #94a3b8;padding:7px 10px;margin-bottom:8px;font-size:11.5px;">
+          <strong>${isDn ? "Debit Amount In Words:" : "Credit Amount In Words:"}</strong> ${numberToWordsINR(totalAmt)}
+        </div>
+        <div class="inv-footer-grid" style="display:grid;grid-template-columns:1.25fr 0.75fr;gap:12px;margin-top:8px;">
+          <div class="inv-footer-box" style="display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;background:#f8fafc;">
+            <div>
+              <strong style="color:${accentColor};">Account Status &amp; Ledger Balance:</strong><br/>
+              <div style="font-size:11px;color:#334155;margin-top:3px;">
+                ${isDn ? "Debit Note Added:" : "Credit Note Adjusted:"} <strong style="color:${accentColor};">${isDn ? "+" : "-"}${fmtINR(totalAmt)}</strong>
+              </div>
+              <div style="font-size:12.5px;margin-top:3px;font-weight:700;color:#0f172a;">
+                Current Net Balance Due: <strong style="color:${netBal > 0 ? "#dc2626" : "#16a34a"};font-size:14px;">${fmtINR(netBal)}</strong>
+              </div>
+              <div style="font-size:10px;color:#475569;margin-top:4px;">
+                UPI ID: <strong>${isShivom ? "savitachaudhari43@okicici" : "madhaventerprises19@iob"}</strong>
+              </div>
+              <span style="font-size:9.5px;color:#64748b;">This ${isDn ? "Debit Note" : "Credit Note"} has been ${isDn ? "debited to" : "credited to"} the party's account ledger with ${co.name}.</span>
+            </div>
+            <div style="text-align:center;flex-shrink:0;border:1px solid #cbd5e1;padding:4px 6px;border-radius:6px;background:#fff;">
+              <div style="font-size:9px;font-weight:800;color:${accentColor};margin-bottom:2px;line-height:1.1;">Payment QR</div>
+              <img src="${qrImg}" alt="Verified UPI QR" style="width:110px;height:110px;object-fit:contain;display:block;margin:0 auto;" />
+              <div style="font-size:8.5px;font-weight:800;color:#0f172a;margin-top:2px;line-height:1.1;">Scan &amp; Pay Balance (UPI)</div>
+            </div>
+          </div>
+          <div class="inv-footer-box" style="display:flex;flex-direction:column;justify-content:space-between;text-align:right;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;background:#f8fafc;">
+            <div>
+              <div style="font-size:10.5px;color:#475569;">Taxable: ${fmtINR(n.taxableAmt || 0)} | GST: ${fmtINR(n.totalGst || 0)}</div>
+              <strong style="font-size:13.5px;color:${accentColor};">${isDn ? "Total Debit:" : "Total Credit:"} ${fmtINR(totalAmt)}</strong>
+            </div>
+            <div style="margin-top:12px;">
+              <div style="margin-bottom:3px;">${renderVerifiedBadgeHtml(isDn ? "DIGITALLY VERIFIED DEBIT NOTE" : "DIGITALLY VERIFIED CREDIT NOTE")}</div>
+              <div style="font-size:8.5px;color:#64748b;margin-bottom:4px;">This is a computer-generated ${isDn ? "Debit Note" : "Credit Note"}.<br/>Valid without physical signature.</div>
+              <strong>For ${co.name}</strong><br/>
+              <span style="font-size:10px;color:#475569;">Authorized Signatory</span>
+            </div>
+          </div>
+        </div>
+      `;
+				currentPreviewInvoiceOrderId = null;
+				lastActiveMemoOrderId = null;
+				currentPreviewCreditNoteId = n.id;
+				currentPreviewDocType = isDn ? "DEBIT_NOTE" : "CREDIT_NOTE";
+				const titleEl = document.getElementById("invoiceModalTitle");
+				if (titleEl) titleEl.textContent = isDn ? "🧾 Official Debit Note Preview" : "🧾 Official Credit Note Preview";
+				openModal("invoiceModal");
+			}
+
 			function switchSmsSubTab(sub) {
 				switchSimpleSubTab("smsSubTab-", "smsPane-", ["log", "settings"], sub || "log");
 			}
 
 			function switchAccountingSubTab(sub) {
 				activeAccountingSubTab = sub || "suppliers";
-				["suppliers", "bank", "statements", "audit"].forEach((k) => {
+				["suppliers", "partynotes", "bank", "statements", "audit"].forEach((k) => {
 					const btn = document.getElementById("accSubTab-" + k);
 					const pane = document.getElementById("accPane-" + k);
 					if (btn) {
@@ -46925,6 +47577,7 @@ Thank you for your business!`;
 						: `<span class="pill pill-green">🔓 Period Unlocked</span>`;
 				}
 				if (activeAccountingSubTab === "suppliers") renderSuppliersSubTab();
+				else if (activeAccountingSubTab === "partynotes") renderPartyNotesSubTab();
 				else if (activeAccountingSubTab === "bank") renderBankBookSubTab();
 				else if (activeAccountingSubTab === "statements") renderFinancialStatementsSubTab();
 				else if (activeAccountingSubTab === "audit") renderAuditSubTab();
@@ -47035,7 +47688,9 @@ Thank you for your business!`;
 				});
 				(state.debitNotes || []).filter((dn) => upTo(dn.date)).forEach((dn) => {
 					const row = ensure(dn.supplierName);
-					row.debitNotes += Number(dn.totalAmt || 0);
+					const amt = Number(dn.totalAmt || 0);
+					if (dn.noteType === "DN_ADD") row.debitNotes -= amt;
+					else row.debitNotes += amt;
 				});
 				return Object.values(map)
 					.map((r) => ({
@@ -47161,24 +47816,35 @@ Thank you for your business!`;
 					dnBody.innerHTML = dns.length
 						? dns
 								.slice(0, 40)
-								.map(
-									(d) => `
+								.map((d) => {
+									const nType = d.noteType || "DN";
+									const typeBadge =
+										nType === "CN"
+											? `<span class="pill pill-green" style="font-size:0.65rem;">CN (Discount)</span>`
+											: nType === "DN_ADD"
+												? `<span class="pill pill-red" style="font-size:0.65rem;">Charge (+)</span>`
+												: `<span class="pill pill-blue" style="font-size:0.65rem;">DN (-)</span>`;
+									const partText = d.isNonStock
+										? `<span class="pill pill-yellow" style="font-size:0.65rem;">Non-Stock</span> ${escapeHtml(d.reason || "Financial Adjustment")}`
+										: `${escapeHtml(d.productName || "-")} (${Number(d.qty || 0)})`;
+									return `
 						<tr>
 							<td>${escapeHtml(d.date || "-")}</td>
-							<td><strong>${escapeHtml(d.dnNo || "-")}</strong></td>
+							<td><strong>${escapeHtml(d.dnNo || "-")}</strong><br>${typeBadge}</td>
 							<td>${escapeHtml(d.supplierName || "-")}</td>
-							<td>${escapeHtml(d.productName || "-")} (${Number(d.qty || 0)})</td>
+							<td>${partText}</td>
 							<td class="text-right">${fmtINR(d.taxableAmt || 0)}</td>
 							<td class="text-right">${fmtINR(d.totalGst || 0)}</td>
-							<td class="text-right" style="font-weight:700;color:#0284c7;">${fmtINR(d.totalAmt || 0)}</td>
+							<td class="text-right" style="font-weight:700;color:${nType === "DN_ADD" ? "#dc2626" : "#0284c7"};">${nType === "DN_ADD" ? "+" : ""}${fmtINR(d.totalAmt || 0)}</td>
 							<td class="text-center">
 								<button type="button" class="btn btn-danger btn-sm" onclick="deleteDebitNote('${escapeHtml(d.id)}')">🗑️</button>
 							</td>
-						</tr>`,
-								)
+						</tr>`;
+								})
 								.join("")
-						: `<tr><td colspan="8" class="text-center" style="color:var(--muted);padding:12px;">No debit notes issued yet.</td></tr>`;
+						: `<tr><td colspan="8" class="text-center" style="color:var(--muted);padding:12px;">No supplier debit/credit notes issued yet.</td></tr>`;
 				}
+				if (typeof toggleSupplierNoteMode === "function") toggleSupplierNoteMode();
 			}
 
 			async function handleSaveSupplier(e) {
@@ -47339,21 +48005,58 @@ Thank you for your business!`;
 				}
 			}
 
+			function toggleSupplierNoteMode() {
+				const noteType = document.getElementById("dnNoteType")?.value || "DN";
+				const modeSel = document.getElementById("dnEntryMode");
+				let mode = modeSel?.value || "STOCK";
+				if ((noteType === "CN" || noteType === "DN_ADD") && modeSel && mode === "STOCK") {
+					mode = "NON_STOCK";
+					modeSel.value = "NON_STOCK";
+				}
+				const isNonStock = mode === "NON_STOCK";
+				const prodWrap = document.getElementById("dnProductWrap");
+				const qtyWrap = document.getElementById("dnQtyWrap");
+				const redWrap = document.getElementById("dnReduceStockWrap");
+				const prodInp = document.getElementById("dnProduct");
+				const qtyInp = document.getElementById("dnQty");
+				const redChk = document.getElementById("dnReduceStock");
+				const rateLbl = document.getElementById("dnRateLabel");
+				if (prodWrap) prodWrap.style.display = isNonStock ? "none" : "block";
+				if (qtyWrap) qtyWrap.style.display = isNonStock ? "none" : "block";
+				if (redWrap) redWrap.style.display = isNonStock ? "none" : "flex";
+				if (prodInp) prodInp.required = !isNonStock;
+				if (qtyInp) {
+					qtyInp.required = !isNonStock;
+					if (isNonStock) qtyInp.value = "1";
+				}
+				if (redChk) {
+					redChk.checked = !isNonStock;
+					redChk.disabled = isNonStock;
+				}
+				if (rateLbl) rateLbl.textContent = isNonStock ? "Taxable Amount (₹) *" : "Rate (Taxable ₹) *";
+			}
+
 			async function handleSaveDebitNote(e) {
 				e.preventDefault();
+				const noteType = document.getElementById("dnNoteType")?.value || "DN";
+				const entryMode = document.getElementById("dnEntryMode")?.value || "STOCK";
+				const isNonStock = entryMode === "NON_STOCK";
 				const date = document.getElementById("dnDate")?.value || getLocalTodayStr();
 				const dnNo = (document.getElementById("dnNo")?.value || "").trim();
 				const supplierName = (document.getElementById("dnSupplier")?.value || "").trim();
 				const billNo = (document.getElementById("dnBillNo")?.value || "").trim();
-				const productName = (document.getElementById("dnProduct")?.value || "").trim();
-				const qty = Number(document.getElementById("dnQty")?.value || 0);
+				const productName = isNonStock ? "" : (document.getElementById("dnProduct")?.value || "").trim();
+				const qty = isNonStock ? 1 : Number(document.getElementById("dnQty")?.value || 0);
 				const rate = Number(document.getElementById("dnRate")?.value || 0);
 				const gstPct = Number(document.getElementById("dnGstPct")?.value || 0);
 				const reason = (document.getElementById("dnReason")?.value || "").trim();
-				const reduceStock = Boolean(document.getElementById("dnReduceStock")?.checked);
-				if (!dnNo || !supplierName || !productName || qty <= 0) return;
+				const reduceStock = isNonStock ? false : Boolean(document.getElementById("dnReduceStock")?.checked);
+				if (!dnNo || !supplierName || rate <= 0) return;
+				if (!isNonStock && (!productName || qty <= 0)) return;
 
-				const prod = (state.products || []).find((p) => (p.name || "").trim().toLowerCase() === productName.toLowerCase());
+				const prod = isNonStock
+					? null
+					: (state.products || []).find((p) => (p.name || "").trim().toLowerCase() === productName.toLowerCase());
 				const sup = (state.suppliers || []).find((s) => (s.name || "").trim().toLowerCase() === supplierName.toLowerCase());
 				const supBill = (state.purchaseBills || []).find(
 					(b) => ((b.supplierName || b.supplier || "").trim().toLowerCase() === supplierName.toLowerCase()) && b.supplierGstin,
@@ -47373,13 +48076,15 @@ Thank you for your business!`;
 					id: "DN_" + Date.now(),
 					date,
 					dnNo,
+					noteType,
+					isNonStock,
 					supplierName,
 					supplierGstin: supGstin,
 					billNo,
 					productId: prod ? prod.id : "",
-					productName: prod ? prod.name : productName,
-					hsn: (prod && prod.hsn) || "85166000",
-					qty,
+					productName: isNonStock ? reason || "Non-Stock Adjustment" : prod ? prod.name : productName,
+					hsn: (prod && prod.hsn) || (isNonStock ? "9997" : "85166000"),
+					qty: isNonStock ? 0 : qty,
 					rate,
 					gstPct,
 					taxableAmt,
@@ -47396,8 +48101,10 @@ Thank you for your business!`;
 				if (await saveRecord("debitNotes", rec)) {
 					e.target.reset();
 					document.getElementById("dnDate").value = getLocalTodayStr();
-					document.getElementById("dnReduceStock").checked = true;
-					showToast(`✅ Debit Note ${dnNo} (${fmtINR(totalAmt)}) issued!`);
+					document.getElementById("dnEntryMode").value = "STOCK";
+					document.getElementById("dnNoteType").value = "DN";
+					toggleSupplierNoteMode();
+					showToast(`✅ Supplier ${noteType === "CN" ? "Credit" : "Debit"} Note ${dnNo} (${fmtINR(totalAmt)}) saved!`);
 				}
 			}
 
@@ -47441,13 +48148,24 @@ Thank you for your business!`;
 				(state.debitNotes || [])
 					.filter((d) => String(d.supplierName || "").trim().toLowerCase() === supKey)
 					.forEach((d) => {
+						const isAdd = d.noteType === "DN_ADD";
+						const lbl =
+							d.noteType === "CN"
+								? "Supplier Credit Note"
+								: isAdd
+									? "Supplier Charge Note"
+									: d.isNonStock
+										? "Debit Note (Non-Stock)"
+										: "Debit Note (Return)";
 						txns.push({
 							date: d.date || "",
-							type: "Debit Note (Return)",
+							type: lbl,
 							ref: d.dnNo || "-",
-							particulars: `${d.productName || "Return"} (${d.qty || 0})`,
-							credit: 0,
-							debit: Number(d.totalAmt || 0),
+							particulars: d.isNonStock
+								? d.reason || "Financial Adjustment"
+								: `${d.productName || "Return"} (${d.qty || 0})`,
+							credit: isAdd ? Number(d.totalAmt || 0) : 0,
+							debit: isAdd ? 0 : Number(d.totalAmt || 0),
 						});
 					});
 				txns.sort((a, b) => String(a.date).localeCompare(String(b.date)));
