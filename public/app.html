@@ -4373,6 +4373,7 @@
 										<th class="text-right">Damaged Returns</th>
 										<th class="text-right">Total Active Defective</th>
 										<th class="text-right">Settled</th>
+										<th class="text-center">Action</th>
 									</tr>
 								</thead>
 								<tbody id="defectiveStockTbody"></tbody>
@@ -21633,9 +21634,9 @@
 				printHtmlInPopupOrFrame(htmlDoc, `${firmTitle}_Stock_Register`);
 			}
 
-			function openDirectDefectiveModal(preselectProdId = "") {
+			function openDirectDefectiveModal(preselectProdId = "", preselectMode = "direct_add") {
 				if (!isAdminLoggedIn) {
-					alert("Only Owner Admin can add or move Direct Defective Stock.");
+					alert("Only Owner Admin can add or adjust Direct Defective Stock.");
 					return;
 				}
 				const sel = document.getElementById("ddProductSelect");
@@ -21654,7 +21655,7 @@
 					if (preselectProdId) sel.value = preselectProdId;
 				}
 				const modeEl = document.getElementById("ddModeSelect");
-				if (modeEl) modeEl.value = "direct_add";
+				if (modeEl) modeEl.value = preselectMode || "direct_add";
 				const qtyEl = document.getElementById("ddQtyInput");
 				if (qtyEl) qtyEl.value = "1";
 				const dateEl = document.getElementById("ddDateInput");
@@ -21673,24 +21674,38 @@
 					hintEl.style.background = "#fff7ed";
 					hintEl.style.color = "#9a3412";
 					hintEl.textContent = "⚠️ Good Stock (Physical) will decrease (-Qty) and Defective Stock will increase (+Qty).";
+				} else if (mode === "reduce_defective") {
+					hintEl.style.background = "#fef2f2";
+					hintEl.style.color = "#991b1b";
+					hintEl.textContent = "➖ Defective Stock will decrease (-Qty) as settled/cleared. Good Stock (Physical) will remain unchanged.";
+				} else if (mode === "move_to_good") {
+					hintEl.style.background = "#f0fdf4";
+					hintEl.style.color = "#166534";
+					hintEl.textContent = "♻️ Defective Stock will decrease (-Qty) and Good Stock (Physical) will increase (+Qty).";
 				} else {
 					hintEl.style.background = "#eff6ff";
 					hintEl.style.color = "#1e40af";
-					hintEl.textContent = "ℹ️ Only Defective Stock will increase (+Qty). Good Stock (Physical) will remain unchanged.";
+					hintEl.textContent = "➕ Only Defective Stock will increase (+Qty). Good Stock (Physical) will remain unchanged.";
 				}
 			}
 
 			async function handleSaveDirectDefective(e) {
 				if (e) e.preventDefault();
 				if (!isAdminLoggedIn) {
-					alert("Only Owner Admin can add Direct Defective Stock.");
+					alert("Only Owner Admin can adjust Direct Defective Stock.");
 					return;
 				}
 				const prodId = (document.getElementById("ddProductSelect")?.value || "").trim();
 				const mode = document.getElementById("ddModeSelect")?.value || "direct_add";
 				const qty = Math.max(0, Number(document.getElementById("ddQtyInput")?.value || 0));
 				const dateVal = document.getElementById("ddDateInput")?.value || getLocalTodayStr();
-				const reason = (document.getElementById("ddReasonInput")?.value || "").trim() || "Direct Defective Stock";
+				const defaultReason =
+					mode === "reduce_defective"
+						? "Defective Stock Cleared / Settled"
+						: mode === "move_to_good"
+							? "Repaired / Moved Back to Good Stock"
+							: "Direct Defective Stock";
+				const reason = (document.getElementById("ddReasonInput")?.value || "").trim() || defaultReason;
 
 				if (!prodId) {
 					alert("Please select a product.");
@@ -21708,6 +21723,11 @@
 						return;
 					}
 				}
+				if ((mode === "reduce_defective" || mode === "move_to_good") && qty > Number(prod.defectiveInGodown || 0)) {
+					if (!confirm(`Defective Stock of "${prod.name}" is ${prod.defectiveInGodown || 0}, which is less than ${qty}.\nStill proceed?`)) {
+						return;
+					}
+				}
 
 				const btn = document.getElementById("btnSaveDirectDefective");
 				if (btn) {
@@ -21716,6 +21736,12 @@
 				}
 				try {
 					const repNo = `DD-${Date.now().toString().slice(-6)}`;
+					const partyLabelMap = {
+						direct_add: "DIRECT DEFECTIVE ENTRY",
+						move_from_good: "GODOWN DAMAGE (GOOD → DEFECTIVE)",
+						reduce_defective: "DIRECT DEFECTIVE CLEARED / SETTLED",
+						move_to_good: "REPAIRED (DEFECTIVE → GOOD)",
+					};
 					const rec = {
 						id: `rep_dd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
 						repNo,
@@ -21724,7 +21750,7 @@
 						isDirectDefective: true,
 						directMode: mode,
 						partyId: "",
-						partyName: mode === "move_from_good" ? "GODOWN DAMAGE (GOOD → DEFECTIVE)" : "DIRECT DEFECTIVE ENTRY",
+						partyName: partyLabelMap[mode] || "DIRECT DEFECTIVE ENTRY",
 						defectiveProductId: prod.id,
 						defectiveProductCode: prod.code || "",
 						defectiveProductName: prod.name || "",
@@ -21742,11 +21768,13 @@
 					if (ok !== false) {
 						closeModal("directDefectiveModal");
 						refreshAll();
-						showToast(
-							mode === "move_from_good"
-								? `⚠️ Moved ${qty} × "${prod.name}" from Good Stock to Defective.`
-								: `⚠️ Added ${qty} × "${prod.name}" to Defective Stock.`,
-						);
+						const toastMap = {
+							move_from_good: `⚠️ Moved ${qty} × "${prod.name}" from Good Stock to Defective.`,
+							reduce_defective: `➖ Reduced ${qty} × "${prod.name}" from Defective Stock.`,
+							move_to_good: `♻️ Moved ${qty} × "${prod.name}" back to Good Stock.`,
+							direct_add: `➕ Added ${qty} × "${prod.name}" to Defective Stock.`,
+						};
+						showToast(toastMap[mode] || `✅ Defective Stock updated.`);
 					}
 				} finally {
 					if (btn) {
@@ -37819,11 +37847,13 @@ ${closingNote}`;
 					if (!prodMap[key]) {
 						const p = pid ? products.find((x) => x.id === pid) : null;
 						prodMap[key] = {
+							pid: pid || "",
 							code: (p && p.code) || code || "-",
 							name: (p && p.name) || name || "Unknown Product",
 							inGodown: 0,
 							sentCo: 0,
 							dmgReturns: 0,
+							reduceAdj: 0,
 							settled: 0,
 						};
 					}
@@ -37839,6 +37869,11 @@ ${closingNote}`;
 						? resolveStockProductId(products, rep.defectiveProductId, rep.defectiveProductCode, rep.defectiveProductName)
 						: rep.defectiveProductId;
 					const row = ensureEntry(pid, rep.defectiveProductCode, rep.defectiveProductName);
+					if (rep.isDirectDefective && (rep.directMode === "reduce_defective" || rep.directMode === "move_to_good")) {
+						row.reduceAdj += q;
+						if (rep.directMode === "reduce_defective") row.settled += q;
+						return;
+					}
 					if (st === "Approved") row.inGodown += q;
 					else if (st === "Sent to Company") row.sentCo += q;
 					else if (st === "Settled") row.settled += q;
@@ -37855,10 +37890,24 @@ ${closingNote}`;
 					row.dmgReturns += q;
 				});
 
-				const allRows = Object.values(prodMap).map((r) => ({
-					...r,
-					totalActive: r.inGodown + r.sentCo + r.dmgReturns,
-				}));
+				const allRows = Object.values(prodMap).map((r) => {
+					let remReduce = r.reduceAdj || 0;
+					let inGodown = r.inGodown;
+					let dmgReturns = r.dmgReturns;
+					if (remReduce > 0) {
+						const takeGodown = Math.min(inGodown, remReduce);
+						inGodown -= takeGodown;
+						remReduce -= takeGodown;
+						const takeDmg = Math.min(dmgReturns, remReduce);
+						dmgReturns -= takeDmg;
+					}
+					return {
+						...r,
+						inGodown,
+						dmgReturns,
+						totalActive: inGodown + r.sentCo + dmgReturns,
+					};
+				});
 
 				const totGodown = allRows.reduce((s, r) => s + r.inGodown, 0);
 				const totSent = allRows.reduce((s, r) => s + r.sentCo, 0);
@@ -37897,7 +37946,7 @@ ${closingNote}`;
 					.sort((a, b) => b.totalActive - a.totalActive || b.settled - a.settled || a.name.localeCompare(b.name));
 
 				if (visible.length === 0) {
-					tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No defective stock records found.</td></tr>`;
+					tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:18px;">No defective stock records found.</td></tr>`;
 					return;
 				}
 
@@ -37911,6 +37960,11 @@ ${closingNote}`;
 							<td class="text-right font-bold" style="color:${r.dmgReturns > 0 ? "#c2410c" : "#94a3b8"};">${r.dmgReturns}</td>
 							<td class="text-right font-bold" style="color:${r.totalActive > 0 ? "#dc2626" : "#64748b"};">${r.totalActive}</td>
 							<td class="text-right font-bold" style="color:${r.settled > 0 ? "#15803d" : "#94a3b8"};">${r.settled}</td>
+							<td class="text-center">
+								${r.pid && r.totalActive > 0
+									? `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.74rem;color:#b91c1c;border-color:#fecaca;" onclick="openDirectDefectiveModal('${escapeHtml(r.pid)}', 'reduce_defective')">➖ Reduce</button>`
+									: '<span style="color:#94a3b8;font-size:0.75rem;">—</span>'}
+							</td>
 						</tr>
 					`)
 					.join("");
@@ -40496,17 +40550,31 @@ Thank you for your business!`;
 						rep.defectiveProductCode,
 						rep.defectiveProductName,
 					);
+					if (rep.isDirectDefective === true) {
+						if (!defPid) return;
+						if (rep.directMode === "reduce_defective") {
+							damagedReturnByProd[defPid] = (damagedReturnByProd[defPid] || 0) - q;
+							defectiveInGodownByProd[defPid] = (defectiveInGodownByProd[defPid] || 0) - q;
+						} else if (rep.directMode === "move_to_good") {
+							damagedReturnByProd[defPid] = (damagedReturnByProd[defPid] || 0) - q;
+							defectiveInGodownByProd[defPid] = (defectiveInGodownByProd[defPid] || 0) - q;
+							goodReturnByProd[defPid] = (goodReturnByProd[defPid] || 0) + q;
+						} else {
+							damagedReturnByProd[defPid] = (damagedReturnByProd[defPid] || 0) + q;
+							if (stStatus === "Approved") {
+								defectiveInGodownByProd[defPid] = (defectiveInGodownByProd[defPid] || 0) + q;
+							}
+							if (rep.directMode === "move_from_good") {
+								dispatchedByProd[defPid] = (dispatchedByProd[defPid] || 0) + q;
+							}
+						}
+						return;
+					}
 					if (defPid) {
 						damagedReturnByProd[defPid] = (damagedReturnByProd[defPid] || 0) + q;
 						if (stStatus === "Approved") {
 							defectiveInGodownByProd[defPid] = (defectiveInGodownByProd[defPid] || 0) + q;
 						}
-					}
-					if (rep.isDirectDefective === true) {
-						if (defPid && rep.directMode === "move_from_good") {
-							dispatchedByProd[defPid] = (dispatchedByProd[defPid] || 0) + q;
-						}
-						return;
 					}
 					const newPid =
 						resolveStockProductId(
@@ -40538,7 +40606,7 @@ Thank you for your business!`;
 
 					const returnedGood = Math.max(0, rawGoodReturn - Number(p.stockGoodReturnOffset || 0));
 					const damagedReturned = Math.max(0, rawDamagedReturn - Number(p.stockDamagedReturnOffset || 0));
-					const defectiveInGodown = defectiveInGodownByProd[p.id] || 0;
+					const defectiveInGodown = Math.max(0, defectiveInGodownByProd[p.id] || 0);
 					const returnedToSupplier = Math.max(0, rawPurchaseReturn - Number(p.stockPurchaseReturnOffset || 0));
 					const totalIn =
 						Number(p.openingStock || 0) +
@@ -52546,8 +52614,10 @@ Thank you for your business!`;
 					<div class="form-group" style="margin-bottom: 10px;">
 						<label>Mode *</label>
 						<select id="ddModeSelect" class="form-control" onchange="updateDirectDefectiveHint()">
-							<option value="direct_add">Direct Add (New / Old Defective — Good Stock Unchanged)</option>
-							<option value="move_from_good">Move from Good Stock (Godown Damage — Reduces Physical)</option>
+							<option value="direct_add">➕ Direct Add (New / Old Defective — Good Stock Unchanged)</option>
+							<option value="move_from_good">⚠️ Move from Good Stock (Godown Damage — Reduces Physical)</option>
+							<option value="reduce_defective">➖ Reduce / Clear Defective (Sent / Scrap / Settled)</option>
+							<option value="move_to_good">♻️ Move Back to Good Stock (Repaired — Increases Physical)</option>
 						</select>
 					</div>
 					<div id="ddModeHint" style="font-size: 0.78rem; font-weight: 600; padding: 8px 10px; border-radius: 8px; margin-bottom: 12px;"></div>
