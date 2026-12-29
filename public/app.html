@@ -5541,22 +5541,41 @@
 								>
 									🙈 Sync Old Return SKUs
 								</button>
+								<button
+									type="button"
+									class="btn btn-outline btn-sm"
+									style="font-weight: 700"
+									onclick="printFilteredStockRegister()"
+									title="Print currently filtered/visible stock items"
+								>
+									🖨️ Print
+								</button>
 								<select
 									id="stockFilter"
 									class="form-control"
-									style="width: 170px"
+									style="width: 175px"
 									onchange="renderStockTable()"
 								>
 									<option value="ALL">All Items</option>
-									<option value="AVAILABLE">Available Only (>0)</option>
+									<option value="ACTIVE">Active Only (No Hidden)</option>
+									<option value="AVAILABLE">Available Only (&gt;0)</option>
+									<option value="DEFECTIVE">Defective &gt; 0</option>
 									<option value="LOW">Low Stock Alert</option>
 									<option value="HIDDEN">Hidden from Sales</option>
+								</select>
+								<select
+									id="stockGroupFilter"
+									class="form-control"
+									style="width: 165px"
+									onchange="renderStockTable()"
+								>
+									<option value="ALL">All Groups</option>
 								</select>
 								<input
 									type="text"
 									id="stockSearch"
 									class="form-control"
-									style="width: 230px"
+									style="width: 210px"
 									placeholder="Search item, code, HSN..."
 									oninput="renderStockTable()"
 								/>
@@ -5566,9 +5585,7 @@
 							<table>
 								<thead>
 									<tr>
-										<th>Code</th>
 										<th>Product Name</th>
-										<th>Group / HSN</th>
 										<th class="text-right">Dealer Rate</th>
 										<th class="text-center">GST</th>
 										<th class="text-right">Opening</th>
@@ -5579,7 +5596,6 @@
 										<th class="text-right">Dispatched</th>
 										<th class="text-right">Physical</th>
 										<th class="text-right">Available</th>
-										<th class="text-center">Status</th>
 										<th class="text-center">Actions</th>
 									</tr>
 								</thead>
@@ -21210,43 +21226,91 @@
 				}
 			}
 
+			function getFilteredSortedStockList() {
+				const q = (document.getElementById("stockSearch")?.value || "").toLowerCase().trim();
+				const filter = document.getElementById("stockFilter")?.value || "ALL";
+				const groupFilter = document.getElementById("stockGroupFilter")?.value || "ALL";
+				const computed = getComputedStock();
+				const filtered = computed.filter((p) => {
+					const matchText =
+						!q ||
+						(p.name || "").toLowerCase().includes(q) ||
+						(p.code || "").toLowerCase().includes(q) ||
+						(p.group || "").toLowerCase().includes(q) ||
+						(p.hsn || "").toLowerCase().includes(q);
+					if (!matchText) return false;
+					if (groupFilter !== "ALL" && (p.group || "").trim() !== groupFilter) return false;
+					if (filter === "ACTIVE") return p.hideFromSales !== true;
+					if (filter === "AVAILABLE") return p.available > 0;
+					if (filter === "DEFECTIVE") return Number(p.defectiveInGodown || 0) > 0;
+					if (filter === "LOW") return p.available <= p.lowStockLimit;
+					if (filter === "HIDDEN") return p.hideFromSales === true;
+					return true;
+				});
+				return filtered
+					.map((item, idx) => ({ item, idx }))
+					.sort((a, b) => {
+						const pinA = a.item.pinTop === true ? 0 : 1;
+						const pinB = b.item.pinTop === true ? 0 : 1;
+						if (pinA !== pinB) return pinA - pinB;
+						const hidA = a.item.hideFromSales === true ? 1 : 0;
+						const hidB = b.item.hideFromSales === true ? 1 : 0;
+						if (hidA !== hidB) return hidA - hidB;
+						return a.idx - b.idx;
+					})
+					.map((x) => x.item);
+			}
+
 			function renderStockTable() {
 				const syncBtn = document.getElementById("btnSyncOldReturnSkus");
 				if (syncBtn) {
 					syncBtn.style.display =
 						isAdminLoggedIn && activeCompany === "MADHAV" ? "inline-flex" : "none";
 				}
-				const q = (document.getElementById("stockSearch").value || "").toLowerCase();
-				const filter = document.getElementById("stockFilter").value;
-				const list = getComputedStock().filter((p) => {
-					const matchText =
-						(p.name || "").toLowerCase().includes(q) ||
-						(p.code || "").toLowerCase().includes(q) ||
-						(p.group || "").toLowerCase().includes(q) ||
-						(p.hsn || "").toLowerCase().includes(q);
-					if (!matchText) return false;
-					if (filter === "AVAILABLE") return p.available > 0;
-					if (filter === "LOW") return p.available <= p.lowStockLimit;
-					if (filter === "HIDDEN") return p.hideFromSales === true;
-					return true;
-				});
-				const stockLimit = resolveErpPageLimit("stock", `${activeCompany}|${q}|${filter}`);
+				const groupSelect = document.getElementById("stockGroupFilter");
+				if (groupSelect) {
+					const prevGroup = groupSelect.value || "ALL";
+					const groups = Array.from(
+						new Set(
+							(state.products || [])
+								.map((p) => String((p && p.group) || "").trim())
+								.filter(Boolean),
+						),
+					).sort((a, b) => a.localeCompare(b));
+					groupSelect.innerHTML =
+						'<option value="ALL">All Groups</option>' +
+						groups.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("");
+					groupSelect.value = groups.includes(prevGroup) ? prevGroup : "ALL";
+				}
+				const q = (document.getElementById("stockSearch")?.value || "").toLowerCase();
+				const filter = document.getElementById("stockFilter")?.value || "ALL";
+				const groupFilter = document.getElementById("stockGroupFilter")?.value || "ALL";
+				const list = getFilteredSortedStockList();
+				const stockLimit = resolveErpPageLimit("stock", `${activeCompany}|${q}|${filter}|${groupFilter}`);
 				const visibleStockList = list.slice(0, stockLimit);
 				const stockPaginationRow = list.length > visibleStockList.length
-					? `<tr><td colspan="15" style="padding:8px;">${buildPaginationBarHtml("stock", visibleStockList.length, list.length, "items")}</td></tr>`
+					? `<tr><td colspan="12" style="padding:8px;">${buildPaginationBarHtml("stock", visibleStockList.length, list.length, "items")}</td></tr>`
 					: "";
 				document.getElementById("stockTableBody").innerHTML = visibleStockList
 					.map((p) => {
 						const isLow = p.available <= p.lowStockLimit;
 						const isHidden = p.hideFromSales === true;
+						const isPinned = p.pinTop === true;
+						const pinBadge = isPinned
+							? ' <span class="pill" style="background:#fef3c7;color:#b45309;font-size:0.65rem;padding:1px 6px;margin-left:4px;">⭐ PINNED</span>'
+							: "";
 						const hiddenBadge = isHidden
 							? ' <span class="pill" style="background:#e2e8f0;color:#475569;font-size:0.65rem;padding:1px 6px;margin-left:4px;">HIDDEN</span>'
 							: "";
 						return `
-          <tr style="${isHidden ? "opacity:0.72;background:#f8fafc;" : ""}">
-            <td class="font-bold">${escapeHtml(p.code || "-")}</td>
-            <td><strong>${escapeHtml(p.name || "")}</strong>${hiddenBadge}</td>
-            <td style="font-size:0.75rem;color:var(--muted);">${escapeHtml(p.group || "-")}<br>HSN: ${escapeHtml(p.hsn || "-")}</td>
+          <tr style="${isHidden ? "opacity:0.72;background:#f8fafc;" : isPinned ? "background:#fffbeb;" : ""}">
+            <td>
+              <div><strong>${escapeHtml(p.name || "")}</strong>${pinBadge}${hiddenBadge}</div>
+              <div style="font-size:0.72rem;color:var(--muted);margin-top:2px;">
+                <span style="background:#f1f5f9;color:#334155;font-weight:700;padding:1px 5px;border-radius:4px;font-family:monospace;">${escapeHtml(p.code || "-")}</span>
+                • ${escapeHtml(p.group || "-")} • HSN: ${escapeHtml(p.hsn || "-")}
+              </div>
+            </td>
             <td class="text-right">${Number(p.rate || 0) === 0 ? `<span style="color:#dc2626;font-weight:700;">${fmtINR(0)}</span><div style="font-size:0.65rem;color:#b45309;font-weight:700;">Rate Pending</div>` : fmtINR(p.rate)}</td>
             <td class="text-center">${p.gst != null ? p.gst : 18}%</td>
             <td class="text-right">${p.openingStock || 0}</td>
@@ -21257,15 +21321,167 @@
             <td class="text-right">${p.dispatched || 0}</td>
             <td class="text-right font-bold">${p.physical}</td>
             <td class="text-right font-bold" style="color:${isLow ? "#dc2626" : "#15803d"}">${p.available}</td>
-            <td class="text-center">${isLow ? '<span class="pill pill-red">LOW STOCK</span>' : '<span class="pill pill-green">OK</span>'}</td>
             <td class="text-center" style="white-space:nowrap;">
-              <button type="button" class="btn btn-sm btn-outline" onclick="openStockProductModal('${escapeHtml(p.id)}')" title="Edit SKU / Stock Details">✏️ Edit</button>
-              <button type="button" class="btn btn-sm" style="margin-left:4px;background:${isHidden ? "#dcfce7;color:#166534" : "#f1f5f9;color:#475569"};border:1px solid #cbd5e1;" onclick="toggleProductHideFromSales('${escapeHtml(p.id)}')" title="${isHidden ? "Show to Salesperson" : "Hide from Salesperson"}">${isHidden ? "👁️ Show" : "🙈 Hide"}</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="openStockRowActionMenu(event, '${escapeHtml(p.id)}')" title="Product Actions" style="padding:3px 10px;font-weight:800;">⋮</button>
             </td>
           </tr>
         `;
 					})
 					.join("") + stockPaginationRow;
+			}
+
+			function closeStockRowActionMenu() {
+				const existingMenu = document.getElementById("stockRowActionMenu");
+				if (existingMenu) existingMenu.remove();
+			}
+
+			function openStockRowActionMenu(event, prodId) {
+				if (event) event.stopPropagation();
+				const existingMenu = document.getElementById("stockRowActionMenu");
+				const sameProd = existingMenu && existingMenu.dataset.prodId === prodId;
+				closeStockRowActionMenu();
+				if (sameProd) return;
+
+				const prod = (state.products || []).find((p) => p && p.id === prodId);
+				if (!prod) return;
+				const isHidden = prod.hideFromSales === true;
+				const isPinned = prod.pinTop === true;
+
+				const menu = document.createElement("div");
+				menu.id = "stockRowActionMenu";
+				menu.dataset.prodId = prodId;
+				menu.style.cssText =
+					"position:fixed;z-index:9999;min-width:175px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 10px 25px rgba(15,23,42,0.16);padding:5px;display:flex;flex-direction:column;gap:3px;";
+				menu.innerHTML = `
+					<button type="button" style="text-align:left;padding:7px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:0.8rem;font-weight:600;color:#0f172a;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='transparent'" onclick="closeStockRowActionMenu(); openStockProductModal('${escapeHtml(prod.id)}')">✏️ Edit SKU / Stock</button>
+					<button type="button" style="text-align:left;padding:7px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:0.8rem;font-weight:600;color:#b45309;" onmouseover="this.style.background='#fef3c7'" onmouseout="this.style.background='transparent'" onclick="closeStockRowActionMenu(); toggleProductPinTop('${escapeHtml(prod.id)}')">${isPinned ? "☆ Unpin from Top" : "⭐ Pin to Top"}</button>
+					<button type="button" style="text-align:left;padding:7px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:0.8rem;font-weight:600;color:${isHidden ? "#166534" : "#475569"};" onmouseover="this.style.background='${isHidden ? "#dcfce7" : "#f1f5f9"}'" onmouseout="this.style.background='transparent'" onclick="closeStockRowActionMenu(); toggleProductHideFromSales('${escapeHtml(prod.id)}')">${isHidden ? "👁️ Show to Sales" : "🙈 Hide from Sales"}</button>
+				`;
+				document.body.appendChild(menu);
+
+				const btnRect = event && event.currentTarget ? event.currentTarget.getBoundingClientRect() : null;
+				if (btnRect) {
+					const menuRect = menu.getBoundingClientRect();
+					let left = Math.max(8, btnRect.right - menuRect.width);
+					let top = btnRect.bottom + 4;
+					if (top + menuRect.height > window.innerHeight - 10) {
+						top = Math.max(8, btnRect.top - menuRect.height - 4);
+					}
+					menu.style.left = `${left}px`;
+					menu.style.top = `${top}px`;
+				}
+			}
+
+			if (!window._stockActionMenuDocBound) {
+				window._stockActionMenuDocBound = true;
+				document.addEventListener("click", (ev) => {
+					const menu = document.getElementById("stockRowActionMenu");
+					if (menu && !menu.contains(ev.target)) {
+						closeStockRowActionMenu();
+					}
+				});
+			}
+
+			async function toggleProductPinTop(prodId) {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can pin or unpin products.");
+					return;
+				}
+				const existing = (state.products || []).find((p) => p && p.id === prodId);
+				if (!existing) return;
+				const nextPin = existing.pinTop !== true;
+				const updated = { ...existing, pinTop: nextPin };
+				const ok = await saveRecord("products", updated);
+				if (ok !== false) {
+					showToast(
+						nextPin
+							? `⭐ "${updated.name}" pinned to top`
+							: `☆ "${updated.name}" unpinned`,
+					);
+				}
+			}
+
+			function printFilteredStockRegister() {
+				const list = getFilteredSortedStockList();
+				if (list.length === 0) {
+					showToast("⚠️ No stock items match the current filter to print.");
+					return;
+				}
+				const firmTitle = activeCompany === "shivom" ? "SHIVOM SALES & SERVICES" : "MADHAV ENTERPRISES";
+				const filterSel = document.getElementById("stockFilter");
+				const filterLabel = filterSel && filterSel.options[filterSel.selectedIndex]
+					? filterSel.options[filterSel.selectedIndex].text
+					: "All Items";
+				const groupLabel = document.getElementById("stockGroupFilter")?.value || "ALL";
+				const searchQ = (document.getElementById("stockSearch")?.value || "").trim();
+				const nowStr = new Date().toLocaleString("en-IN");
+
+				const rowsHtml = list
+					.map((p, idx) => `
+						<tr>
+							<td style="text-align:center;">${idx + 1}</td>
+							<td style="font-family:monospace;font-weight:700;">${escapeHtml(p.code || "-")}</td>
+							<td><strong>${escapeHtml(p.name || "")}</strong><div style="font-size:10px;color:#64748b;">${escapeHtml(p.group || "-")} | HSN: ${escapeHtml(p.hsn || "-")}</div></td>
+							<td style="text-align:right;">${fmtINR(p.rate || 0)}</td>
+							<td style="text-align:center;">${p.gst != null ? p.gst : 18}%</td>
+							<td style="text-align:right;">${p.openingStock || 0}</td>
+							<td style="text-align:right;">${p.inwardStock || 0}</td>
+							<td style="text-align:right;">${p.returnedGood || 0}</td>
+							<td style="text-align:right;color:${Number(p.defectiveInGodown || 0) > 0 ? "#c2410c;font-weight:700" : "#64748b"}">${p.defectiveInGodown || 0}</td>
+							<td style="text-align:right;">${p.bookedStock || 0}</td>
+							<td style="text-align:right;">${p.dispatched || 0}</td>
+							<td style="text-align:right;font-weight:700;">${p.physical}</td>
+							<td style="text-align:right;font-weight:700;color:${p.available <= p.lowStockLimit ? "#dc2626" : "#15803d"}">${p.available}</td>
+						</tr>
+					`)
+					.join("");
+
+				const htmlDoc = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>${escapeHtml(firmTitle)} - Stock Register</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #0f172a; margin: 16px; font-size: 11px; }
+  h2 { margin: 0 0 4px 0; font-size: 16px; }
+  .meta { color: #475569; margin-bottom: 10px; font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 6px; vertical-align: middle; }
+  th { background: #f1f5f9; font-weight: 700; text-align: left; }
+  @media print { body { margin: 8px; } }
+</style>
+</head>
+<body>
+  <h2>${escapeHtml(firmTitle)} — Live Stock Register</h2>
+  <div class="meta">
+    Generated: ${escapeHtml(nowStr)} | Filter: <strong>${escapeHtml(filterLabel)}</strong>
+    ${groupLabel !== "ALL" ? ` | Group: <strong>${escapeHtml(groupLabel)}</strong>` : ""}
+    ${searchQ ? ` | Search: <strong>${escapeHtml(searchQ)}</strong>` : ""}
+    | Items: <strong>${list.length}</strong>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="text-align:center;">#</th>
+        <th>Code</th>
+        <th>Product Name</th>
+        <th style="text-align:right;">Rate</th>
+        <th style="text-align:center;">GST</th>
+        <th style="text-align:right;">Open</th>
+        <th style="text-align:right;">Inward</th>
+        <th style="text-align:right;">Ret(+)</th>
+        <th style="text-align:right;">Defect</th>
+        <th style="text-align:right;">Booked</th>
+        <th style="text-align:right;">Disp</th>
+        <th style="text-align:right;">Physical</th>
+        <th style="text-align:right;">Avail</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+</body>
+</html>`;
+				printHtmlInPopupOrFrame(htmlDoc, `${firmTitle}_Stock_Register`);
 			}
 
 			async function toggleProductHideFromSales(prodId) {
