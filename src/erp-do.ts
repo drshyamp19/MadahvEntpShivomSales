@@ -105,6 +105,26 @@ interface SmsRow extends Record<string, SqlStorageValue> {
 	sent_at: number | null;
 }
 
+interface AuthSessionRow extends Record<string, SqlStorageValue> {
+	sid: string;
+	user_id: string;
+	user_name: string;
+	device_label: string;
+	user_agent: string;
+	ip: string;
+	created_at: number;
+	last_seen_at: number;
+}
+
+interface AuthSessionCheckRow extends Record<string, SqlStorageValue> {
+	last_seen_at: number;
+	revoked_at: number | null;
+}
+
+interface CountRow extends Record<string, SqlStorageValue> {
+	cnt: number;
+}
+
 function isTrialVikramCashRecord(c: ErpRecord): boolean {
 	if (!c) return false;
 	if (c.id === "COL_RCP_157" || c.receiptNo === "RCP-157") return true;
@@ -3597,7 +3617,6 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		userAgent: string,
 		ip: string,
 	): Promise<{ ok: boolean }> {
-		this.ensureSchema();
 		if (!sid || !userId) return { ok: false };
 		const now = Date.now();
 		this.ctx.storage.sql.exec(
@@ -3622,7 +3641,6 @@ export class ErpLedgerDO extends DurableObject<Env> {
 	}
 
 	async isTokenRevokedByTimestamp(userId: string, issuedAtMs: number): Promise<boolean> {
-		this.ensureSchema();
 		const revokedBefore = this.getRevokedBeforeMs(userId);
 		return revokedBefore > 0 && issuedAtMs < revokedBefore;
 	}
@@ -3636,10 +3654,9 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		ip: string,
 		issuedAtMs: number,
 	): Promise<{ ok: boolean; revoked: boolean }> {
-		this.ensureSchema();
 		if (!sid || !userId) return { ok: true, revoked: false };
 		const rows = this.ctx.storage.sql
-			.exec<{ last_seen_at: number; revoked_at: number | null }>(
+			.exec<AuthSessionCheckRow>(
 				"SELECT last_seen_at, revoked_at FROM auth_sessions WHERE sid = ?",
 				sid,
 			)
@@ -3668,18 +3685,8 @@ export class ErpLedgerDO extends DurableObject<Env> {
 	}
 
 	async listAuthSessions(userId: string): Promise<AuthSessionInfo[]> {
-		this.ensureSchema();
 		const rows = this.ctx.storage.sql
-			.exec<{
-				sid: string;
-				user_id: string;
-				user_name: string;
-				device_label: string;
-				user_agent: string;
-				ip: string;
-				created_at: number;
-				last_seen_at: number;
-			}>(
+			.exec<AuthSessionRow>(
 				"SELECT sid, user_id, user_name, device_label, user_agent, ip, created_at, last_seen_at FROM auth_sessions WHERE user_id = ? AND revoked_at IS NULL ORDER BY last_seen_at DESC LIMIT 30",
 				userId,
 			)
@@ -3697,7 +3704,6 @@ export class ErpLedgerDO extends DurableObject<Env> {
 	}
 
 	async revokeAuthSession(userId: string, targetSid: string): Promise<{ ok: boolean }> {
-		this.ensureSchema();
 		if (!userId || !targetSid) return { ok: false };
 		this.ctx.storage.sql.exec(
 			"UPDATE auth_sessions SET revoked_at = ? WHERE sid = ? AND user_id = ? AND revoked_at IS NULL",
@@ -3709,11 +3715,10 @@ export class ErpLedgerDO extends DurableObject<Env> {
 	}
 
 	async revokeOtherAuthSessions(userId: string, keepSid: string): Promise<{ ok: boolean; revokedCount: number }> {
-		this.ensureSchema();
 		if (!userId) return { ok: false, revokedCount: 0 };
 		const now = Date.now();
 		const countRow = this.ctx.storage.sql
-			.exec<{ cnt: number }>(
+			.exec<CountRow>(
 				"SELECT COUNT(*) as cnt FROM auth_sessions WHERE user_id = ? AND sid != ? AND revoked_at IS NULL",
 				userId,
 				keepSid || "",
