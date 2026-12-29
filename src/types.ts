@@ -84,6 +84,18 @@ export interface SessionTokenPayload extends SessionUser {
 	iat: number;
 	exp: number;
 	nonce: string;
+	sid?: string;
+}
+
+export interface AuthSessionInfo {
+	sid: string;
+	userId: string;
+	userName: string;
+	deviceLabel: string;
+	userAgent: string;
+	ip: string;
+	createdAt: number;
+	lastSeenAt: number;
 }
 
 export interface CompanySettings {

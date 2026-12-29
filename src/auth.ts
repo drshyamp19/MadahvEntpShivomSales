@@ -349,6 +349,7 @@ export async function signSessionToken(
 	user: SessionUser,
 	secret: string,
 	rememberMe = true,
+	sid?: string,
 ): Promise<string> {
 	const now = Math.floor(Date.now() / 1000);
 	const ttl = rememberMe ? 3650 * 24 * 60 * 60 : 365 * 24 * 60 * 60;
@@ -359,6 +360,7 @@ export async function signSessionToken(
 		iat: now,
 		exp: now + ttl,
 		nonce: toBase64Url(nonceBytes),
+		...(sid ? { sid } : {}),
 	};
 	const encodedPayload = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
 	const key = await importHmacKey(secret);

@@ -5585,6 +5585,7 @@
 							<table>
 								<thead>
 									<tr>
+										<th class="text-center" style="width:42px;">#</th>
 										<th>Product Name</th>
 										<th class="text-right">Dealer Rate</th>
 										<th class="text-center">GST</th>
@@ -18294,6 +18295,113 @@
 					if (el) el.value = "";
 				});
 				openModal("myProfileModal");
+				loadMyActiveSessions();
+			}
+
+			async function loadMyActiveSessions() {
+				const listEl = document.getElementById("profSessionsList");
+				const btnOther = document.getElementById("profLogoutOthersBtn");
+				if (!listEl) return;
+				listEl.innerHTML = '<div style="font-size:0.78rem;color:#64748b;padding:8px 0;">⏳ Loading active devices...</div>';
+				if (btnOther) btnOther.style.display = "none";
+				try {
+					const res = await apiFetch("/api/auth/sessions");
+					const data = await res.json().catch(() => ({}));
+					if (!res.ok || !data.ok) {
+						listEl.innerHTML = `<div style="font-size:0.78rem;color:#b91c1c;padding:6px 0;">${escapeHtml(data.error || "Unable to load active sessions.")}</div>`;
+						return;
+					}
+					const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+					const currentSid = data.currentSid || "";
+					const otherCount = sessions.filter((s) => s.sid !== currentSid).length;
+					if (btnOther) {
+						btnOther.style.display = otherCount > 0 ? "inline-flex" : "none";
+					}
+					if (sessions.length === 0) {
+						listEl.innerHTML = '<div style="font-size:0.78rem;color:#64748b;padding:6px 0;">No active device sessions recorded yet.</div>';
+						return;
+					}
+					listEl.innerHTML = sessions
+						.map((s) => {
+							const isCur = s.sid === currentSid;
+							const lastSeenStr = s.lastSeenAt
+								? new Date(s.lastSeenAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+								: "-";
+							const icon = /Android App/i.test(s.deviceLabel || "")
+								? "📱"
+								: /Mobile|iPhone/i.test(s.deviceLabel || "")
+									? "📲"
+									: "💻";
+							return `
+								<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid ${isCur ? "#bbf7d0" : "#e2e8f0"};background:${isCur ? "#f0fdf4" : "#fff"};border-radius:8px;margin-bottom:6px;">
+									<div style="min-width:0;">
+										<div style="font-size:0.8rem;font-weight:700;color:#0f172a;">
+											${icon} ${escapeHtml(s.deviceLabel || "Device")}
+											${isCur ? '<span class="pill pill-green" style="font-size:0.65rem;padding:1px 6px;margin-left:4px;">Current Device</span>' : ""}
+										</div>
+										<div style="font-size:0.7rem;color:#64748b;margin-top:2px;">
+											Last active: ${escapeHtml(lastSeenStr)}${s.ip && s.ip !== "-" ? ` • IP: ${escapeHtml(s.ip)}` : ""}
+										</div>
+									</div>
+									${isCur
+										? ""
+										: `<button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;font-size:0.72rem;padding:4px 8px;flex-shrink:0;" onclick="revokeOneSession('${escapeHtml(s.sid)}')">Logout</button>`}
+								</div>
+							`;
+						})
+						.join("");
+				} catch {
+					listEl.innerHTML = '<div style="font-size:0.78rem;color:#b91c1c;padding:6px 0;">⚠️ Network error loading sessions.</div>';
+				}
+			}
+
+			async function revokeOneSession(sid) {
+				if (!sid) return;
+				if (!confirm("Logout this device?")) return;
+				try {
+					const res = await apiFetch("/api/auth/sessions/revoke", {
+						method: "POST",
+						body: JSON.stringify({ sid }),
+					});
+					const data = await res.json().catch(() => ({}));
+					if (!res.ok || !data.ok) {
+						showToast(`⚠️ ${data.error || "Failed to logout device"}`);
+						return;
+					}
+					showToast("🔒 Device logged out.");
+					loadMyActiveSessions();
+				} catch {
+					showToast("⚠️ Network error while logging out device.");
+				}
+			}
+
+			async function revokeAllOtherSessions() {
+				if (!confirm("Keep ONLY this current device logged in and logout all other devices?")) return;
+				const btn = document.getElementById("profLogoutOthersBtn");
+				if (btn) {
+					btn.disabled = true;
+					btn.textContent = "⏳ Logging out...";
+				}
+				try {
+					const res = await apiFetch("/api/auth/sessions/revoke-others", {
+						method: "POST",
+						body: JSON.stringify({}),
+					});
+					const data = await res.json().catch(() => ({}));
+					if (!res.ok || !data.ok) {
+						showToast(`⚠️ ${data.error || "Failed to logout other devices"}`);
+						return;
+					}
+					showToast("🔒 All other devices logged out! Current session kept active.");
+					loadMyActiveSessions();
+				} catch {
+					showToast("⚠️ Network error while logging out other devices.");
+				} finally {
+					if (btn) {
+						btn.disabled = false;
+						btn.textContent = "🔒 Logout All Other Devices";
+					}
+				}
 			}
 
 			async function handleChangeOwnPassword(e) {
@@ -21289,10 +21397,10 @@
 				const stockLimit = resolveErpPageLimit("stock", `${activeCompany}|${q}|${filter}|${groupFilter}`);
 				const visibleStockList = list.slice(0, stockLimit);
 				const stockPaginationRow = list.length > visibleStockList.length
-					? `<tr><td colspan="12" style="padding:8px;">${buildPaginationBarHtml("stock", visibleStockList.length, list.length, "items")}</td></tr>`
+					? `<tr><td colspan="13" style="padding:8px;">${buildPaginationBarHtml("stock", visibleStockList.length, list.length, "items")}</td></tr>`
 					: "";
 				document.getElementById("stockTableBody").innerHTML = visibleStockList
-					.map((p) => {
+					.map((p, idx) => {
 						const isLow = p.available <= p.lowStockLimit;
 						const isHidden = p.hideFromSales === true;
 						const isPinned = p.pinTop === true;
@@ -21304,6 +21412,7 @@
 							: "";
 						return `
           <tr style="${isHidden ? "opacity:0.72;background:#f8fafc;" : isPinned ? "background:#fffbeb;" : ""}">
+            <td class="text-center" style="color:var(--muted);font-weight:600;">${idx + 1}</td>
             <td>
               <div><strong>${escapeHtml(p.name || "")}</strong>${pinBadge}${hiddenBadge}</div>
               <div style="font-size:0.72rem;color:var(--muted);margin-top:2px;">
@@ -52020,7 +52129,7 @@ Thank you for your business!`;
 					<h3 style="margin: 0; font-size: 1.05rem; color: var(--primary);">👤 My Profile</h3>
 					<button type="button" class="btn btn-sm" style="background: #f1f5f9; color: #334155;" onclick="closeModal('myProfileModal')">✕</button>
 				</div>
-				<div class="modal-body" style="padding: 16px;">
+				<div class="modal-body" style="padding: 16px; max-height: 82vh; overflow-y: auto;">
 					<div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 16px;">
 						<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
 							<div>
@@ -52062,6 +52171,18 @@ Thank you for your business!`;
 							💾 Update Password / PIN
 						</button>
 					</form>
+
+					<div style="border-top: 1px solid #e2e8f0; margin-top: 16px; padding-top: 14px;">
+						<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;">
+							<div style="font-size: 0.86rem; font-weight: 800; color: var(--primary);">
+								📱 Active Logins / Devices
+							</div>
+							<button type="button" id="profLogoutOthersBtn" class="btn btn-sm" style="display: none; background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; font-weight: 700;" onclick="revokeAllOtherSessions()">
+								🔒 Logout All Other Devices
+							</button>
+						</div>
+						<div id="profSessionsList"></div>
+					</div>
 				</div>
 			</div>
 		</div>

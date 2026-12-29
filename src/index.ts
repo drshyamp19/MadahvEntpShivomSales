@@ -675,22 +675,87 @@ self.addEventListener('fetch', (event) => {
 `;
 }
 
+function getClientDeviceMeta(request: Request): {
+	userAgent: string;
+	deviceLabel: string;
+	ip: string;
+} {
+	const ua = request.headers.get("User-Agent") || "";
+	const ip =
+		request.headers.get("CF-Connecting-IP") ||
+		request.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ||
+		"-";
+	let deviceLabel = "Web Browser";
+	if (/MadhavShivomERP/i.test(ua) || /;\s*wv\)/i.test(ua)) {
+		deviceLabel = "Android App";
+	} else if (/Android/i.test(ua)) {
+		deviceLabel = "Mobile Browser (Android)";
+	} else if (/iPhone|iPad/i.test(ua)) {
+		deviceLabel = "iPhone / iPad";
+	} else if (/Edg\//i.test(ua)) {
+		deviceLabel = "Edge Browser";
+	} else if (/Chrome\//i.test(ua)) {
+		deviceLabel = /Windows/i.test(ua) ? "Chrome (Windows)" : /Mac/i.test(ua) ? "Chrome (Mac)" : "Chrome Browser";
+	} else if (/Firefox\//i.test(ua)) {
+		deviceLabel = "Firefox Browser";
+	} else if (/Safari\//i.test(ua)) {
+		deviceLabel = "Safari Browser";
+	}
+	return { userAgent: ua, deviceLabel, ip };
+}
+
 async function requireSession(request: Request): Promise<SessionTokenPayload | null> {
 	const token = extractBearerOrCookieToken(request);
 	return verifySessionToken(token, getAuthSecret(env.AUTH_SECRET));
 }
 
-async function isSessionActive(session: SessionTokenPayload, co: CompanyKey): Promise<boolean> {
-	if (session.id === "SP00") return true;
-	const primary = await getLedgerStub(co)
-		.getStaffMemberStatus(session.id, session.mobile)
-		.catch(() => null);
-	if (primary) return primary.active;
-	const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
-	const fallback = await getLedgerStub(otherCo)
-		.getStaffMemberStatus(session.id, session.mobile)
-		.catch(() => null);
-	return fallback ? fallback.active : true;
+async function isSessionActive(
+	session: SessionTokenPayload,
+	co: CompanyKey,
+	request?: Request,
+): Promise<boolean> {
+	let staffActive = true;
+	if (session.id !== "SP00") {
+		const primary = await getLedgerStub(co)
+			.getStaffMemberStatus(session.id, session.mobile)
+			.catch(() => null);
+		if (primary) {
+			staffActive = primary.active;
+		} else {
+			const otherCo: CompanyKey = co === "MADHAV" ? "SHIVOM" : "MADHAV";
+			const fallback = await getLedgerStub(otherCo)
+				.getStaffMemberStatus(session.id, session.mobile)
+				.catch(() => null);
+			if (fallback) staffActive = fallback.active;
+		}
+	}
+	if (!staffActive) return false;
+
+	try {
+		const authStub = getLedgerStub("MADHAV");
+		if (session.sid) {
+			const meta = request
+				? getClientDeviceMeta(request)
+				: { userAgent: "", deviceLabel: "Web Browser", ip: "-" };
+			const chk = await authStub.touchAndCheckAuthSession(
+				session.sid,
+				session.id,
+				session.name,
+				meta.deviceLabel,
+				meta.userAgent,
+				meta.ip,
+				Number(session.iat || 0) * 1000,
+			);
+			return !chk.revoked;
+		}
+		const revokedLegacy = await authStub.isTokenRevokedByTimestamp(
+			session.id,
+			Number(session.iat || 0) * 1000,
+		);
+		return !revokedLegacy;
+	} catch {
+		return true;
+	}
 }
 
 function deactivatedAccountResponse(): Response {
@@ -809,7 +874,19 @@ export default {
 				}
 
 				const rememberMe = body.rememberMe !== false;
-				const token = await signSessionToken(res.user, getAuthSecret(env.AUTH_SECRET), rememberMe);
+				const sid = crypto.randomUUID();
+				const meta = getClientDeviceMeta(request);
+				await getLedgerStub("MADHAV")
+					.registerAuthSession(
+						sid,
+						res.user.id,
+						res.user.name,
+						meta.deviceLabel,
+						meta.userAgent,
+						meta.ip,
+					)
+					.catch(() => {});
+				const token = await signSessionToken(res.user, getAuthSecret(env.AUTH_SECRET), rememberMe, sid);
 				const maxAge = rememberMe ? 3650 * 24 * 60 * 60 : 365 * 24 * 60 * 60;
 				const isHttps = url.protocol === "https:";
 				const cookie = `erp_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isHttps ? "; Secure" : ""}`;
@@ -842,6 +919,12 @@ export default {
 			}
 
 			if (pathname === "/api/auth/logout" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (session?.sid) {
+					await getLedgerStub("MADHAV")
+						.revokeAuthSession(session.id, session.sid)
+						.catch(() => {});
+				}
 				return jsonNoStore({ ok: true }, 200, {
 					"Set-Cookie": "erp_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0",
 				});
@@ -1000,6 +1083,51 @@ export default {
 				if (liveStatus && !liveStatus.active) {
 					return deactivatedAccountResponse();
 				}
+				const meta = getClientDeviceMeta(request);
+				const authStub = getLedgerStub("MADHAV");
+				let activeSid = session.sid || "";
+				if (activeSid) {
+					const chk = await authStub
+						.touchAndCheckAuthSession(
+							activeSid,
+							session.id,
+							session.name,
+							meta.deviceLabel,
+							meta.userAgent,
+							meta.ip,
+							Number(session.iat || 0) * 1000,
+						)
+						.catch(() => ({ ok: true, revoked: false }));
+					if (chk.revoked) {
+						return jsonNoStore(
+							{ ok: false, error: "Session logged out from another device" },
+							401,
+							{ "Set-Cookie": "erp_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" },
+						);
+					}
+				} else {
+					const revokedLegacy = await authStub
+						.isTokenRevokedByTimestamp(session.id, Number(session.iat || 0) * 1000)
+						.catch(() => false);
+					if (revokedLegacy) {
+						return jsonNoStore(
+							{ ok: false, error: "Session logged out from another device" },
+							401,
+							{ "Set-Cookie": "erp_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" },
+						);
+					}
+					activeSid = crypto.randomUUID();
+					await authStub
+						.registerAuthSession(
+							activeSid,
+							session.id,
+							session.name,
+							meta.deviceLabel,
+							meta.userAgent,
+							meta.ip,
+						)
+						.catch(() => {});
+				}
 				const liveUser = liveStatus?.user;
 				const liveRole = liveUser?.role || session.role;
 				const liveIsAdmin =
@@ -1020,20 +1148,74 @@ export default {
 							: session.allowCash,
 					isAdmin: liveIsAdmin,
 				};
-				// Sliding refresh: re-sign token for 10 years on every app resume
+				// Sliding refresh: re-sign token for 10 years on every app resume, preserving sid
 				const refreshedToken = await signSessionToken(
 					nextUser,
 					getAuthSecret(env.AUTH_SECRET),
 					true,
+					activeSid,
 				);
 				const maxAge = 3650 * 24 * 60 * 60;
 				const isHttps = url.protocol === "https:";
 				const cookie = `erp_session=${encodeURIComponent(refreshedToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isHttps ? "; Secure" : ""}`;
 				return jsonNoStore(
-					{ ok: true, user: nextUser, token: refreshedToken },
+					{ ok: true, user: nextUser, token: refreshedToken, sid: activeSid },
 					200,
 					{ "Set-Cookie": cookie },
 				);
+			}
+
+			if (pathname === "/api/auth/sessions" && request.method === "GET") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!(await isSessionActive(session, defaultBrandKey, request))) {
+					return jsonNoStore({ ok: false, error: "Session expired or logged out" }, 401);
+				}
+				const sessions = await getLedgerStub("MADHAV").listAuthSessions(session.id);
+				return jsonNoStore({
+					ok: true,
+					currentSid: session.sid || "",
+					sessions,
+				});
+			}
+
+			if (pathname === "/api/auth/sessions/revoke" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!(await isSessionActive(session, defaultBrandKey, request))) {
+					return jsonNoStore({ ok: false, error: "Session expired or logged out" }, 401);
+				}
+				const body = (await request.json().catch(() => ({}))) as { sid?: string };
+				const targetSid = String(body.sid || "").trim();
+				if (!targetSid) return jsonNoStore({ ok: false, error: "Session id is required" }, 400);
+				if (session.sid && targetSid === session.sid) {
+					return jsonNoStore({ ok: false, error: "Use Logout button to sign out current device" }, 400);
+				}
+				await getLedgerStub("MADHAV").revokeAuthSession(session.id, targetSid);
+				return jsonNoStore({ ok: true });
+			}
+
+			if (pathname === "/api/auth/sessions/revoke-others" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!(await isSessionActive(session, defaultBrandKey, request))) {
+					return jsonNoStore({ ok: false, error: "Session expired or logged out" }, 401);
+				}
+				const meta = getClientDeviceMeta(request);
+				const keepSid = session.sid || crypto.randomUUID();
+				const authStub = getLedgerStub("MADHAV");
+				if (!session.sid) {
+					await authStub.registerAuthSession(
+						keepSid,
+						session.id,
+						session.name,
+						meta.deviceLabel,
+						meta.userAgent,
+						meta.ip,
+					);
+				}
+				const res = await authStub.revokeOtherAuthSessions(session.id, keepSid);
+				return jsonNoStore({ ok: true, revokedCount: res.revokedCount });
 			}
 
 			// 5. Public Document Viewer API (?view=...) — dealer docs public, summary requires auth

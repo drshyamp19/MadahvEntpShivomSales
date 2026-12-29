@@ -23,6 +23,7 @@ import {
 } from "./sms.ts";
 import {
 	asText,
+	type AuthSessionInfo,
 	COLLECTION_NAMES,
 	type CollectionName,
 	type CompanyKey,
@@ -169,6 +170,19 @@ export class ErpLedgerDO extends DurableObject<Env> {
 					hourly_count INTEGER NOT NULL DEFAULT 1,
 					window_start INTEGER NOT NULL
 				);
+
+				CREATE TABLE IF NOT EXISTS auth_sessions (
+					sid TEXT PRIMARY KEY,
+					user_id TEXT NOT NULL,
+					user_name TEXT NOT NULL,
+					device_label TEXT NOT NULL,
+					user_agent TEXT NOT NULL,
+					ip TEXT NOT NULL,
+					created_at INTEGER NOT NULL,
+					last_seen_at INTEGER NOT NULL,
+					revoked_at INTEGER
+				);
+				CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id);
 			`);
 		});
 		this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -3564,5 +3578,160 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			id,
 		);
 		return { ok: true };
+	}
+
+	// ==================== ACTIVE AUTH SESSIONS ====================
+	private getRevokedBeforeMs(userId: string): number {
+		const row = this.ctx.storage.sql
+			.exec<MetaRow>("SELECT value FROM meta WHERE key = ?", `auth_revoked_before:${userId}`)
+			.toArray()[0];
+		const parsed = row ? Number(row.value || 0) : 0;
+		return Number.isFinite(parsed) ? parsed : 0;
+	}
+
+	async registerAuthSession(
+		sid: string,
+		userId: string,
+		userName: string,
+		deviceLabel: string,
+		userAgent: string,
+		ip: string,
+	): Promise<{ ok: boolean }> {
+		this.ensureSchema();
+		if (!sid || !userId) return { ok: false };
+		const now = Date.now();
+		this.ctx.storage.sql.exec(
+			`INSERT INTO auth_sessions (sid, user_id, user_name, device_label, user_agent, ip, created_at, last_seen_at, revoked_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
+			 ON CONFLICT(sid) DO UPDATE SET
+			   user_name = excluded.user_name,
+			   device_label = excluded.device_label,
+			   user_agent = excluded.user_agent,
+			   ip = excluded.ip,
+			   last_seen_at = excluded.last_seen_at`,
+			sid,
+			userId,
+			userName,
+			deviceLabel,
+			userAgent.slice(0, 300),
+			ip.slice(0, 64),
+			now,
+			now,
+		);
+		return { ok: true };
+	}
+
+	async isTokenRevokedByTimestamp(userId: string, issuedAtMs: number): Promise<boolean> {
+		this.ensureSchema();
+		const revokedBefore = this.getRevokedBeforeMs(userId);
+		return revokedBefore > 0 && issuedAtMs < revokedBefore;
+	}
+
+	async touchAndCheckAuthSession(
+		sid: string,
+		userId: string,
+		userName: string,
+		deviceLabel: string,
+		userAgent: string,
+		ip: string,
+		issuedAtMs: number,
+	): Promise<{ ok: boolean; revoked: boolean }> {
+		this.ensureSchema();
+		if (!sid || !userId) return { ok: true, revoked: false };
+		const rows = this.ctx.storage.sql
+			.exec<{ last_seen_at: number; revoked_at: number | null }>(
+				"SELECT last_seen_at, revoked_at FROM auth_sessions WHERE sid = ?",
+				sid,
+			)
+			.toArray();
+		const now = Date.now();
+		if (rows.length > 0) {
+			if (rows[0].revoked_at !== null && rows[0].revoked_at !== undefined) {
+				return { ok: false, revoked: true };
+			}
+			if (now - Number(rows[0].last_seen_at || 0) >= 60_000) {
+				this.ctx.storage.sql.exec(
+					"UPDATE auth_sessions SET last_seen_at = ?, device_label = ?, ip = ? WHERE sid = ?",
+					now,
+					deviceLabel,
+					ip.slice(0, 64),
+					sid,
+				);
+			}
+			return { ok: true, revoked: false };
+		}
+		if (this.getRevokedBeforeMs(userId) > 0 && issuedAtMs < this.getRevokedBeforeMs(userId)) {
+			return { ok: false, revoked: true };
+		}
+		await this.registerAuthSession(sid, userId, userName, deviceLabel, userAgent, ip);
+		return { ok: true, revoked: false };
+	}
+
+	async listAuthSessions(userId: string): Promise<AuthSessionInfo[]> {
+		this.ensureSchema();
+		const rows = this.ctx.storage.sql
+			.exec<{
+				sid: string;
+				user_id: string;
+				user_name: string;
+				device_label: string;
+				user_agent: string;
+				ip: string;
+				created_at: number;
+				last_seen_at: number;
+			}>(
+				"SELECT sid, user_id, user_name, device_label, user_agent, ip, created_at, last_seen_at FROM auth_sessions WHERE user_id = ? AND revoked_at IS NULL ORDER BY last_seen_at DESC LIMIT 30",
+				userId,
+			)
+			.toArray();
+		return rows.map((r) => ({
+			sid: r.sid,
+			userId: r.user_id,
+			userName: r.user_name,
+			deviceLabel: r.device_label,
+			userAgent: r.user_agent,
+			ip: r.ip,
+			createdAt: Number(r.created_at || 0),
+			lastSeenAt: Number(r.last_seen_at || 0),
+		}));
+	}
+
+	async revokeAuthSession(userId: string, targetSid: string): Promise<{ ok: boolean }> {
+		this.ensureSchema();
+		if (!userId || !targetSid) return { ok: false };
+		this.ctx.storage.sql.exec(
+			"UPDATE auth_sessions SET revoked_at = ? WHERE sid = ? AND user_id = ? AND revoked_at IS NULL",
+			Date.now(),
+			targetSid,
+			userId,
+		);
+		return { ok: true };
+	}
+
+	async revokeOtherAuthSessions(userId: string, keepSid: string): Promise<{ ok: boolean; revokedCount: number }> {
+		this.ensureSchema();
+		if (!userId) return { ok: false, revokedCount: 0 };
+		const now = Date.now();
+		const countRow = this.ctx.storage.sql
+			.exec<{ cnt: number }>(
+				"SELECT COUNT(*) as cnt FROM auth_sessions WHERE user_id = ? AND sid != ? AND revoked_at IS NULL",
+				userId,
+				keepSid || "",
+			)
+			.toArray()[0];
+		const revokedCount = Number(countRow?.cnt || 0);
+		this.ctx.storage.sql.exec(
+			"UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND sid != ? AND revoked_at IS NULL",
+			now,
+			userId,
+			keepSid || "",
+		);
+		this.ctx.storage.sql.exec(
+			"INSERT OR REPLACE INTO meta (key, value, updated_at) VALUES (?, ?, ?)",
+			`auth_revoked_before:${userId}`,
+			String(now),
+			now,
+		);
+		return { ok: true, revokedCount };
 	}
 }
