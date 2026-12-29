@@ -4340,6 +4340,14 @@
 								</div>
 							</div>
 							<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+								<button
+									type="button"
+									class="btn btn-amber btn-sm"
+									style="font-weight: 700"
+									onclick="openDirectDefectiveModal()"
+								>
+									+ Add Direct Defective
+								</button>
 								<input
 									type="text"
 									id="defectiveStockSearch"
@@ -5545,7 +5553,7 @@
 									type="button"
 									class="btn btn-outline btn-sm"
 									style="font-weight: 700"
-									onclick="printFilteredStockRegister()"
+									onclick="openStockPrintOptionsModal()"
 									title="Print currently filtered/visible stock items"
 								>
 									🖨️ Print
@@ -21463,6 +21471,7 @@
 					"position:fixed;z-index:9999;min-width:175px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 10px 25px rgba(15,23,42,0.16);padding:5px;display:flex;flex-direction:column;gap:3px;";
 				menu.innerHTML = `
 					<button type="button" style="text-align:left;padding:7px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:0.8rem;font-weight:600;color:#0f172a;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='transparent'" onclick="closeStockRowActionMenu(); openStockProductModal('${escapeHtml(prod.id)}')">✏️ Edit SKU / Stock</button>
+					<button type="button" style="text-align:left;padding:7px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:0.8rem;font-weight:600;color:#c2410c;" onmouseover="this.style.background='#fff7ed'" onmouseout="this.style.background='transparent'" onclick="closeStockRowActionMenu(); openDirectDefectiveModal('${escapeHtml(prod.id)}')">⚠️ Add / Move Defective</button>
 					<button type="button" style="text-align:left;padding:7px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:0.8rem;font-weight:600;color:#b45309;" onmouseover="this.style.background='#fef3c7'" onmouseout="this.style.background='transparent'" onclick="closeStockRowActionMenu(); toggleProductPinTop('${escapeHtml(prod.id)}')">${isPinned ? "☆ Unpin from Top" : "⭐ Pin to Top"}</button>
 					<button type="button" style="text-align:left;padding:7px 10px;border:none;background:transparent;border-radius:7px;cursor:pointer;font-size:0.8rem;font-weight:600;color:${isHidden ? "#166534" : "#475569"};" onmouseover="this.style.background='${isHidden ? "#dcfce7" : "#f1f5f9"}'" onmouseout="this.style.background='transparent'" onclick="closeStockRowActionMenu(); toggleProductHideFromSales('${escapeHtml(prod.id)}')">${isHidden ? "👁️ Show to Sales" : "🙈 Hide from Sales"}</button>
 				`;
@@ -21510,12 +21519,52 @@
 				}
 			}
 
-			function printFilteredStockRegister() {
+			function openStockPrintOptionsModal() {
 				const list = getFilteredSortedStockList();
 				if (list.length === 0) {
 					showToast("⚠️ No stock items match the current filter to print.");
 					return;
 				}
+				const countEl = document.getElementById("stockPrintItemCount");
+				if (countEl) countEl.textContent = String(list.length);
+				openModal("stockPrintOptionsModal");
+			}
+
+			function printFilteredStockRegister(mode = "full") {
+				const list = getFilteredSortedStockList();
+				if (list.length === 0) {
+					showToast("⚠️ No stock items match the current filter to print.");
+					return;
+				}
+				closeModal("stockPrintOptionsModal");
+
+				const ALL_COLS = [
+					{ key: "rate", label: "Rate", align: "right", val: (p) => fmtINR(p.rate || 0) },
+					{ key: "gst", label: "GST", align: "center", val: (p) => `${p.gst != null ? p.gst : 18}%` },
+					{ key: "opening", label: "Open", align: "right", val: (p) => p.openingStock || 0 },
+					{ key: "inward", label: "Inward", align: "right", val: (p) => p.inwardStock || 0 },
+					{ key: "ret", label: "Ret(+)", align: "right", val: (p) => p.returnedGood || 0 },
+					{ key: "defect", label: "Defective", align: "right", val: (p) => p.defectiveInGodown || 0, style: (p) => (Number(p.defectiveInGodown || 0) > 0 ? "color:#c2410c;font-weight:700;" : "color:#64748b;") },
+					{ key: "booked", label: "Booked", align: "right", val: (p) => p.bookedStock || 0 },
+					{ key: "disp", label: "Disp", align: "right", val: (p) => p.dispatched || 0 },
+					{ key: "physical", label: "Physical", align: "right", val: (p) => p.physical, style: () => "font-weight:700;" },
+					{ key: "avail", label: "Available", align: "right", val: (p) => p.available, style: (p) => `font-weight:700;color:${p.available <= p.lowStockLimit ? "#dc2626" : "#15803d"};` },
+				];
+
+				let selectedCols = ALL_COLS;
+				if (mode === "simple") {
+					selectedCols = ALL_COLS.filter((c) => c.key === "physical" || c.key === "defect");
+				} else if (mode === "custom") {
+					const checked = new Set(
+						Array.from(document.querySelectorAll(".stock-print-col-cb:checked")).map((cb) => cb.value),
+					);
+					selectedCols = ALL_COLS.filter((c) => checked.has(c.key));
+					if (selectedCols.length === 0) {
+						showToast("⚠️ Please select at least one column to print.");
+						return;
+					}
+				}
+
 				const firmTitle = activeCompany === "shivom" ? "SHIVOM SALES & SERVICES" : "MADHAV ENTERPRISES";
 				const filterSel = document.getElementById("stockFilter");
 				const filterLabel = filterSel && filterSel.options[filterSel.selectedIndex]
@@ -21525,24 +21574,24 @@
 				const searchQ = (document.getElementById("stockSearch")?.value || "").trim();
 				const nowStr = new Date().toLocaleString("en-IN");
 
+				const headerColsHtml = selectedCols
+					.map((c) => `<th style="text-align:${c.align};">${escapeHtml(c.label)}</th>`)
+					.join("");
+
 				const rowsHtml = list
-					.map((p, idx) => `
+					.map((p, idx) => {
+						const dynCells = selectedCols
+							.map((c) => `<td style="text-align:${c.align};${c.style ? c.style(p) : ""}">${c.val(p)}</td>`)
+							.join("");
+						return `
 						<tr>
 							<td style="text-align:center;">${idx + 1}</td>
 							<td style="font-family:monospace;font-weight:700;">${escapeHtml(p.code || "-")}</td>
 							<td><strong>${escapeHtml(p.name || "")}</strong><div style="font-size:10px;color:#64748b;">${escapeHtml(p.group || "-")} | HSN: ${escapeHtml(p.hsn || "-")}</div></td>
-							<td style="text-align:right;">${fmtINR(p.rate || 0)}</td>
-							<td style="text-align:center;">${p.gst != null ? p.gst : 18}%</td>
-							<td style="text-align:right;">${p.openingStock || 0}</td>
-							<td style="text-align:right;">${p.inwardStock || 0}</td>
-							<td style="text-align:right;">${p.returnedGood || 0}</td>
-							<td style="text-align:right;color:${Number(p.defectiveInGodown || 0) > 0 ? "#c2410c;font-weight:700" : "#64748b"}">${p.defectiveInGodown || 0}</td>
-							<td style="text-align:right;">${p.bookedStock || 0}</td>
-							<td style="text-align:right;">${p.dispatched || 0}</td>
-							<td style="text-align:right;font-weight:700;">${p.physical}</td>
-							<td style="text-align:right;font-weight:700;color:${p.available <= p.lowStockLimit ? "#dc2626" : "#15803d"}">${p.available}</td>
+							${dynCells}
 						</tr>
-					`)
+					`;
+					})
 					.join("");
 
 				const htmlDoc = `<!DOCTYPE html>
@@ -21551,17 +21600,17 @@
 <meta charset="utf-8" />
 <title>${escapeHtml(firmTitle)} - Stock Register</title>
 <style>
-  body { font-family: Arial, sans-serif; color: #0f172a; margin: 16px; font-size: 11px; }
+  body { font-family: Arial, sans-serif; color: #0f172a; margin: 16px; font-size: ${mode === "simple" ? "12px" : "11px"}; }
   h2 { margin: 0 0 4px 0; font-size: 16px; }
   .meta { color: #475569; margin-bottom: 10px; font-size: 11px; }
   table { width: 100%; border-collapse: collapse; }
-  th, td { border: 1px solid #cbd5e1; padding: 5px 6px; vertical-align: middle; }
+  th, td { border: 1px solid #cbd5e1; padding: ${mode === "simple" ? "7px 8px" : "5px 6px"}; vertical-align: middle; }
   th { background: #f1f5f9; font-weight: 700; text-align: left; }
   @media print { body { margin: 8px; } }
 </style>
 </head>
 <body>
-  <h2>${escapeHtml(firmTitle)} — Live Stock Register</h2>
+  <h2>${escapeHtml(firmTitle)} — ${mode === "simple" ? "Stock Count (Physical & Defective)" : "Live Stock Register"}</h2>
   <div class="meta">
     Generated: ${escapeHtml(nowStr)} | Filter: <strong>${escapeHtml(filterLabel)}</strong>
     ${groupLabel !== "ALL" ? ` | Group: <strong>${escapeHtml(groupLabel)}</strong>` : ""}
@@ -21574,16 +21623,7 @@
         <th style="text-align:center;">#</th>
         <th>Code</th>
         <th>Product Name</th>
-        <th style="text-align:right;">Rate</th>
-        <th style="text-align:center;">GST</th>
-        <th style="text-align:right;">Open</th>
-        <th style="text-align:right;">Inward</th>
-        <th style="text-align:right;">Ret(+)</th>
-        <th style="text-align:right;">Defect</th>
-        <th style="text-align:right;">Booked</th>
-        <th style="text-align:right;">Disp</th>
-        <th style="text-align:right;">Physical</th>
-        <th style="text-align:right;">Avail</th>
+        ${headerColsHtml}
       </tr>
     </thead>
     <tbody>${rowsHtml}</tbody>
@@ -21591,6 +21631,129 @@
 </body>
 </html>`;
 				printHtmlInPopupOrFrame(htmlDoc, `${firmTitle}_Stock_Register`);
+			}
+
+			function openDirectDefectiveModal(preselectProdId = "") {
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can add or move Direct Defective Stock.");
+					return;
+				}
+				const sel = document.getElementById("ddProductSelect");
+				if (sel) {
+					const stockList = getComputedStock()
+						.slice()
+						.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+					sel.innerHTML =
+						'<option value="">-- Select Product --</option>' +
+						stockList
+							.map(
+								(p) =>
+									`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name || "")} (${escapeHtml(p.code || "-")}) — Phys: ${p.physical} | Def: ${p.defectiveInGodown || 0}</option>`,
+							)
+							.join("");
+					if (preselectProdId) sel.value = preselectProdId;
+				}
+				const modeEl = document.getElementById("ddModeSelect");
+				if (modeEl) modeEl.value = "direct_add";
+				const qtyEl = document.getElementById("ddQtyInput");
+				if (qtyEl) qtyEl.value = "1";
+				const dateEl = document.getElementById("ddDateInput");
+				if (dateEl) dateEl.value = getLocalTodayStr();
+				const reasonEl = document.getElementById("ddReasonInput");
+				if (reasonEl) reasonEl.value = "";
+				updateDirectDefectiveHint();
+				openModal("directDefectiveModal");
+			}
+
+			function updateDirectDefectiveHint() {
+				const mode = document.getElementById("ddModeSelect")?.value || "direct_add";
+				const hintEl = document.getElementById("ddModeHint");
+				if (!hintEl) return;
+				if (mode === "move_from_good") {
+					hintEl.style.background = "#fff7ed";
+					hintEl.style.color = "#9a3412";
+					hintEl.textContent = "⚠️ Good Stock (Physical) will decrease (-Qty) and Defective Stock will increase (+Qty).";
+				} else {
+					hintEl.style.background = "#eff6ff";
+					hintEl.style.color = "#1e40af";
+					hintEl.textContent = "ℹ️ Only Defective Stock will increase (+Qty). Good Stock (Physical) will remain unchanged.";
+				}
+			}
+
+			async function handleSaveDirectDefective(e) {
+				if (e) e.preventDefault();
+				if (!isAdminLoggedIn) {
+					alert("Only Owner Admin can add Direct Defective Stock.");
+					return;
+				}
+				const prodId = (document.getElementById("ddProductSelect")?.value || "").trim();
+				const mode = document.getElementById("ddModeSelect")?.value || "direct_add";
+				const qty = Math.max(0, Number(document.getElementById("ddQtyInput")?.value || 0));
+				const dateVal = document.getElementById("ddDateInput")?.value || getLocalTodayStr();
+				const reason = (document.getElementById("ddReasonInput")?.value || "").trim() || "Direct Defective Stock";
+
+				if (!prodId) {
+					alert("Please select a product.");
+					return;
+				}
+				if (!qty || qty <= 0) {
+					alert("Please enter a valid quantity (> 0).");
+					return;
+				}
+				const prod = getComputedStock().find((p) => p.id === prodId);
+				if (!prod) return;
+
+				if (mode === "move_from_good" && qty > Number(prod.physical || 0)) {
+					if (!confirm(`Physical Stock of "${prod.name}" is ${prod.physical}, which is less than ${qty}.\nStill move ${qty} to Defective?`)) {
+						return;
+					}
+				}
+
+				const btn = document.getElementById("btnSaveDirectDefective");
+				if (btn) {
+					btn.disabled = true;
+					btn.textContent = "⏳ Saving...";
+				}
+				try {
+					const repNo = `DD-${Date.now().toString().slice(-6)}`;
+					const rec = {
+						id: `rep_dd_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+						repNo,
+						date: dateVal,
+						repType: "piece_to_piece",
+						isDirectDefective: true,
+						directMode: mode,
+						partyId: "",
+						partyName: mode === "move_from_good" ? "GODOWN DAMAGE (GOOD → DEFECTIVE)" : "DIRECT DEFECTIVE ENTRY",
+						defectiveProductId: prod.id,
+						defectiveProductCode: prod.code || "",
+						defectiveProductName: prod.name || "",
+						newProductId: "",
+						newProductCode: "",
+						newProductName: "",
+						qty,
+						reason,
+						status: "Approved",
+						submittedBy: (currentStaff && currentStaff.name) || "Owner Admin",
+						approvedBy: (currentStaff && currentStaff.name) || "Owner Admin",
+						approvedAt: new Date().toISOString(),
+					};
+					const ok = await saveRecord("replacements", rec);
+					if (ok !== false) {
+						closeModal("directDefectiveModal");
+						refreshAll();
+						showToast(
+							mode === "move_from_good"
+								? `⚠️ Moved ${qty} × "${prod.name}" from Good Stock to Defective.`
+								: `⚠️ Added ${qty} × "${prod.name}" to Defective Stock.`,
+						);
+					}
+				} finally {
+					if (btn) {
+						btn.disabled = false;
+						btn.textContent = "💾 Save Defective Stock";
+					}
+				}
 			}
 
 			async function toggleProductHideFromSales(prodId) {
@@ -40339,6 +40502,12 @@ Thank you for your business!`;
 							defectiveInGodownByProd[defPid] = (defectiveInGodownByProd[defPid] || 0) + q;
 						}
 					}
+					if (rep.isDirectDefective === true) {
+						if (defPid && rep.directMode === "move_from_good") {
+							dispatchedByProd[defPid] = (dispatchedByProd[defPid] || 0) + q;
+						}
+						return;
+					}
 					const newPid =
 						resolveStockProductId(
 							products,
@@ -52325,6 +52494,85 @@ Thank you for your business!`;
 					<button type="button" class="btn btn-sm" id="mobileMoreUpdateAppBtn" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;" onclick="closeMobileMoreDrawer(); checkForAppUpdate(true);">📲 App Update</button>
 					<button type="button" class="btn btn-danger btn-sm" id="mobileMoreLogoutBtn" style="flex: 1 1 100%;" onclick="closeMobileMoreDrawer(); handleMobileLogout();">🚪 Logout</button>
 				</div>
+			</div>
+		</div>
+
+		<!-- Stock Print Options Modal -->
+		<div class="modal-backdrop" id="stockPrintOptionsModal" onclick="if (event.target === this) closeModal('stockPrintOptionsModal');">
+			<div class="modal" style="max-width: 440px;">
+				<div class="modal-header">
+					<h3 style="margin: 0; font-size: 1.02rem; color: var(--primary);">🖨️ Print Stock Register (<span id="stockPrintItemCount">0</span> Items)</h3>
+					<button type="button" class="btn btn-sm" style="background: #f1f5f9; color: #334155;" onclick="closeModal('stockPrintOptionsModal')">✕</button>
+				</div>
+				<div class="modal-body" style="padding: 16px;">
+					<div style="display: grid; gap: 10px; margin-bottom: 16px;">
+						<button type="button" class="btn btn-primary" style="justify-content: center; padding: 11px; font-weight: 700;" onclick="printFilteredStockRegister('simple')">
+							📦 Simple Print (Physical + Defective Only)
+						</button>
+						<button type="button" class="btn btn-outline" style="justify-content: center; padding: 10px; font-weight: 700;" onclick="printFilteredStockRegister('full')">
+							📊 Full Stock Register Print (All Columns)
+						</button>
+					</div>
+					<div style="border-top: 1px solid #e2e8f0; padding-top: 12px;">
+						<div style="font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 8px;">☑️ Or Select Custom Columns:</div>
+						<div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; font-size: 0.82rem; margin-bottom: 12px;">
+							<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="stock-print-col-cb" value="physical" checked /> Physical</label>
+							<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="stock-print-col-cb" value="defect" checked /> Defective</label>
+							<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="stock-print-col-cb" value="avail" /> Available</label>
+							<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="stock-print-col-cb" value="rate" /> Dealer Rate</label>
+							<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="stock-print-col-cb" value="booked" /> Booked</label>
+							<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="stock-print-col-cb" value="opening" /> Opening</label>
+							<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="stock-print-col-cb" value="inward" /> Inward</label>
+							<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="stock-print-col-cb" value="ret" /> Return (+)</label>
+							<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="stock-print-col-cb" value="disp" /> Dispatched</label>
+							<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" class="stock-print-col-cb" value="gst" /> GST %</label>
+						</div>
+						<button type="button" class="btn btn-amber" style="width: 100%; justify-content: center; font-weight: 700;" onclick="printFilteredStockRegister('custom')">
+							🖨️ Print Selected Columns
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Direct Defective Stock Modal -->
+		<div class="modal-backdrop" id="directDefectiveModal" onclick="if (event.target === this) closeModal('directDefectiveModal');">
+			<div class="modal" style="max-width: 460px;">
+				<div class="modal-header">
+					<h3 style="margin: 0; font-size: 1.02rem; color: #c2410c;">⚠️ Add / Move Direct Defective Stock</h3>
+					<button type="button" class="btn btn-sm" style="background: #f1f5f9; color: #334155;" onclick="closeModal('directDefectiveModal')">✕</button>
+				</div>
+				<form onsubmit="handleSaveDirectDefective(event)" style="padding: 16px;">
+					<div class="form-group" style="margin-bottom: 10px;">
+						<label>Mode *</label>
+						<select id="ddModeSelect" class="form-control" onchange="updateDirectDefectiveHint()">
+							<option value="direct_add">Direct Add (New / Old Defective — Good Stock Unchanged)</option>
+							<option value="move_from_good">Move from Good Stock (Godown Damage — Reduces Physical)</option>
+						</select>
+					</div>
+					<div id="ddModeHint" style="font-size: 0.78rem; font-weight: 600; padding: 8px 10px; border-radius: 8px; margin-bottom: 12px;"></div>
+					<div class="form-group" style="margin-bottom: 10px;">
+						<label>Product *</label>
+						<select id="ddProductSelect" class="form-control" required></select>
+					</div>
+					<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+						<div class="form-group">
+							<label>Defective Qty *</label>
+							<input type="number" id="ddQtyInput" class="form-control" min="1" step="1" value="1" required />
+						</div>
+						<div class="form-group">
+							<label>Date *</label>
+							<input type="date" id="ddDateInput" class="form-control" required />
+						</div>
+					</div>
+					<div class="form-group" style="margin-bottom: 14px;">
+						<label>Reason / Remarks</label>
+						<input type="text" id="ddReasonInput" class="form-control" placeholder="e.g. Transit damage / Godown breakage / Old defective" />
+					</div>
+					<button type="submit" id="btnSaveDirectDefective" class="btn btn-amber" style="width: 100%; justify-content: center; padding: 11px; font-weight: 700;">
+						💾 Save Defective Stock
+					</button>
+				</form>
 			</div>
 		</div>
 	</body>
