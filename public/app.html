@@ -5574,6 +5574,7 @@
 										<th class="text-right">Opening</th>
 										<th class="text-right">Inward</th>
 										<th class="text-right" title="Good Condition Sales Returns Added to Stock">Return (+)</th>
+										<th class="text-right" title="Defective Units in Godown (Approved Replacements + Damaged Sales Returns) — Separate from Good Stock">Defective</th>
 										<th class="text-right">Booked</th>
 										<th class="text-right">Dispatched</th>
 										<th class="text-right">Physical</th>
@@ -21232,7 +21233,7 @@
 				const stockLimit = resolveErpPageLimit("stock", `${activeCompany}|${q}|${filter}`);
 				const visibleStockList = list.slice(0, stockLimit);
 				const stockPaginationRow = list.length > visibleStockList.length
-					? `<tr><td colspan="14" style="padding:8px;">${buildPaginationBarHtml("stock", visibleStockList.length, list.length, "items")}</td></tr>`
+					? `<tr><td colspan="15" style="padding:8px;">${buildPaginationBarHtml("stock", visibleStockList.length, list.length, "items")}</td></tr>`
 					: "";
 				document.getElementById("stockTableBody").innerHTML = visibleStockList
 					.map((p) => {
@@ -21251,6 +21252,7 @@
             <td class="text-right">${p.openingStock || 0}</td>
             <td class="text-right">${p.inwardStock || 0}</td>
             <td class="text-right" style="color:${Number(p.returnedGood || 0) > 0 ? "#0f766e;font-weight:700" : "inherit"}">${p.returnedGood || 0}</td>
+            <td class="text-right" style="color:${Number(p.defectiveInGodown || 0) > 0 ? "#c2410c;font-weight:700" : "#94a3b8"}">${p.defectiveInGodown || 0}</td>
             <td class="text-right">${p.bookedStock || 0}</td>
             <td class="text-right">${p.dispatched || 0}</td>
             <td class="text-right font-bold">${p.physical}</td>
@@ -39942,6 +39944,7 @@ Thank you for your business!`;
 				const bookedByProd = {};
 				const goodReturnByProd = {};
 				const damagedReturnByProd = {};
+				const defectiveInGodownByProd = {};
 				const purchaseReturnByProd = {};
 
 				orders.forEach((o) => {
@@ -39990,6 +39993,7 @@ Thank you for your business!`;
 						goodReturnByProd[pid] = (goodReturnByProd[pid] || 0) + q;
 					} else {
 						damagedReturnByProd[pid] = (damagedReturnByProd[pid] || 0) + q;
+						defectiveInGodownByProd[pid] = (defectiveInGodownByProd[pid] || 0) + q;
 					}
 				});
 
@@ -40006,6 +40010,9 @@ Thank you for your business!`;
 					);
 					if (defPid) {
 						damagedReturnByProd[defPid] = (damagedReturnByProd[defPid] || 0) + q;
+						if (stStatus === "Approved") {
+							defectiveInGodownByProd[defPid] = (defectiveInGodownByProd[defPid] || 0) + q;
+						}
 					}
 					const newPid =
 						resolveStockProductId(
@@ -40037,6 +40044,7 @@ Thank you for your business!`;
 
 					const returnedGood = Math.max(0, rawGoodReturn - Number(p.stockGoodReturnOffset || 0));
 					const damagedReturned = Math.max(0, rawDamagedReturn - Number(p.stockDamagedReturnOffset || 0));
+					const defectiveInGodown = defectiveInGodownByProd[p.id] || 0;
 					const returnedToSupplier = Math.max(0, rawPurchaseReturn - Number(p.stockPurchaseReturnOffset || 0));
 					const totalIn =
 						Number(p.openingStock || 0) +
@@ -40056,6 +40064,7 @@ Thank you for your business!`;
 						dispatched,
 						returnedGood,
 						damagedReturned,
+						defectiveInGodown,
 						rawDispatched,
 						rawGoodReturn,
 						rawDamagedReturn,
