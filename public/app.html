@@ -32682,10 +32682,20 @@ ${closingNote}`;
 				return true;
 			}
 
+			function isShyamPimplkarLoggedIn() {
+				if (!currentStaff) return false;
+				const sid = String(currentStaff.id || "").trim().toUpperCase();
+				const sName = String(currentStaff.name || "").trim().toUpperCase();
+				const sMob = String(currentStaff.mobile || "").trim();
+				if (sid === "SP00" || sMob === "9309543825") return true;
+				if (sName.includes("SHYAM") && !sName.includes("DHANSHYAM")) return true;
+				return false;
+			}
+
 			let _todayFollowupPopupShown = false;
 			function maybeShowTodayFollowupsPopup() {
 				if (_todayFollowupPopupShown) return;
-				if (!isAdminLoggedIn && !currentStaff) return;
+				if (!isShyamPimplkarLoggedIn()) return;
 				const loginScreen = document.getElementById("loginScreen");
 				if (loginScreen && loginScreen.style.display !== "none" && getComputedStyle(loginScreen).display !== "none") {
 					return;
