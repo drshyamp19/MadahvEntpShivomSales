@@ -10232,6 +10232,7 @@
 									<label><input type="checkbox" class="sms-evt-chk" data-evt="return_pickup" onchange="saveSmsGatewayConfigPatch()" /> Return Pickup (Staff)</label>
 									<label><input type="checkbox" class="sms-evt-chk" data-evt="sales_return" onchange="saveSmsGatewayConfigPatch()" /> Sales Return Credited</label>
 									<label><input type="checkbox" class="sms-evt-chk" data-evt="due_reminder" onchange="saveSmsGatewayConfigPatch()" /> Due Reminder Button</label>
+									<label><input type="checkbox" class="sms-evt-chk" data-evt="visit_reminder" onchange="saveSmsGatewayConfigPatch()" /> Tomorrow Visit SMS Button</label>
 								</div>
 
 								<!-- Test SMS -->
@@ -14200,7 +14201,7 @@
 						"
 						>Select Urgency Level:</label
 					>
-					<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px">
+					<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px">
 						<button
 							type="button"
 							class="btn btn-sm remind-level-btn"
@@ -14254,6 +14255,24 @@
 							"
 						>
 							🔴 Urgent Final
+						</button>
+						<button
+							type="button"
+							class="btn btn-sm remind-level-btn"
+							id="remindLevelVisit"
+							onclick="setReminderLevel('VISIT')"
+							style="
+								border: 1.5px solid #0284c7;
+								background: #f0f9ff;
+								color: #0369a1;
+								font-weight: 700;
+								justify-content: center;
+								padding: 8px 4px;
+								font-size: 0.75rem;
+								cursor: pointer;
+							"
+						>
+							🚶 Tomorrow Visit
 						</button>
 					</div>
 				</div>
@@ -14332,7 +14351,7 @@
 					>
 						📋 Copy Text
 					</button>
-					<div style="display: flex; gap: 8px">
+					<div style="display: flex; gap: 8px; flex-wrap: wrap">
 						<button
 							type="button"
 							class="btn btn-sm"
@@ -14340,6 +14359,23 @@
 							onclick="closeModal('paymentReminderModal')"
 						>
 							Cancel
+						</button>
+						<button
+							type="button"
+							class="btn btn-sm"
+							id="remindSendVisitSmsBtn"
+							style="
+								background: #0284c7;
+								color: #fff;
+								font-weight: 700;
+								padding: 8px 14px;
+								display: inline-flex;
+								align-items: center;
+								gap: 5px;
+							"
+							onclick="sendVisitReminderSms(this)"
+						>
+							📩 Send Visit SMS
 						</button>
 						<button
 							type="button"
@@ -20628,6 +20664,7 @@
 				const btnGentle = document.getElementById("remindLevelGentle");
 				const btnDue = document.getElementById("remindLevelDue");
 				const btnUrgent = document.getElementById("remindLevelUrgent");
+				const btnVisit = document.getElementById("remindLevelVisit");
 
 				if (level === "GENTLE" && btnGentle) {
 					btnGentle.style.opacity = "1";
@@ -20638,6 +20675,9 @@
 				} else if (level === "URGENT" && btnUrgent) {
 					btnUrgent.style.opacity = "1";
 					btnUrgent.style.boxShadow = "0 0 0 2px #dc2626";
+				} else if (level === "VISIT" && btnVisit) {
+					btnVisit.style.opacity = "1";
+					btnVisit.style.boxShadow = "0 0 0 2px #0284c7";
 				}
 
 				updateReminderPreviewText();
@@ -20697,6 +20737,13 @@
 						bankSection,
 						`\nPlease arrange payment within 2-3 days to maintain uninterrupted billing and supply.\nThank you!`,
 					];
+				} else if (currentReminderLevel === "VISIT") {
+					lines = [
+						`नमस्ते *${p.name}* जी,`,
+						`\nकल हमारे सेल्सपर्सन आपकी दुकान पर आने वाले हैं। आपका कुल बकाया (Outstanding) *${fmtINR(p.netBalance)}* है। कृपया पेमेंट तैयार रखें।`,
+						`\nधन्यवाद!`,
+						`*${co.name}*`,
+					];
 				} else {
 					// URGENT
 					lines = [
@@ -20718,6 +20765,52 @@
 				const msg = lines.filter(Boolean).join("\n");
 				const area = document.getElementById("remindMsgPreview");
 				if (area) area.value = msg;
+			}
+
+			async function sendVisitReminderSms(btnEl) {
+				if (!currentReminderPartyId) return;
+				const p = getComputedParties().find((x) => x.id === currentReminderPartyId);
+				if (!p) return;
+				const mobile = String(p.mobile || p.phone || "").trim();
+				if (!mobile) {
+					showToast("⚠️ Party mobile number not found.");
+					return;
+				}
+				if (btnEl) {
+					btnEl.disabled = true;
+					btnEl.textContent = "⏳ Sending...";
+				}
+				try {
+					const res = await apiFetch(`/api/sms/enqueue?co=${encodeURIComponent(activeCompany)}`, {
+						method: "POST",
+						body: JSON.stringify({
+							eventType: "visit_reminder",
+							partyId: p.id,
+							partyName: p.name,
+							mobile,
+							amount: Math.round(Number(p.netBalance || 0)),
+						}),
+					});
+					const data = await res.json().catch(() => null);
+					if (data && data.ok) {
+						showToast(
+							data.status === "queued_quiet"
+								? `🌙 Visit SMS queued for 8:00 AM for ${p.name}`
+								: data.status === "queued_limit"
+									? `⏸️ Daily limit reached — Visit SMS queued for tomorrow`
+									: `📩 Visit SMS queued for ${p.name}!`,
+						);
+					} else {
+						showToast(`⚠️ ${data?.skippedReason || data?.error || "Could not queue SMS"}`);
+					}
+				} catch {
+					showToast("⚠️ Network error while queuing Visit SMS.");
+				} finally {
+					if (btnEl) {
+						btnEl.disabled = false;
+						btnEl.textContent = "📩 Send Visit SMS";
+					}
+				}
 			}
 
 			async function sendReminderWhatsApp() {

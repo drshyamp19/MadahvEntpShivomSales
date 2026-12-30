@@ -11,6 +11,7 @@ export type SmsEventType =
 	| "return_pickup"
 	| "sales_return"
 	| "due_reminder"
+	| "visit_reminder"
 	| "otp_reset"
 	| "test";
 
@@ -34,6 +35,7 @@ export interface SmsEventToggles {
 	return_pickup: boolean;
 	sales_return: boolean;
 	due_reminder: boolean;
+	visit_reminder: boolean;
 }
 
 export interface SmsGatewayConfig {
@@ -104,6 +106,7 @@ export function createDefaultSmsConfig(company: CompanyKey): SmsGatewayConfig {
 			return_pickup: true,
 			sales_return: true,
 			due_reminder: true,
+			visit_reminder: true,
 		},
 	};
 }
@@ -212,6 +215,8 @@ export function buildSmsMessage(input: BuildSmsInput): { message: string; segmen
 				return `${firm}: Dear ${party}, Sales Return of Rs.${amt} credited to your account. ${balClause}. Thank you!`;
 			case "due_reminder":
 				return `${firm}: Dear ${party}, Payment reminder - Your pending balance is Rs.${amt}. Please arrange payment. Thank you!`;
+			case "visit_reminder":
+				return `${firm}: Dear ${party}, Salesperson visits tomorrow. Due: Rs.${amt}. Keep payment ready.`;
 			case "otp_reset": {
 				const otpCode = sanitizeAscii(input.otp || "000000");
 				return `Madhav Enterprises ERP: Your Password/PIN reset OTP is ${otpCode}. Valid for 10 mins. Do not share with anyone.`;
