@@ -1454,6 +1454,8 @@ export class ErpLedgerDO extends DurableObject<Env> {
 			}
 		}
 
+		this.ensureUniqueSequenceNumbers(collection, item, existingGlobal);
+
 		const now = Date.now();
 		this.ctx.storage.sql.exec(
 			"INSERT OR REPLACE INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)",
@@ -2207,6 +2209,151 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		);
 
 		return { ok: true, rev, request: updatedReq, party: updatedParty };
+	}
+
+	private ensureUniqueSequenceNumbers(
+		collection: CollectionName,
+		item: ErpRecord,
+		existingGlobal: ErpRecord | null,
+	): void {
+		const id = String(item.id);
+		const parseTrailingNum = (val: unknown): number => {
+			const m = asText(val).trim().match(/(\d+)$/);
+			if (!m) return 0;
+			const n = parseInt(m[1], 10);
+			return Number.isFinite(n) && n > 0 ? n : 0;
+		};
+		const hw = this.getMeta<CompanySettings>("settings", {}).numberHighWater || {};
+
+		if (collection === "orders") {
+			const rows = this.ctx.storage.sql
+				.exec<RecordRow>("SELECT id, data FROM records WHERE collection = 'orders'")
+				.toArray();
+			const others = rows
+				.filter((r) => r.id !== id)
+				.map((r) => {
+					try {
+						return JSON.parse(r.data) as ErpRecord;
+					} catch {
+						return null;
+					}
+				})
+				.filter((x): x is ErpRecord => Boolean(x));
+
+			if (!existingGlobal && !item.isReplacementDiff) {
+				const incomingMemo = asText(item.memoNo).trim().toUpperCase();
+				const incomingOrdNo = asText(item.orderNo).trim().toUpperCase();
+				const hasDupOrder = others.some((o) => {
+					const oMemo = asText(o.memoNo).trim().toUpperCase();
+					const oOrd = asText(o.orderNo).trim().toUpperCase();
+					return (incomingMemo && oMemo === incomingMemo) || (incomingOrdNo && oOrd === incomingOrdNo);
+				});
+				if (hasDupOrder) {
+					let maxOrd = Math.max(199, Number(hw.orderNo || 0));
+					for (const o of others) {
+						const n = parseTrailingNum(o.memoNo || o.orderNo);
+						if (n > maxOrd) maxOrd = n;
+					}
+					const nextOrd = maxOrd + 1;
+					item.orderNo = String(nextOrd);
+					if (incomingMemo.startsWith("OB-")) {
+						item.memoNo = `OB-${nextOrd}`;
+					}
+				}
+			}
+
+			const incomingInv = asText(item.gstInvoiceNo).trim();
+			const hadInvBefore = Boolean(existingGlobal && asText(existingGlobal.gstInvoiceNo).trim());
+			if (incomingInv && !hadInvBefore) {
+				const dupInv = others.some(
+					(o) => asText(o.gstInvoiceNo).trim().toUpperCase() === incomingInv.toUpperCase(),
+				);
+				if (dupInv) {
+					const partsMatch = incomingInv.match(/^([A-Za-z0-9-]+)\/(\d{2}-\d{2})\/(\d+)$/);
+					if (partsMatch) {
+						const [, prefix, fyLabel] = partsMatch;
+						let maxInv = Number(hw[`gstInv_${fyLabel}`] || 0);
+						for (const o of others) {
+							const oInv = asText(o.gstInvoiceNo).trim();
+							if (!oInv) continue;
+							const fyM = oInv.match(/\/(\d{2}-\d{2})\//);
+							if (fyM && fyM[1] !== fyLabel) continue;
+							const n = parseTrailingNum(oInv);
+							if (n > maxInv) maxInv = n;
+						}
+						const nextInvSeq = String(Math.max(1, maxInv + 1)).padStart(3, "0");
+						item.gstInvoiceNo = `${prefix}/${fyLabel}/${nextInvSeq}`;
+						if (asText(item.dcNo).startsWith("DC-")) {
+							item.dcNo = `DC-${nextInvSeq}`;
+						}
+					}
+				}
+			}
+		} else if (collection === "collections" && !existingGlobal) {
+			const incomingRcp = asText(item.receiptNo).trim();
+			if (/^RCP-\d+$/i.test(incomingRcp)) {
+				const rows = this.ctx.storage.sql
+					.exec<RecordRow>("SELECT id, data FROM records WHERE collection = 'collections'")
+					.toArray();
+				const others = rows
+					.filter((r) => r.id !== id)
+					.map((r) => {
+						try {
+							return JSON.parse(r.data) as ErpRecord;
+						} catch {
+							return null;
+						}
+					})
+					.filter((x): x is ErpRecord => Boolean(x));
+				const dupRcp = others.some(
+					(c) => asText(c.receiptNo).trim().toUpperCase() === incomingRcp.toUpperCase(),
+				);
+				if (dupRcp) {
+					let maxRcp = Math.max(99, Number(hw.rcpNo || 0));
+					for (const c of others) {
+						const s = asText(c.receiptNo).trim();
+						if (/^RCP-\d+$/i.test(s)) {
+							const n = parseTrailingNum(s);
+							if (n > maxRcp) maxRcp = n;
+						}
+					}
+					item.receiptNo = `RCP-${maxRcp + 1}`;
+				}
+			}
+		} else if (collection === "salesReturns" && !existingGlobal) {
+			const incomingCn = asText(item.cnNo).trim();
+			const cnMatch = incomingCn.match(/^CN\/(\d{2}-\d{2})\/(\d+)$/i);
+			if (cnMatch) {
+				const fyLabel = cnMatch[1];
+				const rows = this.ctx.storage.sql
+					.exec<RecordRow>("SELECT id, data FROM records WHERE collection = 'salesReturns'")
+					.toArray();
+				const others = rows
+					.filter((r) => r.id !== id)
+					.map((r) => {
+						try {
+							return JSON.parse(r.data) as ErpRecord;
+						} catch {
+							return null;
+						}
+					})
+					.filter((x): x is ErpRecord => Boolean(x));
+				const dupCn = others.some(
+					(r) => asText(r.cnNo).trim().toUpperCase() === incomingCn.toUpperCase(),
+				);
+				if (dupCn) {
+					let maxCn = 0;
+					for (const r of others) {
+						const m = asText(r.cnNo).trim().match(new RegExp(`^CN/${fyLabel}/(\\d+)$`, "i"));
+						if (m) {
+							const n = parseInt(m[1], 10);
+							if (Number.isFinite(n) && n > maxCn) maxCn = n;
+						}
+					}
+					item.cnNo = `CN/${fyLabel}/${String(maxCn + 1).padStart(3, "0")}`;
+				}
+			}
+		}
 	}
 
 	private bumpNumberHighWater(

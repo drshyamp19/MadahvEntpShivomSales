@@ -17579,6 +17579,7 @@
 								<span>${escapeHtml(labelAfter)}:</span>
 								<strong>${escapeHtml(fmtINR(opts.balancePreview.after))}</strong>
 							</div>
+							${opts.balancePreview.note ? `<div style="font-size:0.72rem;color:#64748b;margin-top:4px;">${escapeHtml(opts.balancePreview.note)}</div>` : ""}
 						</div>
 					`;
 				}
@@ -19081,7 +19082,7 @@
 					const partyOrders = state.orders.filter(
 						(o) =>
 							o.partyId === party.id ||
-							(o.partyName && o.partyName.trim().toUpperCase() === pNameClean),
+							(!o.isRetail && o.partyName && o.partyName.trim().toUpperCase() === pNameClean),
 					);
 					const dispatchedSales = partyOrders.reduce((s, o) => s + getOrderDispatchedAmount(o), 0);
 
@@ -19147,7 +19148,8 @@
 						if (c.date && Number(c.amount || 0) > 0 && c.date > lastPayDateStr) lastPayDateStr = c.date;
 					});
 					partyOrders.forEach((o) => {
-						if (o.date && o.date > lastDateStr) lastDateStr = o.date;
+						const effDate = o.billDate || o.dispatchDate || o.date;
+						if (effDate && effDate > lastDateStr) lastDateStr = effDate;
 					});
 
 					// FIFO Unpaid-Invoice Aging: find the oldest unpaid dispatched invoice date
@@ -19165,7 +19167,7 @@
 						if (!oldestUnpaidDateStr) {
 							const dispatchedOrdersChrono = [
 								...partyOrders
-									.map((o) => ({ date: o.date || "", dispAmt: getOrderDispatchedAmount(o) })),
+									.map((o) => ({ date: o.billDate || o.dispatchDate || o.date || "", dispAmt: getOrderDispatchedAmount(o) })),
 								...partyNotes
 									.filter((n) => n.noteType === "DN")
 									.map((n) => ({ date: n.date || "", dispAmt: Number(n.totalAmt || 0) })),
@@ -23007,7 +23009,8 @@
 							? {
 									current: Number(computedParty.netBalance || 0),
 									after: Number(computedParty.netBalance || 0) + totalAmt,
-									labelAfter: "Balance After Order",
+									labelAfter: "Projected Balance (After Dispatch)",
+									note: "Note: Ledger balance updates only after dispatch/billing.",
 								}
 							: null,
 					});
@@ -31454,8 +31457,9 @@ ${closingNote}`;
 					return;
 				}
 				const orderId = document.getElementById("dispatchOrderId").value;
-				const ord = state.orders.find((o) => o.id === orderId);
-				if (!ord) return;
+				const origOrd = state.orders.find((o) => o.id === orderId);
+				if (!origOrd) return;
+				const ord = JSON.parse(JSON.stringify(origOrd));
 
 				let totalDispatchedNow = 0;
 				const stockSnapshot = typeof getComputedStock === "function" ? getComputedStock() : [];
@@ -31573,7 +31577,22 @@ ${closingNote}`;
 				);
 				const oldBal = compParty ? Number(compParty.netBalance || 0) : 0;
 
-				await saveRecord("orders", ord);
+				if (!Array.isArray(ord.dispatchHistory)) ord.dispatchHistory = [];
+				ord.dispatchHistory.push({
+					date: ord.billDate || ord.dispatchDate,
+					qty: totalDispatchedNow,
+					invoiceNo: ord.gstInvoiceNo || "",
+					dcNo: ord.dcNo || "",
+					at: new Date().toISOString(),
+				});
+
+				const saved = await saveRecord("orders", ord);
+				if (!saved) {
+					showToast("⚠️ Dispatch was NOT saved to server. Please check internet and try again.");
+					return;
+				}
+				const ordIdx = state.orders.findIndex((o) => o.id === ord.id);
+				if (ordIdx >= 0) state.orders[ordIdx] = ord;
 				enqueuePartySms({
 					eventType: "order_dispatch",
 					partyId: ord.partyId,
@@ -36027,7 +36046,8 @@ ${closingNote}`;
 					.filter(
 						(o) =>
 							o &&
-							o.status !== "Cancelled" &&
+							String(o.status || "").toUpperCase() !== "CANCELLED" &&
+							!o.isReplacementDiff &&
 							((resolved.id && o.partyId === resolved.id) ||
 								(o.partyName && o.partyName.trim().toUpperCase() === pNameClean)),
 					)
@@ -36082,7 +36102,8 @@ ${closingNote}`;
 					? (state.orders || []).find(
 							(o) =>
 								o &&
-								(String(o.invoiceNo || "").trim().toUpperCase() === origInvClean ||
+								(String(o.gstInvoiceNo || "").trim().toUpperCase() === origInvClean ||
+									String(o.invoiceNo || "").trim().toUpperCase() === origInvClean ||
 									String(o.memoNo || "").trim().toUpperCase() === origInvClean ||
 									String(o.id || "").trim().toUpperCase() === origInvClean),
 						)
@@ -36112,8 +36133,13 @@ ${closingNote}`;
 				const fyStart = mo >= 4 ? yr : yr - 1;
 				const fyLabel = `${String(fyStart).slice(-2)}-${String(fyStart + 1).slice(-2)}`;
 				let maxCnSeq = 0;
-				(state.salesReturns || []).forEach((r) => {
-					const m = String(r.cnNo || "").match(new RegExp(`^CN/${fyLabel}/(\\d+)$`));
+				[
+					...(state.salesReturns || []),
+					...(state.trash || [])
+						.filter((t) => t && t.originalCollection === "salesReturns" && t.data)
+						.map((t) => t.data),
+				].forEach((r) => {
+					const m = String((r && r.cnNo) || "").match(new RegExp(`^CN/${fyLabel}/(\\d+)$`));
 					if (m) {
 						const n = parseInt(m[1], 10);
 						if (!isNaN(n) && n > maxCnSeq) maxCnSeq = n;
@@ -37773,18 +37799,36 @@ ${closingNote}`;
 				const rep = (state.replacements || []).find((x) => x.id === repId);
 				if (!rep || rep.status === "Approved") return;
 
+				const repQty = Number(rep.qty || 1);
+				const stockSnapshot = typeof getComputedStock === "function" ? getComputedStock() : [];
+				const outProdName = rep.newProductName || rep.defectiveProductName;
+				const outProdId = rep.newProductId || rep.defectiveProductId;
+				const outProdCode = rep.newProductCode || rep.defectiveProductCode;
+				const outStock = stockSnapshot.find(
+					(p) =>
+						p.id === outProdId ||
+						(outProdCode && p.code && p.code.trim().toLowerCase() === outProdCode.trim().toLowerCase()) ||
+						(p.name && outProdName && p.name.trim().toLowerCase() === outProdName.trim().toLowerCase()),
+				);
+				if (outStock && repQty > Number(outStock.physical || 0)) {
+					alert(
+						`❌ Insufficient Stock for Replacement:\n\n• ${outProdName}: Needed ${repQty}, Physical Stock is ${outStock.physical}\n\nPlease add Purchase Stock first before approving.`,
+					);
+					return;
+				}
+
 				const diffTotal =
 					rep.repType === "piece_to_other"
 						? Number(
 								(
 									(Number(rep.newRate || 0) - Number(rep.defectiveRate || 0)) *
-									Number(rep.qty || 1)
+									repQty
 								).toFixed(2),
 							)
 						: 0;
 				const diffNote =
 					diffTotal > 0
-						? `Auto Debit/Bill of +${fmtINR(diffTotal)} will be added to Party Balance.`
+						? `Auto Debit Note of +${fmtINR(diffTotal)} will be added to Party Balance.`
 						: diffTotal < 0
 							? `Auto GST Credit Note of -${fmtINR(Math.abs(diffTotal))} will be issued to Party.`
 							: `Party balance will remain unchanged (₹0).`;
@@ -37830,36 +37874,29 @@ ${closingNote}`;
 					updates.creditNoteId = cnRec.id;
 					updates.cnNo = cnRec.cnNo;
 				} else if (diffTotal > 0 && party) {
-					const maxOrderNo = (state.orders || []).reduce(
-						(m, o) => Math.max(m, Number(o.orderNo || 0)),
-						0,
-					);
-					const debitBillNo = `DN-${rep.repNo || Date.now()}`;
-					const diffOrder = {
-						id: `ord_rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-						orderNo: maxOrderNo + 1,
-						invoiceNo: debitBillNo,
+					const debitNoteNo = `PDN-${rep.repNo || Date.now()}`;
+					const dnRec = {
+						id: `pn_rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+						noteNo: debitNoteNo,
+						noteType: "DN",
 						date: rep.date || getLocalTodayStr(),
 						partyId: party.id,
 						partyName: party.name,
-						productId: rep.newProductId || rep.defectiveProductId,
-						productName: `Replacement Diff: ${rep.defectiveProductName} → ${rep.newProductName}`,
-						orderQty: 1,
-						dispatchedQty: 1,
-						rate: diffTotal,
-						gst: 0,
-						gstPricingMode: "inclusive",
+						category: "Replacement Rate Difference",
+						gstMode: "NON_GST",
+						baseAmt: diffTotal,
+						gstPct: 0,
+						gstAmt: 0,
 						totalAmt: diffTotal,
-						status: "Dispatched",
+						remarks: `Auto Debit for Replacement ${rep.repNo || ""}: ${rep.defectiveProductName} → ${rep.newProductName}`,
 						isReplacementDiff: true,
 						replacementId: rep.id,
-						remarks: `Auto Debit for Replacement ${rep.repNo || ""}`,
 						createdAt: new Date().toISOString(),
 					};
-					if (!state.orders) state.orders = [];
-					await saveRecord("orders", diffOrder);
-					updates.debitOrderId = diffOrder.id;
-					updates.debitBillNo = debitBillNo;
+					if (!state.partyNotes) state.partyNotes = [];
+					await saveRecord("partyNotes", dnRec);
+					updates.debitNoteId = dnRec.id;
+					updates.debitBillNo = debitNoteNo;
 				}
 
 				await saveRecord("replacements", updates);
@@ -37933,7 +37970,18 @@ ${closingNote}`;
 				const rep = (state.replacements || []).find((x) => x.id === repId);
 				if (!rep) return;
 				if (!confirm(`Delete replacement ${rep.repNo || ""} for ${rep.partyName}?`)) return;
-				await deleteRecord("replacements", repId);
+				const ok = await deleteRecord("replacements", repId);
+				if (ok) {
+					if (rep.creditNoteId && (state.salesReturns || []).some((sr) => sr.id === rep.creditNoteId)) {
+						await deleteRecord("salesReturns", rep.creditNoteId);
+					}
+					if (rep.debitNoteId && (state.partyNotes || []).some((pn) => pn.id === rep.debitNoteId)) {
+						await deleteRecord("partyNotes", rep.debitNoteId);
+					}
+					if (rep.debitOrderId && (state.orders || []).some((o) => o.id === rep.debitOrderId)) {
+						await deleteRecord("orders", rep.debitOrderId);
+					}
+				}
 				showToast("🗑️ Replacement record deleted.");
 				renderReplacementsTab();
 			}
@@ -38105,7 +38153,18 @@ ${closingNote}`;
 					!confirm(`Delete Credit Note ${r.cnNo} (${r.partyName} - ${fmtINR(r.totalCreditAmt)})?`)
 				)
 					return;
-				await deleteRecord("salesReturns", returnId);
+				const ok = await deleteRecord("salesReturns", returnId);
+				if (ok && r.returnRequestId) {
+					const linkedReq = (state.returnRequests || []).find((req) => req && req.id === r.returnRequestId);
+					if (linkedReq && linkedReq.status === "Approved") {
+						const revertedReq = { ...linkedReq, status: "Pending" };
+						delete revertedReq.creditNoteId;
+						delete revertedReq.cnNo;
+						delete revertedReq.approvedBy;
+						delete revertedReq.approvedAt;
+						await saveRecord("returnRequests", revertedReq);
+					}
+				}
 				showToast(`🗑️ Deleted Credit Note ${r.cnNo}`);
 			}
 
@@ -40688,9 +40747,10 @@ Thank you for your business!`;
 						) || defPid;
 					if (newPid) {
 						dispatchedByProd[newPid] = (dispatchedByProd[newPid] || 0) + q;
-						if (stStatus === "Settled" && rep.companyReturnedStock === true) {
-							goodReturnByProd[newPid] = (goodReturnByProd[newPid] || 0) + q;
-						}
+					}
+					const settledPid = defPid || newPid;
+					if (settledPid && stStatus === "Settled" && rep.companyReturnedStock === true) {
+						goodReturnByProd[settledPid] = (goodReturnByProd[settledPid] || 0) + q;
 					}
 				});
 
@@ -40754,7 +40814,7 @@ Thank you for your business!`;
 					const partyOrders = orders.filter(
 						(o) =>
 							o.partyId === party.id ||
-							(o.partyName && o.partyName.trim().toUpperCase() === pNameClean),
+							(!o.isRetail && o.partyName && o.partyName.trim().toUpperCase() === pNameClean),
 					);
 					const dispatchedSales = partyOrders.reduce((s, o) => s + getOrderDispatchedAmount(o), 0);
 
@@ -40819,7 +40879,8 @@ Thank you for your business!`;
 						if (c.date && Number(c.amount || 0) > 0 && c.date > lastPayDateStr) lastPayDateStr = c.date;
 					});
 					partyOrders.forEach((o) => {
-						if (o.date && o.date > lastDateStr) lastDateStr = o.date;
+						const effDate = o.billDate || o.dispatchDate || o.date;
+						if (effDate && effDate > lastDateStr) lastDateStr = effDate;
 					});
 
 					// FIFO Unpaid-Invoice Aging (matches getComputedParties)
@@ -40837,7 +40898,7 @@ Thank you for your business!`;
 						if (!oldestUnpaidDateStr) {
 							const dispatchedOrdersChrono = [
 								...partyOrders
-									.map((o) => ({ date: o.date || "", dispAmt: getOrderDispatchedAmount(o) })),
+									.map((o) => ({ date: o.billDate || o.dispatchDate || o.date || "", dispAmt: getOrderDispatchedAmount(o) })),
 								...partyNotes
 									.filter((n) => n.noteType === "DN")
 									.map((n) => ({ date: n.date || "", dispAmt: Number(n.totalAmt || 0) })),
@@ -43677,7 +43738,7 @@ Thank you for your business!`;
 									.join(", ") || o.productName || "Goods Dispatched"
 							: o.productName || "Goods Dispatched";
 					txns.push({
-						date: o.date || todayStr,
+						date: o.billDate || o.dispatchDate || o.date || todayStr,
 						docType: "Tax Invoice",
 						docNo: formatOfficialGstInvoiceNo(o, activeCompany),
 						desc: itemDesc,
@@ -43688,15 +43749,22 @@ Thank you for your business!`;
 
 				(p.partyCols || []).forEach((c) => {
 					const isUnclearedCheque = c.mode === "Cheque" && c.chequeStatus !== "Cleared";
+					const isPreAdjustedCheque =
+						c.mode === "Cheque" &&
+						c.chequeStatus === "Cleared" &&
+						!!c.alreadyAdjustedInOutstanding;
+					const skipBalDeduction = isUnclearedCheque || isPreAdjustedCheque;
 					txns.push({
 						date: c.date || todayStr,
 						docType: isUnclearedCheque
 							? `Cheque (${c.chequeStatus || "Pending"})`
-							: "Payment Receipt",
+							: isPreAdjustedCheque
+								? "Cheque (Pre-Adjusted)"
+								: "Payment Receipt",
 						docNo: c.receiptNo || "REC",
-						desc: `${c.mode}${c.bankRef ? ` (${c.bankRef})` : ""} - Recd by ${c.salespersonName}${isUnclearedCheque ? ` [Not Cleared: ${fmtINR(c.amount)}]` : ""}`,
+						desc: `${c.mode}${c.bankRef ? ` (${c.bankRef})` : ""} - Recd by ${c.salespersonName}${isUnclearedCheque ? ` [Not Cleared: ${fmtINR(c.amount)}]` : isPreAdjustedCheque ? ` [Pre-Adjusted: ${fmtINR(c.amount)}]` : ""}`,
 						debit: 0,
-						credit: isUnclearedCheque ? 0 : Number(c.amount || 0),
+						credit: skipBalDeduction ? 0 : Number(c.amount || 0),
 					});
 				});
 
@@ -43784,8 +43852,10 @@ Thank you for your business!`;
             Statement Date: <strong>${fmtDate(todayStr)}</strong><br/>
             Opening Balance: <strong>${fmtINR(p.openingBalance || 0)}</strong><br/>
             Total Dispatched Sales: <strong>${fmtINR(p.dispatchedSales)}</strong><br/>
+            ${p.totalPartyDebitNotes > 0 ? `Debit Notes (+): <strong style="color:#dc2626;">+${fmtINR(p.totalPartyDebitNotes)}</strong><br/>` : ""}
             Total Payments Received: <strong style="color:#15803d;">${fmtINR(p.totalPaid)}</strong><br/>
-            ${p.totalReturns > 0 ? `Credit Notes / Returns: <strong style="color:#6d28d9;">-${fmtINR(p.totalReturns)}</strong><br/>` : ""}
+            ${p.totalReturns > 0 ? `Sales Returns (CN): <strong style="color:#6d28d9;">-${fmtINR(p.totalReturns)}</strong><br/>` : ""}
+            ${p.totalPartyCreditNotes > 0 ? `Credit Notes (Adj): <strong style="color:#6d28d9;">-${fmtINR(p.totalPartyCreditNotes)}</strong><br/>` : ""}
             <span style="font-size:12.5px;font-weight:800;color:#dc2626;">Net Outstanding Due: ${fmtINR(p.netBalance)} (${p.pendingDays} Days)</span>
           </div>
         </div>
@@ -43809,14 +43879,14 @@ Thank you for your business!`;
               <td style="padding:5px;"><strong>OPENING</strong></td>
               <td style="padding:5px;">Opening Ledger Balance as on file</td>
               <td class="text-right" style="padding:5px;">${Number(p.openingBalance || 0) > 0 ? fmtINR(p.openingBalance) : "-"}</td>
-              <td class="text-right" style="padding:5px;">-</td>
+              <td class="text-right" style="padding:5px;color:#15803d;">${Number(p.openingBalance || 0) < 0 ? fmtINR(Math.abs(Number(p.openingBalance || 0))) : "-"}</td>
               <td class="text-right font-bold" style="padding:5px;">${fmtINR(p.openingBalance || 0)}</td>
             </tr>
             ${rowsHtml}
             <tr style="background:#ecfdf5;font-weight:800;font-size:12px;border-top:2px solid #cbd5e1;">
               <td colspan="4" class="text-right" style="padding:8px;">TOTALS / CLOSING BALANCE DUE:</td>
-              <td class="text-right" style="padding:8px;">${fmtINR(Number(p.openingBalance || 0) + p.dispatchedSales)}</td>
-              <td class="text-right" style="padding:8px;color:#15803d;">${fmtINR(p.totalPaid + (p.totalReturns || 0))}</td>
+              <td class="text-right" style="padding:8px;">${fmtINR(Math.max(0, Number(p.openingBalance || 0)) + p.dispatchedSales + (p.totalPartyDebitNotes || 0))}</td>
+              <td class="text-right" style="padding:8px;color:#15803d;">${fmtINR((Number(p.openingBalance || 0) < 0 ? Math.abs(Number(p.openingBalance || 0)) : 0) + p.totalPaid + (p.totalReturns || 0) + (p.totalPartyCreditNotes || 0))}</td>
               <td class="text-right" style="padding:8px;color:#dc2626;font-size:13px;">${fmtINR(p.netBalance)}</td>
             </tr>
           </tbody>
@@ -51664,9 +51734,10 @@ Thank you for your business!`;
 			function getRetailBillPaymentSummary(ord) {
 				const billTotal = Number(getOrderDispatchedAmount(ord) || ord.totalAmt || 0);
 				const cols = getRetailLinkedCollections(ord);
-				const paidAmt = Number(cols.reduce((s, c) => s + Number(c.amount || 0), 0).toFixed(2));
-				const cashPaid = Number(cols.filter((c) => c.mode === "Cash").reduce((s, c) => s + Number(c.amount || 0), 0).toFixed(2));
-				const bankPaid = Number(cols.filter((c) => c.mode !== "Cash").reduce((s, c) => s + Number(c.amount || 0), 0).toFixed(2));
+				const clearedCols = cols.filter((c) => c.mode !== "Cheque" || c.chequeStatus === "Cleared");
+				const paidAmt = Number(clearedCols.reduce((s, c) => s + Number(c.amount || 0), 0).toFixed(2));
+				const cashPaid = Number(clearedCols.filter((c) => c.mode === "Cash").reduce((s, c) => s + Number(c.amount || 0), 0).toFixed(2));
+				const bankPaid = Number(clearedCols.filter((c) => c.mode !== "Cash").reduce((s, c) => s + Number(c.amount || 0), 0).toFixed(2));
 				const dueAmt = Math.max(0, Number((billTotal - paidAmt).toFixed(2)));
 				const status = dueAmt <= 0.01 ? "PAID" : paidAmt > 0 ? "PARTIAL" : "DUE";
 				return { billTotal, paidAmt, cashPaid, bankPaid, dueAmt, status, cols };
