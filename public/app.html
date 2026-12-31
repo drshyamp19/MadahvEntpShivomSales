@@ -19145,7 +19145,10 @@
 					let lastPayDateStr = party.lastPaymentDate || "";
 					partyCols.forEach((c) => {
 						if (c.date && c.date > lastDateStr) lastDateStr = c.date;
-						if (c.date && Number(c.amount || 0) > 0 && c.date > lastPayDateStr) lastPayDateStr = c.date;
+						const isValidPaid = c.mode !== "Cheque" || c.chequeStatus === "Cleared";
+						if (isValidPaid && c.date && Number(c.amount || 0) > 0 && c.date > lastPayDateStr) {
+							lastPayDateStr = c.date;
+						}
 					});
 					partyOrders.forEach((o) => {
 						const effDate = o.billDate || o.dispatchDate || o.date;
@@ -20092,10 +20095,10 @@
 				if (rule === "NOPAY_30") return bal > 10 && noPay >= 30;
 				if (rule === "NOPAY_60") return bal > 10 && noPay >= 60;
 				if (rule === "NOPAY_90") return bal > 10 && noPay >= 90;
-				if (rule === "Red") return p.category === "Red";
-				if (rule === "Orange") return p.category === "Orange";
-				if (rule === "Yellow") return p.category === "Yellow";
-				if (rule === "Aging") return p.category === "Aging";
+				if (rule === "Red") return bal > 25000 && days >= 90;
+				if (rule === "Orange") return bal > 20000 && days >= 60;
+				if (rule === "Yellow") return bal > 10000 && days >= 30;
+				if (rule === "Aging") return bal > 10 && days >= 90;
 				if (rule === "Green") return p.category === "Green";
 				if (rule === "Settled") return p.category === "Settled";
 				if (rule === "Advance") return p.category === "Advance";
@@ -40876,7 +40879,10 @@ Thank you for your business!`;
 					let lastPayDateStr = party.lastPaymentDate || "";
 					partyCols.forEach((c) => {
 						if (c.date && c.date > lastDateStr) lastDateStr = c.date;
-						if (c.date && Number(c.amount || 0) > 0 && c.date > lastPayDateStr) lastPayDateStr = c.date;
+						const isValidPaid = c.mode !== "Cheque" || c.chequeStatus === "Cleared";
+						if (isValidPaid && c.date && Number(c.amount || 0) > 0 && c.date > lastPayDateStr) {
+							lastPayDateStr = c.date;
+						}
 					});
 					partyOrders.forEach((o) => {
 						const effDate = o.billDate || o.dispatchDate || o.date;
@@ -46694,7 +46700,7 @@ Thank you for your business!`;
 					AMT_25K: "Balance > ₹25,000",
 					Yellow: "> ₹10,000 & ≥ 30 Days",
 					Orange: "> ₹20,000 & ≥ 60 Days",
-					Red: "> ₹25,000 & ≥ 90 Days / Over Limit",
+					Red: "> ₹25,000 & ≥ 90 Days",
 					NOPAY_30: "No Payment ≥ 30 Days",
 					NOPAY_60: "No Payment ≥ 60 Days",
 					NOPAY_90: "No Payment ≥ 90 Days",
