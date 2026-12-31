@@ -13739,6 +13739,122 @@
 			</div>
 		</div>
 
+		<!-- ==================== AGEING PRINT OPTIONS MODAL ==================== -->
+		<div class="modal-backdrop" id="ageingPrintOptionsModal">
+			<div class="modal" style="max-width: 560px">
+				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px">
+					<h3 style="margin: 0; color: var(--primary)">🖨️ Ageing Print Options</h3>
+					<button
+						type="button"
+						class="btn btn-sm"
+						style="background: #e2e8f0"
+						onclick="closeModal('ageingPrintOptionsModal')"
+					>
+						✕ Close
+					</button>
+				</div>
+
+				<div style="margin-bottom: 12px">
+					<label style="font-size: 0.78rem; font-weight: 700; color: var(--text); display: block; margin-bottom: 5px">
+						1. Print Scope
+					</label>
+					<div style="display: flex; gap: 8px; flex-wrap: wrap">
+						<label style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1.5px solid var(--border); border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 0.82rem; background: #f8fafc">
+							<input type="radio" name="ageingPrintScope" value="ALL" checked onchange="toggleAgeingPrintScopeUI()" />
+							<span id="ageingPrintAllLabel">📋 All Filtered Parties</span>
+						</label>
+						<label style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1.5px solid var(--border); border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 0.82rem; background: #f8fafc">
+							<input type="radio" name="ageingPrintScope" value="SINGLE" onchange="toggleAgeingPrintScopeUI()" />
+							<span>👤 Single Party</span>
+						</label>
+					</div>
+				</div>
+
+				<div id="ageingPrintSingleWrap" style="display: none; margin-bottom: 12px; padding: 10px; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px">
+					<label style="font-size: 0.76rem; font-weight: 700; color: #0369a1; display: block; margin-bottom: 5px">
+						Select Party for Single-Party Print
+					</label>
+					<input
+						type="text"
+						id="ageingPrintPartySearch"
+						class="form-control"
+						style="margin-bottom: 6px; font-size: 0.82rem"
+						placeholder="Search party name or area..."
+						oninput="populateAgeingPrintPartySelect()"
+					/>
+					<select id="ageingPrintPartySelect" class="form-control" style="font-weight: 700; font-size: 0.84rem"></select>
+				</div>
+
+				<div style="margin-bottom: 12px">
+					<label style="font-size: 0.78rem; font-weight: 700; color: var(--text); display: block; margin-bottom: 5px">
+						2. Print Pattern
+					</label>
+					<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px">
+						<label style="display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 8px; cursor: pointer; background: #fff">
+							<input type="radio" name="ageingPrintPattern" value="SIMPLE" checked onchange="toggleAgeingPrintPatternUI()" style="margin-top: 3px" />
+							<div>
+								<div style="font-weight: 700; font-size: 0.82rem">📄 Simple Summary</div>
+								<div style="font-size: 0.72rem; color: var(--muted)">Compact 1-row per party ageing</div>
+							</div>
+						</label>
+						<label style="display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 8px; cursor: pointer; background: #fff">
+							<input type="radio" name="ageingPrintPattern" value="DETAILED" onchange="toggleAgeingPrintPatternUI()" style="margin-top: 3px" />
+							<div>
+								<div style="font-weight: 700; font-size: 0.82rem">📑 Detailed Bill-wise</div>
+								<div style="font-size: 0.72rem; color: var(--muted)">Includes each unpaid bill &amp; days</div>
+							</div>
+						</label>
+						<label style="display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 8px; cursor: pointer; background: #fff">
+							<input type="radio" name="ageingPrintPattern" value="COLLECTION" onchange="toggleAgeingPrintPatternUI()" style="margin-top: 3px" />
+							<div>
+								<div style="font-weight: 700; font-size: 0.82rem">🚶 Field Collection Slip</div>
+								<div style="font-size: 0.72rem; color: var(--muted)">Area, Mobile, Pending Chq &amp; Due</div>
+							</div>
+						</label>
+						<label style="display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 8px; cursor: pointer; background: #fff">
+							<input type="radio" name="ageingPrintPattern" value="CUSTOM" onchange="toggleAgeingPrintPatternUI()" style="margin-top: 3px" />
+							<div>
+								<div style="font-weight: 700; font-size: 0.82rem">⚙️ Custom Columns</div>
+								<div style="font-size: 0.72rem; color: var(--muted)">Pick exact columns to print</div>
+							</div>
+						</label>
+					</div>
+				</div>
+
+				<div id="ageingPrintCustomWrap" style="display: none; margin-bottom: 12px; padding: 10px; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px">
+					<div style="font-size: 0.76rem; font-weight: 700; color: var(--text); margin-bottom: 6px">Select Columns to Include:</div>
+					<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; font-size: 0.8rem">
+						<label><input type="checkbox" class="ageing-col-chk" value="area" checked /> Area</label>
+						<label><input type="checkbox" class="ageing-col-chk" value="mobile" checked /> Mobile</label>
+						<label><input type="checkbox" class="ageing-col-chk" value="b0_30" checked /> 0–30 Days</label>
+						<label><input type="checkbox" class="ageing-col-chk" value="b31_60" checked /> 31–60 Days</label>
+						<label><input type="checkbox" class="ageing-col-chk" value="b61_90" checked /> 61–90 Days</label>
+						<label><input type="checkbox" class="ageing-col-chk" value="b90Plus" checked /> 90+ Days</label>
+						<label><input type="checkbox" class="ageing-col-chk" value="pendingChq" checked /> Pending Cheque</label>
+						<label><input type="checkbox" class="ageing-col-chk" value="bills" /> Unpaid Bill Details</label>
+					</div>
+				</div>
+
+				<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px">
+					<div style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 700">
+						<span>Page:</span>
+						<select id="ageingPrintOrientation" class="form-control" style="width: 140px; font-size: 0.82rem">
+							<option value="portrait">A4 Portrait</option>
+							<option value="landscape" selected>A4 Landscape</option>
+						</select>
+					</div>
+					<div style="display: flex; gap: 8px">
+						<button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('ageingPrintOptionsModal')">
+							Cancel
+						</button>
+						<button type="button" class="btn btn-primary btn-sm" style="font-weight: 700" onclick="executeAgeingCustomPrint()">
+							🖨️ Print Now
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+
 		<!-- ==================== DEALER LEDGER DRAWER MODAL ==================== -->
 		<div class="modal-backdrop" id="dealerLedgerModal">
 			<div class="modal modal-lg">
@@ -20369,10 +20485,113 @@
 			}
 
 			function printBillWiseAgeing() {
+				openAgeingPrintOptionsModal();
+			}
+
+			function openAgeingPrintOptionsModal() {
 				const { filtered } = getFilteredOpenDealersList();
+				const lbl = document.getElementById("ageingPrintAllLabel");
+				if (lbl) lbl.textContent = `📋 All Filtered Parties (${filtered.length})`;
+				const searchEl = document.getElementById("ageingPrintPartySearch");
+				if (searchEl) searchEl.value = "";
+				populateAgeingPrintPartySelect();
+				toggleAgeingPrintScopeUI();
+				toggleAgeingPrintPatternUI();
+				openModal("ageingPrintOptionsModal");
+			}
+
+			function toggleAgeingPrintScopeUI() {
+				const scope = document.querySelector('input[name="ageingPrintScope"]:checked')?.value || "ALL";
+				const wrap = document.getElementById("ageingPrintSingleWrap");
+				if (wrap) wrap.style.display = scope === "SINGLE" ? "block" : "none";
+			}
+
+			function toggleAgeingPrintPatternUI() {
+				const pat = document.querySelector('input[name="ageingPrintPattern"]:checked')?.value || "SIMPLE";
+				const wrap = document.getElementById("ageingPrintCustomWrap");
+				if (wrap) wrap.style.display = pat === "CUSTOM" ? "block" : "none";
+			}
+
+			function populateAgeingPrintPartySelect() {
+				const sel = document.getElementById("ageingPrintPartySelect");
+				if (!sel) return;
+				const q = (document.getElementById("ageingPrintPartySearch")?.value || "").toLowerCase().trim();
+				const allParties = getComputedParties()
+					.filter((p) => {
+						if (!q) return true;
+						return (p.name || "").toLowerCase().includes(q) || (p.area || "").toLowerCase().includes(q);
+					})
+					.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+				sel.innerHTML = allParties
+					.map(
+						(p) =>
+							`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.area || "Nagpur")}) — ${fmtINR(p.netBalance)}</option>`,
+					)
+					.join("");
+			}
+
+			function executeAgeingCustomPrint() {
+				const scope = document.querySelector('input[name="ageingPrintScope"]:checked')?.value || "ALL";
+				const pattern = document.querySelector('input[name="ageingPrintPattern"]:checked')?.value || "SIMPLE";
+				const orientation = document.getElementById("ageingPrintOrientation")?.value || "landscape";
+				let targetList = [];
+				if (scope === "SINGLE") {
+					const selId = document.getElementById("ageingPrintPartySelect")?.value;
+					const found = getComputedParties().find((p) => p.id === selId);
+					if (!found) {
+						alert("Please select a party to print.");
+						return;
+					}
+					targetList = [found];
+				} else {
+					targetList = getFilteredOpenDealersList().filtered;
+				}
+
+				const cols = {
+					area: true,
+					mobile: false,
+					b0_30: true,
+					b31_60: true,
+					b61_90: true,
+					b90Plus: true,
+					pendingChq: true,
+					bills: false,
+				};
+				if (pattern === "SIMPLE") {
+					cols.mobile = false;
+					cols.bills = false;
+				} else if (pattern === "DETAILED") {
+					cols.mobile = true;
+					cols.bills = true;
+				} else if (pattern === "COLLECTION") {
+					cols.area = true;
+					cols.mobile = true;
+					cols.b0_30 = false;
+					cols.b31_60 = false;
+					cols.b61_90 = false;
+					cols.b90Plus = false;
+					cols.pendingChq = true;
+					cols.bills = false;
+				} else if (pattern === "CUSTOM") {
+					Object.keys(cols).forEach((k) => (cols[k] = false));
+					document.querySelectorAll(".ageing-col-chk:checked").forEach((chk) => {
+						cols[chk.value] = true;
+					});
+				}
+
 				const coName = COMPANIES[activeCompany]?.name || "MADHAV ENTERPRISES";
 				let tot0 = 0, tot31 = 0, tot61 = 0, tot90 = 0, totChq = 0, totBal = 0;
-				const trs = filtered
+				const colCount =
+					3 +
+					(cols.area ? 1 : 0) +
+					(cols.mobile ? 1 : 0) +
+					(cols.b0_30 ? 1 : 0) +
+					(cols.b31_60 ? 1 : 0) +
+					(cols.b61_90 ? 1 : 0) +
+					(cols.b90Plus ? 1 : 0) +
+					(cols.pendingChq ? 1 : 0);
+
+				const bodyRows = targetList
 					.map((p, idx) => {
 						const ag = p.billAgeing || { b0_30: 0, b31_60: 0, b61_90: 0, b90Plus: 0 };
 						tot0 += ag.b0_30;
@@ -20381,29 +20600,76 @@
 						tot90 += ag.b90Plus;
 						totChq += p.pendingChequeAmt || 0;
 						totBal += p.netBalance || 0;
-						return `<tr>
+						const mainTr = `<tr>
 							<td>${idx + 1}</td>
-							<td><strong>${escapeHtml(p.name)}</strong><br><small>${escapeHtml(p.area || "Nagpur")}</small></td>
-							<td style="text-align:right">${fmtINR(ag.b0_30)}</td>
-							<td style="text-align:right">${fmtINR(ag.b31_60)}</td>
-							<td style="text-align:right">${fmtINR(ag.b61_90)}</td>
-							<td style="text-align:right;color:#b91c1c;font-weight:700">${fmtINR(ag.b90Plus)}</td>
-							<td style="text-align:right">${fmtINR(p.pendingChequeAmt || 0)}</td>
-							<td style="text-align:right;font-weight:800">${fmtINR(p.netBalance)}</td>
+							<td><strong>${escapeHtml(p.name)}</strong></td>
+							${cols.area ? `<td>${escapeHtml(p.area || "Nagpur")}</td>` : ""}
+							${cols.mobile ? `<td>${escapeHtml(p.mobile || "-")}</td>` : ""}
+							${cols.b0_30 ? `<td class="r">${fmtINR(ag.b0_30)}</td>` : ""}
+							${cols.b31_60 ? `<td class="r">${fmtINR(ag.b31_60)}</td>` : ""}
+							${cols.b61_90 ? `<td class="r">${fmtINR(ag.b61_90)}</td>` : ""}
+							${cols.b90Plus ? `<td class="r" style="color:#b91c1c;font-weight:700">${fmtINR(ag.b90Plus)}</td>` : ""}
+							${cols.pendingChq ? `<td class="r">${fmtINR(p.pendingChequeAmt || 0)}</td>` : ""}
+							<td class="r" style="font-weight:800">${fmtINR(p.netBalance)}</td>
 						</tr>`;
+						if (!cols.bills || !p.unpaidBills || p.unpaidBills.length === 0) return mainTr;
+						const billTrs = p.unpaidBills
+							.map(
+								(b) => `<tr>
+									<td>${escapeHtml(b.label)}</td>
+									<td>${b.date ? fmtDate(b.date) : "-"}</td>
+									<td class="c">${b.days}d (${b.bucket})</td>
+									<td class="r">${fmtINR(b.totalAmt)}</td>
+									<td class="r" style="font-weight:700">${fmtINR(b.dueAmt)}</td>
+								</tr>`,
+							)
+							.join("");
+						return (
+							mainTr +
+							`<tr><td colspan="${colCount}" style="padding:6px 12px 10px 26px;background:#f8fafc">
+								<table style="width:100%;font-size:10.5px;background:#fff">
+									<thead><tr><th>Bill / Ref</th><th>Date</th><th class="c">Age</th><th class="r">Bill Amt</th><th class="r">Unpaid Due</th></tr></thead>
+									<tbody>${billTrs}</tbody>
+								</table>
+							</td></tr>`
+						);
 					})
 					.join("");
+
+				const headHtml = `<tr>
+					<th>#</th>
+					<th>Party Name</th>
+					${cols.area ? `<th>Area</th>` : ""}
+					${cols.mobile ? `<th>Mobile</th>` : ""}
+					${cols.b0_30 ? `<th class="r">0-30 Days</th>` : ""}
+					${cols.b31_60 ? `<th class="r">31-60 Days</th>` : ""}
+					${cols.b61_90 ? `<th class="r">61-90 Days</th>` : ""}
+					${cols.b90Plus ? `<th class="r">90+ Days</th>` : ""}
+					${cols.pendingChq ? `<th class="r">Pending Chq</th>` : ""}
+					<th class="r">Total Due</th>
+				</tr>`;
+
+				const footHtml = `<tr style="background:#f1f5f9;font-weight:800">
+					<td colspan="${2 + (cols.area ? 1 : 0) + (cols.mobile ? 1 : 0)}">TOTAL (${targetList.length} ${targetList.length === 1 ? "Party" : "Parties"})</td>
+					${cols.b0_30 ? `<td class="r">${fmtINR(tot0)}</td>` : ""}
+					${cols.b31_60 ? `<td class="r">${fmtINR(tot31)}</td>` : ""}
+					${cols.b61_90 ? `<td class="r">${fmtINR(tot61)}</td>` : ""}
+					${cols.b90Plus ? `<td class="r" style="color:#b91c1c">${fmtINR(tot90)}</td>` : ""}
+					${cols.pendingChq ? `<td class="r">${fmtINR(totChq)}</td>` : ""}
+					<td class="r">${fmtINR(totBal)}</td>
+				</tr>`;
+
 				const w = window.open("", "_blank");
 				if (!w) return;
-				w.document.write(`<!DOCTYPE html><html><head><title>Bill-wise Ageing - ${coName}</title>
-					<style>body{font-family:Arial,sans-serif;padding:16px;font-size:12px}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #cbd5e1;padding:6px 8px}th{background:#f1f5f9;text-align:left}</style>
+				closeModal("ageingPrintOptionsModal");
+				const scopeLabel = scope === "SINGLE" ? `Single Party: ${escapeHtml(targetList[0].name)}` : `Area: ${escapeHtml(activeArea)} | Parties: ${targetList.length}`;
+				w.document.write(`<!DOCTYPE html><html><head><title>Ageing Print - ${coName}</title>
+					<style>@page{size:A4 ${orientation};margin:10mm}body{font-family:Arial,sans-serif;font-size:11.5px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #cbd5e1;padding:5px 7px;text-align:left}th{background:#f1f5f9}.r{text-align:right}.c{text-align:center}</style>
 					</head><body>
 					<h2 style="margin:0">${coName} — Bill-wise Ageing Report</h2>
-					<div style="color:#475569;margin-top:4px">Area: ${escapeHtml(activeArea)} | Date: ${fmtDate(getLocalTodayStr())} | Parties: ${filtered.length}</div>
-					<table><thead><tr><th>#</th><th>Party</th><th style="text-align:right">0-30 Days</th><th style="text-align:right">31-60 Days</th><th style="text-align:right">61-90 Days</th><th style="text-align:right">90+ Days</th><th style="text-align:right">Pending Chq</th><th style="text-align:right">Total Due</th></tr></thead>
-					<tbody>${trs}</tbody>
-					<tfoot><tr style="background:#f8fafc;font-weight:800"><td colspan="2">TOTAL</td><td style="text-align:right">${fmtINR(tot0)}</td><td style="text-align:right">${fmtINR(tot31)}</td><td style="text-align:right">${fmtINR(tot61)}</td><td style="text-align:right;color:#b91c1c">${fmtINR(tot90)}</td><td style="text-align:right">${fmtINR(totChq)}</td><td style="text-align:right">${fmtINR(totBal)}</td></tr></tfoot>
-					</table><scr` + `ipt>window.onload=function(){window.print();}</scr` + `ipt></body></html>`);
+					<div style="color:#475569;margin-top:3px">${scopeLabel} | Date: ${fmtDate(getLocalTodayStr())}</div>
+					<table><thead>${headHtml}</thead><tbody>${bodyRows}</tbody><tfoot>${footHtml}</tfoot></table>
+					<scr` + `ipt>window.onload=function(){window.print();}</scr` + `ipt></body></html>`);
 				w.document.close();
 			}
 
