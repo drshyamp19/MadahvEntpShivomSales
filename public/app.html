@@ -4701,7 +4701,7 @@
 									>Total Due: ₹0.00</span
 								>
 							</div>
-							<div style="display: flex; gap: 8px; flex-wrap: wrap">
+							<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
 								<select
 									id="openDueFilter"
 									class="form-control"
@@ -4716,28 +4716,38 @@
 									onchange="renderOpenDealers()"
 								>
 									<option value="ALL" selected>📋 All Parties</option>
-									<option value="DUE_ONLY">⏳ Pending Dues (&gt; ₹0)</option>
+									<option value="DUE_ONLY">⏳ To Receive (&gt; ₹0)</option>
+									<option value="Advance">🔵 To Pay / Advance (&lt; ₹0)</option>
+									<option value="Settled">⚪ Settled (₹0)</option>
+									<optgroup label="Ageing Buckets (Vyapar Style)">
+										<option value="AGE_0_30">🟢 0–30 Days</option>
+										<option value="AGE_31_60">🟡 31–60 Days</option>
+										<option value="AGE_61_90">🟠 61–90 Days</option>
+										<option value="AGE_90_PLUS">🔴 90+ Days</option>
+									</optgroup>
 									<optgroup label="By Balance Amount">
 										<option value="AMT_10K">💰 Balance &gt; ₹10,000</option>
 										<option value="AMT_20K">💰 Balance &gt; ₹20,000</option>
 										<option value="AMT_25K">💰 Balance &gt; ₹25,000</option>
-									</optgroup>
-									<optgroup label="Amount + Overdue Days">
-										<option value="Yellow">🟡 &gt; ₹10,000 &amp; ≥ 30 Days</option>
-										<option value="Orange">🟠 &gt; ₹20,000 &amp; ≥ 60 Days</option>
-										<option value="Red">🔴 &gt; ₹25,000 &amp; ≥ 90 Days</option>
 									</optgroup>
 									<optgroup label="No Payment Received Since">
 										<option value="NOPAY_30">🔕 No Payment ≥ 30 Days</option>
 										<option value="NOPAY_60">🔕 No Payment ≥ 60 Days</option>
 										<option value="NOPAY_90">🔕 No Payment ≥ 90 Days</option>
 									</optgroup>
-									<optgroup label="Other Status">
-										<option value="Aging">🟤 Aging Alert (90+ Days)</option>
-										<option value="Green">🟢 Safe / Active</option>
-										<option value="Settled">⚪ Settled Balances (₹0)</option>
-										<option value="Advance">🔵 Advance / Credit</option>
+									<optgroup label="Credit Control">
+										<option value="OVER_LIMIT">🚨 Over Credit Limit</option>
 									</optgroup>
+								</select>
+								<select
+									id="openDealerSort"
+									class="form-control"
+									style="width: 175px; font-weight: 600"
+									onchange="renderOpenDealers()"
+								>
+									<option value="OLDEST" selected>⏱ Oldest Due First</option>
+									<option value="HIGHEST">💰 Highest Balance</option>
+									<option value="NAME_AZ">🔤 Name (A–Z)</option>
 								</select>
 								<input
 									type="text"
@@ -4750,7 +4760,7 @@
 							</div>
 						</div>
 
-						<!-- Route / Area Filter Dropdown -->
+						<!-- Route / Area Filter Dropdown & View Switch -->
 						<div
 							style="
 								padding: 10px 16px;
@@ -4758,44 +4768,99 @@
 								border-bottom: 1px solid var(--border);
 								display: flex;
 								align-items: center;
+								justify-content: space-between;
 								gap: 10px;
 								flex-wrap: wrap;
 							"
 						>
-							<label
-								for="openAreaSelect"
-								style="
-									font-size: 0.8rem;
-									font-weight: 700;
-									color: var(--text);
-									display: flex;
-									align-items: center;
-									gap: 5px;
-								"
-							>
-								📍 Select Route / Area:
-							</label>
-							<select
-								id="openAreaSelect"
-								class="form-control"
-								style="
-									flex: 1;
-									min-width: 220px;
-									max-width: 380px;
-									font-weight: 700;
-									border: 1.5px solid var(--accent);
-									background: #f0fdfa;
-									color: #0f172a;
-									box-shadow: 0 2px 5px rgba(15, 23, 42, 0.06);
-								"
-								onchange="setOpenAreaDropdown(this.value)"
-							>
-								<option value="ALL">📍 All Areas / Routes</option>
-							</select>
+							<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; min-width: 250px">
+								<label
+									for="openAreaSelect"
+									style="
+										font-size: 0.8rem;
+										font-weight: 700;
+										color: var(--text);
+										display: flex;
+										align-items: center;
+										gap: 5px;
+									"
+								>
+									📍 Select Route / Area:
+								</label>
+								<select
+									id="openAreaSelect"
+									class="form-control"
+									style="
+										flex: 1;
+										min-width: 200px;
+										max-width: 340px;
+										font-weight: 700;
+										border: 1.5px solid var(--accent);
+										background: #f0fdfa;
+										color: #0f172a;
+										box-shadow: 0 2px 5px rgba(15, 23, 42, 0.06);
+									"
+									onchange="setOpenAreaDropdown(this.value)"
+								>
+									<option value="ALL">📍 All Areas / Routes</option>
+								</select>
+							</div>
+							<div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap">
+								<button
+									type="button"
+									id="openViewCardsBtn"
+									class="btn btn-sm btn-primary"
+									style="font-weight: 700"
+									onclick="setOpenDueView('CARDS')"
+								>
+									📇 Cards View
+								</button>
+								<button
+									type="button"
+									id="openViewTableBtn"
+									class="btn btn-sm btn-outline"
+									style="font-weight: 700"
+									onclick="setOpenDueView('TABLE')"
+								>
+									📊 Bill-wise Ageing
+								</button>
+								<button
+									type="button"
+									id="openAgeingCsvBtn"
+									class="btn btn-sm btn-outline"
+									style="display: none; font-weight: 700; color: #15803d; border-color: #86efac"
+									onclick="exportBillWiseAgeingCsv()"
+								>
+									📥 Excel/CSV
+								</button>
+								<button
+									type="button"
+									id="openAgeingPrintBtn"
+									class="btn btn-sm btn-outline"
+									style="display: none; font-weight: 700"
+									onclick="printBillWiseAgeing()"
+								>
+									🖨️ Print
+								</button>
+							</div>
 						</div>
+
+						<!-- Vyapar-Style Quick Ageing Summary Bar -->
+						<div
+							id="openAgeingSummaryBar"
+							style="
+								padding: 10px 16px;
+								background: #ffffff;
+								border-bottom: 1px solid var(--border);
+								display: grid;
+								grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+								gap: 8px;
+							"
+						></div>
 
 						<div style="padding: 16px">
 							<div class="field-card-grid" id="openDealerCards"></div>
+							<div id="openBillAgeingWrap" style="display: none; overflow-x: auto"></div>
 						</div>
 					</div>
 				</section>
@@ -8747,27 +8812,27 @@
 											onchange="handleReportOutstandingRuleChange()"
 										>
 											<option value="ALL">📋 All Parties</option>
-											<option value="DUE_ONLY">⏳ Pending Dues (&gt; ₹0)</option>
+											<option value="DUE_ONLY">⏳ To Receive (&gt; ₹0)</option>
+											<option value="Advance">🔵 To Pay / Advance (&lt; ₹0)</option>
+											<option value="Settled">⚪ Settled (₹0)</option>
+											<optgroup label="Ageing Buckets (Vyapar Style)">
+												<option value="AGE_0_30">🟢 0–30 Days</option>
+												<option value="AGE_31_60">🟡 31–60 Days</option>
+												<option value="AGE_61_90">🟠 61–90 Days</option>
+												<option value="AGE_90_PLUS">🔴 90+ Days</option>
+											</optgroup>
 											<optgroup label="By Balance Amount">
 												<option value="AMT_10K">💰 Balance &gt; ₹10,000</option>
 												<option value="AMT_20K">💰 Balance &gt; ₹20,000</option>
 												<option value="AMT_25K">💰 Balance &gt; ₹25,000</option>
-											</optgroup>
-											<optgroup label="Amount + Overdue Days">
-												<option value="Yellow">🟡 &gt; ₹10,000 &amp; ≥ 30 Days</option>
-												<option value="Orange">🟠 &gt; ₹20,000 &amp; ≥ 60 Days</option>
-												<option value="Red">🔴 &gt; ₹25,000 &amp; ≥ 90 Days</option>
 											</optgroup>
 											<optgroup label="No Payment Received Since">
 												<option value="NOPAY_30">🔕 No Payment ≥ 30 Days</option>
 												<option value="NOPAY_60">🔕 No Payment ≥ 60 Days</option>
 												<option value="NOPAY_90">🔕 No Payment ≥ 90 Days</option>
 											</optgroup>
-											<optgroup label="Other Status">
-												<option value="Aging">🟤 Aging Alert (90+ Days)</option>
-												<option value="Green">🟢 Safe / Active</option>
-												<option value="Settled">⚪ Settled (₹0)</option>
-												<option value="Advance">🔵 Advance / Credit</option>
+											<optgroup label="Credit Control">
+												<option value="OVER_LIMIT">🚨 Over Credit Limit</option>
 											</optgroup>
 										</select>
 									</div>
@@ -19105,6 +19170,16 @@
 								!c.alreadyAdjustedInOutstanding,
 						)
 						.reduce((s, c) => s + Number(c.amount || 0), 0);
+					const pendingCheques = partyCols.filter(
+						(c) =>
+							c.mode === "Cheque" &&
+							c.chequeStatus !== "Cleared" &&
+							c.chequeStatus !== "Bounced",
+					);
+					const pendingChequeAmt = Number(
+						pendingCheques.reduce((s, c) => s + Number(c.amount || 0), 0).toFixed(2),
+					);
+					const pendingChequeCount = pendingCheques.length;
 					const totalPaid = cashPaid + bankPaid + chequeCleared;
 
 					const partyReturns = (state.salesReturns || []).filter(
@@ -19155,35 +19230,95 @@
 						if (effDate && effDate > lastDateStr) lastDateStr = effDate;
 					});
 
-					// FIFO Unpaid-Invoice Aging: find the oldest unpaid dispatched invoice date
+					// FIFO Unpaid-Invoice Aging & Bill-wise Ageing Breakdown
 					let oldestUnpaidDateStr = "";
+					const billAgeing = { b0_30: 0, b31_60: 0, b61_90: 0, b90Plus: 0 };
+					const unpaidBills = [];
+					const calcDaysFromStr = (dStr) => {
+						if (!dStr) return 0;
+						const d = new Date(dStr + "T00:00:00");
+						if (isNaN(d.getTime())) return 0;
+						return Math.max(0, Math.floor((refDate - d) / (1000 * 60 * 60 * 24)));
+					};
+					const addBillBucket = (dueAmt, daysVal, label, dateStr, totalAmt) => {
+						if (dueAmt <= 0.005) return;
+						let bKey = "0-30";
+						if (daysVal > 90) {
+							billAgeing.b90Plus += dueAmt;
+							bKey = "90+";
+						} else if (daysVal > 60) {
+							billAgeing.b61_90 += dueAmt;
+							bKey = "61-90";
+						} else if (daysVal > 30) {
+							billAgeing.b31_60 += dueAmt;
+							bKey = "31-60";
+						} else {
+							billAgeing.b0_30 += dueAmt;
+							bKey = "0-30";
+						}
+						unpaidBills.push({
+							label,
+							date: dateStr || "",
+							days: daysVal,
+							totalAmt: Number(Number(totalAmt || 0).toFixed(2)),
+							dueAmt: Number(dueAmt.toFixed(2)),
+							bucket: bKey,
+						});
+					};
+
 					if (netBalance > 0) {
 						let remainingCredits = totalPaid + totalReturns + totalPartyCreditNotes;
 						if (openingBal > 0) {
-							if (remainingCredits >= openingBal) {
-								remainingCredits -= openingBal;
+							if (remainingCredits >= openingBal - 0.01) {
+								remainingCredits = Math.max(0, remainingCredits - openingBal);
 							} else {
+								const remOpen = Math.max(0, openingBal - remainingCredits);
 								remainingCredits = 0;
 								oldestUnpaidDateStr = party.lastPaymentDate || "";
+								addBillBucket(
+									remOpen,
+									calcDaysFromStr(oldestUnpaidDateStr),
+									"Opening Balance",
+									oldestUnpaidDateStr,
+									openingBal,
+								);
 							}
 						}
-						if (!oldestUnpaidDateStr) {
-							const dispatchedOrdersChrono = [
-								...partyOrders
-									.map((o) => ({ date: o.billDate || o.dispatchDate || o.date || "", dispAmt: getOrderDispatchedAmount(o) })),
-								...partyNotes
-									.filter((n) => n.noteType === "DN")
-									.map((n) => ({ date: n.date || "", dispAmt: Number(n.totalAmt || 0) })),
-							]
-								.filter((x) => x.dispAmt > 0)
-								.sort((a, b) => (a.date > b.date ? 1 : a.date < b.date ? -1 : 0));
-							for (const ordEntry of dispatchedOrdersChrono) {
-								if (remainingCredits >= ordEntry.dispAmt - 0.01) {
-									remainingCredits -= ordEntry.dispAmt;
-								} else {
-									oldestUnpaidDateStr = ordEntry.date;
-									break;
-								}
+						const dispatchedOrdersChrono = [
+							...partyOrders.map((o) => ({
+								label: o.billNo
+									? `Bill #${o.billNo}`
+									: o.orderNo
+										? `Order #${o.orderNo}`
+										: "Sale Bill",
+								date: o.billDate || o.dispatchDate || o.date || "",
+								dispAmt: getOrderDispatchedAmount(o),
+							})),
+							...partyNotes
+								.filter((n) => n.noteType === "DN")
+								.map((n) => ({
+									label: n.noteNo ? `DN #${n.noteNo}` : "Debit Note",
+									date: n.date || "",
+									dispAmt: Number(n.totalAmt || 0),
+								})),
+						]
+							.filter((x) => x.dispAmt > 0)
+							.sort((a, b) => (a.date > b.date ? 1 : a.date < b.date ? -1 : 0));
+
+						for (const ordEntry of dispatchedOrdersChrono) {
+							if (remainingCredits >= ordEntry.dispAmt - 0.01) {
+								remainingCredits = Math.max(0, remainingCredits - ordEntry.dispAmt);
+							} else {
+								const unpaidAmt = Math.max(0, ordEntry.dispAmt - remainingCredits);
+								remainingCredits = 0;
+								if (!oldestUnpaidDateStr) oldestUnpaidDateStr = ordEntry.date;
+								addBillBucket(
+									unpaidAmt,
+									calcDaysFromStr(ordEntry.date),
+									ordEntry.label,
+									ordEntry.date,
+									ordEntry.dispAmt,
+								);
 							}
 						}
 					}
@@ -19191,10 +19326,20 @@
 					const agingDateStr = oldestUnpaidDateStr || lastDateStr;
 					let pendingDays = 0;
 					if (netBalance > 0 && agingDateStr) {
-						const d1 = new Date(agingDateStr + "T00:00:00");
-						if (!isNaN(d1.getTime())) {
-							pendingDays = Math.max(0, Math.floor((refDate - d1) / (1000 * 60 * 60 * 24)));
+						pendingDays = calcDaysFromStr(agingDateStr);
+					}
+
+					if (netBalance > 0) {
+						const bucketSum =
+							billAgeing.b0_30 + billAgeing.b31_60 + billAgeing.b61_90 + billAgeing.b90Plus;
+						const diff = Number((netBalance - bucketSum).toFixed(2));
+						if (diff > 0.05) {
+							addBillBucket(diff, pendingDays, "Balance Adjustment", agingDateStr, diff);
 						}
+						billAgeing.b0_30 = Number(billAgeing.b0_30.toFixed(2));
+						billAgeing.b31_60 = Number(billAgeing.b31_60.toFixed(2));
+						billAgeing.b61_90 = Number(billAgeing.b61_90.toFixed(2));
+						billAgeing.b90Plus = Number(billAgeing.b90Plus.toFixed(2));
 					}
 
 					let noPayDays = 0;
@@ -19232,27 +19377,23 @@
 						category = "Green";
 						alertBadge = "🟢 Safe / Rounding (" + fmtINR(netBalance) + ")";
 						alertClass = "card-alert-green";
-					} else if (isOverCreditLimit || (netBalance > 25000 && pendingDays >= 90)) {
+					} else if (isOverCreditLimit || pendingDays > 90) {
 						category = "Red";
 						alertBadge = isOverCreditLimit
 							? `🔴 Credit Limit Exceeded (${pendingDays}d | Limit ${fmtINR(creditLimit)})`
-							: "🔴 Critical Red (" + pendingDays + " Days Overdue)";
+							: "🔴 90+ Days Overdue (" + pendingDays + " Days)";
 						alertClass = "card-alert-red";
-					} else if (netBalance > 20000 && pendingDays >= 60) {
+					} else if (pendingDays > 60) {
 						category = "Orange";
-						alertBadge = "🟠 Urgent Orange (" + pendingDays + " Days Overdue)";
+						alertBadge = "🟠 61–90 Days (" + pendingDays + " Days Overdue)";
 						alertClass = "card-alert-orange";
-					} else if (netBalance > 10000 && pendingDays >= 30) {
+					} else if (pendingDays > 30) {
 						category = "Yellow";
-						alertBadge = "🟡 Yellow Alert (" + pendingDays + " Days Overdue)";
+						alertBadge = "🟡 31–60 Days (" + pendingDays + " Days Overdue)";
 						alertClass = "card-alert-yellow";
-					} else if (pendingDays >= 90) {
-						category = "Aging";
-						alertBadge = "🟤 Aging Alert (" + pendingDays + " Days Overdue)";
-						alertClass = "card-alert-aging";
 					} else {
 						category = "Green";
-						alertBadge = "🟢 Safe / Active (" + pendingDays + " Days)";
+						alertBadge = "🟢 0–30 Days (" + pendingDays + " Days)";
 						alertClass = "card-alert-green";
 					}
 
@@ -19272,6 +19413,10 @@
 						netBalance,
 						creditLimit,
 						isOverCreditLimit,
+						pendingChequeAmt,
+						pendingChequeCount,
+						billAgeing,
+						unpaidBills,
 						agingBucket,
 						lastDateStr,
 						lastPayDateStr,
@@ -20082,22 +20227,58 @@
 			}
 
 			// ==================== OPEN PORTAL: OUTSTANDING DUES ====================
+			let activeOpenDueView = "CARDS";
+			const expandedBillAgeingIds = new Set();
+
+			function setOpenDueView(viewMode) {
+				activeOpenDueView = viewMode === "TABLE" ? "TABLE" : "CARDS";
+				const cardsBtn = document.getElementById("openViewCardsBtn");
+				const tableBtn = document.getElementById("openViewTableBtn");
+				const csvBtn = document.getElementById("openAgeingCsvBtn");
+				const printBtn = document.getElementById("openAgeingPrintBtn");
+				if (cardsBtn) cardsBtn.className = activeOpenDueView === "CARDS" ? "btn btn-sm btn-primary" : "btn btn-sm btn-outline";
+				if (tableBtn) tableBtn.className = activeOpenDueView === "TABLE" ? "btn btn-sm btn-primary" : "btn btn-sm btn-outline";
+				if (csvBtn) csvBtn.style.display = activeOpenDueView === "TABLE" ? "inline-flex" : "none";
+				if (printBtn) printBtn.style.display = activeOpenDueView === "TABLE" ? "inline-flex" : "none";
+				renderOpenDealers();
+			}
+
+			function selectOpenAgeingPill(rule) {
+				const filterEl = document.getElementById("openDueFilter");
+				if (filterEl) {
+					filterEl.value = filterEl.value === rule ? "ALL" : rule;
+				}
+				renderOpenDealers();
+			}
+
+			function toggleBillAgeingRow(partyId) {
+				if (expandedBillAgeingIds.has(partyId)) expandedBillAgeingIds.delete(partyId);
+				else expandedBillAgeingIds.add(partyId);
+				renderOpenDealers();
+			}
+
 			function matchesOutstandingRule(p, rule) {
 				if (!rule || rule === "ALL") return true;
 				if (!p) return false;
 				const bal = Number(p.netBalance || 0);
 				const days = Number(p.pendingDays || 0);
 				const noPay = Number(p.noPayDays || 0);
+				const bucket = p.agingBucket || (days > 90 ? "90+" : days > 60 ? "61-90" : days > 30 ? "31-60" : "0-30");
 				if (rule === "DUE_ONLY") return bal > 0;
+				if (rule === "AGE_0_30") return bal > 0 && bucket === "0-30";
+				if (rule === "AGE_31_60") return bal > 0 && bucket === "31-60";
+				if (rule === "AGE_61_90") return bal > 0 && bucket === "61-90";
+				if (rule === "AGE_90_PLUS") return bal > 0 && bucket === "90+";
 				if (rule === "AMT_10K") return bal > 10000;
 				if (rule === "AMT_20K") return bal > 20000;
 				if (rule === "AMT_25K") return bal > 25000;
 				if (rule === "NOPAY_30") return bal > 10 && noPay >= 30;
 				if (rule === "NOPAY_60") return bal > 10 && noPay >= 60;
 				if (rule === "NOPAY_90") return bal > 10 && noPay >= 90;
-				if (rule === "Red") return bal > 25000 && days >= 90;
-				if (rule === "Orange") return bal > 20000 && days >= 60;
-				if (rule === "Yellow") return bal > 10000 && days >= 30;
+				if (rule === "OVER_LIMIT") return bal > 0 && Boolean(p.isOverCreditLimit);
+				if (rule === "Red") return bal > 0 && bucket === "90+";
+				if (rule === "Orange") return bal > 0 && bucket === "61-90";
+				if (rule === "Yellow") return bal > 0 && bucket === "31-60";
 				if (rule === "Aging") return bal > 10 && days >= 90;
 				if (rule === "Green") return p.category === "Green";
 				if (rule === "Settled") return p.category === "Settled";
@@ -20105,38 +20286,149 @@
 				return p.category === rule;
 			}
 
-			function renderOpenDealers() {
+			function getFilteredOpenDealersList() {
 				const parties = getComputedParties();
+				const q = (document.getElementById("openDealerSearch")?.value || "").toLowerCase().trim();
+				const filterEl = document.getElementById("openDueFilter");
+				const filterMode = filterEl ? filterEl.value : "ALL";
+				const sortMode = document.getElementById("openDealerSort")?.value || "OLDEST";
+
+				const filtered = parties.filter((p) => {
+					if (activeArea !== "ALL" && (p.area || "").trim() !== activeArea) return false;
+					if (!matchesOutstandingRule(p, filterMode)) return false;
+					if (q) {
+						const matchText =
+							p.name.toLowerCase().includes(q) ||
+							(p.area || "").toLowerCase().includes(q) ||
+							(p.mobile || "").includes(q);
+						if (!matchText) return false;
+					}
+					return true;
+				});
+
+				filtered.sort((a, b) => {
+					if (sortMode === "HIGHEST") {
+						return (b.netBalance || 0) - (a.netBalance || 0) || (b.pendingDays || 0) - (a.pendingDays || 0);
+					}
+					if (sortMode === "NAME_AZ") {
+						return (a.name || "").localeCompare(b.name || "");
+					}
+					const order = { Red: 1, Orange: 2, Yellow: 3, Green: 4, Settled: 5, Advance: 6 };
+					if ((order[a.category] || 9) !== (order[b.category] || 9)) {
+						return (order[a.category] || 9) - (order[b.category] || 9);
+					}
+					return (b.pendingDays || 0) - (a.pendingDays || 0) || (b.netBalance || 0) - (a.netBalance || 0);
+				});
+
+				return { parties, filtered, filterMode };
+			}
+
+			function exportBillWiseAgeingCsv() {
+				const { filtered } = getFilteredOpenDealersList();
+				const headers = [
+					"Party Name",
+					"Area",
+					"Mobile",
+					"0-30 Days",
+					"31-60 Days",
+					"61-90 Days",
+					"90+ Days",
+					"Pending Cheque",
+					"Total Due",
+					"Oldest Overdue Days",
+				];
+				const rows = filtered.map((p) => {
+					const ag = p.billAgeing || { b0_30: 0, b31_60: 0, b61_90: 0, b90Plus: 0 };
+					return [
+						`"${String(p.name || "").replace(/"/g, '""')}"`,
+						`"${String(p.area || "Nagpur").replace(/"/g, '""')}"`,
+						`"${String(p.mobile || "")}"`,
+						ag.b0_30,
+						ag.b31_60,
+						ag.b61_90,
+						ag.b90Plus,
+						p.pendingChequeAmt || 0,
+						p.netBalance || 0,
+						p.pendingDays || 0,
+					].join(",");
+				});
+				const csv = [headers.join(","), ...rows].join("\n");
+				const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+				const a = document.createElement("a");
+				a.href = URL.createObjectURL(blob);
+				a.download = `Bill_Wise_Ageing_${activeCompany}_${getLocalTodayStr()}.csv`;
+				a.click();
+			}
+
+			function printBillWiseAgeing() {
+				const { filtered } = getFilteredOpenDealersList();
+				const coName = COMPANIES[activeCompany]?.name || "MADHAV ENTERPRISES";
+				let tot0 = 0, tot31 = 0, tot61 = 0, tot90 = 0, totChq = 0, totBal = 0;
+				const trs = filtered
+					.map((p, idx) => {
+						const ag = p.billAgeing || { b0_30: 0, b31_60: 0, b61_90: 0, b90Plus: 0 };
+						tot0 += ag.b0_30;
+						tot31 += ag.b31_60;
+						tot61 += ag.b61_90;
+						tot90 += ag.b90Plus;
+						totChq += p.pendingChequeAmt || 0;
+						totBal += p.netBalance || 0;
+						return `<tr>
+							<td>${idx + 1}</td>
+							<td><strong>${escapeHtml(p.name)}</strong><br><small>${escapeHtml(p.area || "Nagpur")}</small></td>
+							<td style="text-align:right">${fmtINR(ag.b0_30)}</td>
+							<td style="text-align:right">${fmtINR(ag.b31_60)}</td>
+							<td style="text-align:right">${fmtINR(ag.b61_90)}</td>
+							<td style="text-align:right;color:#b91c1c;font-weight:700">${fmtINR(ag.b90Plus)}</td>
+							<td style="text-align:right">${fmtINR(p.pendingChequeAmt || 0)}</td>
+							<td style="text-align:right;font-weight:800">${fmtINR(p.netBalance)}</td>
+						</tr>`;
+					})
+					.join("");
+				const w = window.open("", "_blank");
+				if (!w) return;
+				w.document.write(`<!DOCTYPE html><html><head><title>Bill-wise Ageing - ${coName}</title>
+					<style>body{font-family:Arial,sans-serif;padding:16px;font-size:12px}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #cbd5e1;padding:6px 8px}th{background:#f1f5f9;text-align:left}</style>
+					</head><body>
+					<h2 style="margin:0">${coName} — Bill-wise Ageing Report</h2>
+					<div style="color:#475569;margin-top:4px">Area: ${escapeHtml(activeArea)} | Date: ${fmtDate(getLocalTodayStr())} | Parties: ${filtered.length}</div>
+					<table><thead><tr><th>#</th><th>Party</th><th style="text-align:right">0-30 Days</th><th style="text-align:right">31-60 Days</th><th style="text-align:right">61-90 Days</th><th style="text-align:right">90+ Days</th><th style="text-align:right">Pending Chq</th><th style="text-align:right">Total Due</th></tr></thead>
+					<tbody>${trs}</tbody>
+					<tfoot><tr style="background:#f8fafc;font-weight:800"><td colspan="2">TOTAL</td><td style="text-align:right">${fmtINR(tot0)}</td><td style="text-align:right">${fmtINR(tot31)}</td><td style="text-align:right">${fmtINR(tot61)}</td><td style="text-align:right;color:#b91c1c">${fmtINR(tot90)}</td><td style="text-align:right">${fmtINR(totChq)}</td><td style="text-align:right">${fmtINR(totBal)}</td></tr></tfoot>
+					</table><scr` + `ipt>window.onload=function(){window.print();}</scr` + `ipt></body></html>`);
+				w.document.close();
+			}
+
+			function renderOpenDealers() {
+				const { parties, filtered, filterMode } = getFilteredOpenDealersList();
 				const totalDue = parties.reduce((s, p) => s + Math.max(0, p.netBalance), 0);
 				const duePill = document.getElementById("openTotalDuePill");
 				if (duePill) duePill.textContent = "Total Due: " + fmtINR(totalDue);
 
-				const q = (document.getElementById("openDealerSearch").value || "").toLowerCase().trim();
 				const filterEl = document.getElementById("openDueFilter");
-				const filterMode = filterEl ? filterEl.value : "ALL";
+				const areaParties =
+					activeArea === "ALL"
+						? parties
+						: parties.filter((p) => (p.area || "").trim() === activeArea);
 
 				// Update filter option labels with live counts for the selected area
 				if (filterEl) {
-					const areaParties =
-						activeArea === "ALL"
-							? parties
-							: parties.filter((p) => (p.area || "").trim() === activeArea);
 					const baseLabels = {
 						ALL: "📋 All Parties",
-						DUE_ONLY: "⏳ Pending Dues (> ₹0)",
+						DUE_ONLY: "⏳ To Receive (> ₹0)",
+						Advance: "🔵 To Pay / Advance (< ₹0)",
+						Settled: "⚪ Settled (₹0)",
+						AGE_0_30: "🟢 0–30 Days",
+						AGE_31_60: "🟡 31–60 Days",
+						AGE_61_90: "🟠 61–90 Days",
+						AGE_90_PLUS: "🔴 90+ Days",
 						AMT_10K: "💰 Balance > ₹10,000",
 						AMT_20K: "💰 Balance > ₹20,000",
 						AMT_25K: "💰 Balance > ₹25,000",
-						Yellow: "🟡 > ₹10,000 & ≥ 30 Days",
-						Orange: "🟠 > ₹20,000 & ≥ 60 Days",
-						Red: "🔴 > ₹25,000 & ≥ 90 Days",
 						NOPAY_30: "🔕 No Payment ≥ 30 Days",
 						NOPAY_60: "🔕 No Payment ≥ 60 Days",
 						NOPAY_90: "🔕 No Payment ≥ 90 Days",
-						Aging: "🟤 Aging Alert (90+ Days)",
-						Green: "🟢 Safe / Active",
-						Settled: "⚪ Settled Balances (₹0)",
-						Advance: "🔵 Advance / Credit",
+						OVER_LIMIT: "🚨 Over Credit Limit",
 					};
 					Array.from(filterEl.options).forEach((opt) => {
 						const base = baseLabels[opt.value];
@@ -20145,6 +20437,46 @@
 							opt.textContent = `${base} (${cnt})`;
 						}
 					});
+				}
+
+				// Render Vyapar-style Quick Ageing Summary Bar
+				const summaryBarEl = document.getElementById("openAgeingSummaryBar");
+				if (summaryBarEl) {
+					const summaryDefs = [
+						{ rule: "DUE_ONLY", label: "⏳ To Receive", bg: "#f8fafc", border: "#94a3b8", text: "#0f172a" },
+						{ rule: "AGE_0_30", label: "🟢 0–30 Days", bg: "#f0fdf4", border: "#86efac", text: "#166534" },
+						{ rule: "AGE_31_60", label: "🟡 31–60 Days", bg: "#fefce8", border: "#fde047", text: "#854d0e" },
+						{ rule: "AGE_61_90", label: "🟠 61–90 Days", bg: "#fff7ed", border: "#fdba74", text: "#9a3412" },
+						{ rule: "AGE_90_PLUS", label: "🔴 90+ Days", bg: "#fef2f2", border: "#fca5a5", text: "#991b1b" },
+					];
+					summaryBarEl.innerHTML = summaryDefs
+						.map((def) => {
+							const matched = areaParties.filter((p) => matchesOutstandingRule(p, def.rule));
+							const sum = matched.reduce((s, p) => s + Math.max(0, Number(p.netBalance || 0)), 0);
+							const isActive = filterMode === def.rule;
+							return `
+								<button
+									type="button"
+									onclick="selectOpenAgeingPill('${def.rule}')"
+									style="
+										text-align:left;
+										padding:8px 10px;
+										border-radius:8px;
+										background:${def.bg};
+										border:${isActive ? "2px solid " + def.text : "1px solid " + def.border};
+										box-shadow:${isActive ? "0 2px 8px rgba(15,23,42,0.12)" : "none"};
+										cursor:pointer;
+									"
+								>
+									<div style="font-size:0.72rem;font-weight:700;color:${def.text};display:flex;justify-content:space-between;align-items:center;">
+										<span>${def.label}</span>
+										<span>(${matched.length})</span>
+									</div>
+									<div style="font-size:0.9rem;font-weight:800;color:${def.text};margin-top:2px;">${fmtINR(sum)}</div>
+								</button>
+							`;
+						})
+						.join("");
 				}
 
 				// Area chips
@@ -20166,37 +20498,126 @@
 					areaSelect.innerHTML = areaOptions;
 				}
 
-				const filtered = parties.filter((p) => {
-					if (activeArea !== "ALL" && (p.area || "").trim() !== activeArea) return false;
-					if (!matchesOutstandingRule(p, filterMode)) return false;
-
-					if (q) {
-						const matchText =
-							p.name.toLowerCase().includes(q) ||
-							(p.area || "").toLowerCase().includes(q) ||
-							(p.mobile || "").includes(q);
-						if (!matchText) return false;
-					}
-					return true;
-				});
-
 				const container = document.getElementById("openDealerCards");
+				const tableWrap = document.getElementById("openBillAgeingWrap");
+
+				if (activeOpenDueView === "TABLE") {
+					if (container) container.style.display = "none";
+					if (tableWrap) tableWrap.style.display = "block";
+					if (!tableWrap) return;
+					if (filtered.length === 0) {
+						tableWrap.innerHTML =
+							'<div style="text-align:center;padding:32px;color:var(--muted);font-weight:600;">No matching dealers found.</div>';
+						return;
+					}
+					let tot0 = 0, tot31 = 0, tot61 = 0, tot90 = 0, totChq = 0, totBal = 0;
+					const rowsHtml = filtered
+						.map((p) => {
+							const ag = p.billAgeing || { b0_30: 0, b31_60: 0, b61_90: 0, b90Plus: 0 };
+							tot0 += ag.b0_30;
+							tot31 += ag.b31_60;
+							tot61 += ag.b61_90;
+							tot90 += ag.b90Plus;
+							totChq += p.pendingChequeAmt || 0;
+							totBal += p.netBalance || 0;
+							const isExpanded = expandedBillAgeingIds.has(p.id);
+							const bills = p.unpaidBills || [];
+							const billSubRow = isExpanded
+								? `<tr style="background:#f8fafc;">
+									<td colspan="8" style="padding:10px 14px;">
+										${
+											bills.length === 0
+												? `<div style="font-size:0.78rem;color:var(--muted);">No pending unpaid bills.</div>`
+												: `<table style="width:100%;border-collapse:collapse;font-size:0.76rem;background:#fff;border:1px solid #e2e8f0;">
+													<thead>
+														<tr style="background:#f1f5f9;">
+															<th style="padding:5px 8px;text-align:left;">Bill / Ref</th>
+															<th style="padding:5px 8px;text-align:left;">Date</th>
+															<th style="padding:5px 8px;text-align:center;">Age (Days)</th>
+															<th style="padding:5px 8px;text-align:center;">Bucket</th>
+															<th style="padding:5px 8px;text-align:right;">Bill Amt</th>
+															<th style="padding:5px 8px;text-align:right;">Unpaid Due</th>
+														</tr>
+													</thead>
+													<tbody>
+														${bills
+															.map(
+																(b) => `<tr>
+															<td style="padding:5px 8px;font-weight:700;">${escapeHtml(b.label)}</td>
+															<td style="padding:5px 8px;">${b.date ? fmtDate(b.date) : "-"}</td>
+															<td style="padding:5px 8px;text-align:center;">${b.days}d</td>
+															<td style="padding:5px 8px;text-align:center;font-weight:700;">${b.bucket}</td>
+															<td style="padding:5px 8px;text-align:right;">${fmtINR(b.totalAmt)}</td>
+															<td style="padding:5px 8px;text-align:right;font-weight:800;">${fmtINR(b.dueAmt)}</td>
+														</tr>`,
+															)
+															.join("")}
+													</tbody>
+												</table>`
+										}
+									</td>
+								</tr>`
+								: "";
+							return `
+								<tr style="border-bottom:1px solid #e2e8f0;cursor:pointer;" onclick="toggleBillAgeingRow('${p.id}')">
+									<td style="padding:8px 10px;">
+										<div style="font-weight:700;color:var(--primary);">${isExpanded ? "▼" : "▶"} ${escapeHtml(p.name)}</div>
+										<div style="font-size:0.72rem;color:var(--muted);">📍 ${escapeHtml(p.area || "Nagpur")} ${p.mobile ? "| 📱 " + escapeHtml(p.mobile) : ""}</div>
+									</td>
+									<td style="padding:8px 10px;text-align:right;color:#166534;font-weight:600;">${ag.b0_30 > 0 ? fmtINR(ag.b0_30) : "-"}</td>
+									<td style="padding:8px 10px;text-align:right;color:#854d0e;font-weight:600;">${ag.b31_60 > 0 ? fmtINR(ag.b31_60) : "-"}</td>
+									<td style="padding:8px 10px;text-align:right;color:#9a3412;font-weight:600;">${ag.b61_90 > 0 ? fmtINR(ag.b61_90) : "-"}</td>
+									<td style="padding:8px 10px;text-align:right;color:#991b1b;font-weight:700;">${ag.b90Plus > 0 ? fmtINR(ag.b90Plus) : "-"}</td>
+									<td style="padding:8px 10px;text-align:right;color:#0369a1;font-weight:600;">${p.pendingChequeAmt > 0 ? fmtINR(p.pendingChequeAmt) : "-"}</td>
+									<td style="padding:8px 10px;text-align:right;font-weight:800;">${fmtINR(p.netBalance)}</td>
+									<td style="padding:8px 10px;text-align:center;">
+										<span class="pill pill-gray" style="font-size:0.7rem;">${bills.length} Bills</span>
+									</td>
+								</tr>
+								${billSubRow}
+							`;
+						})
+						.join("");
+					tableWrap.innerHTML = `
+						<table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+							<thead>
+								<tr style="background:#f1f5f9;border-bottom:2px solid #cbd5e1;">
+									<th style="padding:9px 10px;text-align:left;">Party / Area (Click for Bills)</th>
+									<th style="padding:9px 10px;text-align:right;color:#166534;">0–30 Days</th>
+									<th style="padding:9px 10px;text-align:right;color:#854d0e;">31–60 Days</th>
+									<th style="padding:9px 10px;text-align:right;color:#9a3412;">61–90 Days</th>
+									<th style="padding:9px 10px;text-align:right;color:#991b1b;">90+ Days</th>
+									<th style="padding:9px 10px;text-align:right;color:#0369a1;">Pending Chq</th>
+									<th style="padding:9px 10px;text-align:right;">Total Due</th>
+									<th style="padding:9px 10px;text-align:center;">Unpaid</th>
+								</tr>
+							</thead>
+							<tbody>${rowsHtml}</tbody>
+							<tfoot>
+								<tr style="background:#f8fafc;border-top:2px solid #94a3b8;font-weight:800;">
+									<td style="padding:9px 10px;">TOTAL (${filtered.length} Parties)</td>
+									<td style="padding:9px 10px;text-align:right;color:#166534;">${fmtINR(tot0)}</td>
+									<td style="padding:9px 10px;text-align:right;color:#854d0e;">${fmtINR(tot31)}</td>
+									<td style="padding:9px 10px;text-align:right;color:#9a3412;">${fmtINR(tot61)}</td>
+									<td style="padding:9px 10px;text-align:right;color:#991b1b;">${fmtINR(tot90)}</td>
+									<td style="padding:9px 10px;text-align:right;color:#0369a1;">${fmtINR(totChq)}</td>
+									<td style="padding:9px 10px;text-align:right;">${fmtINR(totBal)}</td>
+									<td></td>
+								</tr>
+							</tfoot>
+						</table>
+					`;
+					return;
+				}
+
+				if (tableWrap) tableWrap.style.display = "none";
+				if (container) container.style.display = "grid";
+
 				if (filtered.length === 0) {
 					container.innerHTML =
 						'<div style="grid-column:1/-1;text-align:center;padding:32px;color:var(--muted);font-weight:600;">No matching dealers found.</div>';
 					return;
 				}
-
-				// Sort: Red -> Orange -> Yellow -> Aging -> Green -> Settled -> Advance
-				filtered.sort((a, b) => {
-					const order = { Red: 1, Orange: 2, Yellow: 3, Aging: 4, Green: 5, Settled: 6, Advance: 7 };
-					if (order[a.category] !== order[b.category]) {
-						return (order[a.category] || 9) - (order[b.category] || 9);
-					}
-					return (
-						(b.pendingDays || 0) - (a.pendingDays || 0) || (b.netBalance || 0) - (a.netBalance || 0)
-					);
-				});
 
 				container.innerHTML = filtered
 					.map((p) => {
@@ -20267,6 +20688,21 @@
                 <div>Received: <strong>${fmtINR(p.totalPaid)}</strong></div>
                 <div>Last Txn: <strong>${fmtDate(p.lastDateStr)}</strong></div>
               </div>
+              ${
+								p.netBalance > 0 && p.billAgeing
+									? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;font-size:0.68rem;font-weight:700;">
+										${p.billAgeing.b0_30 > 0 ? `<span style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;padding:1px 6px;border-radius:4px;">0-30d: ${fmtINR(p.billAgeing.b0_30)}</span>` : ""}
+										${p.billAgeing.b31_60 > 0 ? `<span style="background:#fefce8;color:#854d0e;border:1px solid #fef08a;padding:1px 6px;border-radius:4px;">31-60d: ${fmtINR(p.billAgeing.b31_60)}</span>` : ""}
+										${p.billAgeing.b61_90 > 0 ? `<span style="background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;padding:1px 6px;border-radius:4px;">61-90d: ${fmtINR(p.billAgeing.b61_90)}</span>` : ""}
+										${p.billAgeing.b90Plus > 0 ? `<span style="background:#fef2f2;color:#991b1b;border:1px solid #fecaca;padding:1px 6px;border-radius:4px;">90+d: ${fmtINR(p.billAgeing.b90Plus)}</span>` : ""}
+									</div>`
+									: ""
+							}
+              ${
+								p.pendingChequeAmt > 0
+									? `<div style="margin-top:5px;font-size:0.7rem;font-weight:700;color:#0369a1;background:#e0f2fe;border:1px solid #bae6fd;padding:2px 7px;border-radius:5px;display:inline-block;">⏳ Pending Cheque: ${fmtINR(p.pendingChequeAmt)} (${p.pendingChequeCount})</div>`
+									: ""
+							}
             </div>
 
             <div class="dealer-actions">
@@ -21333,9 +21769,10 @@
 
 				const RULE_GROUPS = {
 					AMT_DAYS: [
-						{ label: "🔴 > ₹25,000 & ≥ 90 Days", badge: "pill-red", rule: "Red" },
-						{ label: "🟠 > ₹20,000 & ≥ 60 Days", badge: "pill-yellow", rule: "Orange" },
-						{ label: "🟡 > ₹10,000 & ≥ 30 Days", badge: "pill-yellow", rule: "Yellow" },
+						{ label: "🔴 90+ Days Overdue", badge: "pill-red", rule: "AGE_90_PLUS" },
+						{ label: "🟠 61–90 Days", badge: "pill-orange", rule: "AGE_61_90" },
+						{ label: "🟡 31–60 Days", badge: "pill-yellow", rule: "AGE_31_60" },
+						{ label: "🟢 0–30 Days", badge: "pill-green", rule: "AGE_0_30" },
 					],
 					BALANCE: [
 						{ label: "💰 Balance > ₹25,000", badge: "pill-red", rule: "AMT_25K" },
@@ -40840,6 +41277,16 @@ Thank you for your business!`;
 								!c.alreadyAdjustedInOutstanding,
 						)
 						.reduce((s, c) => s + Number(c.amount || 0), 0);
+					const pendingCheques = partyCols.filter(
+						(c) =>
+							c.mode === "Cheque" &&
+							c.chequeStatus !== "Cleared" &&
+							c.chequeStatus !== "Bounced",
+					);
+					const pendingChequeAmt = Number(
+						pendingCheques.reduce((s, c) => s + Number(c.amount || 0), 0).toFixed(2),
+					);
+					const pendingChequeCount = pendingCheques.length;
 					const totalPaid = cashPaid + bankPaid + chequeCleared;
 
 					const partyReturns = salesReturns.filter(
@@ -46694,20 +47141,20 @@ Thank you for your business!`;
 			function getReportRuleLabel(rule) {
 				const labels = {
 					ALL: "All Parties",
-					DUE_ONLY: "Pending Dues (> ₹0)",
+					DUE_ONLY: "To Receive (> ₹0)",
+					Advance: "To Pay / Advance (< ₹0)",
+					Settled: "Settled (₹0)",
+					AGE_0_30: "0–30 Days",
+					AGE_31_60: "31–60 Days",
+					AGE_61_90: "61–90 Days",
+					AGE_90_PLUS: "90+ Days",
 					AMT_10K: "Balance > ₹10,000",
 					AMT_20K: "Balance > ₹20,000",
 					AMT_25K: "Balance > ₹25,000",
-					Yellow: "> ₹10,000 & ≥ 30 Days",
-					Orange: "> ₹20,000 & ≥ 60 Days",
-					Red: "> ₹25,000 & ≥ 90 Days",
 					NOPAY_30: "No Payment ≥ 30 Days",
 					NOPAY_60: "No Payment ≥ 60 Days",
 					NOPAY_90: "No Payment ≥ 90 Days",
-					Aging: "Aging Alert (90+ Days)",
-					Green: "Safe / Active",
-					Settled: "Settled (₹0)",
-					Advance: "Advance / Credit",
+					OVER_LIMIT: "Over Credit Limit",
 				};
 				return labels[rule] || "All Parties";
 			}
