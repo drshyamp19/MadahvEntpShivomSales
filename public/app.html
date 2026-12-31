@@ -8724,6 +8724,14 @@
 								>
 									📦 Stock Report
 								</button>
+								<button
+									type="button"
+									id="repSubTab-ageing"
+									class="subtab-btn inactive"
+									onclick="switchReportSubTab('ageing')"
+								>
+									📊 Bill-wise Ageing
+								</button>
 							</div>
 
 							<!-- Filters Bar -->
@@ -47346,7 +47354,7 @@ Thank you for your business!`;
 
 			function switchReportSubTab(type) {
 				activeReportType = type || "sale";
-				["sale", "party-sale", "collection", "purchase", "stock"].forEach((t) => {
+				["sale", "party-sale", "collection", "purchase", "stock", "ageing"].forEach((t) => {
 					const btn = document.getElementById("repSubTab-" + t);
 					if (btn) {
 						btn.classList.toggle("active", t === activeReportType);
@@ -47357,11 +47365,18 @@ Thank you for your business!`;
 				const stockWrap = document.getElementById("repStockFilterWrap");
 				const partyGroup = document.getElementById("repPartyFilterGroup");
 				const expandWrap = document.getElementById("repPartyExpandWrap");
-				const isPartyReport = ["sale", "party-sale", "collection"].includes(activeReportType);
-				if (dateGroup) dateGroup.style.display = activeReportType === "stock" ? "none" : "flex";
+				const isPartyReport = ["sale", "party-sale", "collection", "ageing"].includes(activeReportType);
+				const hideDates = activeReportType === "stock" || activeReportType === "ageing";
+				if (dateGroup) dateGroup.style.display = hideDates ? "none" : "flex";
 				if (stockWrap) stockWrap.style.display = activeReportType === "stock" ? "block" : "none";
 				if (partyGroup) partyGroup.style.display = isPartyReport ? "flex" : "none";
 				if (expandWrap) expandWrap.style.display = activeReportType === "party-sale" ? "block" : "none";
+				renderActiveReport();
+			}
+
+			function toggleReportAgeingRow(partyId) {
+				if (expandedBillAgeingIds.has(partyId)) expandedBillAgeingIds.delete(partyId);
+				else expandedBillAgeingIds.add(partyId);
 				renderActiveReport();
 			}
 
@@ -47447,7 +47462,7 @@ Thank you for your business!`;
 				const q = (document.getElementById("repSearchInput")?.value || "").trim().toLowerCase();
 				const co = COMPANIES[activeCompany] || { name: activeCompany };
 				updateReportPartyFilterUI();
-				const isPartyReport = ["sale", "party-sale", "collection"].includes(activeReportType);
+				const isPartyReport = ["sale", "party-sale", "collection", "ageing"].includes(activeReportType);
 				const partyFilter = isPartyReport ? getActiveReportPartyFilter() : null;
 				const filterTags = [];
 				if (partyFilter) {
@@ -47461,7 +47476,7 @@ Thank you for your business!`;
 				const periodEl = document.getElementById("repPrintPeriod");
 				if (periodEl) {
 					const basePeriod =
-						activeReportType === "stock"
+						activeReportType === "stock" || activeReportType === "ageing"
 							? `As of: ${fmtDate(getLocalTodayStr())}`
 							: fromDate || toDate
 								? `Period: ${fromDate ? fmtDate(fromDate) : "Start"} to ${toDate ? fmtDate(toDate) : "Today"}`
@@ -48205,6 +48220,120 @@ Thank you for your business!`;
 							</tr>`
 							: "";
 					if (metaEl) metaEl.textContent = `${uniqueBillsCount} purchase ${billLabel.toLowerCase()} (${bills.length} items)`;
+				} else if (activeReportType === "ageing") {
+					if (titleEl) titleEl.textContent = "Bill-Wise Ageing Report";
+					const list = getComputedParties()
+						.filter((p) => {
+							if (partyFilter && !partyFilter.matchesParty(p.id, p.name)) return false;
+							if (q) {
+								const hay = `${p.name || ""} ${p.area || ""} ${p.mobile || ""}`.toLowerCase();
+								if (!hay.includes(q)) return false;
+							}
+							return true;
+						})
+						.sort((a, b) => (b.pendingDays || 0) - (a.pendingDays || 0) || (b.netBalance || 0) - (a.netBalance || 0));
+
+					let tot0 = 0, tot31 = 0, tot61 = 0, tot90 = 0, totChq = 0, totDue = 0, dueCnt = 0;
+					lastReportExportRows = list.map((p) => {
+						const ag = p.billAgeing || { b0_30: 0, b31_60: 0, b61_90: 0, b90Plus: 0 };
+						tot0 += ag.b0_30;
+						tot31 += ag.b31_60;
+						tot61 += ag.b61_90;
+						tot90 += ag.b90Plus;
+						totChq += p.pendingChequeAmt || 0;
+						totDue += p.netBalance || 0;
+						if (p.netBalance > 0) dueCnt++;
+						return {
+							"Party Name": p.name || "",
+							Area: p.area || "Nagpur",
+							Mobile: p.mobile || "",
+							"0-30 Days (₹)": ag.b0_30,
+							"31-60 Days (₹)": ag.b31_60,
+							"61-90 Days (₹)": ag.b61_90,
+							"90+ Days (₹)": ag.b90Plus,
+							"Pending Cheque (₹)": p.pendingChequeAmt || 0,
+							"Total Due (₹)": p.netBalance || 0,
+							"Oldest Overdue Days": p.pendingDays || 0,
+						};
+					});
+
+					renderReportKpis([
+						{ label: "To Receive", val: fmtINR(tot0 + tot31 + tot61 + tot90), sub: `${dueCnt} due / ${list.length} parties` },
+						{ label: "0–30 Days", val: fmtINR(tot0), sub: "Current bucket", cls: "green" },
+						{ label: "31–60 Days", val: fmtINR(tot31), sub: "Follow-up bucket", cls: "teal" },
+						{ label: "61–90 & 90+ Days", val: fmtINR(tot61 + tot90), sub: `61-90: ${fmtINR(tot61)} | 90+: ${fmtINR(tot90)}`, cls: "red" },
+					]);
+
+					thead.innerHTML = `<tr>
+						<th>Party / Area (Click for Bills)</th>
+						<th class="text-right" style="color:#166534;">0–30 Days</th>
+						<th class="text-right" style="color:#854d0e;">31–60 Days</th>
+						<th class="text-right" style="color:#9a3412;">61–90 Days</th>
+						<th class="text-right" style="color:#991b1b;">90+ Days</th>
+						<th class="text-right" style="color:#0369a1;">Pending Chq</th>
+						<th class="text-right">Total Due</th>
+						<th class="text-center">Unpaid</th>
+					</tr>`;
+
+					tbody.innerHTML =
+						list.length === 0
+							? `<tr><td colspan="8" class="text-center" style="padding:20px;color:var(--muted);">No matching parties found.</td></tr>`
+							: list
+									.map((p) => {
+										const ag = p.billAgeing || { b0_30: 0, b31_60: 0, b61_90: 0, b90Plus: 0 };
+										const bills = p.unpaidBills || [];
+										const isExp = expandedBillAgeingIds.has(p.id);
+										const mainRow = `<tr style="cursor:pointer;${isExp ? "background:#eff6ff;" : ""}" onclick="toggleReportAgeingRow('${p.id}')">
+											<td>
+												<strong>${isExp ? "▼" : "▶"} ${escapeHtml(p.name)}</strong>
+												<div style="font-size:0.74rem;color:var(--muted);">${escapeHtml(p.area || "Nagpur")}${p.mobile ? " | " + escapeHtml(p.mobile) : ""}</div>
+											</td>
+											<td class="text-right" style="color:#166534;font-weight:600;">${ag.b0_30 > 0 ? fmtINR(ag.b0_30) : "-"}</td>
+											<td class="text-right" style="color:#854d0e;font-weight:600;">${ag.b31_60 > 0 ? fmtINR(ag.b31_60) : "-"}</td>
+											<td class="text-right" style="color:#9a3412;font-weight:600;">${ag.b61_90 > 0 ? fmtINR(ag.b61_90) : "-"}</td>
+											<td class="text-right" style="color:#991b1b;font-weight:700;">${ag.b90Plus > 0 ? fmtINR(ag.b90Plus) : "-"}</td>
+											<td class="text-right" style="color:#0369a1;font-weight:600;">${p.pendingChequeAmt > 0 ? fmtINR(p.pendingChequeAmt) : "-"}</td>
+											<td class="text-right font-bold">${fmtINR(p.netBalance)}</td>
+											<td class="text-center"><span class="pill pill-gray" style="font-size:0.7rem;">${bills.length} Bills</span></td>
+										</tr>`;
+										if (!isExp) return mainRow;
+										const subRow = `<tr style="background:#f8fafc;">
+											<td colspan="8" style="padding:8px 14px 12px 28px;">
+												${
+													bills.length === 0
+														? `<div style="font-size:0.78rem;color:var(--muted);">No pending unpaid bills.</div>`
+														: `<table style="width:100%;font-size:0.78rem;background:#fff;border:1px solid #e2e8f0;">
+															<thead><tr style="background:#f1f5f9;"><th>Bill / Ref</th><th>Date</th><th class="text-center">Age</th><th class="text-center">Bucket</th><th class="text-right">Bill Amt</th><th class="text-right">Unpaid Due</th></tr></thead>
+															<tbody>${bills
+																.map(
+																	(b) => `<tr>
+																		<td class="font-bold">${escapeHtml(b.label)}</td>
+																		<td>${b.date ? fmtDate(b.date) : "-"}</td>
+																		<td class="text-center">${b.days}d</td>
+																		<td class="text-center font-bold">${b.bucket}</td>
+																		<td class="text-right">${fmtINR(b.totalAmt)}</td>
+																		<td class="text-right font-bold">${fmtINR(b.dueAmt)}</td>
+																	</tr>`,
+																)
+																.join("")}</tbody>
+														</table>`
+												}
+											</td>
+										</tr>`;
+										return mainRow + subRow;
+									})
+									.join("");
+
+					tfoot.innerHTML = `<tr style="font-weight:800;background:#f8fafc;">
+						<td>TOTAL (${list.length} Parties)</td>
+						<td class="text-right" style="color:#166534;">${fmtINR(tot0)}</td>
+						<td class="text-right" style="color:#854d0e;">${fmtINR(tot31)}</td>
+						<td class="text-right" style="color:#9a3412;">${fmtINR(tot61)}</td>
+						<td class="text-right" style="color:#991b1b;">${fmtINR(tot90)}</td>
+						<td class="text-right" style="color:#0369a1;">${fmtINR(totChq)}</td>
+						<td class="text-right">${fmtINR(totDue)}</td>
+						<td></td>
+					</tr>`;
 				} else if (activeReportType === "stock") {
 					lastReportTitle = "Stock Report";
 					if (titleEl) titleEl.textContent = "📦 Live Stock & Inventory Valuation Report";
