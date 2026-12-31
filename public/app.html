@@ -4773,9 +4773,8 @@
 								flex-wrap: wrap;
 							"
 						>
-							<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; min-width: 250px">
-								<label
-									for="openAreaSelect"
+							<div id="openAreaPickerWrap" style="position: relative; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 250px">
+								<span
 									style="
 										font-size: 0.8rem;
 										font-weight: 700;
@@ -4786,24 +4785,81 @@
 									"
 								>
 									📍 Select Route / Area:
-								</label>
-								<select
-									id="openAreaSelect"
+								</span>
+								<button
+									type="button"
+									id="openAreaPickerBtn"
 									class="form-control"
 									style="
-										flex: 1;
-										min-width: 200px;
+										width: auto;
+										min-width: 220px;
 										max-width: 340px;
+										text-align: left;
 										font-weight: 700;
 										border: 1.5px solid var(--accent);
 										background: #f0fdfa;
 										color: #0f172a;
 										box-shadow: 0 2px 5px rgba(15, 23, 42, 0.06);
+										cursor: pointer;
+										display: inline-flex;
+										justify-content: space-between;
+										align-items: center;
+										gap: 8px;
 									"
-									onchange="setOpenAreaDropdown(this.value)"
+									onclick="toggleOpenAreaPopover(event)"
 								>
-									<option value="ALL">📍 All Areas / Routes</option>
-								</select>
+									<span>📍 All Areas</span>
+									<span style="font-size: 0.7rem; color: var(--muted)">▼</span>
+								</button>
+								<button
+									type="button"
+									id="openAreaClearBtn"
+									class="btn btn-sm"
+									style="display: none; background: #fee2e2; color: #b91c1c; font-weight: 700"
+									onclick="clearOpenSelectedAreas()"
+								>
+									✕ Clear
+								</button>
+								<div id="openAreaChips" style="display: flex; gap: 5px; flex-wrap: wrap; align-items: center"></div>
+								<div
+									id="openAreaPopover"
+									style="
+										display: none;
+										position: absolute;
+										top: 100%;
+										left: 0;
+										margin-top: 6px;
+										z-index: 60;
+										width: 310px;
+										max-width: 92vw;
+										background: #fff;
+										border: 1.5px solid #cbd5e1;
+										border-radius: 10px;
+										box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+										padding: 10px;
+									"
+									onclick="event.stopPropagation()"
+								>
+									<div style="display: flex; gap: 6px; margin-bottom: 8px">
+										<input
+											type="text"
+											id="openAreaSearchInput"
+											class="form-control"
+											style="flex: 1; font-size: 0.8rem"
+											placeholder="Search area..."
+											oninput="renderOpenAreaCheckList()"
+										/>
+										<button
+											type="button"
+											class="btn btn-sm btn-outline"
+											style="font-size: 0.74rem; font-weight: 700"
+											onclick="clearOpenSelectedAreas()"
+										>
+											All
+										</button>
+									</div>
+									<div id="openAreaCheckList" style="max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px"></div>
+								</div>
 							</div>
 							<div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap">
 								<button
@@ -4823,6 +4879,15 @@
 									onclick="setOpenDueView('TABLE')"
 								>
 									📊 Bill-wise Ageing
+								</button>
+								<button
+									type="button"
+									id="openAgeingExpandAllBtn"
+									class="btn btn-sm btn-outline"
+									style="display: none; font-weight: 700"
+									onclick="toggleAllOpenBillAgeing()"
+								>
+									⊞ Expand All
 								</button>
 								<button
 									type="button"
@@ -13772,17 +13837,18 @@
 
 				<div id="ageingPrintSingleWrap" style="display: none; margin-bottom: 12px; padding: 10px; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px">
 					<label style="font-size: 0.76rem; font-weight: 700; color: #0369a1; display: block; margin-bottom: 5px">
-						Select Party for Single-Party Print
+						Search &amp; Select Single Party
 					</label>
 					<input
 						type="text"
-						id="ageingPrintPartySearch"
+						id="ageingPrintPartyInput"
+						list="ageingPrintPartyDatalist"
 						class="form-control"
-						style="margin-bottom: 6px; font-size: 0.82rem"
-						placeholder="Search party name or area..."
-						oninput="populateAgeingPrintPartySelect()"
+						style="font-weight: 700; font-size: 0.84rem"
+						placeholder="Type party name or area to search &amp; select..."
+						onfocus="this.select()"
 					/>
-					<select id="ageingPrintPartySelect" class="form-control" style="font-weight: 700; font-size: 0.84rem"></select>
+					<datalist id="ageingPrintPartyDatalist"></datalist>
 				</div>
 
 				<div style="margin-bottom: 12px">
@@ -16066,6 +16132,7 @@
 				(window.__ERP_BRAND_CONFIG__ && window.__ERP_BRAND_CONFIG__.defaultBrand) || "MADHAV";
 			let activeCategory = "ALL";
 			let activeArea = "ALL";
+			const selectedOpenAreas = new Set();
 			let isAdminLoggedIn = false;
 			let isCloudLive = false;
 			let state = {
@@ -17177,6 +17244,7 @@
 
 				activeCategory = "ALL";
 				activeArea = "ALL";
+				selectedOpenAreas.clear();
 				if (typeof _smsGatewayStateCache !== "undefined") _smsGatewayStateCache = null;
 				if (typeof chatUnreadCount !== "undefined") chatUnreadCount = 0;
 				if (typeof updateChatBadgeUI === "function") updateChatBadgeUI();
@@ -20353,17 +20421,107 @@
 			// ==================== OPEN PORTAL: OUTSTANDING DUES ====================
 			let activeOpenDueView = "CARDS";
 			const expandedBillAgeingIds = new Set();
+			let lastOpenAreaMap = {};
+			let ageingPrintPartyLabelToId = new Map();
+
+			function matchesSelectedOpenArea(p) {
+				if (selectedOpenAreas.size === 0) return true;
+				return selectedOpenAreas.has((p.area || "Nagpur").trim());
+			}
+
+			function getSelectedOpenAreaLabel() {
+				if (selectedOpenAreas.size === 0) return "All Areas";
+				return Array.from(selectedOpenAreas).sort().join(", ");
+			}
+
+			function toggleOpenAreaPopover(ev) {
+				if (ev) ev.stopPropagation();
+				const pop = document.getElementById("openAreaPopover");
+				if (!pop) return;
+				const isOpen = pop.style.display === "block";
+				pop.style.display = isOpen ? "none" : "block";
+				if (!isOpen) {
+					renderOpenAreaCheckList();
+					const inp = document.getElementById("openAreaSearchInput");
+					if (inp) setTimeout(() => inp.focus(), 30);
+				}
+			}
+
+			document.addEventListener("click", (e) => {
+				const pop = document.getElementById("openAreaPopover");
+				const wrap = document.getElementById("openAreaPickerWrap");
+				if (pop && pop.style.display === "block" && wrap && !wrap.contains(e.target)) {
+					pop.style.display = "none";
+				}
+			});
+
+			function renderOpenAreaCheckList() {
+				const listEl = document.getElementById("openAreaCheckList");
+				if (!listEl) return;
+				const q = (document.getElementById("openAreaSearchInput")?.value || "").toLowerCase().trim();
+				const areas = Object.keys(lastOpenAreaMap).sort().filter((a) => !q || a.toLowerCase().includes(q));
+				if (areas.length === 0) {
+					listEl.innerHTML = `<div style="padding:10px;text-align:center;font-size:0.78rem;color:var(--muted);">No matching areas</div>`;
+					return;
+				}
+				listEl.innerHTML = areas
+					.map((area) => {
+						const checked = selectedOpenAreas.has(area) ? "checked" : "";
+						const safeArea = escapeHtml(area).replace(/'/g, "\\'");
+						return `
+							<label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;font-size:0.8rem;background:${checked ? "#f0fdfa" : "transparent"};">
+								<span style="display:flex;align-items:center;gap:6px;font-weight:${checked ? "700" : "500"};">
+									<input type="checkbox" ${checked} onchange="toggleOpenAreaSelection('${safeArea}')" />
+									<span>📍 ${escapeHtml(area)}</span>
+								</span>
+								<span style="font-size:0.72rem;color:var(--muted);font-weight:700;">(${lastOpenAreaMap[area]})</span>
+							</label>
+						`;
+					})
+					.join("");
+			}
+
+			function toggleOpenAreaSelection(area) {
+				if (selectedOpenAreas.has(area)) selectedOpenAreas.delete(area);
+				else selectedOpenAreas.add(area);
+				activeArea = selectedOpenAreas.size === 1 ? Array.from(selectedOpenAreas)[0] : "ALL";
+				renderOpenDealers();
+				renderOpenAreaCheckList();
+			}
+
+			function clearOpenSelectedAreas() {
+				selectedOpenAreas.clear();
+				activeArea = "ALL";
+				const inp = document.getElementById("openAreaSearchInput");
+				if (inp) inp.value = "";
+				renderOpenDealers();
+				renderOpenAreaCheckList();
+			}
 
 			function setOpenDueView(viewMode) {
 				activeOpenDueView = viewMode === "TABLE" ? "TABLE" : "CARDS";
 				const cardsBtn = document.getElementById("openViewCardsBtn");
 				const tableBtn = document.getElementById("openViewTableBtn");
+				const expandBtn = document.getElementById("openAgeingExpandAllBtn");
 				const csvBtn = document.getElementById("openAgeingCsvBtn");
 				const printBtn = document.getElementById("openAgeingPrintBtn");
 				if (cardsBtn) cardsBtn.className = activeOpenDueView === "CARDS" ? "btn btn-sm btn-primary" : "btn btn-sm btn-outline";
 				if (tableBtn) tableBtn.className = activeOpenDueView === "TABLE" ? "btn btn-sm btn-primary" : "btn btn-sm btn-outline";
+				if (expandBtn) expandBtn.style.display = activeOpenDueView === "TABLE" ? "inline-flex" : "none";
 				if (csvBtn) csvBtn.style.display = activeOpenDueView === "TABLE" ? "inline-flex" : "none";
 				if (printBtn) printBtn.style.display = activeOpenDueView === "TABLE" ? "inline-flex" : "none";
+				renderOpenDealers();
+			}
+
+			function toggleAllOpenBillAgeing() {
+				const { filtered } = getFilteredOpenDealersList();
+				const expandable = filtered.filter((p) => (p.unpaidBills || []).length > 0);
+				const allExpanded = expandable.length > 0 && expandable.every((p) => expandedBillAgeingIds.has(p.id));
+				if (allExpanded) {
+					expandable.forEach((p) => expandedBillAgeingIds.delete(p.id));
+				} else {
+					expandable.forEach((p) => expandedBillAgeingIds.add(p.id));
+				}
 				renderOpenDealers();
 			}
 
@@ -20418,7 +20576,7 @@
 				const sortMode = document.getElementById("openDealerSort")?.value || "OLDEST";
 
 				const filtered = parties.filter((p) => {
-					if (activeArea !== "ALL" && (p.area || "").trim() !== activeArea) return false;
+					if (!matchesSelectedOpenArea(p)) return false;
 					if (!matchesOutstandingRule(p, filterMode)) return false;
 					if (q) {
 						const matchText =
@@ -20492,8 +20650,8 @@
 				const { filtered } = getFilteredOpenDealersList();
 				const lbl = document.getElementById("ageingPrintAllLabel");
 				if (lbl) lbl.textContent = `📋 All Filtered Parties (${filtered.length})`;
-				const searchEl = document.getElementById("ageingPrintPartySearch");
-				if (searchEl) searchEl.value = "";
+				const inp = document.getElementById("ageingPrintPartyInput");
+				if (inp) inp.value = "";
 				populateAgeingPrintPartySelect();
 				toggleAgeingPrintScopeUI();
 				toggleAgeingPrintPatternUI();
@@ -20504,6 +20662,10 @@
 				const scope = document.querySelector('input[name="ageingPrintScope"]:checked')?.value || "ALL";
 				const wrap = document.getElementById("ageingPrintSingleWrap");
 				if (wrap) wrap.style.display = scope === "SINGLE" ? "block" : "none";
+				if (scope === "SINGLE") {
+					const inp = document.getElementById("ageingPrintPartyInput");
+					if (inp) setTimeout(() => inp.focus(), 40);
+				}
 			}
 
 			function toggleAgeingPrintPatternUI() {
@@ -20513,20 +20675,16 @@
 			}
 
 			function populateAgeingPrintPartySelect() {
-				const sel = document.getElementById("ageingPrintPartySelect");
-				if (!sel) return;
-				const q = (document.getElementById("ageingPrintPartySearch")?.value || "").toLowerCase().trim();
-				const allParties = getComputedParties()
-					.filter((p) => {
-						if (!q) return true;
-						return (p.name || "").toLowerCase().includes(q) || (p.area || "").toLowerCase().includes(q);
+				const dl = document.getElementById("ageingPrintPartyDatalist");
+				if (!dl) return;
+				ageingPrintPartyLabelToId = new Map();
+				const allParties = getComputedParties().sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+				dl.innerHTML = allParties
+					.map((p) => {
+						const lbl = `${p.name} (${p.area || "Nagpur"}) — ${fmtINR(p.netBalance)}`;
+						ageingPrintPartyLabelToId.set(lbl.toLowerCase(), p.id);
+						return `<option value="${escapeHtml(lbl)}"></option>`;
 					})
-					.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-				sel.innerHTML = allParties
-					.map(
-						(p) =>
-							`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.area || "Nagpur")}) — ${fmtINR(p.netBalance)}</option>`,
-					)
 					.join("");
 			}
 
@@ -20536,10 +20694,18 @@
 				const orientation = document.getElementById("ageingPrintOrientation")?.value || "landscape";
 				let targetList = [];
 				if (scope === "SINGLE") {
-					const selId = document.getElementById("ageingPrintPartySelect")?.value;
-					const found = getComputedParties().find((p) => p.id === selId);
+					const rawVal = (document.getElementById("ageingPrintPartyInput")?.value || "").trim().toLowerCase();
+					const allParties = getComputedParties();
+					let found = null;
+					if (rawVal && ageingPrintPartyLabelToId.has(rawVal)) {
+						const id = ageingPrintPartyLabelToId.get(rawVal);
+						found = allParties.find((p) => p.id === id);
+					} else if (rawVal) {
+						found = allParties.find((p) => (p.name || "").toLowerCase() === rawVal) ||
+							allParties.find((p) => (p.name || "").toLowerCase().includes(rawVal));
+					}
 					if (!found) {
-						alert("Please select a party to print.");
+						alert("Please select a valid party from the search box.");
 						return;
 					}
 					targetList = [found];
@@ -20662,7 +20828,7 @@
 				const w = window.open("", "_blank");
 				if (!w) return;
 				closeModal("ageingPrintOptionsModal");
-				const scopeLabel = scope === "SINGLE" ? `Single Party: ${escapeHtml(targetList[0].name)}` : `Area: ${escapeHtml(activeArea)} | Parties: ${targetList.length}`;
+				const scopeLabel = scope === "SINGLE" ? `Single Party: ${escapeHtml(targetList[0].name)}` : `Area: ${escapeHtml(getSelectedOpenAreaLabel())} | Parties: ${targetList.length}`;
 				w.document.write(`<!DOCTYPE html><html><head><title>Ageing Print - ${coName}</title>
 					<style>@page{size:A4 ${orientation};margin:10mm}body{font-family:Arial,sans-serif;font-size:11.5px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #cbd5e1;padding:5px 7px;text-align:left}th{background:#f1f5f9}.r{text-align:right}.c{text-align:center}</style>
 					</head><body>
@@ -20680,10 +20846,7 @@
 				if (duePill) duePill.textContent = "Total Due: " + fmtINR(totalDue);
 
 				const filterEl = document.getElementById("openDueFilter");
-				const areaParties =
-					activeArea === "ALL"
-						? parties
-						: parties.filter((p) => (p.area || "").trim() === activeArea);
+				const areaParties = parties.filter((p) => matchesSelectedOpenArea(p));
 
 				// Update filter option labels with live counts for the selected area
 				if (filterEl) {
@@ -20753,23 +20916,47 @@
 						.join("");
 				}
 
-				// Area chips
+				// Area chips & multi-select picker
 				const areaMap = {};
 				parties.forEach((p) => {
 					const a = (p.area || "Nagpur").trim();
 					areaMap[a] = (areaMap[a] || 0) + 1;
 				});
+				lastOpenAreaMap = areaMap;
 
-				const areaSelect = document.getElementById("openAreaSelect");
-				if (areaSelect) {
-					let areaOptions = `<option value="ALL" ${activeArea === "ALL" ? "selected" : ""}>📍 All Areas (${parties.length} Dealers)</option>`;
-					Object.keys(areaMap)
+				const areaBtn = document.getElementById("openAreaPickerBtn");
+				const areaClearBtn = document.getElementById("openAreaClearBtn");
+				const areaChips = document.getElementById("openAreaChips");
+				if (areaBtn) {
+					const btnLabel =
+						selectedOpenAreas.size === 0
+							? `📍 All Areas (${parties.length})`
+							: selectedOpenAreas.size === 1
+								? `📍 ${Array.from(selectedOpenAreas)[0]} (${areaParties.length})`
+								: `📍 ${selectedOpenAreas.size} Areas (${areaParties.length})`;
+					areaBtn.innerHTML = `<span>${escapeHtml(btnLabel)}</span><span style="font-size:0.7rem;color:var(--muted)">▼</span>`;
+				}
+				if (areaClearBtn) {
+					areaClearBtn.style.display = selectedOpenAreas.size > 0 ? "inline-flex" : "none";
+				}
+				if (areaChips) {
+					areaChips.innerHTML = Array.from(selectedOpenAreas)
 						.sort()
-						.forEach((area) => {
-							const isSel = activeArea === area ? "selected" : "";
-							areaOptions += `<option value="${area}" ${isSel}>📍 ${area} (${areaMap[area]})</option>`;
-						});
-					areaSelect.innerHTML = areaOptions;
+						.map((a) => {
+							const safeA = escapeHtml(a).replace(/'/g, "\\'");
+							return `<span style="display:inline-flex;align-items:center;gap:4px;background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4;padding:2px 8px;border-radius:999px;font-size:0.74rem;font-weight:700;">
+								📍 ${escapeHtml(a)}
+								<button type="button" onclick="toggleOpenAreaSelection('${safeA}')" style="border:none;background:transparent;color:#0f766e;font-weight:800;cursor:pointer;padding:0;line-height:1;">×</button>
+							</span>`;
+						})
+						.join("");
+				}
+
+				const expandAllBtn = document.getElementById("openAgeingExpandAllBtn");
+				if (expandAllBtn && activeOpenDueView === "TABLE") {
+					const expandable = filtered.filter((p) => (p.unpaidBills || []).length > 0);
+					const allExp = expandable.length > 0 && expandable.every((p) => expandedBillAgeingIds.has(p.id));
+					expandAllBtn.textContent = allExp ? "⊟ Collapse All" : "⊞ Expand All";
 				}
 
 				const container = document.getElementById("openDealerCards");
@@ -21018,14 +21205,17 @@
 			}
 
 			function setOpenAreaDropdown(area) {
-				activeArea = area;
-				renderOpenDealers();
+				setOpenArea(area);
 			}
 
 			function setOpenArea(area) {
-				activeArea = area;
-				const areaSelect = document.getElementById("openAreaSelect");
-				if (areaSelect) areaSelect.value = area;
+				selectedOpenAreas.clear();
+				if (area && area !== "ALL") {
+					selectedOpenAreas.add(area);
+					activeArea = area;
+				} else {
+					activeArea = "ALL";
+				}
 				renderOpenDealers();
 			}
 
@@ -47636,7 +47826,7 @@ Thank you for your business!`;
 				if (dateGroup) dateGroup.style.display = hideDates ? "none" : "flex";
 				if (stockWrap) stockWrap.style.display = activeReportType === "stock" ? "block" : "none";
 				if (partyGroup) partyGroup.style.display = isPartyReport ? "flex" : "none";
-				if (expandWrap) expandWrap.style.display = activeReportType === "party-sale" ? "block" : "none";
+				if (expandWrap) expandWrap.style.display = activeReportType === "party-sale" || activeReportType === "ageing" ? "block" : "none";
 				renderActiveReport();
 			}
 
@@ -47656,6 +47846,14 @@ Thank you for your business!`;
 			}
 
 			function toggleAllPartyReportDetails() {
+				if (activeReportType === "ageing") {
+					const expandable = lastReportAgeingExpandableIds || [];
+					const allExp = expandable.length > 0 && expandable.every((id) => expandedBillAgeingIds.has(id));
+					if (allExp) expandable.forEach((id) => expandedBillAgeingIds.delete(id));
+					else expandable.forEach((id) => expandedBillAgeingIds.add(id));
+					renderActiveReport();
+					return;
+				}
 				const allExpanded =
 					visiblePartyReportKeys.length > 0 &&
 					visiblePartyReportKeys.every((k) => expandedPartyReportKeys.has(k));
@@ -48498,6 +48696,8 @@ Thank you for your business!`;
 							return true;
 						})
 						.sort((a, b) => (b.pendingDays || 0) - (a.pendingDays || 0) || (b.netBalance || 0) - (a.netBalance || 0));
+
+					window.lastReportAgeingExpandableIds = list.filter((p) => (p.unpaidBills || []).length > 0).map((p) => p.id);
 
 					let tot0 = 0, tot31 = 0, tot61 = 0, tot90 = 0, totChq = 0, totDue = 0, dueCnt = 0;
 					lastReportExportRows = list.map((p) => {
