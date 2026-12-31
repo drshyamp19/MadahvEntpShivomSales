@@ -20554,9 +20554,9 @@
 				if (rule === "AMT_10K") return bal > 10000;
 				if (rule === "AMT_20K") return bal > 20000;
 				if (rule === "AMT_25K") return bal > 25000;
-				if (rule === "NOPAY_30") return bal > 10 && noPay >= 30;
-				if (rule === "NOPAY_60") return bal > 10 && noPay >= 60;
-				if (rule === "NOPAY_90") return bal > 10 && noPay >= 90;
+				if (rule === "NOPAY_30") return bal > 10 && days >= 30 && noPay >= 30;
+				if (rule === "NOPAY_60") return bal > 10 && days >= 30 && noPay >= 60;
+				if (rule === "NOPAY_90") return bal > 10 && days >= 30 && noPay >= 90;
 				if (rule === "OVER_LIMIT") return bal > 0 && Boolean(p.isOverCreditLimit);
 				if (rule === "Red") return bal > 0 && bucket === "90+";
 				if (rule === "Orange") return bal > 0 && bucket === "61-90";
