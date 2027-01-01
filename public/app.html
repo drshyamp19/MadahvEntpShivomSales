@@ -5704,6 +5704,7 @@
 								>
 									<option value="ALL">All Items</option>
 									<option value="ACTIVE">Active Only (No Hidden)</option>
+									<option value="ACTIVE_AND_STOCKED_HIDDEN">Active + Hidden with Stock (&gt;0)</option>
 									<option value="AVAILABLE">Available Only (&gt;0)</option>
 									<option value="DEFECTIVE">Defective &gt; 0</option>
 									<option value="LOW">Low Stock Alert</option>
@@ -22609,11 +22610,12 @@
 				}
 			}
 
-			function getFilteredSortedStockList() {
+			function getFilteredSortedStockList(includeStockedHidden = false) {
 				const q = (document.getElementById("stockSearch")?.value || "").toLowerCase().trim();
 				const filter = document.getElementById("stockFilter")?.value || "ALL";
 				const groupFilter = document.getElementById("stockGroupFilter")?.value || "ALL";
 				const computed = getComputedStock();
+				const hasGodownStock = (p) => Number(p.physical || 0) > 0 || Number(p.defectiveInGodown || 0) > 0;
 				const filtered = computed.filter((p) => {
 					const matchText =
 						!q ||
@@ -22623,7 +22625,8 @@
 						(p.hsn || "").toLowerCase().includes(q);
 					if (!matchText) return false;
 					if (groupFilter !== "ALL" && (p.group || "").trim() !== groupFilter) return false;
-					if (filter === "ACTIVE") return p.hideFromSales !== true;
+					if (filter === "ACTIVE_AND_STOCKED_HIDDEN") return p.hideFromSales !== true || hasGodownStock(p);
+					if (filter === "ACTIVE") return p.hideFromSales !== true || (includeStockedHidden && hasGodownStock(p));
 					if (filter === "AVAILABLE") return p.available > 0;
 					if (filter === "DEFECTIVE") return Number(p.defectiveInGodown || 0) > 0;
 					if (filter === "LOW") return p.available <= p.lowStockLimit;
@@ -22786,19 +22789,31 @@
 				}
 			}
 
+			function updateStockPrintItemCount() {
+				const includeStockedHidden = Boolean(document.getElementById("stockPrintIncludeHiddenStock")?.checked);
+				const list = getFilteredSortedStockList(includeStockedHidden);
+				const countEl = document.getElementById("stockPrintItemCount");
+				if (countEl) countEl.textContent = String(list.length);
+				return list;
+			}
+
 			function openStockPrintOptionsModal() {
-				const list = getFilteredSortedStockList();
+				const cb = document.getElementById("stockPrintIncludeHiddenStock");
+				const filter = document.getElementById("stockFilter")?.value || "ALL";
+				if (cb && filter === "ACTIVE_AND_STOCKED_HIDDEN") {
+					cb.checked = true;
+				}
+				const list = updateStockPrintItemCount();
 				if (list.length === 0) {
 					showToast("⚠️ No stock items match the current filter to print.");
 					return;
 				}
-				const countEl = document.getElementById("stockPrintItemCount");
-				if (countEl) countEl.textContent = String(list.length);
 				openModal("stockPrintOptionsModal");
 			}
 
 			function printFilteredStockRegister(mode = "full") {
-				const list = getFilteredSortedStockList();
+				const includeStockedHidden = Boolean(document.getElementById("stockPrintIncludeHiddenStock")?.checked);
+				const list = getFilteredSortedStockList(includeStockedHidden);
 				if (list.length === 0) {
 					showToast("⚠️ No stock items match the current filter to print.");
 					return;
@@ -22834,9 +22849,13 @@
 
 				const firmTitle = activeCompany === "shivom" ? "SHIVOM SALES & SERVICES" : "MADHAV ENTERPRISES";
 				const filterSel = document.getElementById("stockFilter");
-				const filterLabel = filterSel && filterSel.options[filterSel.selectedIndex]
+				const baseFilterLabel = filterSel && filterSel.options[filterSel.selectedIndex]
 					? filterSel.options[filterSel.selectedIndex].text
 					: "All Items";
+				const filterLabel =
+					includeStockedHidden && filterSel && filterSel.value === "ACTIVE"
+						? `${baseFilterLabel} + Hidden Stock (>0)`
+						: baseFilterLabel;
 				const groupLabel = document.getElementById("stockGroupFilter")?.value || "ALL";
 				const searchQ = (document.getElementById("stockSearch")?.value || "").trim();
 				const nowStr = new Date().toLocaleString("en-IN");
@@ -22850,11 +22869,14 @@
 						const dynCells = selectedCols
 							.map((c) => `<td style="text-align:${c.align};${c.style ? c.style(p) : ""}">${c.val(p)}</td>`)
 							.join("");
+						const hiddenTag = p.hideFromSales === true
+							? ` <span style="display:inline-block;background:#e2e8f0;color:#334155;font-size:9px;font-weight:700;padding:1px 5px;border-radius:4px;vertical-align:middle;">HIDDEN</span>`
+							: "";
 						return `
 						<tr>
 							<td style="text-align:center;">${idx + 1}</td>
 							<td style="font-family:monospace;font-weight:700;">${escapeHtml(p.code || "-")}</td>
-							<td><strong>${escapeHtml(p.name || "")}</strong><div style="font-size:10px;color:#64748b;">${escapeHtml(p.group || "-")} | HSN: ${escapeHtml(p.hsn || "-")}</div></td>
+							<td><strong>${escapeHtml(p.name || "")}</strong>${hiddenTag}<div style="font-size:10px;color:#64748b;">${escapeHtml(p.group || "-")} | HSN: ${escapeHtml(p.hsn || "-")}</div></td>
 							${dynCells}
 						</tr>
 					`;
@@ -54754,6 +54776,10 @@ Thank you for your business!`;
 					<button type="button" class="btn btn-sm" style="background: #f1f5f9; color: #334155;" onclick="closeModal('stockPrintOptionsModal')">✕</button>
 				</div>
 				<div class="modal-body" style="padding: 16px;">
+					<label style="display: flex; align-items: center; gap: 8px; padding: 9px 10px; margin-bottom: 12px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; font-size: 0.82rem; font-weight: 700; color: #92400e; cursor: pointer;">
+						<input type="checkbox" id="stockPrintIncludeHiddenStock" onchange="updateStockPrintItemCount()" />
+						<span>Include Hidden items with Physical / Defective stock (&gt; 0)</span>
+					</label>
 					<div style="display: grid; gap: 10px; margin-bottom: 16px;">
 						<button type="button" class="btn btn-primary" style="justify-content: center; padding: 11px; font-weight: 700;" onclick="printFilteredStockRegister('simple')">
 							📦 Simple Print (Physical + Defective Only)
