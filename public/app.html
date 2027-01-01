@@ -16462,7 +16462,12 @@
 
 				const bankDep = document.getElementById("bankDepAccount");
 				if (bankDep) {
-					const cashDepAccs = isMadhav ? coAccs.filter((a) => a.id !== "MADHAV_QR") : coAccs;
+					const madhavIobAcc = !isMadhav
+						? COMPANY_BANK_ACCOUNTS.find((a) => a.id === "IOB")
+						: null;
+					const cashDepAccs = isMadhav
+						? coAccs.filter((a) => a.id !== "MADHAV_QR")
+						: [...coAccs, ...(madhavIobAcc ? [madhavIobAcc] : [])];
 					bankDep.innerHTML = cashDepAccs
 						.map((a) => `<option value="${a.id}">${a.name}</option>`)
 						.join("");
