@@ -16421,6 +16421,7 @@
 
 			function getAccShortName(accId) {
 				const normId = normalizeBankAccountId(accId, activeCompany);
+				if (normId === "SHIVOM_CASH" || accId === "SHIVOM_CASH") return "⚡ Shivom Cash";
 				const found =
 					COMPANY_BANK_ACCOUNTS.find((a) => a.id === normId) ||
 					COMPANY_BANK_ACCOUNTS.find((a) => a.id === accId);
@@ -30832,6 +30833,36 @@ Thank you!`;
 				openModal("bankDepositModal");
 			}
 
+			async function syncShivomDepositToMadhavIob(record, isDelete = false) {
+				if (activeCompany !== "SHIVOM" || !record || !record.id) return;
+				const linkedContraId = "CT_SHIVOM_" + record.id;
+				try {
+					if (isDelete || record.depositAccount !== "IOB") {
+						await apiFetch(
+							`/api/records/${encodeURIComponent("contraEntries")}/${encodeURIComponent(linkedContraId)}?co=MADHAV`,
+							{ method: "DELETE" },
+						);
+						return;
+					}
+					const madhavContra = {
+						id: linkedContraId,
+						date: record.date,
+						fromAccount: "SHIVOM_CASH",
+						toAccount: "IOB",
+						amount: record.amount,
+						refNo: record.challanNo || record.id,
+						notes: `Cash Received from Shivom (${record.cashSource || "PRASHIK"})`,
+						createdBy: record.depositedBy || "OWNER",
+					};
+					await apiFetch(`/api/records/${encodeURIComponent("contraEntries")}?co=MADHAV`, {
+						method: "POST",
+						body: JSON.stringify(madhavContra),
+					});
+				} catch (err) {
+					console.warn("Cross-company Madhav IOB sync failed:", err);
+				}
+			}
+
 			async function deleteBankDepositEntry(depId) {
 				if (!isAdminLoggedIn) {
 					alert("Only Owner Admin can delete bank deposits.");
@@ -30843,6 +30874,9 @@ Thank you!`;
 					return;
 				}
 				await deleteRecord("bankDeposits", depId);
+				if (activeCompany === "SHIVOM" && dep.depositAccount === "IOB") {
+					await syncShivomDepositToMadhavIob(dep, true);
+				}
 				showToast("🗑️ Bank Deposit moved to Recycle Bin.");
 				renderStaffCashTab();
 				if (typeof renderCashBankBook === "function") renderCashBankBook();
@@ -30924,6 +30958,12 @@ Thank you!`;
 
 					if (!state.bankDeposits) state.bankDeposits = [];
 					await saveRecord("bankDeposits", record);
+					if (
+						activeCompany === "SHIVOM" &&
+						(record.depositAccount === "IOB" || (existingDep && existingDep.depositAccount === "IOB"))
+					) {
+						await syncShivomDepositToMadhavIob(record, record.depositAccount !== "IOB");
+					}
 					if (!existingDep) {
 						const remainingCashInHand = Math.max(0, sourceInHand - amt);
 						if (typeof notifyBankDepositBot === "function") {
