@@ -1257,22 +1257,25 @@ export default {
 					result = await getLedgerStub(co).getPublicDocument(co, viewType, id, null, null);
 				}
 
-				if (result && result.found && (result.order || result.collection || result.creditNote)) {
+				if (result && result.found && (result.order || result.collection || result.creditNote || result.replacement)) {
 					const ord = result.order;
 					const col = result.collection;
 					const cn = result.creditNote;
+					const rep = result.replacement;
 					const docNo = ord
 						? asText(ord.memoNo || ord.orderNo || ord.id || id, id)
 						: cn
 							? asText(cn.cnNo || cn.id || id, id)
-							: asText(col?.receiptNo || col?.id || id, id);
-					const docDate = asText(ord?.date || cn?.date || col?.date || "-", "-");
+							: rep
+								? asText(rep.repNo || rep.id || id, id)
+								: asText(col?.receiptNo || col?.id || id, id);
+					const docDate = asText(ord?.date || cn?.date || rep?.date || col?.date || "-", "-");
 					const partyName = asText(
-						result.party?.name || ord?.partyName || cn?.partyName || col?.partyName || "Customer",
+						result.party?.name || ord?.partyName || cn?.partyName || rep?.partyName || col?.partyName || "Customer",
 						"Customer",
 					);
 					let amountVal = Number(
-						ord?.roundedGrandTotal || ord?.grandTotal || ord?.totalAmt || cn?.totalCreditAmt || col?.amount || 0,
+						ord?.roundedGrandTotal || ord?.grandTotal || ord?.totalAmt || cn?.totalCreditAmt || rep?.rateDiffTotal || col?.amount || 0,
 					);
 					if (ord && Array.isArray(ord.items) && ord.items.length > 0 && !ord.roundedGrandTotal && !ord.grandTotal) {
 						const hasDispatch =
@@ -1287,14 +1290,26 @@ export default {
 						}
 						if (sum > 0) amountVal = sum;
 					}
-					const formattedAmt = `₹${amountVal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+					const formattedAmt = rep && amountVal === 0
+						? `1-to-1 Exchange (${Number(rep.qty || 0)} pcs) • ₹0.00`
+						: `₹${amountVal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 					const docStatus = cn
 						? asText(cn.returnCondition ? `Verified (${cn.returnCondition})` : "Verified", "Verified")
-						: asText(ord?.status || col?.status || "Verified", "Verified");
-					const docTitle = cn ? "Verified Official Credit Note" : "Verified Official Bill";
-					const badgeText = cn ? "VERIFIED OFFICIAL CREDIT NOTE" : "VERIFIED OFFICIAL BILL";
-					const dateLabel = cn ? "Credit Note Date" : "Bill Date";
-					const amountLabel = cn ? "Credit Amount" : "Bill Amount";
+						: rep
+							? asText(rep.status || "Approved", "Approved")
+							: asText(ord?.status || col?.status || "Verified", "Verified");
+					const docTitle = cn
+						? "Verified Official Credit Note"
+						: rep
+							? "Verified Replacement Slip"
+							: "Verified Official Bill";
+					const badgeText = cn
+						? "VERIFIED OFFICIAL CREDIT NOTE"
+						: rep
+							? "VERIFIED REPLACEMENT SLIP"
+							: "VERIFIED OFFICIAL BILL";
+					const dateLabel = cn ? "Credit Note Date" : rep ? "Slip Date" : "Bill Date";
+					const amountLabel = cn ? "Credit Amount" : rep ? "Exchange / Diff" : "Bill Amount";
 
 					const html = `<!doctype html>
 <html lang="en">
