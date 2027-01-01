@@ -16883,13 +16883,37 @@
 				const dropdown = document.getElementById(dropdownId);
 				if (!input || !dropdown) return;
 
+				let touchStartX = 0;
+				let touchStartY = 0;
+				let isTouchScrolling = false;
+				let isInteractingWithDropdown = false;
+				let blurTimer = null;
+
+				function selectAutocompleteValue(val) {
+					input.value = val;
+					dropdown.style.display = "none";
+					isInteractingWithDropdown = false;
+					if (onSelect) onSelect(val);
+				}
+
+				function getMatchScore(item, query) {
+					const name = String(item.name || "").trim().toLowerCase();
+					const code = String(item.code || "").trim().toLowerCase();
+					if (name === query || (code && code === query)) return 0;
+					if (name.startsWith(query) || (code && code.startsWith(query))) return 1;
+					const nameWords = name.split(/[\s&.,/-]+/).filter(Boolean);
+					if (nameWords.some((w) => w.startsWith(query))) return 2;
+					if (name.includes(query) || (code && code.includes(query))) return 3;
+					return 4;
+				}
+
 				function renderMatches(q) {
 					const query = (q || "").trim().toLowerCase();
 					const allItems = getItems() || [];
 					let matches = [];
 
 					if (!query) {
-						matches = allItems.slice(0, 15);
+						matches = allItems.slice(0, 25);
 					} else {
 						const tokens = query.split(/\s+/).filter(Boolean);
 						matches = allItems
@@ -16913,7 +16937,8 @@
 											hayWords.some((w) => w.length >= 4 && (w.startsWith(t) || t.startsWith(w)))),
 								);
 							})
-							.slice(0, 20);
+							.sort((a, b) => getMatchScore(a, query) - getMatchScore(b, query))
+							.slice(0, 30);
 					}
 
 					if (matches.length === 0) {
@@ -16928,11 +16953,16 @@
 
 				input.addEventListener("focus", () => {
 					if (input.readOnly) return;
+					if (blurTimer) {
+						clearTimeout(blurTimer);
+						blurTimer = null;
+					}
+					isInteractingWithDropdown = false;
 					renderMatches(input.value);
 					if (window.innerWidth < 768) {
 						setTimeout(() => {
-							input.scrollIntoView({ behavior: "smooth", block: "center" });
-						}, 300);
+							input.scrollIntoView({ behavior: "smooth", block: "nearest" });
+						}, 250);
 					}
 				});
 				input.addEventListener("input", () => {
@@ -16947,25 +16977,58 @@
 				dropdown.addEventListener(
 					"touchstart",
 					(e) => {
-						const row = e.target.closest("[data-item-name]");
-						if (row) {
-							e.preventDefault();
-							const val = row.getAttribute("data-item-name");
-							input.value = val;
-							dropdown.style.display = "none";
-							if (onSelect) onSelect(val);
+						isInteractingWithDropdown = true;
+						if (blurTimer) {
+							clearTimeout(blurTimer);
+							blurTimer = null;
 						}
+						const t = e.touches && e.touches[0];
+						touchStartX = t ? t.clientX : 0;
+						touchStartY = t ? t.clientY : 0;
+						isTouchScrolling = false;
+					},
+					{ passive: true },
+				);
+
+				dropdown.addEventListener(
+					"touchmove",
+					(e) => {
+						const t = e.touches && e.touches[0];
+						if (!t) return;
+						if (Math.abs(t.clientX - touchStartX) > 8 || Math.abs(t.clientY - touchStartY) > 8) {
+							isTouchScrolling = true;
+						}
+					},
+					{ passive: true },
+				);
+
+				dropdown.addEventListener(
+					"touchend",
+					(e) => {
+						if (!isTouchScrolling) {
+							const row = e.target.closest("[data-item-name]");
+							if (row) {
+								e.preventDefault();
+								selectAutocompleteValue(row.getAttribute("data-item-name"));
+								return;
+							}
+						}
+						setTimeout(() => {
+							isInteractingWithDropdown = false;
+						}, 250);
 					},
 					{ passive: false },
 				);
 
+				dropdown.addEventListener("touchcancel", () => {
+					isTouchScrolling = false;
+					isInteractingWithDropdown = false;
+				});
+
 				dropdown.addEventListener("click", (e) => {
 					const row = e.target.closest("[data-item-name]");
 					if (row) {
-						const val = row.getAttribute("data-item-name");
-						input.value = val;
-						dropdown.style.display = "none";
-						if (onSelect) onSelect(val);
+						selectAutocompleteValue(row.getAttribute("data-item-name"));
 					}
 				});
 
@@ -16978,10 +17041,7 @@
 						e.preventDefault();
 						const firstItem = dropdown.querySelector("[data-item-name]");
 						if (firstItem && dropdown.style.display !== "none") {
-							const val = firstItem.getAttribute("data-item-name");
-							input.value = val;
-							dropdown.style.display = "none";
-							if (onSelect) onSelect(val);
+							selectAutocompleteValue(firstItem.getAttribute("data-item-name"));
 						} else if (input.value.trim()) {
 							dropdown.style.display = "none";
 							if (onSelect) onSelect(input.value.trim());
@@ -16990,10 +17050,25 @@
 				});
 
 				input.addEventListener("blur", () => {
-					setTimeout(() => {
-						dropdown.style.display = "none";
+					if (blurTimer) clearTimeout(blurTimer);
+					blurTimer = setTimeout(() => {
+						if (!isInteractingWithDropdown) {
+							dropdown.style.display = "none";
+						}
 					}, 220);
 				});
+
+				document.addEventListener(
+					"touchstart",
+					(e) => {
+						if (dropdown.style.display === "none") return;
+						if (e.target !== input && !dropdown.contains(e.target)) {
+							isInteractingWithDropdown = false;
+							dropdown.style.display = "none";
+						}
+					},
+					{ passive: true },
+				);
 			}
 
 			function getRetailCustomerAndStaffItems() {
@@ -23516,24 +23591,39 @@
 				const rateInput = document.getElementById("ordRate");
 				if (!input) return;
 
-				const prod = findProductByName(input.value);
+				const cleanVal = input.value.trim().toLowerCase();
+				const prod = isUserSelection
+					? findProductByName(input.value)
+					: (getVisibleStockForSales() || []).find(
+							(p) =>
+								(p.name && p.name.trim().toLowerCase() === cleanVal) ||
+								(p.code && p.code.trim().toLowerCase() === cleanVal),
+						);
+
 				if (prod) {
+					const prevProdId = input.dataset.selectedProdId || "";
+					const nextProdId = String(prod.id || prod.name || "");
+					input.dataset.selectedProdId = nextProdId;
+
 					if (hint) hint.textContent = `(Available: ${prod.available} Units)`;
 					// USER DIRECTIVE: Rate must NOT be pre-filled with regular dealer rate!
-					// Leave rateInput completely blank so salesman enters agreed rate.
-					rateInput.value = "";
-					rateInput.placeholder = "Type Rate (₹)";
+					// Only clear rateInput when a different product is selected so blur doesn't wipe typed rate.
+					if (rateInput && prevProdId !== nextProdId) {
+						rateInput.value = "";
+						rateInput.placeholder = "Type Rate (₹)";
+					}
 					// ONLY move focus if this was an explicit user selection from the dropdown or Enter key!
 					// NEVER steal focus while user is simply typing in the product field!
 					if (isUserSelection && rateInput) {
 						setTimeout(() => {
 							rateInput.focus();
 							if (window.innerWidth < 768) {
-								rateInput.scrollIntoView({ behavior: "smooth", block: "center" });
+								rateInput.scrollIntoView({ behavior: "smooth", block: "nearest" });
 							}
 						}, 80);
 					}
 				} else {
+					input.dataset.selectedProdId = "";
 					if (hint) hint.textContent = "";
 				}
 			}
