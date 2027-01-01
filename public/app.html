@@ -16841,6 +16841,35 @@
 					},
 				});
 
+				// 7. Direct Defective Stock Product Autocomplete
+				setupAutocomplete({
+					inputId: "ddProductSearchInput",
+					dropdownId: "ddProductSuggestions",
+					getItems: () =>
+						getComputedStock()
+							.slice()
+							.sort((a, b) => (a.name || "").localeCompare(b.name || "")),
+					renderItem: (prod) => renderDirectDefectiveProductItem(prod),
+					onEmpty: (q) =>
+						`<div style="padding:12px;text-align:center;color:#64748b;font-size:0.85rem;background:#ffffff;">No product found matching "<strong>${escapeHtml(q)}</strong>"</div>`,
+					onSelect: (val) => {
+						handleDirectDefectiveProdSelected(val);
+					},
+				});
+
+				const ddProdSearchEl = document.getElementById("ddProductSearchInput");
+				if (ddProdSearchEl) {
+					ddProdSearchEl.addEventListener("input", () => {
+						const hiddenEl = document.getElementById("ddProductSelect");
+						const metaEl = document.getElementById("ddSelectedProdMeta");
+						if (hiddenEl) hiddenEl.value = "";
+						if (metaEl) {
+							metaEl.style.display = "none";
+							metaEl.textContent = "";
+						}
+					});
+				}
+
 				const editAddProdInpEl = document.getElementById("editAddProdInput");
 				if (editAddProdInpEl) {
 					editAddProdInpEl.addEventListener("blur", () => {
@@ -22775,26 +22804,64 @@
 				printHtmlInPopupOrFrame(htmlDoc, `${firmTitle}_Stock_Register`);
 			}
 
+			function renderDirectDefectiveProductItem(p) {
+				const phys = Number(p.physical || 0);
+				const defQty = Number(p.defectiveInGodown || 0);
+				return `
+        <div class="custom-autocomplete-item" data-item-name="${escapeHtml(p.name || "")}">
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:700;color:#0f172a;font-size:0.9rem;">${escapeHtml(p.name || "")}</div>
+            <div style="font-size:0.74rem;color:#64748b;margin-top:2px;">Code: <strong>${escapeHtml(p.code || "-")}</strong></div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;display:flex;gap:4px;align-items:center;">
+            <span class="pill" style="font-size:0.7rem;font-weight:700;background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;">Phys: ${phys}</span>
+            <span class="pill" style="font-size:0.7rem;font-weight:700;background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;">Def: ${defQty}</span>
+          </div>
+        </div>
+      `;
+			}
+
+			function setDirectDefectiveSelectedProduct(prod) {
+				const hiddenEl = document.getElementById("ddProductSelect");
+				const searchEl = document.getElementById("ddProductSearchInput");
+				const metaEl = document.getElementById("ddSelectedProdMeta");
+				if (!prod) {
+					if (hiddenEl) hiddenEl.value = "";
+					if (searchEl) searchEl.value = "";
+					if (metaEl) {
+						metaEl.style.display = "none";
+						metaEl.textContent = "";
+					}
+					return;
+				}
+				if (hiddenEl) hiddenEl.value = prod.id || "";
+				if (searchEl) searchEl.value = prod.name || "";
+				if (metaEl) {
+					metaEl.style.display = "block";
+					metaEl.innerHTML = `Code: <strong>${escapeHtml(prod.code || "-")}</strong> &bull; Good (Phys): <strong>${Number(prod.physical || 0)}</strong> &bull; Defective (In Godown): <strong>${Number(prod.defectiveInGodown || 0)}</strong>`;
+				}
+			}
+
+			function handleDirectDefectiveProdSelected(prodName) {
+				const query = (prodName || "").trim().toLowerCase();
+				const stockList = getComputedStock();
+				const prod =
+					stockList.find((p) => (p.name || "").trim().toLowerCase() === query) || null;
+				setDirectDefectiveSelectedProduct(prod);
+			}
+
 			function openDirectDefectiveModal(preselectProdId = "", preselectMode = "direct_add") {
 				if (!isAdminLoggedIn) {
 					alert("Only Owner Admin can add or adjust Direct Defective Stock.");
 					return;
 				}
-				const sel = document.getElementById("ddProductSelect");
-				if (sel) {
-					const stockList = getComputedStock()
-						.slice()
-						.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-					sel.innerHTML =
-						'<option value="">-- Select Product --</option>' +
-						stockList
-							.map(
-								(p) =>
-									`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name || "")} (${escapeHtml(p.code || "-")}) — Phys: ${p.physical} | Def: ${p.defectiveInGodown || 0}</option>`,
-							)
-							.join("");
-					if (preselectProdId) sel.value = preselectProdId;
-				}
+				const stockList = getComputedStock();
+				const preselected = preselectProdId
+					? stockList.find((p) => p.id === preselectProdId) || null
+					: null;
+				setDirectDefectiveSelectedProduct(preselected);
+				const suggEl = document.getElementById("ddProductSuggestions");
+				if (suggEl) suggEl.style.display = "none";
 				const modeEl = document.getElementById("ddModeSelect");
 				if (modeEl) modeEl.value = preselectMode || "direct_add";
 				const qtyEl = document.getElementById("ddQtyInput");
@@ -22805,6 +22872,9 @@
 				if (reasonEl) reasonEl.value = "";
 				updateDirectDefectiveHint();
 				openModal("directDefectiveModal");
+				if (!preselected) {
+					setTimeout(() => document.getElementById("ddProductSearchInput")?.focus(), 80);
+				}
 			}
 
 			function updateDirectDefectiveHint() {
@@ -22836,7 +22906,19 @@
 					alert("Only Owner Admin can adjust Direct Defective Stock.");
 					return;
 				}
-				const prodId = (document.getElementById("ddProductSelect")?.value || "").trim();
+				let prodId = (document.getElementById("ddProductSelect")?.value || "").trim();
+				if (!prodId) {
+					const typed = (document.getElementById("ddProductSearchInput")?.value || "").trim().toLowerCase();
+					if (typed) {
+						const exact = getComputedStock().find(
+							(p) => (p.name || "").trim().toLowerCase() === typed || (p.code || "").trim().toLowerCase() === typed,
+						);
+						if (exact) {
+							setDirectDefectiveSelectedProduct(exact);
+							prodId = exact.id;
+						}
+					}
+				}
 				const mode = document.getElementById("ddModeSelect")?.value || "direct_add";
 				const qty = Math.max(0, Number(document.getElementById("ddQtyInput")?.value || 0));
 				const dateVal = document.getElementById("ddDateInput")?.value || getLocalTodayStr();
@@ -22849,7 +22931,8 @@
 				const reason = (document.getElementById("ddReasonInput")?.value || "").trim() || defaultReason;
 
 				if (!prodId) {
-					alert("Please select a product.");
+					alert("Please select a product from the list.");
+					document.getElementById("ddProductSearchInput")?.focus();
 					return;
 				}
 				if (!qty || qty <= 0) {
@@ -54329,9 +54412,12 @@ Thank you for your business!`;
 						</select>
 					</div>
 					<div id="ddModeHint" style="font-size: 0.78rem; font-weight: 600; padding: 8px 10px; border-radius: 8px; margin-bottom: 12px;"></div>
-					<div class="form-group" style="margin-bottom: 10px;">
+					<div class="form-group custom-autocomplete-wrap" style="margin-bottom: 10px;">
 						<label>Product *</label>
-						<select id="ddProductSelect" class="form-control" required></select>
+						<input type="text" id="ddProductSearchInput" class="form-control" placeholder="Search product by name or code..." autocomplete="off" required />
+						<input type="hidden" id="ddProductSelect" value="" />
+						<div id="ddProductSuggestions" class="custom-autocomplete-dropdown" style="display: none"></div>
+						<div id="ddSelectedProdMeta" style="font-size: 0.74rem; color: #475569; margin-top: 4px; display: none;"></div>
 					</div>
 					<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
 						<div class="form-group">
