@@ -2777,6 +2777,7 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		locked?: boolean;
 		hideSent?: boolean;
 		markPhone?: string;
+		markPhones?: string[];
 		resetSent?: boolean;
 	}): Promise<{
 		message?: string;
@@ -2787,6 +2788,14 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		this.ensureSeeded("MADHAV");
 		const current = await this.getFestivalGreetingState();
 		const nextSent = patch.resetSent ? {} : { ...current.sentPhones };
+		if (Array.isArray(patch.markPhones)) {
+			for (const rawPhone of patch.markPhones) {
+				const clean = String(rawPhone || "").replace(/\D/g, "").slice(-10);
+				if (clean.length === 10 && !nextSent[clean]) {
+					nextSent[clean] = Date.now();
+				}
+			}
+		}
 		if (patch.markPhone) {
 			const clean = String(patch.markPhone).replace(/\D/g, "").slice(-10);
 			if (clean.length === 10) {

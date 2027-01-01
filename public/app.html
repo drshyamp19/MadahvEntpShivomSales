@@ -33576,9 +33576,49 @@ ${closingNote}`;
 
 			async function loadFestivalGreetingFromServer() {
 				try {
+					let legacyPhonesToUpload = [];
+					let legacyMigrated = false;
+					try {
+						legacyMigrated = localStorage.getItem("erp_festival_legacy_migrated_v1") === "1";
+						if (!legacyMigrated) {
+							const rawLocal = localStorage.getItem(FESTIVAL_SENT_STORAGE_KEY);
+							const localMap = rawLocal ? JSON.parse(rawLocal) : {};
+							if (localMap && typeof localMap === "object") {
+								for (const k of Object.keys(localMap)) {
+									if (!localMap[k]) continue;
+									if (/^\d{10}$/.test(k)) {
+										legacyPhonesToUpload.push(k);
+									} else {
+										const p = (state.parties || []).find((item) => item.id === k);
+										const ph = getFestivalValidPhone(p);
+										if (ph) legacyPhonesToUpload.push(ph);
+									}
+								}
+							}
+						}
+					} catch (_e) {}
+
 					const res = await apiFetch("/api/festival-greeting");
 					const data = await res.json().catch(() => null);
 					if (!data || !data.ok) return;
+
+					const serverSent = data.sentPhones && typeof data.sentPhones === "object" ? data.sentPhones : {};
+					const missingOnServer = [...new Set(legacyPhonesToUpload)].filter((ph) => !serverSent[ph]);
+					if (!legacyMigrated) {
+						try {
+							localStorage.setItem("erp_festival_legacy_migrated_v1", "1");
+						} catch (_e) {}
+					}
+					if (missingOnServer.length > 0) {
+						const merged = { ...serverSent };
+						const nowTs = Date.now();
+						for (const ph of missingOnServer) merged[ph] = nowTs;
+						saveFestivalSentMap(merged);
+						syncFestivalGreetingServer({ markPhones: missingOnServer });
+					} else {
+						saveFestivalSentMap(serverSent);
+					}
+
 					if (typeof data.message === "string" && data.message.trim()) {
 						try {
 							localStorage.setItem(FESTIVAL_MSG_STORAGE_KEY, data.message);
@@ -33599,9 +33639,6 @@ ${closingNote}`;
 							localStorage.setItem(FESTIVAL_HIDE_SENT_KEY, data.hideSent ? "1" : "0");
 						} catch (_e) {}
 						applyFestivalHideSentUI();
-					}
-					if (data.sentPhones && typeof data.sentPhones === "object") {
-						saveFestivalSentMap(data.sentPhones);
 					}
 					renderFestivalPartyList();
 				} catch (_e) {}

@@ -2492,6 +2492,7 @@ export default {
 					locked?: boolean;
 					hideSent?: boolean;
 					markPhone?: string;
+					markPhones?: string[];
 					resetSent?: boolean;
 				};
 				const data = await getLedgerStub("MADHAV").updateFestivalGreetingState(patch);
