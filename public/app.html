@@ -14692,18 +14692,29 @@
 					</button>
 				</div>
 
-				<div class="form-group" style="margin-bottom: 12px">
-					<label
-						for="festivalMsgInput"
-						style="
-							font-weight: 700;
-							font-size: 0.82rem;
-							color: var(--text);
-							display: block;
-							margin-bottom: 4px;
-						"
-						>Greeting Message (Editable &amp; Auto-Saved):</label
-					>
+				<div class="form-group" style="margin-bottom: 10px">
+					<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 8px;">
+						<label
+							id="festivalMsgLabel"
+							for="festivalMsgInput"
+							style="
+								font-weight: 700;
+								font-size: 0.82rem;
+								color: var(--text);
+								margin: 0;
+							"
+							>Greeting Message (Editable &amp; Auto-Saved):</label
+						>
+						<button
+							type="button"
+							id="festivalLockBtn"
+							class="btn btn-outline btn-sm"
+							style="padding: 3px 10px; font-size: 0.76rem; font-weight: 700;"
+							onclick="toggleFestivalMsgLock()"
+						>
+							🔒 Lock
+						</button>
+					</div>
 					<textarea
 						id="festivalMsgInput"
 						class="form-control"
@@ -14718,18 +14729,27 @@
 						type="text"
 						id="festivalPartySearch"
 						class="form-control"
-						style="flex: 1; min-width: 150px; padding: 6px 10px; font-size: 0.84rem"
+						style="flex: 1; min-width: 140px; padding: 6px 10px; font-size: 0.84rem"
 						placeholder="Search party or mobile..."
 						oninput="renderFestivalPartyList()"
 					/>
 					<select
 						id="festivalAreaFilter"
 						class="form-control"
-						style="width: auto; min-width: 130px; padding: 6px 10px; font-size: 0.84rem"
+						style="width: auto; min-width: 125px; padding: 6px 10px; font-size: 0.84rem"
 						onchange="renderFestivalPartyList()"
 					>
 						<option value="ALL">All Areas</option>
 					</select>
+					<button
+						type="button"
+						id="festivalHideSentBtn"
+						class="btn btn-outline btn-sm"
+						style="padding: 5px 10px; font-size: 0.78rem; font-weight: 700; white-space: nowrap;"
+						onclick="toggleFestivalHideSent()"
+					>
+						Hide Sent
+					</button>
 					<span
 						id="festivalProgressCount"
 						style="font-size: 0.8rem; font-weight: 700; color: #0f766e; white-space: nowrap"
@@ -33423,6 +33443,8 @@ ${closingNote}`;
 			// ==================== FESTIVAL GREETING SENDER ====================
 			const FESTIVAL_MSG_STORAGE_KEY = "erp_festival_msg_draft_v1";
 			const FESTIVAL_SENT_STORAGE_KEY = "erp_festival_sent_map_v1";
+			const FESTIVAL_LOCK_STORAGE_KEY = "erp_festival_msg_locked_v1";
+			const FESTIVAL_HIDE_SENT_KEY = "erp_festival_hide_sent_v1";
 			const DEFAULT_FESTIVAL_MESSAGE = [
 				"सप्रेम नमस्कार,",
 				"",
@@ -33462,6 +33484,70 @@ ${closingNote}`;
 				} catch (_e) {}
 			}
 
+			function isFestivalMsgLocked() {
+				try {
+					return localStorage.getItem(FESTIVAL_LOCK_STORAGE_KEY) === "1";
+				} catch (_e) {
+					return false;
+				}
+			}
+
+			function applyFestivalMsgLockUI() {
+				const locked = isFestivalMsgLocked();
+				const inp = document.getElementById("festivalMsgInput");
+				const lbl = document.getElementById("festivalMsgLabel");
+				const btn = document.getElementById("festivalLockBtn");
+				const listWrap = document.getElementById("festivalPartyListWrap");
+				if (inp) inp.style.display = locked ? "none" : "block";
+				if (lbl) {
+					lbl.textContent = locked
+						? "🔒 Message Locked (Hidden while sending)"
+						: "Greeting Message (Editable & Auto-Saved):";
+					lbl.style.color = locked ? "#0f766e" : "var(--text)";
+				}
+				if (btn) {
+					btn.textContent = locked ? "✏️ Edit" : "🔒 Lock";
+					btn.className = locked ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+				}
+				if (listWrap) {
+					listWrap.style.maxHeight = locked ? "420px" : "290px";
+				}
+			}
+
+			function toggleFestivalMsgLock() {
+				const next = !isFestivalMsgLocked();
+				try {
+					localStorage.setItem(FESTIVAL_LOCK_STORAGE_KEY, next ? "1" : "0");
+				} catch (_e) {}
+				applyFestivalMsgLockUI();
+			}
+
+			function isFestivalHideSent() {
+				try {
+					return localStorage.getItem(FESTIVAL_HIDE_SENT_KEY) === "1";
+				} catch (_e) {
+					return false;
+				}
+			}
+
+			function applyFestivalHideSentUI() {
+				const hidden = isFestivalHideSent();
+				const btn = document.getElementById("festivalHideSentBtn");
+				if (btn) {
+					btn.textContent = hidden ? "Show All" : "Hide Sent";
+					btn.className = hidden ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm";
+				}
+			}
+
+			function toggleFestivalHideSent() {
+				const next = !isFestivalHideSent();
+				try {
+					localStorage.setItem(FESTIVAL_HIDE_SENT_KEY, next ? "1" : "0");
+				} catch (_e) {}
+				applyFestivalHideSentUI();
+				renderFestivalPartyList();
+			}
+
 			function openFestivalGreetingModal() {
 				if (!isAdminLoggedIn) {
 					showToast("Only Admin can send Festival greetings.", "error");
@@ -33487,6 +33573,8 @@ ${closingNote}`;
 				}
 				const searchInp = document.getElementById("festivalPartySearch");
 				if (searchInp) searchInp.value = "";
+				applyFestivalMsgLockUI();
+				applyFestivalHideSentUI();
 				renderFestivalPartyList();
 				openModal("festivalGreetingModal");
 			}
@@ -33499,12 +33587,13 @@ ${closingNote}`;
 				const q = (document.getElementById("festivalPartySearch")?.value || "").toLowerCase().trim();
 				const areaVal = document.getElementById("festivalAreaFilter")?.value || "ALL";
 				const sentMap = getFestivalSentMap();
+				const hideSent = isFestivalHideSent();
 
 				const allValid = (state.parties || [])
 					.filter((p) => getFestivalValidPhone(p))
 					.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
 
-				const filtered = allValid.filter((p) => {
+				const matchingAreaAndSearch = allValid.filter((p) => {
 					if (areaVal !== "ALL" && (p.area || "").trim() !== areaVal) return false;
 					if (!q) return true;
 					const phone = getFestivalValidPhone(p);
@@ -33515,18 +33604,24 @@ ${closingNote}`;
 					);
 				});
 
-				const sentInView = filtered.filter((p) => !!sentMap[p.id]).length;
+				const sentInView = matchingAreaAndSearch.filter((p) => !!sentMap[p.id]).length;
 				if (countEl) {
-					countEl.textContent = `Sent: ${sentInView} / ${filtered.length}`;
+					countEl.textContent = `Sent: ${sentInView} / ${matchingAreaAndSearch.length}`;
 				}
 
-				if (filtered.length === 0) {
+				const visible = hideSent
+					? matchingAreaAndSearch.filter((p) => !sentMap[p.id])
+					: matchingAreaAndSearch;
+
+				if (visible.length === 0) {
 					wrap.innerHTML =
-						'<div style="text-align:center;color:#64748b;padding:20px;font-size:0.85rem;">No parties with valid mobile number found.</div>';
+						hideSent && matchingAreaAndSearch.length > 0
+							? '<div style="text-align:center;color:#0f766e;padding:20px;font-size:0.86rem;font-weight:600;">All matching parties are marked Sent! Click "Show All" to view them.</div>'
+							: '<div style="text-align:center;color:#64748b;padding:20px;font-size:0.85rem;">No parties with valid mobile number found.</div>';
 					return;
 				}
 
-				wrap.innerHTML = filtered
+				wrap.innerHTML = visible
 					.map((p) => {
 						const phone = getFestivalValidPhone(p);
 						const isSent = !!sentMap[p.id];
