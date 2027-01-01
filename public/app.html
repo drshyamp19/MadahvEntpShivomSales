@@ -10034,6 +10034,7 @@
 										type="text"
 										id="mPartyName"
 										class="form-control"
+										style="text-transform: uppercase"
 										placeholder="Dealer / Store name..."
 										required
 									/>
@@ -10056,9 +10057,13 @@
 										type="text"
 										id="mPartyArea"
 										class="form-control"
-										placeholder="e.g. Godhni, Hingna"
+										style="text-transform: uppercase"
+										list="areaSuggestionsDatalist"
+										onfocus="refreshAreaSuggestionsDatalist()"
+										placeholder="e.g. GODHANI, HINGNA"
 										required
 									/>
+									<datalist id="areaSuggestionsDatalist"></datalist>
 								</div>
 								<div class="form-group">
 									<label>Party GSTIN (Optional, 15-Char)</label>
@@ -11582,7 +11587,8 @@
 							type="text"
 							id="quickPartyName"
 							class="form-control"
-							placeholder="e.g. Vijay Electricals"
+							style="text-transform: uppercase"
+							placeholder="e.g. VIJAY ELECTRICALS"
 							required
 						/>
 					</div>
@@ -11608,7 +11614,10 @@
 							type="text"
 							id="quickPartyArea"
 							class="form-control"
-							placeholder="e.g. Itwari, Mahal, Godhani"
+							style="text-transform: uppercase"
+							list="areaSuggestionsDatalist"
+							onfocus="refreshAreaSuggestionsDatalist()"
+							placeholder="e.g. ITWARI, MAHAL, GODHANI"
 							required
 						/>
 					</div>
@@ -11709,7 +11718,8 @@
 								type="text"
 								id="editPartyNameInp"
 								class="form-control font-bold"
-								placeholder="e.g. Vijay Electricals"
+								style="text-transform: uppercase"
+								placeholder="e.g. VIJAY ELECTRICALS"
 								required
 							/>
 						</div>
@@ -11753,7 +11763,10 @@
 								type="text"
 								id="editPartyAreaInp"
 								class="form-control"
-								placeholder="e.g. Itwari, Mahal, Godhani"
+								style="text-transform: uppercase"
+								list="areaSuggestionsDatalist"
+								onfocus="refreshAreaSuggestionsDatalist()"
+								placeholder="e.g. ITWARI, MAHAL, GODHANI"
 								required
 							/>
 						</div>
@@ -11904,7 +11917,7 @@
 
 						<div class="form-group">
 							<label style="font-size: 0.8rem; font-weight: 700; color: #334155">Area / Market *</label>
-							<input type="text" id="reqEditPartyAreaInp" class="form-control" placeholder="e.g. Itwari, Mahal" required />
+							<input type="text" id="reqEditPartyAreaInp" class="form-control" style="text-transform: uppercase" list="areaSuggestionsDatalist" onfocus="refreshAreaSuggestionsDatalist()" placeholder="e.g. ITWARI, MAHAL" required />
 						</div>
 
 						<div class="form-group" style="grid-column: span 2">
@@ -33039,7 +33052,7 @@ ${closingNote}`;
 					alert("Only Owner can add parties.");
 					return;
 				}
-				const pName = document.getElementById("mPartyName").value.trim();
+				const pName = document.getElementById("mPartyName").value.trim().toUpperCase();
 				if (!pName) {
 					alert("Please enter a valid Party Name.");
 					document.getElementById("mPartyName")?.focus();
@@ -33079,7 +33092,7 @@ ${closingNote}`;
 					id: "P" + Date.now(),
 					name: pName,
 					mobile: cleanMobile,
-					area: document.getElementById("mPartyArea").value.trim(),
+					area: document.getElementById("mPartyArea").value.trim().toUpperCase(),
 					gstin: gstin,
 					openingBalance: Number(document.getElementById("mPartyOpen").value),
 					creditLimit: Number(document.getElementById("mPartyCreditLimit")?.value || 0),
@@ -33131,12 +33144,12 @@ ${closingNote}`;
 					return;
 				}
 
-				const newName = (document.getElementById("editPartyNameInp").value || "").trim();
+				const newName = (document.getElementById("editPartyNameInp").value || "").trim().toUpperCase();
 				const contactPerson = (document.getElementById("editPartyContactInp").value || "").trim();
 				const rawMobile = (document.getElementById("editPartyMobileInp").value || "").trim().replace(/\D/g, "");
 				const cleanMobile = rawMobile.slice(-10);
 				const altMobile = (document.getElementById("editPartyAltMobileInp").value || "").trim();
-				const area = (document.getElementById("editPartyAreaInp").value || "").trim();
+				const area = (document.getElementById("editPartyAreaInp").value || "").trim().toUpperCase();
 				const address = (document.getElementById("editPartyAddressInp").value || "").trim();
 				const gstin = (document.getElementById("editPartyGstinInp").value || "").trim().toUpperCase();
 				const openBal = Number(document.getElementById("editPartyOpenInp").value) || 0;
@@ -33225,6 +33238,19 @@ ${closingNote}`;
 					.replace(/>/g, "&gt;")
 					.replace(/"/g, "&quot;")
 					.replace(/'/g, "&#39;");
+			}
+
+			function refreshAreaSuggestionsDatalist() {
+				const dl = document.getElementById("areaSuggestionsDatalist");
+				if (!dl) return;
+				const areas = [
+					...new Set(
+						(state.parties || [])
+							.map((p) => String(p.area || "").trim().toUpperCase())
+							.filter(Boolean)
+					),
+				].sort((a, b) => a.localeCompare(b));
+				dl.innerHTML = areas.map((a) => `<option value="${pdEsc(a)}"></option>`).join("");
 			}
 
 			function switchPartyDetailsSubTab(subTab) {
@@ -33912,7 +33938,7 @@ ${closingNote}`;
 				const contactPerson = (document.getElementById("reqEditPartyContactInp").value || "").trim();
 				const cleanMobile = (document.getElementById("reqEditPartyMobileInp").value || "").trim().replace(/\D/g, "").slice(-10);
 				const altMobile = (document.getElementById("reqEditPartyAltMobileInp").value || "").trim();
-				const area = (document.getElementById("reqEditPartyAreaInp").value || "").trim();
+				const area = (document.getElementById("reqEditPartyAreaInp").value || "").trim().toUpperCase();
 				const address = (document.getElementById("reqEditPartyAddressInp").value || "").trim();
 				const gstin = (document.getElementById("reqEditPartyGstinInp").value || "").trim().toUpperCase();
 				const notes = (document.getElementById("reqEditPartyNotesInp").value || "").trim();
