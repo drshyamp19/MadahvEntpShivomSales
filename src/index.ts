@@ -2471,6 +2471,33 @@ export default {
 				return jsonNoStore({ ok: true, ...result });
 			}
 
+			if (pathname === "/api/festival-greeting" && request.method === "GET") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin)
+					return jsonNoStore({ ok: false, error: "Admin permission required" }, 403);
+
+				const data = await getLedgerStub("MADHAV").getFestivalGreetingState();
+				return jsonNoStore({ ok: true, ...data });
+			}
+
+			if (pathname === "/api/festival-greeting" && request.method === "POST") {
+				const session = await requireSession(request);
+				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);
+				if (!session.isAdmin)
+					return jsonNoStore({ ok: false, error: "Admin permission required" }, 403);
+
+				const patch = (await request.json().catch(() => ({}))) as {
+					message?: string;
+					locked?: boolean;
+					hideSent?: boolean;
+					markPhone?: string;
+					resetSent?: boolean;
+				};
+				const data = await getLedgerStub("MADHAV").updateFestivalGreetingState(patch);
+				return jsonNoStore({ ok: true, ...data });
+			}
+
 			if (pathname === "/api/import" && request.method === "POST") {
 				const session = await requireSession(request);
 				if (!session) return jsonNoStore({ ok: false, error: "Unauthorized" }, 401);

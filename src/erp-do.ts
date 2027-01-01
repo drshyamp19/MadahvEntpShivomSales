@@ -2751,6 +2751,58 @@ export class ErpLedgerDO extends DurableObject<Env> {
 		return { rev, settings: next };
 	}
 
+	async getFestivalGreetingState(): Promise<{
+		message?: string;
+		locked?: boolean;
+		hideSent?: boolean;
+		sentPhones: Record<string, number>;
+	}> {
+		this.ensureSeeded("MADHAV");
+		const data = this.getMeta<{
+			message?: string;
+			locked?: boolean;
+			hideSent?: boolean;
+			sentPhones?: Record<string, number>;
+		}>("festival_greeting", {});
+		return {
+			message: typeof data.message === "string" ? data.message : undefined,
+			locked: typeof data.locked === "boolean" ? data.locked : undefined,
+			hideSent: typeof data.hideSent === "boolean" ? data.hideSent : undefined,
+			sentPhones: data.sentPhones && typeof data.sentPhones === "object" ? data.sentPhones : {},
+		};
+	}
+
+	async updateFestivalGreetingState(patch: {
+		message?: string;
+		locked?: boolean;
+		hideSent?: boolean;
+		markPhone?: string;
+		resetSent?: boolean;
+	}): Promise<{
+		message?: string;
+		locked?: boolean;
+		hideSent?: boolean;
+		sentPhones: Record<string, number>;
+	}> {
+		this.ensureSeeded("MADHAV");
+		const current = await this.getFestivalGreetingState();
+		const nextSent = patch.resetSent ? {} : { ...current.sentPhones };
+		if (patch.markPhone) {
+			const clean = String(patch.markPhone).replace(/\D/g, "").slice(-10);
+			if (clean.length === 10) {
+				nextSent[clean] = Date.now();
+			}
+		}
+		const next = {
+			message: typeof patch.message === "string" ? patch.message : current.message,
+			locked: typeof patch.locked === "boolean" ? patch.locked : current.locked,
+			hideSent: typeof patch.hideSent === "boolean" ? patch.hideSent : current.hideSent,
+			sentPhones: nextSent,
+		};
+		this.setMeta("festival_greeting", next);
+		return next;
+	}
+
 	async bulkImport(
 		company: CompanyKey,
 		collections: Partial<Record<CollectionName, ErpRecord[]>>,

@@ -33445,6 +33445,8 @@ ${closingNote}`;
 			const FESTIVAL_SENT_STORAGE_KEY = "erp_festival_sent_map_v1";
 			const FESTIVAL_LOCK_STORAGE_KEY = "erp_festival_msg_locked_v1";
 			const FESTIVAL_HIDE_SENT_KEY = "erp_festival_hide_sent_v1";
+			let festivalDraftSyncTimer = null;
+			let festivalSentPhonesCache = null;
 			const DEFAULT_FESTIVAL_MESSAGE = [
 				"सप्रेम नमस्कार,",
 				"",
@@ -33461,6 +33463,9 @@ ${closingNote}`;
 			}
 
 			function getFestivalSentMap() {
+				if (festivalSentPhonesCache && typeof festivalSentPhonesCache === "object") {
+					return festivalSentPhonesCache;
+				}
 				try {
 					const raw = localStorage.getItem(FESTIVAL_SENT_STORAGE_KEY);
 					const parsed = raw ? JSON.parse(raw) : {};
@@ -33471,8 +33476,23 @@ ${closingNote}`;
 			}
 
 			function saveFestivalSentMap(map) {
+				festivalSentPhonesCache = map && typeof map === "object" ? map : {};
 				try {
-					localStorage.setItem(FESTIVAL_SENT_STORAGE_KEY, JSON.stringify(map || {}));
+					localStorage.setItem(FESTIVAL_SENT_STORAGE_KEY, JSON.stringify(festivalSentPhonesCache));
+				} catch (_e) {}
+			}
+
+			async function syncFestivalGreetingServer(patch) {
+				try {
+					const res = await apiFetch("/api/festival-greeting", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify(patch || {}),
+					});
+					const data = await res.json().catch(() => null);
+					if (data && data.ok && data.sentPhones) {
+						saveFestivalSentMap(data.sentPhones);
+					}
 				} catch (_e) {}
 			}
 
@@ -33482,6 +33502,10 @@ ${closingNote}`;
 				try {
 					localStorage.setItem(FESTIVAL_MSG_STORAGE_KEY, inp.value);
 				} catch (_e) {}
+				clearTimeout(festivalDraftSyncTimer);
+				festivalDraftSyncTimer = setTimeout(() => {
+					syncFestivalGreetingServer({ message: inp.value });
+				}, 600);
 			}
 
 			function isFestivalMsgLocked() {
@@ -33520,6 +33544,7 @@ ${closingNote}`;
 					localStorage.setItem(FESTIVAL_LOCK_STORAGE_KEY, next ? "1" : "0");
 				} catch (_e) {}
 				applyFestivalMsgLockUI();
+				syncFestivalGreetingServer({ locked: next });
 			}
 
 			function isFestivalHideSent() {
@@ -33546,6 +33571,40 @@ ${closingNote}`;
 				} catch (_e) {}
 				applyFestivalHideSentUI();
 				renderFestivalPartyList();
+				syncFestivalGreetingServer({ hideSent: next });
+			}
+
+			async function loadFestivalGreetingFromServer() {
+				try {
+					const res = await apiFetch("/api/festival-greeting");
+					const data = await res.json().catch(() => null);
+					if (!data || !data.ok) return;
+					if (typeof data.message === "string" && data.message.trim()) {
+						try {
+							localStorage.setItem(FESTIVAL_MSG_STORAGE_KEY, data.message);
+						} catch (_e) {}
+						const msgInp = document.getElementById("festivalMsgInput");
+						if (msgInp && document.activeElement !== msgInp) {
+							msgInp.value = data.message;
+						}
+					}
+					if (typeof data.locked === "boolean") {
+						try {
+							localStorage.setItem(FESTIVAL_LOCK_STORAGE_KEY, data.locked ? "1" : "0");
+						} catch (_e) {}
+						applyFestivalMsgLockUI();
+					}
+					if (typeof data.hideSent === "boolean") {
+						try {
+							localStorage.setItem(FESTIVAL_HIDE_SENT_KEY, data.hideSent ? "1" : "0");
+						} catch (_e) {}
+						applyFestivalHideSentUI();
+					}
+					if (data.sentPhones && typeof data.sentPhones === "object") {
+						saveFestivalSentMap(data.sentPhones);
+					}
+					renderFestivalPartyList();
+				} catch (_e) {}
 			}
 
 			function openFestivalGreetingModal() {
@@ -33577,6 +33636,11 @@ ${closingNote}`;
 				applyFestivalHideSentUI();
 				renderFestivalPartyList();
 				openModal("festivalGreetingModal");
+				loadFestivalGreetingFromServer();
+			}
+
+			function isFestivalPartySent(sentMap, p, phone) {
+				return !!(sentMap[phone] || (p && sentMap[p.id]));
 			}
 
 			function renderFestivalPartyList() {
@@ -33604,13 +33668,15 @@ ${closingNote}`;
 					);
 				});
 
-				const sentInView = matchingAreaAndSearch.filter((p) => !!sentMap[p.id]).length;
+				const sentInView = matchingAreaAndSearch.filter((p) =>
+					isFestivalPartySent(sentMap, p, getFestivalValidPhone(p))
+				).length;
 				if (countEl) {
 					countEl.textContent = `Sent: ${sentInView} / ${matchingAreaAndSearch.length}`;
 				}
 
 				const visible = hideSent
-					? matchingAreaAndSearch.filter((p) => !sentMap[p.id])
+					? matchingAreaAndSearch.filter((p) => !isFestivalPartySent(sentMap, p, getFestivalValidPhone(p)))
 					: matchingAreaAndSearch;
 
 				if (visible.length === 0) {
@@ -33624,7 +33690,7 @@ ${closingNote}`;
 				wrap.innerHTML = visible
 					.map((p) => {
 						const phone = getFestivalValidPhone(p);
-						const isSent = !!sentMap[p.id];
+						const isSent = isFestivalPartySent(sentMap, p, phone);
 						const btnClass = isSent ? "btn btn-outline btn-sm" : "btn btn-whatsapp btn-sm";
 						const btnLabel = isSent ? "✅ Sent" : "💬 Send";
 						return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;background:#fff;border:1px solid ${isSent ? "#bbf7d0" : "#e2e8f0"};border-radius:6px;margin-bottom:6px;">
@@ -33650,19 +33716,19 @@ ${closingNote}`;
 					showToast("Please enter a greeting message.", "error");
 					return;
 				}
-				const sentMap = getFestivalSentMap();
-				sentMap[partyId] = Date.now();
+				const sentMap = { ...getFestivalSentMap() };
+				sentMap[phone] = Date.now();
 				saveFestivalSentMap(sentMap);
 				renderFestivalPartyList();
+				syncFestivalGreetingServer({ markPhone: phone });
 				const waUrl = `https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`;
 				window.open(waUrl, "_blank", "noopener");
 			}
 
 			function resetFestivalSentMarks() {
-				try {
-					localStorage.removeItem(FESTIVAL_SENT_STORAGE_KEY);
-				} catch (_e) {}
+				saveFestivalSentMap({});
 				renderFestivalPartyList();
+				syncFestivalGreetingServer({ resetSent: true });
 				showToast("Festival sent marks cleared.");
 			}
 
