@@ -3752,6 +3752,14 @@
 							📞 Calls &amp; Visits
 							<span id="pdCallsDueBadge" class="badge" style="display: none; background: #dc2626; color: #fff; margin-left: 4px; font-size: 0.72rem; padding: 1px 6px; border-radius: 999px;">0</span>
 						</button>
+						<button
+							type="button"
+							id="pdSubTab-festival"
+							class="btn btn-outline btn-sm admin-only-item"
+							onclick="openFestivalGreetingModal()"
+						>
+							🎉 Festival
+						</button>
 					</div>
 
 					<!-- Sub-Tab 1: All Party List -->
@@ -14647,6 +14655,107 @@
 							💬 Send on WhatsApp
 						</button>
 					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- ==================== FESTIVAL GREETING MODAL ==================== -->
+		<div class="modal-backdrop" id="festivalGreetingModal">
+			<div class="modal" style="max-width: 580px; position: relative">
+				<div
+					style="
+						display: flex;
+						justify-content: space-between;
+						align-items: center;
+						margin-bottom: 12px;
+					"
+				>
+					<h3
+						style="
+							margin: 0;
+							color: var(--primary);
+							display: flex;
+							align-items: center;
+							gap: 6px;
+							font-size: 1.15rem;
+						"
+					>
+						<span>🎉</span> <span>Festival Greeting Sender</span>
+					</h3>
+					<button
+						type="button"
+						class="btn btn-sm"
+						style="background: #e2e8f0; padding: 4px 10px; font-weight: 700"
+						onclick="closeModal('festivalGreetingModal')"
+					>
+						✕
+					</button>
+				</div>
+
+				<div class="form-group" style="margin-bottom: 12px">
+					<label
+						for="festivalMsgInput"
+						style="
+							font-weight: 700;
+							font-size: 0.82rem;
+							color: var(--text);
+							display: block;
+							margin-bottom: 4px;
+						"
+						>Greeting Message (Editable &amp; Auto-Saved):</label
+					>
+					<textarea
+						id="festivalMsgInput"
+						class="form-control"
+						rows="6"
+						style="font-size: 0.88rem; line-height: 1.45; resize: vertical"
+						oninput="saveFestivalGreetingDraft()"
+					></textarea>
+				</div>
+
+				<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px">
+					<input
+						type="text"
+						id="festivalPartySearch"
+						class="form-control"
+						style="flex: 1; min-width: 150px; padding: 6px 10px; font-size: 0.84rem"
+						placeholder="Search party or mobile..."
+						oninput="renderFestivalPartyList()"
+					/>
+					<select
+						id="festivalAreaFilter"
+						class="form-control"
+						style="width: auto; min-width: 130px; padding: 6px 10px; font-size: 0.84rem"
+						onchange="renderFestivalPartyList()"
+					>
+						<option value="ALL">All Areas</option>
+					</select>
+					<span
+						id="festivalProgressCount"
+						style="font-size: 0.8rem; font-weight: 700; color: #0f766e; white-space: nowrap"
+					></span>
+				</div>
+
+				<div
+					id="festivalPartyListWrap"
+					style="
+						max-height: 310px;
+						overflow-y: auto;
+						border: 1px solid #e2e8f0;
+						border-radius: 8px;
+						padding: 6px;
+						background: #f8fafc;
+					"
+				></div>
+
+				<div style="display: flex; justify-content: flex-end; margin-top: 10px">
+					<button
+						type="button"
+						class="btn btn-outline btn-sm"
+						onclick="resetFestivalSentMarks()"
+					>
+						Reset Sent
+					</button>
 				</div>
 			</div>
 		</div>
@@ -33309,6 +33418,157 @@ ${closingNote}`;
 						})
 						.join("");
 				}
+			}
+
+			// ==================== FESTIVAL GREETING SENDER ====================
+			const FESTIVAL_MSG_STORAGE_KEY = "erp_festival_msg_draft_v1";
+			const FESTIVAL_SENT_STORAGE_KEY = "erp_festival_sent_map_v1";
+			const DEFAULT_FESTIVAL_MESSAGE = [
+				"सप्रेम नमस्कार,",
+				"",
+				"नया साल आपके व्यापार में नई ऊंचाइयां और जीवन में खुशियां लेकर आए! ✨",
+				"आपके विश्वास और सहयोग के लिए दिल से धन्यवाद। नव वर्ष २०२७ की आपको एवं आपके परिवार को हार्दिक शुभकामनाएं! 🎉",
+				"",
+				"— श्याम पिंपळकर",
+				"संस्थापक: माधव एंटरप्रायझेस | शिवम सेल्स & सर्व्हिसेस",
+			].join("\n");
+
+			function getFestivalValidPhone(p) {
+				const raw = String((p && (p.mobile || p.altMobile)) || "").replace(/\D/g, "");
+				return raw.length >= 10 ? raw.slice(-10) : "";
+			}
+
+			function getFestivalSentMap() {
+				try {
+					const raw = localStorage.getItem(FESTIVAL_SENT_STORAGE_KEY);
+					const parsed = raw ? JSON.parse(raw) : {};
+					return parsed && typeof parsed === "object" ? parsed : {};
+				} catch (_e) {
+					return {};
+				}
+			}
+
+			function saveFestivalSentMap(map) {
+				try {
+					localStorage.setItem(FESTIVAL_SENT_STORAGE_KEY, JSON.stringify(map || {}));
+				} catch (_e) {}
+			}
+
+			function saveFestivalGreetingDraft() {
+				const inp = document.getElementById("festivalMsgInput");
+				if (!inp) return;
+				try {
+					localStorage.setItem(FESTIVAL_MSG_STORAGE_KEY, inp.value);
+				} catch (_e) {}
+			}
+
+			function openFestivalGreetingModal() {
+				if (!isAdminLoggedIn) {
+					showToast("Only Admin can send Festival greetings.", "error");
+					return;
+				}
+				const msgInp = document.getElementById("festivalMsgInput");
+				if (msgInp) {
+					let saved = "";
+					try {
+						saved = localStorage.getItem(FESTIVAL_MSG_STORAGE_KEY) || "";
+					} catch (_e) {}
+					msgInp.value = saved.trim() ? saved : DEFAULT_FESTIVAL_MESSAGE;
+				}
+				const validParties = (state.parties || []).filter((p) => getFestivalValidPhone(p));
+				const areaSel = document.getElementById("festivalAreaFilter");
+				if (areaSel) {
+					const areas = [...new Set(validParties.map((p) => (p.area || "").trim()).filter(Boolean))].sort((a, b) =>
+						a.localeCompare(b)
+					);
+					areaSel.innerHTML =
+						`<option value="ALL">All Areas (${areas.length})</option>` +
+						areas.map((a) => `<option value="${pdEsc(a)}">${pdEsc(a)}</option>`).join("");
+				}
+				const searchInp = document.getElementById("festivalPartySearch");
+				if (searchInp) searchInp.value = "";
+				renderFestivalPartyList();
+				openModal("festivalGreetingModal");
+			}
+
+			function renderFestivalPartyList() {
+				const wrap = document.getElementById("festivalPartyListWrap");
+				const countEl = document.getElementById("festivalProgressCount");
+				if (!wrap) return;
+
+				const q = (document.getElementById("festivalPartySearch")?.value || "").toLowerCase().trim();
+				const areaVal = document.getElementById("festivalAreaFilter")?.value || "ALL";
+				const sentMap = getFestivalSentMap();
+
+				const allValid = (state.parties || [])
+					.filter((p) => getFestivalValidPhone(p))
+					.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+
+				const filtered = allValid.filter((p) => {
+					if (areaVal !== "ALL" && (p.area || "").trim() !== areaVal) return false;
+					if (!q) return true;
+					const phone = getFestivalValidPhone(p);
+					return (
+						(p.name || "").toLowerCase().includes(q) ||
+						(p.area || "").toLowerCase().includes(q) ||
+						phone.includes(q)
+					);
+				});
+
+				const sentInView = filtered.filter((p) => !!sentMap[p.id]).length;
+				if (countEl) {
+					countEl.textContent = `Sent: ${sentInView} / ${filtered.length}`;
+				}
+
+				if (filtered.length === 0) {
+					wrap.innerHTML =
+						'<div style="text-align:center;color:#64748b;padding:20px;font-size:0.85rem;">No parties with valid mobile number found.</div>';
+					return;
+				}
+
+				wrap.innerHTML = filtered
+					.map((p) => {
+						const phone = getFestivalValidPhone(p);
+						const isSent = !!sentMap[p.id];
+						const btnClass = isSent ? "btn btn-outline btn-sm" : "btn btn-whatsapp btn-sm";
+						const btnLabel = isSent ? "✅ Sent" : "💬 Send";
+						return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;background:#fff;border:1px solid ${isSent ? "#bbf7d0" : "#e2e8f0"};border-radius:6px;margin-bottom:6px;">
+							<div style="min-width:0;flex:1;">
+								<div style="font-weight:700;font-size:0.86rem;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${pdEsc(p.name || "-")}</div>
+								<div style="font-size:0.75rem;color:#64748b;">📞 ${pdEsc(phone)}${p.area ? ` • 📍 ${pdEsc(p.area)}` : ""}</div>
+							</div>
+							<button type="button" class="${btnClass}" style="flex-shrink:0;font-weight:700;" onclick="sendFestivalGreeting('${pdEsc(p.id)}')">${btnLabel}</button>
+						</div>`;
+					})
+					.join("");
+			}
+
+			function sendFestivalGreeting(partyId) {
+				const party = (state.parties || []).find((p) => p.id === partyId);
+				const phone = getFestivalValidPhone(party);
+				if (!phone) {
+					showToast("Valid 10-digit mobile number not found.", "error");
+					return;
+				}
+				const msg = (document.getElementById("festivalMsgInput")?.value || "").trim();
+				if (!msg) {
+					showToast("Please enter a greeting message.", "error");
+					return;
+				}
+				const sentMap = getFestivalSentMap();
+				sentMap[partyId] = Date.now();
+				saveFestivalSentMap(sentMap);
+				renderFestivalPartyList();
+				const waUrl = `https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`;
+				window.open(waUrl, "_blank", "noopener");
+			}
+
+			function resetFestivalSentMarks() {
+				try {
+					localStorage.removeItem(FESTIVAL_SENT_STORAGE_KEY);
+				} catch (_e) {}
+				renderFestivalPartyList();
+				showToast("Festival sent marks cleared.");
 			}
 
 			function renderPartyEditRequestsList() {
