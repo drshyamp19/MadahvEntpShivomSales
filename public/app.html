@@ -21490,23 +21490,25 @@
           `
 						: "";
 
-				let billsHtml =
-					computed.partyOrders.length === 0 && !openingDebitRow
-						? '<div style="color:var(--muted);font-size:0.8rem;padding:6px 0;">No prior bills found.</div>'
-						: openingDebitRow +
-							computed.partyOrders
-								.map((o) => {
-									const dispAmt = getOrderDispatchedAmount(o);
-									const bookedAmt = getOrderTotalAmount(o);
-									const itemSummary =
-										Array.isArray(o.items) && o.items.length > 0
-											? o.items
-													.map((it) => `${it.productName} (${it.dispatchedQty || 0}/${it.qty || 0})`)
-													.join(", ")
-											: `${o.productName || "Item"} (${o.dispatchedQty || 0}/${o.orderQty || 0} Units)`;
-									const isPending = dispAmt <= 0;
-									const isPartial = dispAmt > 0 && Math.abs(dispAmt - bookedAmt) > 0.5;
-									return `
+				const dnNotes = (computed.partyNotes || []).filter((n) => n.noteType === "DN");
+				const cnNotes = (computed.partyNotes || []).filter((n) => n.noteType !== "DN");
+
+				const leftEntries = [
+					...(computed.partyOrders || []).map((o) => ({
+						date: o.date || "",
+						sortKey: o.createdAt || o.date || "",
+						html: (() => {
+							const dispAmt = getOrderDispatchedAmount(o);
+							const bookedAmt = getOrderTotalAmount(o);
+							const itemSummary =
+								Array.isArray(o.items) && o.items.length > 0
+									? o.items
+											.map((it) => `${it.productName} (${it.dispatchedQty || 0}/${it.qty || 0})`)
+											.join(", ")
+									: `${o.productName || "Item"} (${o.dispatchedQty || 0}/${o.orderQty || 0} Units)`;
+							const isPending = dispAmt <= 0;
+							const isPartial = dispAmt > 0 && Math.abs(dispAmt - bookedAmt) > 0.5;
+							return `
             <div class="ledger-row">
               <div><strong>Bill #${o.orderNo}</strong> (${fmtDate(o.date)}) ${isPending ? '<span class="pill pill-yellow" style="font-size:0.65rem;">Pending Dispatch</span>' : isPartial ? '<span class="pill pill-yellow" style="font-size:0.65rem;">Partial</span>' : ""}<br/><span style="color:var(--muted);">${itemSummary}</span></div>
               <div class="text-right font-bold" style="color:${isPending ? "var(--muted)" : "var(--primary)"};white-space:nowrap;">
@@ -21515,82 +21517,96 @@
               </div>
             </div>
           `;
-								})
-								.join("");
+						})(),
+					})),
+					...dnNotes.map((n) => ({
+						date: n.date || "",
+						sortKey: n.createdAt || n.date || "",
+						html: `
+            <div class="ledger-row" style="background:#fef2f2;border-left:3px solid #dc2626;padding-left:8px;border-radius:6px;">
+              <div>
+                <strong style="color:#b91c1c;">${escapeHtml(n.noteNo)}</strong> (${fmtDate(n.date)}) <span class="pill pill-red" style="font-size:0.65rem;">Debit Note (+)</span> ${n.gstMode === "GST" ? '<span class="pill pill-blue" style="font-size:0.65rem;">GST</span>' : ""}
+                <br/><span style="color:var(--muted);">${escapeHtml(n.category || "")}${n.remarks ? ` — ${escapeHtml(n.remarks)}` : ""}</span>
+              </div>
+              <div class="text-right font-bold" style="color:#dc2626;white-space:nowrap;">
+                +${fmtINR(n.totalAmt)}
+                <div><button type="button" class="btn btn-outline btn-sm" style="margin-top:3px;padding:1px 6px;font-size:0.68rem;" onclick="openPartyNoteReceipt('${escapeHtml(n.id)}')">🧾 Receipt</button></div>
+              </div>
+            </div>
+          `,
+					})),
+				].sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.sortKey || "").localeCompare(b.sortKey || ""));
 
-				let paysHtml =
-					computed.partyCols.length === 0 && !openingCreditRow
-						? '<div style="color:var(--muted);font-size:0.8rem;padding:6px 0;">No prior payment receipts found.</div>'
-						: openingCreditRow +
-							computed.partyCols
-								.map((c) => {
-									const isUnclearedCheque = c.mode === "Cheque" && c.chequeStatus !== "Cleared";
-									const isPreAdjustedCheque =
-										c.mode === "Cheque" &&
-										c.chequeStatus === "Cleared" &&
-										!!c.alreadyAdjustedInOutstanding;
-									const skipBalDeduction = isUnclearedCheque || isPreAdjustedCheque;
-									const chqBadge = isUnclearedCheque
-										? ` <span class="pill ${c.chequeStatus === "Bounced" ? "pill-red" : "pill-yellow"}" style="font-size:0.65rem;">${c.chequeStatus || "Pending"}</span>`
-										: isPreAdjustedCheque
-											? ` <span class="pill pill-green" style="font-size:0.65rem;">Cleared (Pre-Adjusted)</span>`
-											: "";
-									return `
+				const billsHtml =
+					leftEntries.length === 0 && !openingDebitRow
+						? '<div style="color:var(--muted);font-size:0.8rem;padding:6px 0;">No prior bills found.</div>'
+						: openingDebitRow + leftEntries.map((e) => e.html).join("");
+
+				const rightEntries = [
+					...(computed.partyCols || []).map((c) => ({
+						date: c.date || "",
+						sortKey: c.createdAt || c.date || "",
+						html: (() => {
+							const isUnclearedCheque = c.mode === "Cheque" && c.chequeStatus !== "Cleared";
+							const isPreAdjustedCheque =
+								c.mode === "Cheque" &&
+								c.chequeStatus === "Cleared" &&
+								!!c.alreadyAdjustedInOutstanding;
+							const skipBalDeduction = isUnclearedCheque || isPreAdjustedCheque;
+							const chqBadge = isUnclearedCheque
+								? ` <span class="pill ${c.chequeStatus === "Bounced" ? "pill-red" : "pill-yellow"}" style="font-size:0.65rem;">${c.chequeStatus || "Pending"}</span>`
+								: isPreAdjustedCheque
+									? ` <span class="pill pill-green" style="font-size:0.65rem;">Cleared (Pre-Adjusted)</span>`
+									: "";
+							return `
             <div class="ledger-row">
               <div><strong>${c.receiptNo}</strong> (${fmtDate(c.date)})${chqBadge}<br/><span style="color:var(--muted);">${c.bankRef || c.mode} (${c.salespersonName})</span></div>
-              <div class="text-right font-bold" style="color:${skipBalDeduction ? "var(--muted)" : "#15803d"};">
+              <div class="text-right font-bold" style="color:${skipBalDeduction ? "var(--muted)" : "#15803d"};white-space:nowrap;">
                 ${skipBalDeduction ? fmtINR(0) : `-${fmtINR(c.amount)}`}
                 ${skipBalDeduction ? `<div style="font-size:0.7rem;color:var(--muted);font-weight:500;">Chq Amt: ${fmtINR(c.amount)}</div>` : ""}
               </div>
             </div>
           `;
-								})
-								.join("");
+						})(),
+					})),
+					...(computed.partyReturns || []).map((r) => ({
+						date: r.date || "",
+						sortKey: r.createdAt || r.date || "",
+						html: `
+            <div class="ledger-row" style="background:#f5f3ff;border-left:3px solid #7c3aed;padding-left:8px;border-radius:6px;">
+              <div>
+                <strong style="color:#5b21b6;">${escapeHtml(r.cnNo)}</strong> (${fmtDate(r.date)}) <span class="pill" style="font-size:0.65rem;background:#ede9fe;color:#5b21b6;border:1px solid #c4b5fd;">CN Return</span>
+                <br/><span style="color:#4c1d95;font-size:0.76rem;">${escapeHtml(r.productName || "")} (${r.qty} pcs, ${escapeHtml(r.returnCondition || "")})${r.reason ? ` — ${escapeHtml(r.reason)}` : ""}</span>
+              </div>
+              <div class="text-right font-bold" style="color:#6d28d9;white-space:nowrap;">-${fmtINR(r.totalCreditAmt)}</div>
+            </div>
+          `,
+					})),
+					...cnNotes.map((n) => ({
+						date: n.date || "",
+						sortKey: n.createdAt || n.date || "",
+						html: `
+            <div class="ledger-row" style="background:#f5f3ff;border-left:3px solid #7c3aed;padding-left:8px;border-radius:6px;">
+              <div>
+                <strong style="color:#5b21b6;">${escapeHtml(n.noteNo)}</strong> (${fmtDate(n.date)}) <span class="pill" style="font-size:0.65rem;background:#ede9fe;color:#5b21b6;border:1px solid #c4b5fd;">Credit Note (-)</span> ${n.gstMode === "GST" ? '<span class="pill pill-blue" style="font-size:0.65rem;">GST</span>' : ""}
+                <br/><span style="color:#4c1d95;font-size:0.76rem;">${escapeHtml(n.category || "")}${n.remarks ? ` — ${escapeHtml(n.remarks)}` : ""}</span>
+              </div>
+              <div class="text-right font-bold" style="color:#6d28d9;white-space:nowrap;">
+                -${fmtINR(n.totalAmt)}
+                <div><button type="button" class="btn btn-outline btn-sm" style="margin-top:3px;padding:1px 6px;font-size:0.68rem;" onclick="openPartyNoteReceipt('${escapeHtml(n.id)}')">🧾 Receipt</button></div>
+              </div>
+            </div>
+          `,
+					})),
+				].sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.sortKey || "").localeCompare(b.sortKey || ""));
+
+				let paysHtml =
+					rightEntries.length === 0 && !openingCreditRow
+						? '<div style="color:var(--muted);font-size:0.8rem;padding:6px 0;">No prior payment receipts or credit notes found.</div>'
+						: openingCreditRow + rightEntries.map((e) => e.html).join("");
 
 				let returnsHtml = "";
-				if (computed.partyReturns && computed.partyReturns.length > 0) {
-					returnsHtml = `
-          <div style="margin-top:14px;">
-            <h4 style="font-size:0.85rem;color:#6d28d9;margin-bottom:8px;border-bottom:2px solid #6d28d9;padding-bottom:4px;">🔄 Sales Returns &amp; Credit Notes</h4>
-            ${computed.partyReturns
-							.map(
-								(r) => `
-              <div class="ledger-row">
-                <div><strong>${r.cnNo}</strong> (${fmtDate(r.date)}) — ${r.productName} (${r.qty} pcs, ${r.returnCondition})<br/><span style="color:var(--muted);">${r.reason || "Goods Returned"}</span></div>
-                <div class="text-right font-bold" style="color:#6d28d9;">-${fmtINR(r.totalCreditAmt)}</div>
-              </div>
-            `,
-							)
-							.join("")}
-          </div>
-        `;
-				}
-
 				let partyNotesHtml = "";
-				if (computed.partyNotes && computed.partyNotes.length > 0) {
-					partyNotesHtml = `
-          <div style="margin-top:14px;">
-            <h4 style="font-size:0.85rem;color:#4338ca;margin-bottom:8px;border-bottom:2px solid #4338ca;padding-bottom:4px;">📝 Party Credit &amp; Debit Notes (Non-Stock)</h4>
-            ${computed.partyNotes
-							.map((n) => {
-								const isDn = n.noteType === "DN";
-								return `
-              <div class="ledger-row">
-                <div>
-                  <strong>${escapeHtml(n.noteNo)}</strong> (${fmtDate(n.date)}) — <span class="pill ${isDn ? "pill-red" : "pill-green"}" style="font-size:0.65rem;">${isDn ? "Debit Note (+)" : "Credit Note (-)"}</span> ${n.gstMode === "GST" ? '<span class="pill pill-blue" style="font-size:0.65rem;">GST</span>' : ""}
-                  <br/><span style="color:var(--muted);">${escapeHtml(n.category || "")}${n.remarks ? ` — ${escapeHtml(n.remarks)}` : ""}</span>
-                </div>
-                <div class="text-right font-bold" style="color:${isDn ? "#dc2626" : "#6d28d9"};">
-                  ${isDn ? "+" : "-"}${fmtINR(n.totalAmt)}
-                  <div><button type="button" class="btn btn-outline btn-sm" style="margin-top:3px;padding:1px 6px;font-size:0.68rem;" onclick="openPartyNoteReceipt('${escapeHtml(n.id)}')">🧾 Receipt</button></div>
-                </div>
-              </div>
-            `;
-							})
-							.join("")}
-          </div>
-        `;
-				}
 
 				document.getElementById("ledgerModalContent").innerHTML = `
         <div style="background:#f8fafc;padding:12px;border-radius:10px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
@@ -21651,7 +21667,7 @@
             ${billsHtml}
           </div>
           <div>
-            <h4 style="font-size:0.85rem;color:#15803d;margin-bottom:8px;border-bottom:2px solid #15803d;padding-bottom:4px;">💵 Payment Receipts Recorded</h4>
+            <h4 style="font-size:0.85rem;color:#15803d;margin-bottom:8px;border-bottom:2px solid #15803d;padding-bottom:4px;">💵 Payment Receipts &amp; Credit Notes</h4>
             ${paysHtml}
           </div>
         </div>
