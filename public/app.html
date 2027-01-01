@@ -33443,6 +33443,7 @@ ${closingNote}`;
 			// ==================== FESTIVAL GREETING SENDER ====================
 			const FESTIVAL_MSG_STORAGE_KEY = "erp_festival_msg_draft_v1";
 			const FESTIVAL_SENT_STORAGE_KEY = "erp_festival_sent_map_v1";
+			const FESTIVAL_SENT_PHONES_KEY = "erp_festival_sent_phones_v1";
 			const FESTIVAL_LOCK_STORAGE_KEY = "erp_festival_msg_locked_v1";
 			const FESTIVAL_HIDE_SENT_KEY = "erp_festival_hide_sent_v1";
 			let festivalDraftSyncTimer = null;
@@ -33467,7 +33468,7 @@ ${closingNote}`;
 					return festivalSentPhonesCache;
 				}
 				try {
-					const raw = localStorage.getItem(FESTIVAL_SENT_STORAGE_KEY);
+					const raw = localStorage.getItem(FESTIVAL_SENT_PHONES_KEY) || localStorage.getItem(FESTIVAL_SENT_STORAGE_KEY);
 					const parsed = raw ? JSON.parse(raw) : {};
 					return parsed && typeof parsed === "object" ? parsed : {};
 				} catch (_e) {
@@ -33478,7 +33479,7 @@ ${closingNote}`;
 			function saveFestivalSentMap(map) {
 				festivalSentPhonesCache = map && typeof map === "object" ? map : {};
 				try {
-					localStorage.setItem(FESTIVAL_SENT_STORAGE_KEY, JSON.stringify(festivalSentPhonesCache));
+					localStorage.setItem(FESTIVAL_SENT_PHONES_KEY, JSON.stringify(festivalSentPhonesCache));
 				} catch (_e) {}
 			}
 
@@ -33577,9 +33578,10 @@ ${closingNote}`;
 			async function loadFestivalGreetingFromServer() {
 				try {
 					let legacyPhonesToUpload = [];
+					const migKey = `erp_festival_legacy_migrated_v2_${activeCompany || "MADHAV"}`;
 					let legacyMigrated = false;
 					try {
-						legacyMigrated = localStorage.getItem("erp_festival_legacy_migrated_v1") === "1";
+						legacyMigrated = localStorage.getItem(migKey) === "1";
 						if (!legacyMigrated) {
 							const rawLocal = localStorage.getItem(FESTIVAL_SENT_STORAGE_KEY);
 							const localMap = rawLocal ? JSON.parse(rawLocal) : {};
@@ -33606,7 +33608,7 @@ ${closingNote}`;
 					const missingOnServer = [...new Set(legacyPhonesToUpload)].filter((ph) => !serverSent[ph]);
 					if (!legacyMigrated) {
 						try {
-							localStorage.setItem("erp_festival_legacy_migrated_v1", "1");
+							localStorage.setItem(migKey, "1");
 						} catch (_e) {}
 					}
 					if (missingOnServer.length > 0) {
