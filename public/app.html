@@ -4378,7 +4378,6 @@
 										<th>Product Name</th>
 										<th class="text-right">In Godown (To Send Co.)</th>
 										<th class="text-right">Sent to Company</th>
-										<th class="text-right">Damaged Returns</th>
 										<th class="text-right">Total Active Defective</th>
 										<th class="text-right">Settled</th>
 										<th class="text-center">Action</th>
@@ -22960,6 +22959,10 @@
 					hintEl.style.background = "#fff7ed";
 					hintEl.style.color = "#9a3412";
 					hintEl.textContent = "⚠️ Good Stock (Physical) will decrease (-Qty) and Defective Stock will increase (+Qty).";
+				} else if (mode === "send_to_company") {
+					hintEl.style.background = "#eff6ff";
+					hintEl.style.color = "#1d4ed8";
+					hintEl.textContent = "🏭 Moves Defective Stock from Godown (including Damaged Returns) to Sent to Company. Good Stock remains unchanged.";
 				} else if (mode === "reduce_defective") {
 					hintEl.style.background = "#fef2f2";
 					hintEl.style.color = "#991b1b";
@@ -22998,11 +23001,13 @@
 				const qty = Math.max(0, Number(document.getElementById("ddQtyInput")?.value || 0));
 				const dateVal = document.getElementById("ddDateInput")?.value || getLocalTodayStr();
 				const defaultReason =
-					mode === "reduce_defective"
-						? "Defective Stock Cleared / Settled"
-						: mode === "move_to_good"
-							? "Repaired / Moved Back to Good Stock"
-							: "Direct Defective Stock";
+					mode === "send_to_company"
+						? "Sent to Company for Claim / Repair"
+						: mode === "reduce_defective"
+							? "Defective Stock Cleared / Settled"
+							: mode === "move_to_good"
+								? "Repaired / Moved Back to Good Stock"
+								: "Direct Defective Stock";
 				const reason = (document.getElementById("ddReasonInput")?.value || "").trim() || defaultReason;
 
 				if (!prodId) {
@@ -23022,7 +23027,7 @@
 						return;
 					}
 				}
-				if ((mode === "reduce_defective" || mode === "move_to_good") && qty > Number(prod.defectiveInGodown || 0)) {
+				if ((mode === "send_to_company" || mode === "reduce_defective" || mode === "move_to_good") && qty > Number(prod.defectiveInGodown || 0)) {
 					if (!confirm(`Defective Stock of "${prod.name}" is ${prod.defectiveInGodown || 0}, which is less than ${qty}.\nStill proceed?`)) {
 						return;
 					}
@@ -23038,6 +23043,7 @@
 					const partyLabelMap = {
 						direct_add: "DIRECT DEFECTIVE ENTRY",
 						move_from_good: "GODOWN DAMAGE (GOOD → DEFECTIVE)",
+						send_to_company: "SENT TO COMPANY (GODOWN / DMG RETURN)",
 						reduce_defective: "DIRECT DEFECTIVE CLEARED / SETTLED",
 						move_to_good: "REPAIRED (DEFECTIVE → GOOD)",
 					};
@@ -23058,7 +23064,8 @@
 						newProductName: "",
 						qty,
 						reason,
-						status: "Approved",
+						status: mode === "send_to_company" ? "Sent to Company" : "Approved",
+						...(mode === "send_to_company" ? { sentToCompanyAt: new Date().toISOString() } : {}),
 						submittedBy: (currentStaff && currentStaff.name) || "Owner Admin",
 						approvedBy: (currentStaff && currentStaff.name) || "Owner Admin",
 						approvedAt: new Date().toISOString(),
@@ -39583,6 +39590,12 @@ ${closingNote}`;
 						? resolveStockProductId(products, rep.defectiveProductId, rep.defectiveProductCode, rep.defectiveProductName)
 						: rep.defectiveProductId;
 					const row = ensureEntry(pid, rep.defectiveProductCode, rep.defectiveProductName);
+					if (rep.isDirectDefective && rep.directMode === "send_to_company") {
+						row.reduceAdj += q;
+						if (st === "Sent to Company") row.sentCo += q;
+						else if (st === "Settled") row.settled += q;
+						return;
+					}
 					if (rep.isDirectDefective && (rep.directMode === "reduce_defective" || rep.directMode === "move_to_good")) {
 						row.reduceAdj += q;
 						if (rep.directMode === "reduce_defective") row.settled += q;
@@ -39615,18 +39628,20 @@ ${closingNote}`;
 						const takeDmg = Math.min(dmgReturns, remReduce);
 						dmgReturns -= takeDmg;
 					}
+					const totalInGodown = inGodown + dmgReturns;
 					return {
 						...r,
 						inGodown,
 						dmgReturns,
-						totalActive: inGodown + r.sentCo + dmgReturns,
+						totalInGodown,
+						totalActive: totalInGodown + r.sentCo,
 					};
 				});
 
-				const totGodown = allRows.reduce((s, r) => s + r.inGodown, 0);
+				const totGodown = allRows.reduce((s, r) => s + r.totalInGodown, 0);
 				const totSent = allRows.reduce((s, r) => s + r.sentCo, 0);
 				const totDmgRet = allRows.reduce((s, r) => s + r.dmgReturns, 0);
-				const totActive = totGodown + totSent + totDmgRet;
+				const totActive = totGodown + totSent;
 				const totSettled = allRows.reduce((s, r) => s + r.settled, 0);
 
 				if (strip) {
@@ -39634,14 +39649,11 @@ ${closingNote}`;
 						<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 12px;">
 							<div style="font-size:0.72rem;font-weight:700;color:#92400e;">In Godown (To Send Co.)</div>
 							<div style="font-size:1.25rem;font-weight:800;color:#b45309;">${totGodown}</div>
+							${totDmgRet > 0 ? `<div style="font-size:0.68rem;color:#b45309;margin-top:2px;">Includes ${totDmgRet} Damaged Return(s)</div>` : ""}
 						</div>
 						<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 12px;">
 							<div style="font-size:0.72rem;font-weight:700;color:#1e40af;">Sent to Company (Pending)</div>
 							<div style="font-size:1.25rem;font-weight:800;color:#1d4ed8;">${totSent}</div>
-						</div>
-						<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 12px;">
-							<div style="font-size:0.72rem;font-weight:700;color:#9a3412;">Damaged Sales Returns</div>
-							<div style="font-size:1.25rem;font-weight:800;color:#c2410c;">${totDmgRet}</div>
 						</div>
 						<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 12px;">
 							<div style="font-size:0.72rem;font-weight:700;color:#991b1b;">Total Active Defective</div>
@@ -39660,7 +39672,7 @@ ${closingNote}`;
 					.sort((a, b) => b.totalActive - a.totalActive || b.settled - a.settled || a.name.localeCompare(b.name));
 
 				if (visible.length === 0) {
-					tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:18px;">No defective stock records found.</td></tr>`;
+					tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No defective stock records found.</td></tr>`;
 					return;
 				}
 
@@ -39669,15 +39681,22 @@ ${closingNote}`;
 						<tr>
 							<td class="font-bold">${escapeHtml(r.code)}</td>
 							<td><strong>${escapeHtml(r.name)}</strong></td>
-							<td class="text-right font-bold" style="color:${r.inGodown > 0 ? "#b45309" : "#94a3b8"};">${r.inGodown}</td>
+							<td class="text-right font-bold" style="color:${r.totalInGodown > 0 ? "#b45309" : "#94a3b8"};">
+								${r.totalInGodown}
+								${r.dmgReturns > 0 ? `<div style="font-size:0.68rem;font-weight:600;color:#9a3412;">(Dmg Ret: ${r.dmgReturns})</div>` : ""}
+							</td>
 							<td class="text-right font-bold" style="color:${r.sentCo > 0 ? "#1d4ed8" : "#94a3b8"};">${r.sentCo}</td>
-							<td class="text-right font-bold" style="color:${r.dmgReturns > 0 ? "#c2410c" : "#94a3b8"};">${r.dmgReturns}</td>
 							<td class="text-right font-bold" style="color:${r.totalActive > 0 ? "#dc2626" : "#64748b"};">${r.totalActive}</td>
 							<td class="text-right font-bold" style="color:${r.settled > 0 ? "#15803d" : "#94a3b8"};">${r.settled}</td>
 							<td class="text-center">
-								${r.pid && r.totalActive > 0
-									? `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.74rem;color:#b91c1c;border-color:#fecaca;" onclick="openDirectDefectiveModal('${escapeHtml(r.pid)}', 'reduce_defective')">➖ Reduce</button>`
-									: '<span style="color:#94a3b8;font-size:0.75rem;">—</span>'}
+								${r.pid && r.totalInGodown > 0
+									? `<div style="display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:center;">
+										<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.74rem;color:#1d4ed8;border-color:#bfdbfe;" onclick="openDirectDefectiveModal('${escapeHtml(r.pid)}', 'send_to_company')">🏭 Send Co.</button>
+										<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.74rem;color:#b91c1c;border-color:#fecaca;" onclick="openDirectDefectiveModal('${escapeHtml(r.pid)}', 'reduce_defective')">➖ Reduce</button>
+									</div>`
+									: r.pid && r.totalActive > 0
+										? `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.74rem;color:#b91c1c;border-color:#fecaca;" onclick="openDirectDefectiveModal('${escapeHtml(r.pid)}', 'reduce_defective')">➖ Reduce</button>`
+										: '<span style="color:#94a3b8;font-size:0.75rem;">—</span>'}
 							</td>
 						</tr>
 					`)
@@ -42277,7 +42296,12 @@ Thank you for your business!`;
 					);
 					if (rep.isDirectDefective === true) {
 						if (!defPid) return;
-						if (rep.directMode === "reduce_defective") {
+						if (rep.directMode === "send_to_company") {
+							defectiveInGodownByProd[defPid] = (defectiveInGodownByProd[defPid] || 0) - q;
+							if (stStatus === "Settled" && rep.companyReturnedStock === true) {
+								goodReturnByProd[defPid] = (goodReturnByProd[defPid] || 0) + q;
+							}
+						} else if (rep.directMode === "reduce_defective") {
 							damagedReturnByProd[defPid] = (damagedReturnByProd[defPid] || 0) - q;
 							defectiveInGodownByProd[defPid] = (defectiveInGodownByProd[defPid] || 0) - q;
 						} else if (rep.directMode === "move_to_good") {
@@ -54497,6 +54521,7 @@ Thank you for your business!`;
 						<select id="ddModeSelect" class="form-control" onchange="updateDirectDefectiveHint()">
 							<option value="direct_add">➕ Direct Add (New / Old Defective — Good Stock Unchanged)</option>
 							<option value="move_from_good">⚠️ Move from Good Stock (Godown Damage — Reduces Physical)</option>
+							<option value="send_to_company">🏭 Send to Company (Moves Godown Defective → Sent to Company)</option>
 							<option value="reduce_defective">➖ Reduce / Clear Defective (Sent / Scrap / Settled)</option>
 							<option value="move_to_good">♻️ Move Back to Good Stock (Repaired — Increases Physical)</option>
 						</select>
