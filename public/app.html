@@ -13122,6 +13122,32 @@
 		</div>
 
 		<!-- ==================== BANK DEPOSIT MODAL ==================== -->
+		<div class="modal-backdrop" id="chequeDateModal">
+			<div class="modal" style="max-width: 420px; max-height: 90vh; overflow-y: auto">
+				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+					<h3 id="chequeDateModalTitle" style="margin:0;color:var(--primary);font-size:1.08rem;">
+						🏦 Select Cheque Date
+					</h3>
+					<button type="button" class="btn btn-sm" style="background:#e2e8f0;" onclick="closeModal('chequeDateModal')">
+						✕ Close
+					</button>
+				</div>
+				<div id="chequeDateModalInfo" style="font-size:0.82rem;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:12px;"></div>
+				<form onsubmit="submitChequeDateModal(event)">
+					<input type="hidden" id="chequeDateColId" value="" />
+					<input type="hidden" id="chequeDateMode" value="" />
+					<div class="form-group">
+						<label id="chequeDateInputLabel" style="font-weight:700;font-size:0.85rem;">Date *</label>
+						<input type="date" id="chequeDateInput" class="form-control font-bold" required />
+					</div>
+					<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+						<button type="button" class="btn btn-sm" style="background:#e2e8f0;" onclick="closeModal('chequeDateModal')">Cancel</button>
+						<button type="submit" id="chequeDateSubmitBtn" class="btn btn-sm btn-success" style="font-weight:700;padding:8px 16px;">✓ Confirm</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
 		<div class="modal-backdrop" id="bankDepositModal">
 			<div class="modal" style="max-width: 450px; max-height: 92vh; overflow-y: auto">
 				<div
@@ -20357,37 +20383,152 @@
 				showCollectionSuccessModal(newCol, party);
 			}
 
-			async function depositChequeInBank(colId) {
-				const isAccountant = currentStaff && currentStaff.role === "Accountant";
-				const isAdmin = !!isAdminLoggedIn;
-				if (!isAdmin && !isAccountant) {
-					alert("Security Rule: Only Owner or Accountant (Dipali) can mark cheque as deposited into bank.");
+			function canManageChequeBankDates() {
+				return !!isAdminLoggedIn || (currentStaff && currentStaff.role === "Accountant");
+			}
+
+			function openChequeDateModal(colId, mode) {
+				if (!canManageChequeBankDates()) {
+					alert("Security Rule: Only Owner or Accountant (Dipali) can manage cheque bank dates.");
 					return;
 				}
 				const c = (state.collections || []).find((x) => x.id === colId);
 				if (!c) return;
 				const accName = getAccShortName(c.depositAccount || "IOB");
-				if (
-					!confirm(
-						`Confirm that Cheque #${c.chequeNo} (${c.partyName} - ${fmtINR(c.amount)}) has been physically deposited into bank account: ${accName}?`,
-					)
-				) {
+				const titleEl = document.getElementById("chequeDateModalTitle");
+				const infoEl = document.getElementById("chequeDateModalInfo");
+				const labelEl = document.getElementById("chequeDateInputLabel");
+				const inputEl = document.getElementById("chequeDateInput");
+				const submitEl = document.getElementById("chequeDateSubmitBtn");
+
+				document.getElementById("chequeDateColId").value = colId;
+				document.getElementById("chequeDateMode").value = mode;
+
+				const infoHtml = `
+					<div><strong>Party:</strong> ${c.partyName || "-"}</div>
+					<div><strong>Cheque:</strong> #${c.chequeNo || "-"} (${c.chequeBank || "Bank"}) — <strong>${fmtINR(c.amount)}</strong></div>
+					<div><strong>Target Bank A/c:</strong> ${accName} | <strong>Receipt:</strong> #${c.receiptNo || "-"}</div>
+				`;
+				if (infoEl) infoEl.innerHTML = infoHtml;
+
+				const todayStr = getLocalTodayStr();
+				if (mode === "DEPOSIT") {
+					if (titleEl) titleEl.textContent = "🏦 Mark Cheque Deposited in Bank";
+					if (labelEl) labelEl.textContent = "Bank Deposit Date *";
+					if (inputEl) inputEl.value = c.chequeDepositedDate || todayStr;
+					if (submitEl) {
+						submitEl.className = "btn btn-sm btn-teal";
+						submitEl.textContent = "🏦 Confirm Deposit";
+					}
+				} else if (mode === "CLEAR") {
+					if (titleEl) titleEl.textContent = "✓ Mark Cheque Cleared in Bank";
+					if (labelEl) labelEl.textContent = "Bank Clearance Date * (Party balance will be reduced)";
+					if (inputEl) inputEl.value = c.clearedDate || todayStr;
+					if (submitEl) {
+						submitEl.className = "btn btn-sm btn-success";
+						submitEl.textContent = "✓ Confirm Cleared";
+					}
+				} else if (mode === "EDIT_DEPOSIT") {
+					if (titleEl) titleEl.textContent = "✏️ Edit Bank Deposit Date";
+					if (labelEl) labelEl.textContent = "Correct Bank Deposit Date *";
+					if (inputEl) inputEl.value = c.chequeDepositedDate || todayStr;
+					if (submitEl) {
+						submitEl.className = "btn btn-sm btn-primary";
+						submitEl.textContent = "💾 Update Deposit Date";
+					}
+				} else if (mode === "EDIT_CLEAR") {
+					if (titleEl) titleEl.textContent = "✏️ Edit Bank Clearance Date";
+					if (labelEl) labelEl.textContent = "Correct Bank Clearance Date *";
+					if (inputEl) inputEl.value = c.clearedDate || todayStr;
+					if (submitEl) {
+						submitEl.className = "btn btn-sm btn-primary";
+						submitEl.textContent = "💾 Update Cleared Date";
+					}
+				}
+				openModal("chequeDateModal");
+			}
+
+			async function submitChequeDateModal(e) {
+				if (e) e.preventDefault();
+				if (!canManageChequeBankDates()) {
+					alert("Security Rule: Only Owner or Accountant (Dipali) can update cheque dates.");
 					return;
 				}
-				c.chequeLocation = "DEPOSITED_BANK";
-				c.chequeDepositedDate = getLocalTodayStr();
-				c.chequeDepositedBy = currentStaff
-					? currentStaff.name
-					: isAdminLoggedIn
-						? "OWNER"
-						: "PRASHIK HAJARE";
-				c.bankRef = `Chq #${c.chequeNo || ""} (${c.chequeBank || "Bank"}) - Deposited in ${accName} on ${fmtDate(c.chequeDepositedDate)}`;
-				await saveRecord("collections", c);
-				showToast(
-					`🏦 Cheque #${c.chequeNo} (${fmtINR(c.amount)}) marked as Deposited in ${accName}! Awaiting clearance.`,
-				);
-				renderStaffCashTab();
-				renderChequeRegister();
+				const colId = document.getElementById("chequeDateColId").value;
+				const mode = document.getElementById("chequeDateMode").value;
+				const chosenDate = (document.getElementById("chequeDateInput").value || "").trim();
+				if (!chosenDate) {
+					alert("Please select a valid date.");
+					return;
+				}
+				const c = (state.collections || []).find((x) => x.id === colId);
+				if (!c) return;
+
+				const accName = getAccShortName(c.depositAccount || "IOB");
+				const prev = {
+					chequeStatus: c.chequeStatus,
+					chequeLocation: c.chequeLocation,
+					chequeDepositedDate: c.chequeDepositedDate,
+					chequeDepositedBy: c.chequeDepositedBy,
+					clearedDate: c.clearedDate,
+					bankRef: c.bankRef,
+				};
+
+				let toastMsg = "";
+				if (mode === "DEPOSIT") {
+					c.chequeLocation = "DEPOSITED_BANK";
+					c.chequeDepositedDate = chosenDate;
+					c.chequeDepositedBy = currentStaff
+						? currentStaff.name
+						: isAdminLoggedIn
+							? "OWNER"
+							: "PRASHIK HAJARE";
+					c.bankRef = `Chq #${c.chequeNo || ""} (${c.chequeBank || "Bank"}) - Deposited in ${accName} on ${fmtDate(chosenDate)}`;
+					toastMsg = `🏦 Cheque #${c.chequeNo} (${fmtINR(c.amount)}) marked Deposited on ${fmtDate(chosenDate)}!`;
+				} else if (mode === "CLEAR") {
+					c.chequeStatus = "Cleared";
+					c.chequeLocation = "CLEARED";
+					c.clearedDate = chosenDate;
+					c.bankRef = `Chq #${c.chequeNo || ""} (${c.chequeBank || "Bank"}) - Cleared on ${fmtDate(chosenDate)}`;
+					toastMsg = `✓ Cheque #${c.chequeNo} (${fmtINR(c.amount)}) cleared on ${fmtDate(chosenDate)}! Party balance updated.`;
+				} else if (mode === "EDIT_DEPOSIT") {
+					c.chequeDepositedDate = chosenDate;
+					c.bankRef = `Chq #${c.chequeNo || ""} (${c.chequeBank || "Bank"}) - Deposited in ${accName} on ${fmtDate(chosenDate)}`;
+					toastMsg = `✓ Updated Deposit Date for Cheque #${c.chequeNo} to ${fmtDate(chosenDate)}.`;
+				} else if (mode === "EDIT_CLEAR") {
+					c.clearedDate = chosenDate;
+					c.bankRef = `Chq #${c.chequeNo || ""} (${c.chequeBank || "Bank"}) - Cleared on ${fmtDate(chosenDate)}`;
+					toastMsg = `✓ Updated Cleared Date for Cheque #${c.chequeNo} to ${fmtDate(chosenDate)}.`;
+				}
+
+				const saved = await saveRecord("collections", c);
+				if (!saved) {
+					Object.assign(c, prev);
+					return;
+				}
+				closeModal("chequeDateModal");
+				if (toastMsg) showToast(toastMsg);
+				if (mode === "CLEAR") {
+					const afterBal = getPartyLatestBalance(c.partyId, c.partyName);
+					enqueuePartySms({
+						eventType: "cheque_cleared",
+						partyId: c.partyId,
+						partyName: c.partyName,
+						chequeNo: c.chequeNo || "",
+						amount: c.amount,
+						balance: afterBal,
+					});
+				}
+				if (typeof renderStaffCashTab === "function") renderStaffCashTab();
+				if (typeof renderChequeRegister === "function") renderChequeRegister();
+			}
+
+			async function depositChequeInBank(colId) {
+				if (!canManageChequeBankDates()) {
+					alert("Security Rule: Only Owner or Accountant (Dipali) can mark cheque as deposited into bank.");
+					return;
+				}
+				openChequeDateModal(colId, "DEPOSIT");
 			}
 
 			async function handoverChequeToPrashik(colId) {
@@ -20411,10 +20552,12 @@
 			}
 
 			async function markChequeStatus(colId, newStatus) {
-				const isAccountant = currentStaff && currentStaff.role === "Accountant";
-				const isAdmin = !!isAdminLoggedIn;
-				if (!isAdmin && !isAccountant) {
+				if (!canManageChequeBankDates()) {
 					alert("Security Rule: Only Owner or Accountant (Dipali) can mark cheque as Cleared or Bounced.");
+					return;
+				}
+				if (newStatus === "Cleared") {
+					openChequeDateModal(colId, "CLEAR");
 					return;
 				}
 				const c = (state.collections || []).find((x) => x.id === colId);
@@ -20427,19 +20570,7 @@
 					bankRef: c.bankRef,
 				};
 				let toastMsg = "";
-				if (newStatus === "Cleared") {
-					if (
-						!confirm(
-							`Confirm that cheque for Receipt #${c.receiptNo} (${c.partyName} - ${fmtINR(c.amount)}) has cleared in the bank?\n\n(Party outstanding balance will be reduced upon clearance)`,
-						)
-					)
-						return;
-					c.chequeStatus = "Cleared";
-					c.chequeLocation = "CLEARED";
-					c.clearedDate = getLocalTodayStr();
-					c.bankRef = `Chq #${c.chequeNo || ""} (${c.chequeBank || "Bank"}) - Cleared on ${fmtDate(c.clearedDate)}`;
-					toastMsg = `✓ Cheque #${c.chequeNo} (${fmtINR(c.amount)}) cleared! Party balance updated.`;
-				} else if (newStatus === "Bounced") {
+				if (newStatus === "Bounced") {
 					const reason = prompt(
 						"Reason for cheque bounce (e.g. Insufficient Funds / Signature mismatch):",
 						"Insufficient Funds",
@@ -20457,10 +20588,10 @@
 					return;
 				}
 				if (toastMsg) showToast(toastMsg);
-				if (newStatus === "Cleared" || newStatus === "Bounced") {
+				if (newStatus === "Bounced") {
 					const afterBal = getPartyLatestBalance(c.partyId, c.partyName);
 					enqueuePartySms({
-						eventType: newStatus === "Cleared" ? "cheque_cleared" : "cheque_bounced",
+						eventType: "cheque_bounced",
 						partyId: c.partyId,
 						partyName: c.partyName,
 						chequeNo: c.chequeNo || "",
@@ -30193,10 +30324,16 @@ Thank you!`;
 								let actionBtns = "";
 
 								if (c.chequeStatus === "Cleared" || loc === "CLEARED") {
+									const clrDateText = c.clearedDate || c.chequeClearedDate || c.date;
 									locBadge =
-										'<span class="pill pill-green" style="font-weight:700;">🟢 Cleared</span>';
-									actionBtns =
-										'<span style="font-size:0.75rem;color:#15803d;font-weight:700;">✓ Cleared</span>';
+										`<span class="pill pill-green" style="font-weight:700;">🟢 Cleared</span>` +
+										(clrDateText ? `<div style="font-size:0.72rem;color:#15803d;margin-top:2px;font-weight:600;">Cleared: ${fmtDate(clrDateText)}</div>` : "");
+									actionBtns = canManageChequeBankDates()
+										? `<div style="display:flex;gap:4px;justify-content:center;align-items:center;flex-wrap:wrap;">
+											<span style="font-size:0.75rem;color:#15803d;font-weight:700;">✓ Cleared</span>
+											<button type="button" class="btn btn-sm" onclick="openChequeDateModal('${c.id}', 'EDIT_CLEAR')" style="padding:2px 8px;font-size:0.72rem;font-weight:700;background:#f1f5f9;border:1px solid #cbd5e1;color:#334155;" title="Edit Cleared Date">✏️ Date</button>
+										</div>`
+										: '<span style="font-size:0.75rem;color:#15803d;font-weight:700;">✓ Cleared</span>';
 								} else if (c.chequeStatus === "Bounced" || loc === "BOUNCED") {
 									locBadge =
 										'<span class="pill pill-red" style="font-weight:700;">🔴 Bounced</span>';
@@ -30231,14 +30368,17 @@ Thank you!`;
 										: '<span style="font-size:0.75rem;color:#0f766e;font-weight:700;">🏢 In Office (Awaiting Bank Dep)</span>';
 								} else if (loc === "DEPOSITED_BANK") {
 									locBadge =
-										'<span class="pill pill-purple" style="font-weight:700;">🏦 Deposited in Bank</span>';
-									const canClear =
-										isAdminLoggedIn || (currentStaff && currentStaff.role === "Accountant");
+										`<span class="pill pill-purple" style="font-weight:700;">🏦 Deposited in Bank</span>` +
+										(c.chequeDepositedDate ? `<div style="font-size:0.72rem;color:#7c3aed;margin-top:2px;font-weight:600;">Deposited: ${fmtDate(c.chequeDepositedDate)}</div>` : "");
+									const canClear = canManageChequeBankDates();
 									actionBtns = canClear
 										? `
                 <div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;">
                   <button type="button" class="btn btn-sm btn-success" onclick="markChequeStatus('${c.id}', 'Cleared')" style="padding:4px 10px;font-size:0.75rem;font-weight:700;white-space:nowrap;" title="Mark Cleared">
                     ✓ Mark Cleared
+                  </button>
+                  <button type="button" class="btn btn-sm" onclick="openChequeDateModal('${c.id}', 'EDIT_DEPOSIT')" style="padding:4px 8px;font-size:0.72rem;font-weight:700;background:#f1f5f9;border:1px solid #cbd5e1;color:#334155;white-space:nowrap;" title="Edit Bank Deposit Date">
+                    ✏️ Date
                   </button>
                   <button type="button" class="btn btn-sm btn-danger" onclick="markChequeStatus('${c.id}', 'Bounced')" style="padding:4px 10px;font-size:0.75rem;font-weight:700;white-space:nowrap;" title="Mark Bounced">
                     ✕ Bounced
