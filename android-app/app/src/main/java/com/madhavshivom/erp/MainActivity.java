@@ -610,49 +610,6 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        private void saveBytesToDownloads(final String filename, final String mimeType, final byte[] bytes) {
-            runOnUiThread(() -> {
-                try {
-                    String safeName = (filename != null && !filename.trim().isEmpty())
-                            ? filename.replaceAll("[^a-zA-Z0-9._-]", "_")
-                            : "Madhav_ERP_File";
-                    String safeMime = (mimeType != null && !mimeType.trim().isEmpty())
-                            ? mimeType.trim()
-                            : "application/octet-stream";
-
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        ContentValues values = new ContentValues();
-                        values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
-                        values.put(MediaStore.Downloads.MIME_TYPE, safeMime);
-                        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-
-                        ContentResolver resolver = getContentResolver();
-                        Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                        if (uri != null) {
-                            try (OutputStream out = resolver.openOutputStream(uri)) {
-                                if (out != null) {
-                                    out.write(bytes);
-                                }
-                            }
-                            Toast.makeText(MainActivity.this, "Saved to Downloads: " + safeName, Toast.LENGTH_LONG).show();
-                        }
-                    } else {
-                        File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-                        if (!downloadsDir.exists()) {
-                            downloadsDir.mkdirs();
-                        }
-                        File outFile = new File(downloadsDir, safeName);
-                        try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                            fos.write(bytes);
-                        }
-                        Toast.makeText(MainActivity.this, "Saved to Downloads: " + safeName, Toast.LENGTH_LONG).show();
-                    }
-                } catch (Exception e) {
-                    Toast.makeText(MainActivity.this, "Failed to save file: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                }
-            });
-        }
-
         @JavascriptInterface
         public void saveExcelBase64(final String filename, final String base64Data) {
             try {
@@ -776,5 +733,48 @@ public class MainActivity extends AppCompatActivity {
         public void triggerSmsPollNow() {
             SmsGatewayHelper.processPendingAsync(MainActivity.this);
         }
+    }
+
+    private void saveBytesToDownloads(final String filename, final String mimeType, final byte[] bytes) {
+        runOnUiThread(() -> {
+            try {
+                String safeName = (filename != null && !filename.trim().isEmpty())
+                        ? filename.replaceAll("[^a-zA-Z0-9._-]", "_")
+                        : "Madhav_ERP_File";
+                String safeMime = (mimeType != null && !mimeType.trim().isEmpty())
+                        ? mimeType.trim()
+                        : "application/octet-stream";
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, safeMime);
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+
+                    ContentResolver resolver = getContentResolver();
+                    Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri != null) {
+                        try (OutputStream out = resolver.openOutputStream(uri)) {
+                            if (out != null) {
+                                out.write(bytes);
+                            }
+                        }
+                        Toast.makeText(MainActivity.this, "Saved to Downloads: " + safeName, Toast.LENGTH_LONG).show();
+                    }
+                } else {
+                    File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                    if (!downloadsDir.exists()) {
+                        downloadsDir.mkdirs();
+                    }
+                    File outFile = new File(downloadsDir, safeName);
+                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                        fos.write(bytes);
+                    }
+                    Toast.makeText(MainActivity.this, "Saved to Downloads: " + safeName, Toast.LENGTH_LONG).show();
+                }
+            } catch (Exception e) {
+                Toast.makeText(MainActivity.this, "Failed to save file: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
     }
 }
