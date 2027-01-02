@@ -29638,6 +29638,17 @@ Thank you!`;
 					if (isGopal) {
 						actionCard.style.display = "block";
 						if (myPocket > 0) {
+							const prevToEl = document.getElementById("customHandoverTo");
+							const prevAmtEl = document.getElementById("customHandoverAmt");
+							const prevBankAccEl = document.getElementById("customHandoverBankAcc");
+							const prevChallanEl = document.getElementById("customHandoverChallan");
+							const hadExistingForm = !!prevToEl;
+							const prevTo = prevToEl ? prevToEl.value : "";
+							const prevAmt = prevAmtEl ? prevAmtEl.value : "";
+							const prevMax = prevAmtEl ? prevAmtEl.getAttribute("max") : "";
+							const prevBankAcc = prevBankAccEl ? prevBankAccEl.value : "";
+							const prevChallan = prevChallanEl ? prevChallanEl.value : "";
+
 							const coBankAccs = getLedgerBankAccounts(activeCompany);
 							const bankOptionsHtml = coBankAccs
 								.map((a) => `<option value="${a.id}">${a.name}</option>`)
@@ -29708,6 +29719,33 @@ Thank you!`;
               </div>
             `;
 							onCustomHandoverBankAccChange();
+							if (hadExistingForm) {
+								const toSel = document.getElementById("customHandoverTo");
+								if (toSel && prevTo && Array.from(toSel.options).some((o) => o.value === prevTo)) {
+									toSel.value = prevTo;
+								}
+								const amtEl = document.getElementById("customHandoverAmt");
+								if (amtEl && prevAmt !== "" && prevAmt !== prevMax && Number(prevAmt) > 0 && Number(prevAmt) <= myPocket) {
+									amtEl.value = prevAmt;
+								}
+								const bankSel = document.getElementById("customHandoverBankAcc");
+								if (bankSel && prevBankAcc && Array.from(bankSel.options).some((o) => o.value === prevBankAcc)) {
+									bankSel.value = prevBankAcc;
+								}
+								const challanEl = document.getElementById("customHandoverChallan");
+								if (challanEl && prevChallan) {
+									challanEl.value = prevChallan;
+								}
+								onCustomHandoverToChange();
+							}
+							if (gopalBankDepProofBase64) {
+								const prevWrap = document.getElementById("gopalBankDepProofPreview");
+								const imgTag = document.getElementById("gopalBankDepProofImgTag");
+								const btnText = document.getElementById("gopalBankDepProofBtnText");
+								if (imgTag) imgTag.src = gopalBankDepProofBase64;
+								if (prevWrap) prevWrap.style.display = "block";
+								if (btnText) btnText.innerHTML = "🔄 Change Proof";
+							}
 						} else {
 							actionCard.innerHTML = `
               <div style="text-align:center;padding:10px;color:#15803d;font-weight:700;">
