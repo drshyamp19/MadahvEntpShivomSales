@@ -13122,6 +13122,57 @@
 		</div>
 
 		<!-- ==================== BANK DEPOSIT MODAL ==================== -->
+		<div class="modal-backdrop" id="directReceiveCashModal">
+			<div class="modal" style="max-width: 440px; max-height: 92vh; overflow-y: auto">
+				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+					<h3 style="margin:0;color:var(--primary);font-size:1.08rem;">
+						📥 Direct Receive Cash
+					</h3>
+					<button type="button" class="btn btn-sm" style="background:#e2e8f0;" onclick="closeModal('directReceiveCashModal')">
+						✕ Close
+					</button>
+				</div>
+				<div id="directReceiveInfoBox" style="font-size:0.84rem;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:12px;"></div>
+				<form onsubmit="submitDirectReceiveCash(event)">
+					<input type="hidden" id="directReceiveFromStaff" value="" />
+					<input type="hidden" id="directReceiveMaxAmt" value="0" />
+					<div class="form-group">
+						<label style="font-weight:700;font-size:0.84rem;">Amount (₹) *</label>
+						<input type="number" id="directReceiveAmt" class="form-control font-bold" min="1" step="0.01" required style="font-size:1rem;color:#0f766e;" />
+					</div>
+					<div class="form-group">
+						<label style="font-weight:700;font-size:0.84rem;">Receive Into *</label>
+						<select id="directReceiveMode" class="form-control font-bold" onchange="onDirectReceiveModeChange()">
+							<option value="CASH">💵 Cash in Hand (Shyam / Roshan / Prashik)</option>
+							<option value="BANK">🏦 Company Bank Account (Direct Deposit)</option>
+						</select>
+					</div>
+					<div id="directReceiveCashFields" class="form-group">
+						<label style="font-weight:700;font-size:0.84rem;">Received By (Cash Holder) *</label>
+						<select id="directReceiveHolder" class="form-control font-bold">
+							<option value="SHYAM PIMPLKAR">👑 SHYAM PIMPLKAR (Owner)</option>
+							<option value="ROSHAN THAKRE">👑 ROSHAN THAKRE (Owner)</option>
+							<option value="PRASHIK HAJARE">🏢 PRASHIK HAJARE (Manager)</option>
+						</select>
+					</div>
+					<div id="directReceiveBankFields" style="display:none;">
+						<div class="form-group">
+							<label style="font-weight:700;font-size:0.84rem;">Company Bank Account *</label>
+							<select id="directReceiveBankAcc" class="form-control font-bold"></select>
+						</div>
+						<div class="form-group">
+							<label style="font-weight:700;font-size:0.84rem;">Challan / Slip / Ref No (Optional)</label>
+							<input type="text" id="directReceiveRefNo" class="form-control" placeholder="e.g. Cash Deposit / Challan #102" />
+						</div>
+					</div>
+					<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+						<button type="button" class="btn btn-sm" style="background:#e2e8f0;" onclick="closeModal('directReceiveCashModal')">Cancel</button>
+						<button type="submit" id="directReceiveSubmitBtn" class="btn btn-sm btn-success" style="font-weight:700;padding:8px 16px;">✓ Confirm Receive</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
 		<div class="modal-backdrop" id="chequeDateModal">
 			<div class="modal" style="max-width: 420px; max-height: 90vh; overflow-y: auto">
 				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -19901,41 +19952,161 @@
 
 			// ==================== REFRESH ALL ====================
 
-			async function directReceiveCashFromStaff(staffName, amount) {
-				const loggedName = (currentStaff && currentStaff.name ? currentStaff.name : "").toUpperCase();
-				const receiverName = loggedName.includes("SHYAM")
-					? "SHYAM PIMPLKAR"
-					: loggedName.includes("ROSHAN")
-						? "ROSHAN THAKRE"
-						: "PRASHIK HAJARE";
-				const boxLabel =
-					receiverName === "PRASHIK HAJARE"
-						? "Manager Prashik's office cash box"
-						: `${receiverName}'s cash in hand`;
-				if (
-					!confirm(
-						`Directly receive ${fmtINR(amount)} cash from ${staffName}?\n\n(This will clear ${staffName}'s in-hand cash liability and add it to ${boxLabel})`,
-					)
-				)
+			function onDirectReceiveModeChange() {
+				const mode = document.getElementById("directReceiveMode")?.value || "CASH";
+				const cashFields = document.getElementById("directReceiveCashFields");
+				const bankFields = document.getElementById("directReceiveBankFields");
+				const submitBtn = document.getElementById("directReceiveSubmitBtn");
+				const isBank = mode === "BANK";
+				if (cashFields) cashFields.style.display = isBank ? "none" : "block";
+				if (bankFields) bankFields.style.display = isBank ? "block" : "none";
+				if (submitBtn) {
+					submitBtn.className = isBank ? "btn btn-sm btn-teal" : "btn btn-sm btn-success";
+					submitBtn.textContent = isBank ? "🏦 Confirm Bank Deposit" : "✓ Confirm Cash Receive";
+				}
+			}
+
+			function directReceiveCashFromStaff(staffName, amount) {
+				const maxAmt = Number(amount || 0);
+				if (maxAmt <= 0) return;
+				const isFromPrashik = String(staffName || "").toUpperCase().includes("PRASHIK");
+
+				document.getElementById("directReceiveFromStaff").value = staffName;
+				document.getElementById("directReceiveMaxAmt").value = String(maxAmt);
+
+				const infoBox = document.getElementById("directReceiveInfoBox");
+				if (infoBox) {
+					infoBox.innerHTML = `
+						<div><strong>Receiving From:</strong> ${staffName}</div>
+						<div><strong>Available Cash:</strong> <span style="color:#0f766e;font-weight:700;">${fmtINR(maxAmt)}</span></div>
+					`;
+				}
+
+				const amtEl = document.getElementById("directReceiveAmt");
+				if (amtEl) {
+					amtEl.value = maxAmt;
+					amtEl.max = maxAmt;
+				}
+
+				const holderSel = document.getElementById("directReceiveHolder");
+				if (holderSel) {
+					const prashikOpt = Array.from(holderSel.options).find((o) => o.value === "PRASHIK HAJARE");
+					if (prashikOpt) prashikOpt.style.display = isFromPrashik ? "none" : "";
+					const loggedName = (currentStaff && currentStaff.name ? currentStaff.name : "").toUpperCase();
+					if (loggedName.includes("SHYAM")) holderSel.value = "SHYAM PIMPLKAR";
+					else if (loggedName.includes("ROSHAN")) holderSel.value = "ROSHAN THAKRE";
+					else if (!isFromPrashik && loggedName.includes("PRASHIK")) holderSel.value = "PRASHIK HAJARE";
+					else holderSel.value = "SHYAM PIMPLKAR";
+				}
+
+				const bankSel = document.getElementById("directReceiveBankAcc");
+				if (bankSel) {
+					const coBankAccs = getLedgerBankAccounts(activeCompany);
+					bankSel.innerHTML = coBankAccs
+						.map((a) => `<option value="${a.id}">${a.name}</option>`)
+						.join("");
+				}
+
+				const refEl = document.getElementById("directReceiveRefNo");
+				if (refEl) refEl.value = "";
+
+				const modeSel = document.getElementById("directReceiveMode");
+				if (modeSel) modeSel.value = "CASH";
+				onDirectReceiveModeChange();
+				openModal("directReceiveCashModal");
+			}
+
+			async function submitDirectReceiveCash(e) {
+				if (e) e.preventDefault();
+				const staffName = document.getElementById("directReceiveFromStaff").value;
+				const maxAmt = Number(document.getElementById("directReceiveMaxAmt").value || 0);
+				const amt = Number(document.getElementById("directReceiveAmt").value || 0);
+				const mode = document.getElementById("directReceiveMode").value || "CASH";
+
+				if (isNaN(amt) || amt <= 0) {
+					alert("Please enter a valid amount.");
 					return;
+				}
+				if (amt > maxAmt) {
+					alert(`Amount cannot exceed ${fmtINR(maxAmt)}.`);
+					return;
+				}
+
+				const actorName = currentStaff ? currentStaff.name : (isAdminLoggedIn ? "OWNER" : "PRASHIK HAJARE");
 				const receiptNo = "HO-REC-" + Date.now().toString().slice(-6);
-				const newHo = {
-					id: "HO_" + Date.now(),
-					receiptNo: receiptNo,
-					date: getLocalTodayStr(),
-					time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
-					fromStaffName: staffName,
-					toStaffName: receiverName,
-					amount: Number(amount),
-					status: "Accepted",
-					acceptedAt: new Date().toISOString(),
-					acceptedBy: currentStaff ? currentStaff.name : (isAdminLoggedIn ? "OWNER" : "PRASHIK HAJARE"),
-					note: `Directly received cash by ${receiverName}`,
-				};
-				if (!state.cashHandovers) state.cashHandovers = [];
-				await saveRecord("cashHandovers", newHo);
-				playSuccessFeedback("handover");
-				showToast(`✓ Received ${fmtINR(amount)} cash directly from ${staffName} (${receiverName})! Receipt: #${receiptNo}`);
+				const nowTime = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+
+				if (mode === "BANK") {
+					const bankAccId = document.getElementById("directReceiveBankAcc").value || "IOB";
+					const challanNo = (document.getElementById("directReceiveRefNo").value || "").trim() || receiptNo;
+					const accObj =
+						COMPANY_BANK_ACCOUNTS.find((a) => a.id === bankAccId) ||
+						getLedgerBankAccounts(activeCompany)[0] ||
+						COMPANY_BANK_ACCOUNTS[0];
+
+					const hoId = "HO_" + Date.now();
+					const newHo = {
+						id: hoId,
+						receiptNo: receiptNo,
+						date: getLocalTodayStr(),
+						time: nowTime,
+						fromStaffName: staffName,
+						toStaffName: "BANK: " + accObj.shortName,
+						handoverType: "BANK_DEPOSIT",
+						depositAccount: accObj.id,
+						bankName: accObj.shortName,
+						challanNo: challanNo,
+						amount: amt,
+						status: "Accepted",
+						acceptedAt: new Date().toISOString(),
+						acceptedBy: actorName,
+						note: `Direct bank receive from ${staffName} into ${accObj.shortName}`,
+					};
+					const depRecord = {
+						id: "DEP_" + Date.now(),
+						date: getLocalTodayStr(),
+						challanNo: challanNo,
+						depositAccount: accObj.id,
+						cashSource: staffName.toUpperCase().includes("PRASHIK") ? "PRASHIK" : "GOPAL",
+						bankName: accObj.shortName,
+						amount: amt,
+						depositedBy: staffName,
+						approvedBy: actorName,
+						linkedHandoverId: hoId,
+					};
+					if (!state.cashHandovers) state.cashHandovers = [];
+					if (!state.bankDeposits) state.bankDeposits = [];
+					await saveRecord("cashHandovers", newHo);
+					await saveRecord("bankDeposits", depRecord);
+					closeModal("directReceiveCashModal");
+					playSuccessFeedback("deposit");
+					showToast(`🏦 Received ${fmtINR(amt)} from ${staffName} directly into ${accObj.shortName}!`);
+				} else {
+					const receiverName = document.getElementById("directReceiveHolder").value || "SHYAM PIMPLKAR";
+					if (staffName.toUpperCase().includes("PRASHIK") && receiverName === "PRASHIK HAJARE") {
+						alert("Please select Shyam Pimplkar or Roshan Thakre to receive cash from Prashik.");
+						return;
+					}
+					const newHo = {
+						id: "HO_" + Date.now(),
+						receiptNo: receiptNo,
+						date: getLocalTodayStr(),
+						time: nowTime,
+						fromStaffName: staffName,
+						toStaffName: receiverName,
+						amount: amt,
+						status: "Accepted",
+						acceptedAt: new Date().toISOString(),
+						acceptedBy: actorName,
+						note: `Directly received cash by ${receiverName}`,
+					};
+					if (!state.cashHandovers) state.cashHandovers = [];
+					await saveRecord("cashHandovers", newHo);
+					closeModal("directReceiveCashModal");
+					playSuccessFeedback("handover");
+					showToast(`✓ Received ${fmtINR(amt)} cash directly from ${staffName} (${receiverName})! Receipt: #${receiptNo}`);
+				}
+				if (typeof renderStaffCashTab === "function") renderStaffCashTab();
 			}
 
 			let chequeHubFilter = "PENDING";
@@ -29901,6 +30072,7 @@ Thank you!`;
             <div class="kpi-label">Cash with Prashik (Manager)</div>
             <div class="kpi-val" style="color:#0f766e;">${fmtINR(cs.prashikInHand)}</div>
             <div class="kpi-sub">In Office Box (Ready to Deposit)</div>
+            ${cs.prashikInHand > 0 ? `<button class="btn btn-sm btn-success" style="margin-top:6px;width:100%;font-weight:700;" onclick="directReceiveCashFromStaff('PRASHIK HAJARE', ${cs.prashikInHand})">📥 Direct Receive Cash</button>` : ""}
           </div>
           <div class="kpi-card" style="border-top:4px solid #ca8a04;">
             <div class="kpi-label">Cash with Shyam (Owner)</div>
